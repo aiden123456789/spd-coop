@@ -115,7 +115,7 @@ public final class Stage {
 		@Override public Gizmo addToBack(Gizmo g) { return add(g); }
 		@Override public Gizmo recycle(Class<? extends Gizmo> c) { return Reflection.newInstance(c); }
 
-		private static void finish(Gizmo g) {
+		static void finish(Gizmo g) {
 			if (g instanceof Tweener t) {
 				if (t.listener != null) t.listener.onComplete(t);
 				return;
@@ -146,10 +146,32 @@ public final class Stage {
 	public static CharSprite dress(Char c) {
 		Class<? extends CharSprite> k = c instanceof Mob m && m.spriteClass != null ? m.spriteClass
 				: c instanceof Hero ? HeroSprite.class : RatSprite.class;
+		CharSprite s = (CharSprite) blank(k);
+		s.ch = c;
+		s.parent = new Effects();
+		s.visible = true;
+		c.sprite = s;
+		return s;
+	}
+
+	private static final StageScene SCENE = new StageScene();
+
+	public static com.watabou.noosa.Scene scene() { return SCENE; }
+
+	/** Finishes effects at once, and hands out stubbed sprite objects (see HeadlessSprites). */
+	private static final class StageScene extends com.watabou.noosa.Scene {
+		@Override public Gizmo add(Gizmo g) { Effects.finish(g); return g; }
+		@Override public Gizmo addToFront(Gizmo g) { return add(g); }
+		@Override public Gizmo addToBack(Gizmo g) { return add(g); }
+		@Override public Gizmo recycle(Class<? extends Gizmo> c) {
+			return c.getName().startsWith("com.shatteredpixel.shatteredpixeldungeon.sprites.") ? (Gizmo) blank(c) : Reflection.newInstance(c);
+		}
+	}
+
+	/** An object of a stubbed sprite class with its engine base fields filled in. */
+	static Object blank(Class<?> k) {
 		try {
-			CharSprite s = (CharSprite) UNSAFE.allocateInstance(k);
-			// The drawing base classes (position, scale, colour) are plain engine code: copy a
-			// freshly made one in, so rules that ask where a sprite is get real numbers.
+			Object s = UNSAFE.allocateInstance(k);
 			MovieClip base = new MovieClip();
 			for (Class<?> b = MovieClip.class; b != Object.class; b = b.getSuperclass()) {
 				for (Field f : b.getDeclaredFields()) {
@@ -158,10 +180,6 @@ public final class Stage {
 					f.set(s, f.get(base));
 				}
 			}
-			s.ch = c;
-			s.parent = new Effects();
-			s.visible = true;
-			c.sprite = s;
 			return s;
 		} catch (ReflectiveOperationException e) {
 			throw new IllegalStateException(e);
@@ -174,13 +192,13 @@ public final class Stage {
 	public static int attacks(Char c) { return c.sprite == null ? 0 : ATTACKS.getOrDefault(c.sprite, 0); }
 
 	/** Called by every patched sprite method that would animate and then report back. */
-	public static void spriteAction(CharSprite s, String name, int cell, Callback done) {
-		if (name.equals("attack")) ATTACKS.merge(s, 1, Integer::sum);
+	public static void spriteAction(Object sprite, String name, int cell, Callback done) {
+		if (name.equals("attack") && sprite instanceof CharSprite s) ATTACKS.merge(s, 1, Integer::sum);
 		if (done != null) {
 			done.call();
 			return;
 		}
-		Char ch = s.ch;
+		Char ch = sprite instanceof CharSprite s ? s.ch : null;
 		if (ch == null) return;
 		switch (name) {
 			case "attack" -> ch.onAttackComplete();

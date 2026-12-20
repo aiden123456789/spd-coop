@@ -68,6 +68,10 @@
    "YogFist": {
     "rangedCooldown": -1
    }
-  }
+  },
+  "turnHeals": [
+   "Goo",
+   "RottingFist"
+  ]
  }
 }

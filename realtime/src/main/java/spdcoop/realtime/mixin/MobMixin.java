@@ -18,6 +18,9 @@ public abstract class MobMixin implements RtMob {
 	@Unique private java.util.Map<String, double[]> spdcoop$carry;
 
 	@Override public AttackGate spdcoop$gate() { return spdcoop$gate; }
+	@Unique private float spdcoop$turnSeconds = 1f;
+	@Override public float spdcoop$turnSeconds() { return spdcoop$turnSeconds; }
+	@Override public void spdcoop$turnSeconds(float s) { spdcoop$turnSeconds = s; }
 	@Override public float spdcoop$lastTurn() { return spdcoop$lastTurn; }
 	@Override public void spdcoop$lastTurn(float t) { spdcoop$lastTurn = t; }
 	@Override public double[] spdcoop$carry(String field) {

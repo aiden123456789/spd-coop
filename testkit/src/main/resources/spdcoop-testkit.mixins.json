@@ -4,6 +4,13 @@
   "package": "spdcoop.testkit.mixin",
   "plugin": "spdcoop.testkit.HeadlessPlugin",
   "compatibilityLevel": "JAVA_17",
-  "mixins": ["ActorAccess", "BlankedClasses", "GameSceneMixin"],
-  "injectors": { "defaultRequire": 1 }
+  "mixins": [
+    "ActorAccess",
+    "BlankedClasses",
+    "GameSceneMixin",
+    "GameStageMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
 }

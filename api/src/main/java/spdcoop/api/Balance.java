@@ -42,6 +42,13 @@ public final class Balance {
 		return out;
 	}
 
+	/** Original classes (simple names) that heal a set amount every turn, e.g. Goo in water. */
+	public boolean healsEachTurn(String className) {
+		org.json.JSONArray all = root.getJSONObject("enemy").optJSONArray("turnHeals");
+		if (all != null) for (int i = 0; i < all.length(); i++) if (all.getString(i).equals(className)) return true;
+		return false;
+	}
+
 	private float number(String group, String key) {
 		return (float) root.getJSONObject(group).getDouble(key);
 	}

@@ -193,6 +193,7 @@ public final class HeadlessMain {
 
 		walking();
 		counters();
+		itemTime();
 		bots(Integer.getInteger("spdcoop.bots", 10));
 		deepBots(Integer.getInteger("spdcoop.deep", 2));
 		RealTime.start(false);
@@ -280,6 +281,27 @@ public final class HeadlessMain {
 		}
 		// 17 listed fields, plus Mob.investigatingTurns once for each of the 15 classes.
 		check("turn counters in balance.json exist", found == 17 + names.length, found + " fields found");
+	}
+
+	/** Using an item takes the original's turn cost in seconds, like the online version. */
+	private static void itemTime() {
+		List<Hero> heroes = room(31337, 1, 1, 100);
+		Level level = Dungeon.level;
+		for (Mob m : new ArrayList<>(level.mobs)) Actor.remove(m);
+		level.mobs.clear();
+		Hero hero = heroes.get(0);
+		hero.HP = 50;
+		RealTime.start(true);
+		run(0.5f);
+		com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHealing p = new com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHealing();
+		p.collect();
+		float start = RealTime.real();
+		p.execute(hero, com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion.AC_DRINK);
+		int i = 0;
+		while (i++ < 200 && !(hero.ready && ((spdcoop.realtime.RtActor) hero).spdcoop$parked())) RealTime.tick();
+		float busy = RealTime.real() - start;
+		check("drinking a potion keeps the hero busy about 1 s", Math.abs(busy - 1f) <= 0.1f && hero.HP > 50,
+				String.format("%.2f s, HP %d", busy, hero.HP));
 	}
 
 	/** One short run on every floor, bosses included: no errors and nothing stuck. */

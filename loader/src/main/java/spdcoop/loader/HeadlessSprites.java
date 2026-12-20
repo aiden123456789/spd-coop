@@ -36,10 +36,12 @@ import org.objectweb.asm.tree.VarInsnNode;
 final class HeadlessSprites extends GamePatch {
 	static final String PACKAGE = "com/shatteredpixel/shatteredpixeldungeon/sprites/";
 	static final String BASE = PACKAGE + "CharSprite";
+	/** Effect sprites that rules wait on through a callback (a thrown dart, for example). */
+	static final java.util.Set<String> EXTRA = java.util.Set.of(PACKAGE + "MissileSprite");
 	static final String CALLBACK = "Lcom/watabou/utils/Callback;";
 	/** Called instead of attack, zap and operate: (sprite, action name, target cell, callback or null). */
 	static final String HOOK_OWNER = "spdcoop/testkit/Stage";
-	static final String HOOK_DESC = "(L" + BASE + ";Ljava/lang/String;I" + CALLBACK + ")V";
+	static final String HOOK_DESC = "(Ljava/lang/Object;Ljava/lang/String;I" + CALLBACK + ")V";
 
 	@Override
 	public void process(FabricLauncher launcher, Function<String, ClassNode> classSource, Consumer<ClassNode> classEmitter) {
@@ -50,7 +52,7 @@ final class HeadlessSprites extends GamePatch {
 			if (node != null) nodes.put(node.name, node);
 		}
 		for (ClassNode node : nodes.values()) {
-			if (!node.name.equals(BASE) && !extendsBase(node, nodes, classSource)) continue;
+			if (!node.name.equals(BASE) && !EXTRA.contains(node.name) && !extendsBase(node, nodes, classSource)) continue;
 			for (MethodNode m : node.methods) stub(m);
 			classEmitter.accept(node);
 		}

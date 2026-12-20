@@ -158,6 +158,13 @@ public final class Combat {
 		return result;
 	}
 
+	/** Whether a once-per-turn random roll should happen on this (possibly short) turn. */
+	public static boolean rollThisTurn(Mob m) {
+		if (!RealTime.active()) return true;
+		float s = ((RtMob) m).spdcoop$turnSeconds();
+		return s >= 1f || com.watabou.utils.Random.Float() < s;
+	}
+
 	static float enemyCooldown(Mob m) {
 		float cooldown = Balance.get().enemyAttack(m.getClass().getSimpleName());
 		if (m.buff(Adrenaline.class) != null) cooldown /= 1.5f;

@@ -20,6 +20,7 @@ public final class TurnCounters {
 	record Counter(Field field, double step, boolean whole) {}
 
 	private static final Map<Class<?>, List<Counter>> BY_CLASS = new ConcurrentHashMap<>();
+	private static final Map<Class<?>, Boolean> HEALS = new ConcurrentHashMap<>();
 
 	private TurnCounters() {}
 
@@ -28,8 +29,11 @@ public final class TurnCounters {
 		RtMob r = (RtMob) m;
 		float last = r.spdcoop$lastTurn();
 		r.spdcoop$lastTurn(time);
-		if (list.isEmpty()) return act.getAsBoolean();
 		double seconds = (Float.isNaN(last) ? 1 : time - last) * Combat.timeScale(m);
+		r.spdcoop$turnSeconds((float) Math.max(0, seconds));
+		boolean heals = HEALS.computeIfAbsent(m.getClass(), k -> Balance.get().healsEachTurn(k.getSimpleName()));
+		int hpBefore = m.HP;
+		if (list.isEmpty() && !heals) return act.getAsBoolean();
 		double[] before = new double[list.size()];
 		for (int i = 0; i < before.length; i++) before[i] = read(list.get(i).field, m);
 		boolean result = act.getAsBoolean();
@@ -38,6 +42,10 @@ public final class TurnCounters {
 			double after = read(c.field, m);
 			double v = TurnScale.apply(before[i], after, c.step, seconds, c.whole, r.spdcoop$carry(c.field.getName()));
 			if (v != after) write(c.field, m, v);
+		}
+		if (heals && m.HP > hpBefore) {
+			// A per-turn heal: keep its rate per second, not per (shorter) turn.
+			m.HP = (int) TurnScale.apply(hpBefore, m.HP, m.HP - hpBefore, seconds, true, r.spdcoop$carry("HP"));
 		}
 		return result;
 	}
