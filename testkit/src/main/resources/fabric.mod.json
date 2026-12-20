@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "spdcoop-testkit",
+  "version": "${version}",
+  "name": "spd-coop headless test kit",
+  "description": "Runs the game's rules with no window. Not for players.",
+  "license": "GPL-3.0-or-later",
+  "mixins": ["spdcoop-testkit.mixins.json"],
+  "depends": { "shatteredpd": "4.0.4", "spdcoop-api": "*", "spdcoop-base": "*" }
+}

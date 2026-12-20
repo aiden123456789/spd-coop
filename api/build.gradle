@@ -1,0 +1,2 @@
+dependencies { compileOnly files(rootProject.gameJar) }
+processResources { from(rootProject.file('data/balance.json')) { into 'spdcoop' } }

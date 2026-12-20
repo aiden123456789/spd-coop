@@ -1,0 +1,16 @@
+# built output
+build/
+.gradle/
+run/
+dist/
+*.log
+# anything that could come from the game
+/probe/
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+*.class
+# machine-specific: path to your copy of the game
+local.properties
+.idea/
+.vscode/
+__pycache__/

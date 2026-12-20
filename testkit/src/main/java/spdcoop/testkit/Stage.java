@@ -1,0 +1,236 @@
+package spdcoop.testkit;
+
+import com.badlogic.gdx.Application;
+import com.badlogic.gdx.Files;
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Preferences;
+import com.badlogic.gdx.files.FileHandle;
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blob;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
+import com.shatteredpixel.shatteredpixeldungeon.effects.BlobEmitter;
+import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
+import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
+import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
+import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSprite;
+import com.watabou.noosa.Game;
+import com.watabou.noosa.Gizmo;
+import com.watabou.noosa.Group;
+import com.watabou.noosa.MovieClip;
+import com.watabou.noosa.particles.Emitter;
+import com.watabou.noosa.tweeners.Tweener;
+import com.watabou.utils.Callback;
+import com.watabou.utils.FileUtils;
+import com.watabou.utils.GameSettings;
+import com.watabou.utils.PathFinder;
+import com.watabou.utils.PointF;
+import com.watabou.utils.Reflection;
+import java.io.File;
+import java.io.InputStream;
+import java.lang.reflect.Field;
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+
+/** Stand-ins for the window, files and sprites. Effects finish at once, so rules never wait. */
+public final class Stage {
+	private Stage() {}
+
+	static void boot() {
+		Gdx.app = proxy(Application.class);
+		Gdx.files = (Files) Proxy.newProxyInstance(Stage.class.getClassLoader(), new Class<?>[] {Files.class}, (p, m, a) -> {
+			if (m.getName().equals("absolute")) return new FileHandle(new File((String) a[0]));
+			if (m.getReturnType() == FileHandle.class) return new JarFile((String) a[0]);
+			return m.getReturnType() == boolean.class ? (Object) true : "";
+		});
+		GameSettings.set(proxy(Preferences.class));
+		FileUtils.setDefaultFileProperties(Files.FileType.Absolute, new File("saves").getAbsolutePath() + "/");
+		com.badlogic.gdx.utils.GdxNativesLoader.load();
+		Game.versionCode = 937;
+		Game.version = "4.0.4";
+	}
+
+	static void enter(Level level) {
+		Dungeon.level = level;
+		PathFinder.setMapSize(level.width(), level.height());
+	}
+
+	/** Gives everything on the floor a stand-in sprite. */
+	static void dress(Level level, Iterable<Hero> heroes) {
+		for (Hero h : heroes) {
+			new Sprite(h);
+			h.fieldOfView = new boolean[level.length()];
+		}
+		for (Mob m : level.mobs) new Sprite(m);
+		for (Blob b : level.blobs.values()) b.use(new BlobEmitter(b));
+		for (Heap h : level.heaps.valueList()) add(h);
+	}
+
+	public static void add(Heap heap) {
+		if (heap.sprite == null) heap.sprite = new Dropped();
+	}
+
+	public static void add(Blob gas) {
+		Actor.add(gas);
+		gas.use(new BlobEmitter(gas));
+	}
+
+	public static void add(Mob mob, float delay) {
+		Dungeon.level.mobs.add(mob);
+		new Sprite(mob);
+		Actor.addDelayed(mob, (float) Math.ceil(Actor.now() + delay) - Actor.now());
+		mob.spendToWhole();
+	}
+
+	public static Emitter emitter() {
+		return new Silent();
+	}
+
+	private static final class Silent extends Emitter {
+		@Override public void start(Factory f, float interval, int quantity) {}
+		@Override public void pos(float x, float y, float w, float h) {}
+	}
+
+	private static final class Dropped extends ItemSprite {
+		@Override public ItemSprite view(Heap h) { return this; }
+		@Override public void link(Heap h) { heap = h; }
+		@Override public void place(int cell) {}
+		@Override public void drop() {}
+		@Override public void drop(int from) {}
+	}
+
+	/** Runs an effect's completion callback straight away instead of showing the effect. */
+	private static final class Effects extends Group {
+		@Override public Gizmo add(Gizmo g) { finish(g); return g; }
+		@Override public Gizmo addToFront(Gizmo g) { return add(g); }
+		@Override public Gizmo addToBack(Gizmo g) { return add(g); }
+		@Override public Gizmo recycle(Class<? extends Gizmo> c) { return Reflection.newInstance(c); }
+
+		private static void finish(Gizmo g) {
+			if (g instanceof Tweener t) {
+				if (t.listener != null) t.listener.onComplete(t);
+				return;
+			}
+			for (Class<?> k = g.getClass(); k != null && k != Gizmo.class; k = k.getSuperclass()) {
+				for (Field f : k.getDeclaredFields()) {
+					if (f.getType() != Callback.class) continue;
+					try {
+						f.setAccessible(true);
+						Callback done = (Callback) f.get(g);
+						if (done == null) continue;
+						f.set(g, null);
+						done.call();
+						return;
+					} catch (IllegalAccessException e) {
+						throw new IllegalStateException(e);
+					}
+				}
+			}
+		}
+	}
+
+	static class Sprite extends CharSprite {
+		int attacks;
+
+		Sprite(Char c) {
+			parent = new Effects();
+			ch = c;
+			c.sprite = this;
+			visible = true;
+		}
+
+		@Override public void attack(int cell, Callback done) {
+			attacks++;
+			if (done != null) done.call(); else ch.onAttackComplete();
+		}
+
+		@Override public void operate(int cell, Callback done) {
+			if (done != null) done.call(); else ch.onOperateComplete();
+		}
+
+		@Override public void zap(int cell, Callback done) {
+			if (done != null) {
+				done.call();
+				return;
+			}
+			// Each original sprite calls its own creature's method when the bolt lands.
+			String landed = ch.getClass().getSimpleName().equals("Spinner") ? "shootWeb" : "onZapComplete";
+			for (Class<?> k = ch.getClass(); k != null; k = k.getSuperclass()) {
+				try {
+					Method m = k.getDeclaredMethod(landed);
+					m.setAccessible(true);
+					m.invoke(ch);
+					return;
+				} catch (NoSuchMethodException e) {
+					// keep looking in the parent class
+				} catch (ReflectiveOperationException e) {
+					throw new IllegalStateException(e);
+				}
+			}
+		}
+
+		@Override public PointF worldToCamera(int cell) {
+			int w = Dungeon.level.width();
+			return new PointF(cell % w * 16, cell / w * 16);
+		}
+
+		@Override public Emitter emitter() { return Stage.emitter(); }
+		@Override public Emitter centerEmitter() { return Stage.emitter(); }
+		@Override public Emitter bottomEmitter() { return Stage.emitter(); }
+		@Override public boolean looping() { return false; }
+		@Override public void play(MovieClip.Animation a) {}
+		@Override public void place(int cell) {}
+		@Override public void idle() {}
+		@Override public void move(int from, int to) {}
+		@Override public void showStatusWithIcon(int color, String text, int icon, Object... args) {}
+		@Override public void die() {}
+		@Override public void add(State s) {}
+		@Override public void remove(State s) {}
+		@Override public void bloodBurstA(PointF from, int damage) {}
+		@Override public void flash() {}
+		@Override public void turnTo(int from, int to) {}
+		@Override public void showAlert() {}
+		@Override public void showSleep() {}
+		@Override public void showLost() {}
+		@Override public void hideAlert() {}
+		@Override public void hideSleep() {}
+		@Override public void hideLost() {}
+		@Override public void hideEmo() {}
+	}
+
+	private static final class JarFile extends FileHandle {
+		private final String name;
+
+		JarFile(String name) {
+			super(new File(name), Files.FileType.Classpath);
+			this.name = name;
+		}
+
+		@Override public InputStream read() { return Stage.class.getResourceAsStream("/" + name); }
+		@Override public boolean exists() { return Stage.class.getResource("/" + name) != null; }
+	}
+
+	@SuppressWarnings("unchecked")
+	private static <T> T proxy(Class<T> type) {
+		InvocationHandler h = (p, m, a) -> {
+			Class<?> r = m.getReturnType();
+			switch (m.getName()) {
+				case "getPreferences": return proxy(Preferences.class);
+				case "getType": return Application.ApplicationType.HeadlessDesktop;
+				case "hashCode": return 1;
+				case "equals": return p == a[0];
+				default: break;
+			}
+			if (type == Preferences.class && a != null && a.length == 2 && r != void.class && r != Preferences.class) return a[1];
+			if (r == boolean.class) return false;
+			if (r == int.class) return 0;
+			if (r == long.class) return 0L;
+			if (r == float.class) return 0f;
+			return null;
+		};
+		return (T) Proxy.newProxyInstance(Stage.class.getClassLoader(), new Class<?>[] {type}, h);
+	}
+}

@@ -1,0 +1,536 @@
+{
+ "note": "Enemy ability timings found in the online version by the local model. Each quote was checked against the source, but the list is NOT complete: Tengu, for one, is missing. Check the source when writing an enemy.",
+ "rows": [
+  {
+   "file": "ai_demon_spawner.py",
+   "line": 40,
+   "quote": "spawner.spawn_cooldown += 90",
+   "value": 90,
+   "enemy": "DemonSpawner",
+   "meaning": "spawn cooldown reset after spawning",
+   "unit": "s"
+  },
+  {
+   "file": "ai_demon_spawner.py",
+   "line": 42,
+   "quote": "spawner.spawn_cooldown -= min(30, int((floor.depth - 21) * 10))",
+   "value": 30,
+   "enemy": "DemonSpawner",
+   "meaning": "maximum cooldown reduction on deep floors",
+   "unit": "s"
+  },
+  {
+   "file": "ai_dm200.py",
+   "line": 47,
+   "quote": "mob.vent_cooldown = 30",
+   "value": 30,
+   "enemy": "DM-200",
+   "meaning": "gas vent cooldown after firing",
+   "unit": "s"
+  },
+  {
+   "file": "ai_dm300.py",
+   "line": 95,
+   "quote": "paralysis_dur = 5.0 if is_stronger else 3.0",
+   "value": 5.0,
+   "enemy": "DM300",
+   "meaning": "rockfall paralysis duration, stronger bosses",
+   "unit": "s"
+  },
+  {
+   "file": "ai_dm300.py",
+   "line": 95,
+   "quote": "paralysis_dur = 5.0 if is_stronger else 3.0",
+   "value": 3.0,
+   "enemy": "DM300",
+   "meaning": "rockfall paralysis duration, normal",
+   "unit": "s"
+  },
+  {
+   "file": "ai_dm300.py",
+   "line": 122,
+   "quote": "game.add_event(\"SCREEN_SHAKE\", {\"intensity\": 3, \"duration_ms\": 700}, floor_id=floor_id)",
+   "value": 700,
+   "enemy": "DM300",
+   "meaning": "rockfall screen shake duration, milliseconds",
+   "unit": "ms"
+  },
+  {
+   "file": "ai_dm300.py",
+   "line": 233,
+   "quote": "delay_ms = 2000",
+   "value": 2000,
+   "enemy": "DM300",
+   "meaning": "rockfall telegraph warning duration, milliseconds",
+   "unit": "ms"
+  },
+  {
+   "file": "ai_dm300.py",
+   "line": 234,
+   "quote": "delay_ticks = int(round(2.0 * GAME_LOOP_HZ))",
+   "value": 2.0,
+   "enemy": "DM300",
+   "meaning": "rockfall wind-up delay in seconds",
+   "unit": "s"
+  },
+  {
+   "file": "ai_dm300.py",
+   "line": 319,
+   "quote": "game.add_event(\"SCREEN_SHAKE\", {\"intensity\": 5, \"duration_ms\": 1000}, floor_id=floor_id)",
+   "value": 1000,
+   "enemy": "DM300",
+   "meaning": "wall smash screen shake duration, milliseconds",
+   "unit": "ms"
+  },
+  {
+   "file": "ai_dm300.py",
+   "line": 324,
+   "quote": "mob.add_buff(\"stagger\", duration=1.0 if is_stronger else 1.5)",
+   "value": 1.0,
+   "enemy": "DM300",
+   "meaning": "self stagger duration, stronger bosses",
+   "unit": "s"
+  },
+  {
+   "file": "ai_dm300.py",
+   "line": 324,
+   "quote": "mob.add_buff(\"stagger\", duration=1.0 if is_stronger else 1.5)",
+   "value": 1.5,
+   "enemy": "DM300",
+   "meaning": "self stagger duration, normal",
+   "unit": "s"
+  },
+  {
+   "file": "ai_dm300.py",
+   "line": 450,
+   "quote": "game.add_event(\"SCREEN_SHAKE\", {\"intensity\": 3, \"duration_ms\": 700}, floor_id=floor_id)",
+   "value": 700,
+   "enemy": "DM300",
+   "meaning": "arena seal screen shake duration, milliseconds",
+   "unit": "ms"
+  },
+  {
+   "file": "ai_dm300.py",
+   "line": 465,
+   "quote": "left = 20.0 if \"stronger_bosses\" in getattr(game, \"challenges\", set()) else 50.0",
+   "value": 20.0,
+   "enemy": "DM300",
+   "meaning": "locked floor duration, stronger bosses",
+   "unit": "s"
+  },
+  {
+   "file": "ai_dm300.py",
+   "line": 465,
+   "quote": "left = 20.0 if \"stronger_bosses\" in getattr(game, \"challenges\", set()) else 50.0",
+   "value": 50.0,
+   "enemy": "DM300",
+   "meaning": "locked floor duration, normal",
+   "unit": "s"
+  },
+  {
+   "file": "ai_dm300.py",
+   "line": 611,
+   "quote": "\"duration_ms\": 250,",
+   "value": 250,
+   "enemy": "DM300",
+   "meaning": "movement step screen shake duration, milliseconds",
+   "unit": "ms"
+  },
+  {
+   "file": "ai_dwarf_king.py",
+   "line": 358,
+   "quote": "lock_duration = 20.0 if is_stronger else 50.0",
+   "value": 20.0,
+   "enemy": "Dwarf King",
+   "meaning": "LockedFloor duration, stronger bosses",
+   "unit": "s"
+  },
+  {
+   "file": "ai_dwarf_king.py",
+   "line": 358,
+   "quote": "lock_duration = 20.0 if is_stronger else 50.0",
+   "value": 50.0,
+   "enemy": "Dwarf King",
+   "meaning": "LockedFloor duration, normal fight",
+   "unit": "s"
+  },
+  {
+   "file": "ai_dwarf_king.py",
+   "line": 408,
+   "quote": "player.locked_floor_left = min(50.0, player.locked_floor_left + added)",
+   "value": 50.0,
+   "enemy": "Dwarf King",
+   "meaning": "Maximum LockedFloor duration cap",
+   "unit": "s"
+  },
+  {
+   "file": "ai_eye.py",
+   "line": 43,
+   "quote": "return 1.0",
+   "value": 1.0,
+   "enemy": "eye",
+   "meaning": "paralysed act delay",
+   "unit": "s"
+  },
+  {
+   "file": "ai_goo.py",
+   "line": 102,
+   "quote": "left = 20.0 if \"stronger_bosses\" in game.challenges else 50.0",
+   "value": 20.0,
+   "enemy": "goo",
+   "meaning": "locked floor timer, stronger bosses",
+   "unit": "s"
+  },
+  {
+   "file": "ai_goo.py",
+   "line": 102,
+   "quote": "left = 20.0 if \"stronger_bosses\" in game.challenges else 50.0",
+   "value": 50.0,
+   "enemy": "goo",
+   "meaning": "locked floor timer, normal",
+   "unit": "s"
+  },
+  {
+   "file": "ai_goo.py",
+   "line": 128,
+   "quote": "player.locked_floor_left = min(50.0, player.locked_floor_left + added)",
+   "value": 50.0,
+   "enemy": "goo",
+   "meaning": "locked floor timer cap",
+   "unit": "s"
+  },
+  {
+   "file": "ai_guard.py",
+   "line": 52,
+   "quote": "add_buff(target.buffs, \"cripple\", duration=4.0, level=1)",
+   "value": 4.0,
+   "enemy": "guard",
+   "meaning": "cripple buff duration on pulled target",
+   "unit": "s"
+  },
+  {
+   "file": "ai_mirror_image.py",
+   "line": 66,
+   "quote": "clone.add_buff(\"invisibility\", duration=999999.0)",
+   "value": 999999.0,
+   "enemy": "mirror image",
+   "meaning": "permanent invisibility duration",
+   "unit": "s"
+  },
+  {
+   "file": "ai_mirror_image.py",
+   "line": 117,
+   "quote": "base_cooldown = 3.0",
+   "value": 3.0,
+   "enemy": "mirror image",
+   "meaning": "default attack cooldown, no weapon",
+   "unit": "s"
+  },
+  {
+   "file": "ai_necromancer.py",
+   "line": 68,
+   "quote": "necro.heal_cooldown = 10",
+   "value": 10,
+   "enemy": "necromancer",
+   "meaning": "skeleton heal cooldown",
+   "unit": "s"
+  },
+  {
+   "file": "ai_necromancer.py",
+   "line": 74,
+   "quote": "skeleton.add_buff(\"adrenaline\", 3.0)",
+   "value": 3.0,
+   "enemy": "necromancer",
+   "meaning": "adrenaline buff duration on skeleton",
+   "unit": "s"
+  },
+  {
+   "file": "ai_newborn_elemental.py",
+   "line": 57,
+   "quote": "mob.ranged_cooldown = 40",
+   "value": 40,
+   "enemy": "newborn fire elemental",
+   "meaning": "fireball ranged cooldown",
+   "unit": "s"
+  },
+  {
+   "file": "ai_rat_king.py",
+   "line": 20,
+   "quote": "if now - move_times.get(king.id, 0.0) < 2 * AUTO_MOVE_INTERVAL / max(0.1, mob_speed(king)):",
+   "value": 2,
+   "enemy": "RatKing",
+   "meaning": "double-speed wander move interval multiplier",
+   "unit": "s"
+  },
+  {
+   "file": "ai_ripper.py",
+   "line": 64,
+   "quote": "return 1.0, None",
+   "value": 1.0,
+   "enemy": "RipperDemon",
+   "meaning": "seconds spent while paralysed",
+   "unit": "s"
+  },
+  {
+   "file": "ai_ripper.py",
+   "line": 86,
+   "quote": "3 * attack_delay(mob)))",
+   "value": 3,
+   "enemy": "RipperDemon",
+   "meaning": "leap wind-up gate delay multiplier",
+   "unit": "s"
+  },
+  {
+   "file": "ai_ripper.py",
+   "line": 131,
+   "quote": "return 1.0",
+   "value": 1.0,
+   "enemy": "RipperDemon",
+   "meaning": "seconds spent, rooted leap aborted",
+   "unit": "s"
+  },
+  {
+   "file": "ai_ripper.py",
+   "line": 158,
+   "quote": "return 1.0",
+   "value": 1.0,
+   "enemy": "RipperDemon",
+   "meaning": "seconds spent, no bounce cell",
+   "unit": "s"
+  },
+  {
+   "file": "ai_scorpio.py",
+   "line": 36,
+   "quote": "return 1.0",
+   "value": 1.0,
+   "enemy": "Scorpio",
+   "meaning": "seconds spent while paralysed",
+   "unit": "s"
+  },
+  {
+   "file": "ai_scorpio.py",
+   "line": 53,
+   "quote": "return 1.0",
+   "value": 1.0,
+   "enemy": "Scorpio",
+   "meaning": "seconds spent switching to wandering",
+   "unit": "s"
+  },
+  {
+   "file": "ai_scorpio.py",
+   "line": 63,
+   "quote": "return 1.0",
+   "value": 1.0,
+   "enemy": "Scorpio",
+   "meaning": "seconds spent on failed flee step",
+   "unit": "s"
+  },
+  {
+   "file": "ai_shaman.py",
+   "line": 20,
+   "quote": "if now - last < 1.5:",
+   "value": 1.5,
+   "enemy": "Red/Blue/Purple Shaman",
+   "meaning": "zap attack cooldown seconds",
+   "unit": "s"
+  },
+  {
+   "file": "ai_shaman.py",
+   "line": 54,
+   "quote": "target.add_buff(\"weakness\", duration=10.0, level=1)",
+   "value": 10.0,
+   "enemy": "RedShaman",
+   "meaning": "weakness debuff duration seconds",
+   "unit": "s"
+  },
+  {
+   "file": "ai_shaman.py",
+   "line": 57,
+   "quote": "target.add_buff(\"vulnerable\", duration=15.0, level=1)",
+   "value": 15.0,
+   "enemy": "BlueShaman",
+   "meaning": "vulnerable debuff duration seconds",
+   "unit": "s"
+  },
+  {
+   "file": "ai_shaman.py",
+   "line": 60,
+   "quote": "target.add_buff(\"hex\", duration=10.0, level=1)",
+   "value": 10.0,
+   "enemy": "PurpleShaman",
+   "meaning": "hex debuff duration seconds",
+   "unit": "s"
+  },
+  {
+   "file": "ai_spd_common.py",
+   "line": 86,
+   "quote": "return max(0.05, remaining)",
+   "value": 0.05,
+   "enemy": "any mob",
+   "meaning": "minimum remaining attack wait",
+   "unit": "s"
+  },
+  {
+   "file": "ai_spd_common.py",
+   "line": 88,
+   "quote": "return max(attack_delay(mob), 0.05)",
+   "value": 0.05,
+   "enemy": "any mob",
+   "meaning": "minimum attack delay charged",
+   "unit": "s"
+  },
+  {
+   "file": "ai_spd_common.py",
+   "line": 95,
+   "quote": "dly = float(getattr(mob, \"attack_delay\", 1.0))",
+   "value": 1.0,
+   "enemy": "any mob",
+   "meaning": "default attack delay seconds",
+   "unit": "s"
+  },
+  {
+   "file": "ai_spd_common.py",
+   "line": 98,
+   "quote": "return max(0.1, dly / time_scale(mob))",
+   "value": 0.1,
+   "enemy": "any mob",
+   "meaning": "minimum attack delay floor",
+   "unit": "s"
+  },
+  {
+   "file": "ai_spd_common.py",
+   "line": 104,
+   "quote": "cooldown = float(getattr(mob, \"attack_cooldown\", 1.0))",
+   "value": 1.0,
+   "enemy": "any mob",
+   "meaning": "default attack cooldown seconds",
+   "unit": "s"
+  },
+  {
+   "file": "ai_spinner.py",
+   "line": 43,
+   "quote": "mob.web_cooldown = 10",
+   "value": 10,
+   "enemy": "Spinner",
+   "meaning": "web shot cooldown counter",
+   "unit": "s"
+  },
+  {
+   "file": "ai_spinner.py",
+   "line": 45,
+   "quote": "target.add_buff(\"cripple\", duration=5.0, level=1)",
+   "value": 5.0,
+   "enemy": "Spinner",
+   "meaning": "cripple debuff duration seconds",
+   "unit": "s"
+  },
+  {
+   "file": "ai_warlock.py",
+   "line": 21,
+   "quote": "if now - last < getattr(mob, \"attack_cooldown\", 1.0):",
+   "value": 1.0,
+   "enemy": "Warlock",
+   "meaning": "default attack cooldown seconds",
+   "unit": "s"
+  },
+  {
+   "file": "ai_yog_dzewa.py",
+   "line": 194,
+   "quote": "yog.ability_cooldown = max(yog.ability_cooldown, 5.0)",
+   "value": 5.0,
+   "enemy": "YogDzewa",
+   "meaning": "ability cooldown after phase up",
+   "unit": "s"
+  },
+  {
+   "file": "ai_yog_dzewa.py",
+   "line": 195,
+   "quote": "yog.summon_cooldown = max(yog.summon_cooldown, 5.0)",
+   "value": 5.0,
+   "enemy": "YogDzewa",
+   "meaning": "summon cooldown after phase up",
+   "unit": "s"
+  },
+  {
+   "file": "ai_yog_dzewa.py",
+   "line": 235,
+   "quote": "yog.ability_cooldown = max(yog.ability_cooldown, 5.0)",
+   "value": 5.0,
+   "enemy": "YogDzewa",
+   "meaning": "ability cooldown after fist spawn",
+   "unit": "s"
+  },
+  {
+   "file": "ai_yog_dzewa.py",
+   "line": 236,
+   "quote": "yog.summon_cooldown = max(yog.summon_cooldown, 5.0)",
+   "value": 5.0,
+   "enemy": "YogDzewa",
+   "meaning": "summon cooldown after fist spawn",
+   "unit": "s"
+  },
+  {
+   "file": "ai_yog_dzewa.py",
+   "line": 301,
+   "quote": "return 1.0",
+   "value": 1.0,
+   "enemy": "YogDzewa",
+   "meaning": "idle act interval seconds",
+   "unit": "s"
+  },
+  {
+   "file": "ai_yog_dzewa.py",
+   "line": 304,
+   "quote": "spent = 1.0",
+   "value": 1.0,
+   "enemy": "YogDzewa",
+   "meaning": "default time spent per act",
+   "unit": "s"
+  },
+  {
+   "file": "ai_yog_fists.py",
+   "line": 135,
+   "quote": "return 1.0",
+   "value": 1.0,
+   "enemy": "Yog fist",
+   "meaning": "paralysed act time cost",
+   "unit": "s"
+  },
+  {
+   "file": "ai_yog_fists.py",
+   "line": 146,
+   "quote": "return 1.0",
+   "value": 1.0,
+   "enemy": "Yog fist",
+   "meaning": "post-attack act time cost",
+   "unit": "s"
+  },
+  {
+   "file": "ai_yog_fists.py",
+   "line": 214,
+   "quote": "add_buff(enemy.buffs, \"burning\", duration=8.0, level=1, stack_mode=\"extend\")",
+   "value": 8.0,
+   "enemy": "burning fist",
+   "meaning": "burning debuff duration",
+   "unit": "s"
+  },
+  {
+   "file": "ai_yog_fists.py",
+   "line": 346,
+   "quote": "game.add_event(\"FLASH_SCREEN\", {\"color\": \"0x80FFFFFF\", \"duration\": 1000, \"light\": True}, floor_id=floor_id)",
+   "value": 1000,
+   "enemy": "Bright fist",
+   "meaning": "teleport flash duration (ms)",
+   "unit": "ms"
+  },
+  {
+   "file": "ai_yog_fists.py",
+   "line": 348,
+   "quote": "game.add_event(\"FLASH_SCREEN\", {\"color\": \"0xFF000000\", \"duration\": 1000, \"light\": False}, floor_id=floor_id)",
+   "value": 1000,
+   "enemy": "Dark fist",
+   "meaning": "teleport flash duration (ms)",
+   "unit": "ms"
+  }
+ ]
+}

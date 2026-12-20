@@ -1,0 +1,29 @@
+package spdcoop.testkit.mixin;
+
+import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blob;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
+import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
+import com.watabou.noosa.particles.Emitter;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Overwrite;
+import spdcoop.testkit.Stage;
+
+/** Rule code adds creatures, items and gases through the scene, so these still have to work. */
+@Mixin(GameScene.class)
+abstract class GameSceneMixin {
+	/** @author spd-coop @reason no window */
+	@Overwrite public static void add(Heap heap) { Stage.add(heap); }
+	/** @author spd-coop @reason no window; items falling into a chasm still need a sprite */
+	@Overwrite public static void discard(Heap heap) { Stage.add(heap); }
+	/** @author spd-coop @reason no window */
+	@Overwrite public static void add(Blob gas) { Stage.add(gas); }
+	/** @author spd-coop @reason no window */
+	@Overwrite public static void add(Mob mob) { Stage.add(mob, 0f); }
+	/** @author spd-coop @reason no window */
+	@Overwrite public static void add(Mob mob, float delay) { Stage.add(mob, delay); }
+	/** @author spd-coop @reason no window */
+	@Overwrite public static Emitter emitter() { return Stage.emitter(); }
+	/** @author spd-coop @reason no window */
+	@Overwrite public static Emitter floorEmitter() { return Stage.emitter(); }
+}

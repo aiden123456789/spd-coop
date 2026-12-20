@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "spdcoop-base",
+  "version": "${version}",
+  "name": "spd-coop base",
+  "description": "Keeps modded saves and settings apart from the original game's.",
+  "license": "GPL-3.0-or-later",
+  "mixins": ["spdcoop-base.mixins.json"],
+  "depends": { "shatteredpd": "4.0.4", "spdcoop-api": "*" }
+}

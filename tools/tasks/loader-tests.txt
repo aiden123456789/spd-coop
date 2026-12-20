@@ -1,0 +1,14 @@
+Write one JUnit 5 test file, GameLocatorTest.java, package spdcoop.loader (same package as the class under test, so package-private members are visible). Java 17, only JUnit and java.*. Output only the code in one ```java block.
+
+Class under test (do not repeat it):
+@@GameLocator@@
+
+Write exactly these tests, using @TempDir Path dir, with clear method names. Never call locate with mayAsk=true.
+1. sha256 of a file containing the ASCII text abc equals ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
+2. supported() contains the hash 1e98d7d7b15034c1853f83a177bb92fb2244810686fbfb259cc2f1197e0a8d7f mapped to 4.0.4
+3. check on an empty directory throws GameLocator.NotFound and the message contains "No game jar found"
+4. check on an unknown jar file throws NotFound, and the message contains "not supported", "4.0.4" and the file's own SHA-256
+5. a directory holding app/desktop-9.9.9.jar is recognised: check throws NotFound whose message contains "desktop-9.9.9.jar"
+6. a directory holding desktop-9.9.9.jar directly is recognised the same way
+7. locate(null, dir, false) with no config throws NotFound mentioning "--game"
+8. locate(null, dir, false) when dir/config/game-path.txt points at a missing file throws NotFound mentioning "no longer works"

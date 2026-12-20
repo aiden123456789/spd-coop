@@ -1,0 +1,107 @@
+// The game jar is never part of this repo. Builds compile against the copy named in
+// local.properties (game.jar=...) and nothing from it is packaged.
+def local = new Properties()
+def lf = file('local.properties')
+if (lf.exists()) lf.withInputStream { local.load(it) }
+def gameJar = local.getProperty('game.jar') ?: System.getenv('SPD_GAME_JAR')
+if (!gameJar || !file(gameJar).exists())
+    throw new GradleException("Set game.jar in local.properties to your own copy of the game's jar file.")
+ext.gameJar = file(gameJar)
+
+subprojects {
+    apply plugin: 'java'
+    group = 'spdcoop'
+    version = '0.1.0'
+    java { toolchain { languageVersion = JavaLanguageVersion.of(17) } }
+    tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8'; options.compilerArgs << '-Xlint:deprecation' }
+    tasks.withType(AbstractArchiveTask).configureEach { preserveFileTimestamps = false; reproducibleFileOrder = true }
+    dependencies {
+        testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+        testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    }
+    tasks.withType(Test).configureEach { useJUnitPlatform() }
+    tasks.withType(ProcessResources).configureEach {
+        def v = project.version
+        inputs.property 'version', v
+        filesMatching('fabric.mod.json') { expand version: v }
+    }
+}
+
+// Jars that make up an installation: libraries start the game, mods change it.
+configurations { launch; mods; testmods; toolbox }
+dependencies {
+    launch project(':loader')
+    toolbox project(':tools')
+    mods project(path: ':api', configuration: 'archives0')
+    mods project(path: ':base', configuration: 'archives0')
+    testmods project(path: ':testkit', configuration: 'archives0')
+}
+configure([project(':api'), project(':base'), project(':testkit')]) {
+    configurations { archives0 { canBeConsumed = true; canBeResolved = false } }
+    artifacts { archives0 jar }
+}
+
+def stage = tasks.register('stage', Sync) {
+    into 'run/game'
+    from(configurations.launch) { into 'lib' }
+    from(configurations.mods) { into 'mods' }
+    preserve { include 'config/**', '*.log' }
+}
+def stageTest = tasks.register('stageTest', Sync) {
+    into 'run/headless'
+    from(configurations.launch) { into 'lib' }
+    from(configurations.mods) { into 'mods' }
+    from(configurations.testmods) { into 'mods' }
+    preserve { include 'saves/**' }
+}
+def launcher17 = { project(':loader').extensions.getByType(JavaToolchainService).launcherFor { languageVersion = JavaLanguageVersion.of(17) } }
+
+def starter = { JavaExec t, TaskProvider st, String dir ->
+    t.dependsOn st
+    t.javaLauncher = launcher17()
+    t.mainClass = 'spdcoop.loader.Main'
+    t.workingDir = file(dir)
+    t.classpath = files({ fileTree("$dir/lib").files })
+}
+tasks.register('runGame', JavaExec) {
+    group = 'application'; description = 'Starts the game with the mods.'
+    starter(it, stage, 'run/game'); args '--game', gameJar
+}
+tasks.register('headlessCheck', JavaExec) {
+    group = 'verification'; description = 'Plays the real rules with no window.'
+    starter(it, stageTest, 'run/headless'); args '--game', gameJar, '--headless', 'spdcoop.testkit.HeadlessMain'
+    maxHeapSize = '1g'
+}
+def rules = tasks.register('repoRules', JavaExec) {
+    group = 'verification'; description = 'Fails if anything from the game is in the repo or our jars.'
+    dependsOn stageTest
+    javaLauncher = launcher17()
+    classpath = configurations.toolbox
+    mainClass = 'spdcoop.tools.RepoRules'
+    args gameJar, rootDir, file('run/headless')
+}
+tasks.register('verify') {
+    group = 'verification'
+    dependsOn rules, 'headlessCheck', subprojects.collect { "${it.path}:test" }
+}
+
+// Player download: our code, Fabric's, and a small Java runtime. No game files.
+// Mods and Mixin may use any standard class, so the runtime holds all of Java SE.
+def runtime = tasks.register('runtimeImage', Exec) {
+    def out = file('build/runtime')
+    outputs.dir out
+    def home = launcher17().map { it.metadata.installationPath.asFile }
+    doFirst { delete out }
+    executable = home.map { new File(it, 'bin/jlink').path }.get()
+    args '--add-modules', 'java.se,jdk.crypto.ec,jdk.unsupported,jdk.zipfs',
+         '--strip-debug', '--no-man-pages', '--no-header-files', '--compress=2', '--output', out
+}
+tasks.register('distWindows', Zip) {
+    group = 'distribution'
+    destinationDirectory = file('dist'); archiveBaseName = 'spd-coop-windows'; archiveVersion = '0.1.0'
+    into 'spd-coop'
+    from(configurations.launch) { into 'lib' }
+    from(configurations.mods) { into 'mods' }
+    from(runtime) { into 'runtime' }
+    from('packaging/windows')
+}
