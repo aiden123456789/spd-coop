@@ -62,4 +62,29 @@ Not checked yet:
   a step per swing.
 - PowerShell must be DPI-aware to capture and click the game window at its real size.
 
-## Next: Phase 2, real time complete (enemy abilities, bosses, talents, item timings)
+## Phase 2: real time complete. Release 1 (0.2.0, Windows). Done 2026-12-20
+
+- Enemy ability counters that count turns follow seconds instead. The 17 fields are listed in
+  `balance.json` (`enemy.turnCounters`): DM-200 vents, Golem teleports, Evil Eye beam, Succubus
+  blink, Spinner webs, Elemental, Geomancer, Tengu, DM-300, Dwarf King, Yog and its fists,
+  Crystal Spire, Demon Spawner, and Investigating's give-up count. Code: `TurnCounters` and
+  `TurnScale`; the local model drafted `TurnScale`.
+- Per-turn random rolls keep their rate per second: the chance a wandering enemy notices you,
+  and a fleeing enemy escaping. The local model's audit of `Mob.java` found these.
+- Goo and the Rotting Fist heal in water per second, not per turn (`enemy.turnHeals`).
+- Using an item keeps the hero busy for its original turn cost in seconds, the same rule the
+  online version uses. Checked with a potion: 1.02 s.
+- Automatic swings count as a hero action for buffs that wait for one, such as Endure's release.
+- Boss floors run: the headless loader patch stubs every creature sprite class, so boss code that
+  casts to its own sprite works in tests. Players never get this patch.
+- Checks:
+  - bots of all six classes on all 26 floors, 312/312 over 12 seeds, no stuck creature;
+  - the real window: new game, walking, F6.
+
+Not done or not checked:
+- Enemy item use: off by default per the plan, and not built. The original's enemies do not use
+  items, so "off" is the current behaviour.
+- Bosses are checked for errors and stuck turns, not yet tuned or played by hand.
+- Live combat has not been watched in the window; it is covered by the headless checks.
+
+## Next: Phase 3, controller (Release 2)

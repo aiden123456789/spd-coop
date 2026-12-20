@@ -7,6 +7,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Chill;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Regeneration;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Slow;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Speed;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.TargetActTriggerBuff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroAction;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
@@ -84,6 +85,9 @@ public final class Combat {
 	static void swing(Hero h, Char target) {
 		RtActor r = (RtActor) h;
 		((RtHero) h).spdcoop$current(target.id());
+		// An automatic swing is a hero action: buffs waiting for "the hero's next action"
+		// (Endure's release, for example) must see it, as they would in the original's turn code.
+		for (TargetActTriggerBuff b : new ArrayList<>(h.buffs(TargetActTriggerBuff.class))) b.onTargetAct();
 		swinging = true;
 		try {
 			((RtHero) h).spdcoop$swing(new HeroAction.Attack(target));

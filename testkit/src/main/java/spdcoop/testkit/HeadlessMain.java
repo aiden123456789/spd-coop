@@ -309,8 +309,11 @@ public final class HeadlessMain {
 		int finished = 0;
 		Map<String, Integer> errors = new TreeMap<>();
 		int trips = RealTime.loopTrips();
+		HeroClass[] classes = HeroClass.values();
 		for (int s = 0; s < seeds; s++) {
 			for (int depth = 1; depth <= 26; depth++) {
+				// Every class gets turns, so class abilities and starting kits are exercised.
+				GamesInProgress.selectedClass = classes[(s * 26 + depth) % classes.length];
 				try {
 					List<Hero> heroes = room(7000 + s * 100 + depth, depth, 1, 0);
 					Hero hero = heroes.get(0);
@@ -326,7 +329,8 @@ public final class HeadlessMain {
 				}
 			}
 		}
-		check("bots play all 26 floors in real time", finished == seeds * 26, finished + "/" + seeds * 26 + show(errors));
+		GamesInProgress.selectedClass = HeroClass.WARRIOR;
+		check("bots of every class play all 26 floors in real time", finished == seeds * 26, finished + "/" + seeds * 26 + show(errors));
 		check("no creature got stuck on deep floors", RealTime.loopTrips() == trips, (RealTime.loopTrips() - trips) + " loop stops");
 	}
 
