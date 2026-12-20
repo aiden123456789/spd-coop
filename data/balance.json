@@ -1,19 +1,73 @@
 {
-  "hero": { "step": 0.15, "attack": 1.0 },
-  "enemy": {
-    "step": 0.30,
-    "attack": 3.0,
-    "windup": 1.0,
-    "attackByClass": {
-      "Bandit": 1.5,
-      "DM300": 2.0,
-      "DwarfKing": 1.0,
-      "Goo": 1.5,
-      "Monk": 1.5,
-      "RipperDemon": 1.5,
-      "Senior": 1.5,
-      "Tengu": 1.5,
-      "Thief": 1.5
-    }
+ "hero": {
+  "step": 0.15,
+  "attack": 1.0
+ },
+ "enemy": {
+  "step": 0.3,
+  "attack": 3.0,
+  "windup": 1.0,
+  "attackByClass": {
+   "Bandit": 1.5,
+   "DM300": 2.0,
+   "DwarfKing": 1.0,
+   "Goo": 1.5,
+   "Monk": 1.5,
+   "RipperDemon": 1.5,
+   "Senior": 1.5,
+   "Tengu": 1.5,
+   "Thief": 1.5
+  },
+  "turnCounters": {
+   "_note": "Counters the original changes by one step per enemy turn. In real time the step follows seconds instead. Value = step per turn.",
+   "CrystalSpire": {
+    "abilityCooldown": -1
+   },
+   "DM200": {
+    "ventCooldown": -1
+   },
+   "DM300": {
+    "turnsSinceLastAbility": 1
+   },
+   "DemonSpawner": {
+    "spawnCooldown": -1
+   },
+   "DwarfKing": {
+    "summonCooldown": -1,
+    "abilityCooldown": -1
+   },
+   "Elemental": {
+    "rangedCooldown": -1
+   },
+   "Eye": {
+    "beamCooldown": -1
+   },
+   "GnollGeomancer": {
+    "abilityCooldown": -1
+   },
+   "Golem": {
+    "selfTeleCooldown": -1,
+    "enemyTeleCooldown": -1
+   },
+   "Mob": {
+    "investigatingTurns": 1
+   },
+   "Spinner": {
+    "webCoolDown": -1
+   },
+   "Succubus": {
+    "blinkCooldown": -1
+   },
+   "Tengu": {
+    "abilityCooldown": -1
+   },
+   "YogDzewa": {
+    "summonCooldown": -1,
+    "abilityCooldown": -1
+   },
+   "YogFist": {
+    "rangedCooldown": -1
+   }
   }
+ }
 }

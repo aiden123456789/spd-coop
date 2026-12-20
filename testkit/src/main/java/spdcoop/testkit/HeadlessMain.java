@@ -142,13 +142,13 @@ public final class HeadlessMain {
 				}
 			}
 			level.mobs.add(rat);
-			new Stage.Sprite(rat);
+			Stage.dress(rat);
 			Actor.add(rat);
 			for (int tick = 1; tick <= 40 * 30; tick++) {
 				if (hero.curAction == null) hero.curAction = new HeroAction.Attack(rat);
 				step(tick / 40f, heroes);
 			}
-			int swings = ((Stage.Sprite) hero.sprite).attacks;
+			int swings = Stage.attacks(hero);
 			float want = 30 / w.delayFactor(hero);
 			check(w.getClass().getSimpleName() + " keeps its speed in real time", Math.abs(swings - want) <= 1.5f,
 					swings + " swings in 30 s, expected about " + Math.round(want));
@@ -163,12 +163,12 @@ public final class HeadlessMain {
 			Rat rat = arena(w);
 			Hero hero = Dungeon.hero;
 			run(30);
-			int swings = ((Stage.Sprite) hero.sprite).attacks;
+			int swings = Stage.attacks(hero);
 			float want = 30 / Combat.heroWeaponDelay(hero, hero.attackDelay()) + 1;
 			check(w.getClass().getSimpleName() + " swings on its own in Auto", Math.abs(swings - want) <= 1.5f,
 					swings + " swings in 30 s, expected about " + Math.round(want));
 			if (w instanceof Dagger) {
-				int bites = ((Stage.Sprite) rat.sprite).attacks;
+				int bites = Stage.attacks(rat);
 				check("a rat bites after 1 s, then every 3 s", bites >= 9 && bites <= 11, bites + " bites in 30 s, expected 10");
 			}
 		}
@@ -176,23 +176,25 @@ public final class HeadlessMain {
 		Settings.attackMode(AttackMode.MANUAL);
 		arena(new Dagger());
 		run(10);
-		int idle = ((Stage.Sprite) Dungeon.hero.sprite).attacks;
+		int idle = Stage.attacks(Dungeon.hero);
 		Combat.held = true;
 		run(10);
 		Combat.held = false;
-		int heldSwings = ((Stage.Sprite) Dungeon.hero.sprite).attacks - idle;
+		int heldSwings = Stage.attacks(Dungeon.hero) - idle;
 		check("Manual does nothing until attack is pressed", idle == 0, idle + " swings without a press");
 		check("Manual keeps swinging while attack is held", heldSwings >= 9, heldSwings + " swings in 10 s held");
 
 		Settings.attackMode(AttackMode.OFF);
 		arena(new Dagger());
 		run(10);
-		int off = ((Stage.Sprite) Dungeon.hero.sprite).attacks;
+		int off = Stage.attacks(Dungeon.hero);
 		check("Off never swings", off == 0, off + " swings");
 		Settings.attackMode(AttackMode.AUTO);
 
 		walking();
+		counters();
 		bots(Integer.getInteger("spdcoop.bots", 10));
+		deepBots(Integer.getInteger("spdcoop.deep", 2));
 		RealTime.start(false);
 	}
 
@@ -215,7 +217,7 @@ public final class HeadlessMain {
 			}
 		}
 		level.mobs.add(rat);
-		new Stage.Sprite(rat);
+		Stage.dress(rat);
 		Actor.add(rat);
 		rat.aggro(hero);
 		RealTime.start(true);
@@ -250,7 +252,7 @@ public final class HeadlessMain {
 		Rat rat = new Rat();
 		rat.pos = farCell(level, hero.pos, 12);
 		level.mobs.add(rat);
-		new Stage.Sprite(rat);
+		Stage.dress(rat);
 		Actor.add(rat);
 		rat.aggro(hero);
 		rat.state = rat.HUNTING;
@@ -260,6 +262,50 @@ public final class HeadlessMain {
 			if (rat.pos != ratLast) { ratMoves++; ratLast = rat.pos; }
 		}
 		check("a rat walks a tile every 0.3 s", ratMoves >= 8 && ratMoves <= 11, ratMoves + " tiles in 3 s, expected 10");
+	}
+
+	/** Every turn counter named in balance.json exists, and an Evil Eye's beam cooldown follows seconds. */
+	@SuppressWarnings("unchecked")
+	private static void counters() {
+		List<Class<? extends Mob>> classes = new ArrayList<>();
+		String[] names = {"CrystalSpire", "DM200", "DM300", "DemonSpawner", "DwarfKing", "Elemental", "Eye", "GnollGeomancer",
+				"Golem", "Spinner", "Succubus", "Tengu", "YogDzewa", "YogFist", "Rat"};
+		int found;
+		try {
+			for (String n : names) classes.add((Class<? extends Mob>) Class.forName("com.shatteredpixel.shatteredpixeldungeon.actors.mobs." + n));
+			found = spdcoop.realtime.TurnCounters.checkAll(classes);
+		} catch (ReflectiveOperationException | IllegalStateException e) {
+			check("turn counters in balance.json exist", false, e.toString());
+			return;
+		}
+		// 17 listed fields, plus Mob.investigatingTurns once for each of the 15 classes.
+		check("turn counters in balance.json exist", found == 17 + names.length, found + " fields found");
+	}
+
+	/** One short run on every floor, bosses included: no errors and nothing stuck. */
+	private static void deepBots(int seeds) {
+		int finished = 0;
+		Map<String, Integer> errors = new TreeMap<>();
+		int trips = RealTime.loopTrips();
+		for (int s = 0; s < seeds; s++) {
+			for (int depth = 1; depth <= 26; depth++) {
+				try {
+					List<Hero> heroes = room(7000 + s * 100 + depth, depth, 1, 0);
+					Hero hero = heroes.get(0);
+					hero.HP = hero.HT = 100 + 20 * depth;
+					RealTime.start(true);
+					for (int i = 0; i < 40 * 45 && hero.isAlive(); i++) {
+						if (i % 8 == 0 && hero.ready && hero.curAction == null) seek(hero);
+						RealTime.tick();
+					}
+					finished++;
+				} catch (RuntimeException e) {
+					note(errors, e);
+				}
+			}
+		}
+		check("bots play all 26 floors in real time", finished == seeds * 26, finished + "/" + seeds * 26 + show(errors));
+		check("no creature got stuck on deep floors", RealTime.loopTrips() == trips, (RealTime.loopTrips() - trips) + " loop stops");
 	}
 
 	/** A reachable cell about {@code steps} steps away. */
@@ -283,7 +329,7 @@ public final class HeadlessMain {
 		Map<String, Integer> errors = new TreeMap<>();
 		int trips = RealTime.loopTrips();
 		for (int s = 0; s < seeds; s++) {
-			for (int depth = 1; depth <= 4; depth++) {
+			for (int depth = 1; depth <= 5; depth++) {
 				try {
 					List<Hero> heroes = room(9000 + s * 10 + depth, depth, 1, 0);
 					Hero hero = heroes.get(0);
@@ -302,8 +348,8 @@ public final class HeadlessMain {
 				}
 			}
 		}
-		int runs = seeds * 4;
-		check("bots play floors 1-4 in real time", finished == runs, finished + "/" + runs + ", " + alive + " survived 90 s, " + kills + " enemies gone" + show(errors));
+		int runs = seeds * 5;
+		check("bots play floors 1-5 in real time", finished == runs, finished + "/" + runs + ", " + alive + " survived 90 s, " + kills + " enemies gone" + show(errors));
 		check("no creature got stuck acting", RealTime.loopTrips() == trips, (RealTime.loopTrips() - trips) + " loop stops");
 	}
 

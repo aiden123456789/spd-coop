@@ -23,7 +23,7 @@ import net.fabricmc.loader.impl.util.Arguments;
 
 /**
  * Teaches Fabric Loader how to start this game. The jar is only ever read: mods change
- * classes in memory through Mixin, and this class contains no game patches of its own.
+ * classes in memory through Mixin. The only patch here is {@link HeadlessSprites}, for test runs.
  */
 public final class SpdGameProvider implements GameProvider {
 	static final String DESKTOP_MAIN = "com.shatteredpixel.shatteredpixeldungeon.desktop.DesktopLauncher";
@@ -32,7 +32,7 @@ public final class SpdGameProvider implements GameProvider {
 	/** Class to start instead of the game's own launcher, or null. */
 	static String entrypoint;
 
-	private final GameTransformer transformer = new GameTransformer();
+	private final GameTransformer transformer = new GameTransformer(new HeadlessSprites());
 	private final Arguments arguments = new Arguments();
 
 	@Override public String getGameId() { return "shatteredpd"; }

@@ -3,6 +3,7 @@ package spdcoop.realtime;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.TimekeepersHourglass;
 import com.shatteredpixel.shatteredpixeldungeon.plants.Swiftthistle;
 import com.watabou.noosa.Game;
@@ -134,7 +135,7 @@ public final class RealTime {
 		ActorStatics.spdcoop$rtCurrent(a);
 		acting = a;
 		r.spdcoop$nextCalled(false);
-		boolean keepGoing = r.spdcoop$rtAct();
+		boolean keepGoing = a instanceof Mob m ? TurnCounters.act(m, r.spdcoop$rtTime(), r::spdcoop$rtAct) : r.spdcoop$rtAct();
 		if (!keepGoing && !r.spdcoop$nextCalled()) {
 			r.spdcoop$parked(true);
 			r.spdcoop$parkedAt(real);

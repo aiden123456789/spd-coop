@@ -1,10 +1,11 @@
+import os
 import re, sys, pathlib
 sys.path.insert(0, "tools")
 from ask import ask
 common = open("tools/tasks/phase1/common.txt").read()
 out = pathlib.Path("realtime/src"); log = []
 for name in sys.argv[1:]:
-    spec = open(f"tools/tasks/phase1/{name}.txt").read()
+    spec = open(f"tools/tasks/{os.environ.get('SPDCOOP_PHASE','phase1')}/{name}.txt").read()
     txt, u, stop, s = ask(common + "\n" + spec)
     blocks = re.findall(r"```java\n(.*?)```", txt, re.S)
     if len(blocks) != 2: print(name, "BAD OUTPUT", txt[:300]); continue

@@ -34,6 +34,10 @@ import java.lang.reflect.Field;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.util.Map;
+import java.util.WeakHashMap;
+import com.shatteredpixel.shatteredpixeldungeon.sprites.HeroSprite;
+import com.shatteredpixel.shatteredpixeldungeon.sprites.RatSprite;
 
 /** Stand-ins for the window, files and sprites. Effects finish at once, so rules never wait. */
 public final class Stage {
@@ -51,6 +55,8 @@ public final class Stage {
 		com.badlogic.gdx.utils.GdxNativesLoader.load();
 		Game.versionCode = 937;
 		Game.version = "4.0.4";
+		// Teleports and pulls move the main camera to follow the hero.
+		com.watabou.noosa.Camera.main = new com.watabou.noosa.Camera(0, 0, 256, 256, 1f);
 	}
 
 	static void enter(Level level) {
@@ -61,10 +67,10 @@ public final class Stage {
 	/** Gives everything on the floor a stand-in sprite. */
 	static void dress(Level level, Iterable<Hero> heroes) {
 		for (Hero h : heroes) {
-			new Sprite(h);
+			dress(h);
 			h.fieldOfView = new boolean[level.length()];
 		}
-		for (Mob m : level.mobs) new Sprite(m);
+		for (Mob m : level.mobs) dress(m);
 		for (Blob b : level.blobs.values()) b.use(new BlobEmitter(b));
 		for (Heap h : level.heaps.valueList()) add(h);
 	}
@@ -80,7 +86,7 @@ public final class Stage {
 
 	public static void add(Mob mob, float delay) {
 		Dungeon.level.mobs.add(mob);
-		new Sprite(mob);
+		dress(mob);
 		Actor.addDelayed(mob, (float) Math.ceil(Actor.now() + delay) - Actor.now());
 		mob.spendToWhole();
 	}
@@ -132,73 +138,89 @@ public final class Stage {
 		}
 	}
 
-	static class Sprite extends CharSprite {
-		int attacks;
-
-		Sprite(Char c) {
-			parent = new Effects();
-			ch = c;
-			c.sprite = this;
-			visible = true;
-		}
-
-		@Override public void attack(int cell, Callback done) {
-			attacks++;
-			if (done != null) done.call(); else ch.onAttackComplete();
-		}
-
-		@Override public void operate(int cell, Callback done) {
-			if (done != null) done.call(); else ch.onOperateComplete();
-		}
-
-		@Override public void zap(int cell, Callback done) {
-			if (done != null) {
-				done.call();
-				return;
-			}
-			// Each original sprite calls its own creature's method when the bolt lands.
-			String landed = ch.getClass().getSimpleName().equals("Spinner") ? "shootWeb" : "onZapComplete";
-			for (Class<?> k = ch.getClass(); k != null; k = k.getSuperclass()) {
-				try {
-					Method m = k.getDeclaredMethod(landed);
-					m.setAccessible(true);
-					m.invoke(ch);
-					return;
-				} catch (NoSuchMethodException e) {
-					// keep looking in the parent class
-				} catch (ReflectiveOperationException e) {
-					throw new IllegalStateException(e);
+	/**
+	 * Gives a creature an object of its real sprite class, made without running the constructor.
+	 * In test runs the loader turns every sprite method into a no-op (see HeadlessSprites), so the
+	 * object only carries the fields game rules read.
+	 */
+	public static CharSprite dress(Char c) {
+		Class<? extends CharSprite> k = c instanceof Mob m && m.spriteClass != null ? m.spriteClass
+				: c instanceof Hero ? HeroSprite.class : RatSprite.class;
+		try {
+			CharSprite s = (CharSprite) UNSAFE.allocateInstance(k);
+			// The drawing base classes (position, scale, colour) are plain engine code: copy a
+			// freshly made one in, so rules that ask where a sprite is get real numbers.
+			MovieClip base = new MovieClip();
+			for (Class<?> b = MovieClip.class; b != Object.class; b = b.getSuperclass()) {
+				for (Field f : b.getDeclaredFields()) {
+					if (java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
+					f.setAccessible(true);
+					f.set(s, f.get(base));
 				}
 			}
+			s.ch = c;
+			s.parent = new Effects();
+			s.visible = true;
+			c.sprite = s;
+			return s;
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
 		}
+	}
 
-		@Override public PointF worldToCamera(int cell) {
-			int w = Dungeon.level.width();
-			return new PointF(cell % w * 16, cell / w * 16);
+	private static final Map<CharSprite, Integer> ATTACKS = new WeakHashMap<>();
+
+	/** Swings shown by this creature's sprite so far. */
+	public static int attacks(Char c) { return c.sprite == null ? 0 : ATTACKS.getOrDefault(c.sprite, 0); }
+
+	/** Called by every patched sprite method that would animate and then report back. */
+	public static void spriteAction(CharSprite s, String name, int cell, Callback done) {
+		if (name.equals("attack")) ATTACKS.merge(s, 1, Integer::sum);
+		if (done != null) {
+			done.call();
+			return;
 		}
+		Char ch = s.ch;
+		if (ch == null) return;
+		switch (name) {
+			case "attack" -> ch.onAttackComplete();
+			case "operate" -> ch.onOperateComplete();
+			case "zap" -> zapLanded(ch);
+			default -> { }
+		}
+	}
 
-		@Override public Emitter emitter() { return Stage.emitter(); }
-		@Override public Emitter centerEmitter() { return Stage.emitter(); }
-		@Override public Emitter bottomEmitter() { return Stage.emitter(); }
-		@Override public boolean looping() { return false; }
-		@Override public void play(MovieClip.Animation a) {}
-		@Override public void place(int cell) {}
-		@Override public void idle() {}
-		@Override public void move(int from, int to) {}
-		@Override public void showStatusWithIcon(int color, String text, int icon, Object... args) {}
-		@Override public void die() {}
-		@Override public void add(State s) {}
-		@Override public void remove(State s) {}
-		@Override public void bloodBurstA(PointF from, int damage) {}
-		@Override public void flash() {}
-		@Override public void turnTo(int from, int to) {}
-		@Override public void showAlert() {}
-		@Override public void showSleep() {}
-		@Override public void showLost() {}
-		@Override public void hideAlert() {}
-		@Override public void hideSleep() {}
-		@Override public void hideLost() {}
-		@Override public void hideEmo() {}
+	/** Patched sprite methods that return a point or an emitter get one of these. */
+	public static Object spriteObject(String kind) {
+		return kind.equals("point") ? new PointF() : emitter();
+	}
+
+	/** Each original sprite calls its own creature's method when the bolt lands. */
+	private static void zapLanded(Char ch) {
+		String landed = ch.getClass().getSimpleName().equals("Spinner") ? "shootWeb" : "onZapComplete";
+		for (Class<?> k = ch.getClass(); k != null; k = k.getSuperclass()) {
+			try {
+				Method m = k.getDeclaredMethod(landed);
+				m.setAccessible(true);
+				m.invoke(ch);
+				return;
+			} catch (NoSuchMethodException e) {
+				// keep looking in the parent class
+			} catch (ReflectiveOperationException e) {
+				throw new IllegalStateException(e);
+			}
+		}
+	}
+
+	private static final sun.misc.Unsafe UNSAFE;
+	static {
+		try {
+			Field f = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+			f.setAccessible(true);
+			UNSAFE = (sun.misc.Unsafe) f.get(null);
+		} catch (ReflectiveOperationException e) {
+			throw new ExceptionInInitializerError(e);
+		}
 	}
 
 	private static final class JarFile extends FileHandle {

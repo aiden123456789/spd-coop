@@ -1,0 +1,12 @@
+Class: TurnScale. In a turn-based game some counters change by a fixed step once per turn. In real time a
+creature may act several times a second, so the change must follow elapsed seconds instead.
+  public static double apply(double before, double after, double step, double seconds, boolean whole, double[] carry)
+Returns the value the counter should have after one act, given its value before and after the act.
+Rules:
+1. If after - before differs from step by more than 1e-6, the act did something else (a reset, damage), so return after unchanged and do not touch carry.
+2. A negative or NaN seconds counts as 0.
+3. If whole is false: return before + step * seconds.
+4. If whole is true (integer counters): add seconds to carry[0]; let n = floor(carry[0] + 1e-6); subtract n from carry[0]; return before + step * n.
+5. carry has length 1 and starts at 0. step may be negative or positive.
+Example (whole, step -1, before 5 each time): seconds 0.3 -> 5, 0.3 -> 5, 0.3 -> 5, 0.3 -> 4 (carry about 0.2).
+Example (not whole, step -1): before 5, after 4, seconds 0.25 -> 4.75. before 5, after 9 (a reset) -> 9.

@@ -30,6 +30,18 @@ public final class Balance {
 		return special.has(className) ? (float) special.getDouble(className) : number("enemy", "attack");
 	}
 
+	/**
+	 * Fields of one original class (by simple name) that change by a fixed step each turn, with
+	 * that step. Empty if the class has none.
+	 */
+	public java.util.Map<String, Double> turnCounters(String className) {
+		JSONObject all = root.getJSONObject("enemy").optJSONObject("turnCounters");
+		java.util.Map<String, Double> out = new java.util.LinkedHashMap<>();
+		JSONObject mine = all == null ? null : all.optJSONObject(className);
+		if (mine != null) for (String k : mine.keySet()) out.put(k, mine.getDouble(k));
+		return out;
+	}
+
 	private float number(String group, String key) {
 		return (float) root.getJSONObject(group).getDouble(key);
 	}
