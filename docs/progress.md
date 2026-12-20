@@ -18,4 +18,48 @@ Not checked: playing a full run by hand, macOS, Linux.
 - The local model returned nothing for Tengu's timings. Checks on its work must also look for
   **missing** answers. `data/reference/online-enemy-timings.json` is therefore only a starting point.
 
-## Next: Phase 1, real-time core
+## Phase 1: real-time core. Done 2026-12-20
+
+- New mod `realtime/`: a 40-steps-a-second clock replaces the turn loop on the render thread.
+  The original actor thread is never started while real time is on.
+- Each creature keeps the original's own turn time. A creature waiting on an animation is
+  skipped until it reports back, and released after 3 s.
+- Hero: walks 0.15 s a tile and can walk during the weapon cooldown. The weapon cooldown is the
+  original swing delay. Auto, Manual and Off modes. Presses during the cooldown are remembered
+  for 0.25 s. Hold the attack key or button to keep swinging in Manual. Fork rest healing:
+  1 HP per 3 s after standing still 2 s with no enemy within 5 tiles.
+- Enemies: 1 s wind-up on contact, then the online version's per-class cooldown. They walk
+  0.3 s a tile, and the hit lands at the start of the swing.
+- Screen: an attack-mode button with a cooldown bar under the top-right menu. F6 cycles the mode.
+  The clock pauses while a window is open (setting, on by default).
+- Headless check, now through the real engine:
+  - weapon speeds in Auto;
+  - a rat bites 10 times in 30 s;
+  - Manual is silent until pressed and keeps swinging while held;
+  - Off never swings;
+  - the hero walks 0.142 s a tile and a rat 0.3 s a tile;
+  - bots on floors 1 to 4, 40/40 runs, no creature stuck.
+- Real window, driven by `tools/drive-windows.ps1`: new game, the floor loads in real time,
+  arrow keys walk, F6 switches Auto to Manual.
+
+Who wrote what: the local model was blocked by its low-memory guard (2 GB free against a 6 GB
+limit) for the four small logic classes, so the lead wrote them. Once memory was free, the local
+model reviewed all Phase 1 code in 32 s. 3 of its 11 findings were real and are fixed:
+- slowed enemies waited too long;
+- back-dated rest healing after a floor change;
+- a missing null check.
+The other 8 were checked against the original and rejected.
+
+Not checked yet:
+- live combat watched in the window (covered headless only);
+- floor 5: Goo's code casts to its own sprite class, which the test kit's stand-in cannot be,
+  so boss floors need sprite stand-ins (Phase 2).
+
+### Things learned
+
+- The original only forwards keys bound to an action, so new keys need `KeyBindings.isKeyBound`.
+- Clock steps add rounding error; the attack gate allows 0.0001 s so 0.5 s weapons do not drift
+  a step per swing.
+- PowerShell must be DPI-aware to capture and click the game window at its real size.
+
+## Next: Phase 2, real time complete (enemy abilities, bosses, talents, item timings)

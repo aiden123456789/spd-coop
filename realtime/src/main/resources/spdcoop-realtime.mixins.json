@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "spdcoop.realtime.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "mixins": [
+    "ActorMixin", "ActorStatics", "CharMixin", "HeroMixin", "MobMixin",
+    "MobHuntingMixin", "TenguHuntingMixin", "RipperHuntingMixin", "EyeHuntingMixin"
+  ],
+  "client": ["GameSceneMixin", "AttackIndicatorMixin", "KeyBindingsMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

@@ -22,7 +22,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import org.spongepowered.asm.mixin.MixinEnvironment;
+import spdcoop.api.AttackMode;
 import spdcoop.api.Balance;
+import spdcoop.realtime.Combat;
+import spdcoop.realtime.RealTime;
+import spdcoop.realtime.Settings;
 import spdcoop.testkit.mixin.ActorAccess;
 
 /** Plays the game's own rules without a window. Exits with an error if any check fails. */
@@ -44,6 +48,7 @@ public final class HeadlessMain {
 		turns(Integer.getInteger("spdcoop.runs", 100));
 		realTime(Integer.getInteger("spdcoop.rooms", 20));
 		weapons();
+		engine();
 		System.out.println(failures == 0 ? "HEADLESS CHECK PASSED" : "HEADLESS CHECK FAILED: " + failures);
 		System.exit(failures == 0 ? 0 : 1);
 	}
@@ -148,6 +153,172 @@ public final class HeadlessMain {
 			check(w.getClass().getSimpleName() + " keeps its speed in real time", Math.abs(swings - want) <= 1.5f,
 					swings + " swings in 30 s, expected about " + Math.round(want));
 		}
+	}
+
+	// ---- the real-time engine itself (one hero, the way a player plays) ----
+
+	private static void engine() {
+		Settings.attackMode(AttackMode.AUTO);
+		for (MeleeWeapon w : new MeleeWeapon[] {new Dagger(), new Scimitar(), new Gauntlet(), new Glaive()}) {
+			Rat rat = arena(w);
+			Hero hero = Dungeon.hero;
+			run(30);
+			int swings = ((Stage.Sprite) hero.sprite).attacks;
+			float want = 30 / Combat.heroWeaponDelay(hero, hero.attackDelay()) + 1;
+			check(w.getClass().getSimpleName() + " swings on its own in Auto", Math.abs(swings - want) <= 1.5f,
+					swings + " swings in 30 s, expected about " + Math.round(want));
+			if (w instanceof Dagger) {
+				int bites = ((Stage.Sprite) rat.sprite).attacks;
+				check("a rat bites after 1 s, then every 3 s", bites >= 9 && bites <= 11, bites + " bites in 30 s, expected 10");
+			}
+		}
+
+		Settings.attackMode(AttackMode.MANUAL);
+		arena(new Dagger());
+		run(10);
+		int idle = ((Stage.Sprite) Dungeon.hero.sprite).attacks;
+		Combat.held = true;
+		run(10);
+		Combat.held = false;
+		int heldSwings = ((Stage.Sprite) Dungeon.hero.sprite).attacks - idle;
+		check("Manual does nothing until attack is pressed", idle == 0, idle + " swings without a press");
+		check("Manual keeps swinging while attack is held", heldSwings >= 9, heldSwings + " swings in 10 s held");
+
+		Settings.attackMode(AttackMode.OFF);
+		arena(new Dagger());
+		run(10);
+		int off = ((Stage.Sprite) Dungeon.hero.sprite).attacks;
+		check("Off never swings", off == 0, off + " swings");
+		Settings.attackMode(AttackMode.AUTO);
+
+		walking();
+		bots(Integer.getInteger("spdcoop.bots", 10));
+		RealTime.start(false);
+	}
+
+	/** One hero beside a rat that cannot die. */
+	private static Rat arena(MeleeWeapon w) {
+		w.identify();
+		List<Hero> heroes = room(4242, 1, 1, 100_000);
+		Level level = Dungeon.level;
+		Hero hero = heroes.get(0);
+		for (Mob m : new ArrayList<>(level.mobs)) Actor.remove(m);
+		level.mobs.clear();
+		hero.STR = 20;
+		hero.belongings.weapon = w;
+		Rat rat = new Rat();
+		rat.HP = rat.HT = 100_000;
+		for (int o : PathFinder.NEIGHBOURS4) {
+			if (level.passable[hero.pos + o] && level.findMob(hero.pos + o) == null) {
+				rat.pos = hero.pos + o;
+				break;
+			}
+		}
+		level.mobs.add(rat);
+		new Stage.Sprite(rat);
+		Actor.add(rat);
+		rat.aggro(hero);
+		RealTime.start(true);
+		return rat;
+	}
+
+	private static void run(float seconds) {
+		for (int i = 0, n = Math.round(seconds / RealTime.DT); i < n; i++) RealTime.tick();
+	}
+
+	private static void walking() {
+		List<Hero> heroes = room(777, 1, 1, 100_000);
+		Level level = Dungeon.level;
+		Hero hero = heroes.get(0);
+		for (Mob m : new ArrayList<>(level.mobs)) Actor.remove(m);
+		level.mobs.clear();
+		RealTime.start(true);
+		run(0.1f);
+		int target = farCell(level, hero.pos, 8);
+		int from = hero.pos, moves = 0, last = hero.pos;
+		float start = RealTime.world(), end = start;
+		if (hero.handle(target)) hero.next();
+		for (int i = 0; i < 400 && hero.pos != target; i++) {
+			RealTime.tick();
+			if (hero.pos != last) { moves++; last = hero.pos; end = RealTime.world(); }
+		}
+		float perTile = moves == 0 ? 0 : (end - start) / moves;
+		check("the hero walks a tile every 0.15 s", hero.pos == target && Math.abs(perTile - 0.15f) < 0.03f,
+				moves + " tiles from " + from + ", " + String.format("%.3f", perTile) + " s each");
+
+		// A rat across the room walks toward the hero.
+		Rat rat = new Rat();
+		rat.pos = farCell(level, hero.pos, 12);
+		level.mobs.add(rat);
+		new Stage.Sprite(rat);
+		Actor.add(rat);
+		rat.aggro(hero);
+		rat.state = rat.HUNTING;
+		int ratMoves = 0, ratLast = rat.pos;
+		for (int i = 0; i < 120; i++) {
+			RealTime.tick();
+			if (rat.pos != ratLast) { ratMoves++; ratLast = rat.pos; }
+		}
+		check("a rat walks a tile every 0.3 s", ratMoves >= 8 && ratMoves <= 11, ratMoves + " tiles in 3 s, expected 10");
+	}
+
+	/** A reachable cell about {@code steps} steps away. */
+	private static int farCell(Level level, int from, int steps) {
+		PathFinder.buildDistanceMap(from, level.passable);
+		int best = -1;
+		for (int c = 0; c < level.length(); c++) {
+			int d = PathFinder.distance[c];
+			if (d == Integer.MAX_VALUE || level.findMob(c) != null || !level.passable[c]) continue;
+			if (best == -1 || Math.abs(d - steps) < Math.abs(PathFinder.distance[best] - steps)) best = c;
+		}
+		return best;
+	}
+
+	/**
+	 * A simple player on floors 1 to 4: walk to the nearest enemy and let Auto fight it.
+	 * Floor 5 (Goo) needs boss sprite stand-ins, which come with the boss work.
+	 */
+	private static void bots(int seeds) {
+		int finished = 0, alive = 0, kills = 0;
+		Map<String, Integer> errors = new TreeMap<>();
+		int trips = RealTime.loopTrips();
+		for (int s = 0; s < seeds; s++) {
+			for (int depth = 1; depth <= 4; depth++) {
+				try {
+					List<Hero> heroes = room(9000 + s * 10 + depth, depth, 1, 0);
+					Hero hero = heroes.get(0);
+					hero.HP = hero.HT = 60 + 10 * depth;
+					RealTime.start(true);
+					int before = Dungeon.level.mobs.size();
+					for (int i = 0; i < 40 * 90 && hero.isAlive(); i++) {
+						if (i % 8 == 0 && hero.ready && hero.curAction == null) seek(hero);
+						RealTime.tick();
+					}
+					if (hero.isAlive()) alive++;
+					kills += Math.max(0, before - Dungeon.level.mobs.size());
+					finished++;
+				} catch (RuntimeException e) {
+					note(errors, e);
+				}
+			}
+		}
+		int runs = seeds * 4;
+		check("bots play floors 1-4 in real time", finished == runs, finished + "/" + runs + ", " + alive + " survived 90 s, " + kills + " enemies gone" + show(errors));
+		check("no creature got stuck acting", RealTime.loopTrips() == trips, (RealTime.loopTrips() - trips) + " loop stops");
+	}
+
+	private static void seek(Hero h) {
+		Level level = Dungeon.level;
+		Mob near = null;
+		for (Mob m : level.mobs) {
+			if (m.isAlive() && m.alignment == Char.Alignment.ENEMY && level.heroFOV[m.pos]
+					&& (near == null || level.distance(h.pos, m.pos) < level.distance(h.pos, near.pos))) near = m;
+		}
+		if (near == null) {
+			for (Mob m : level.mobs) if (m.alignment == Char.Alignment.ENEMY) m.beckon(h.pos);
+			return;
+		}
+		if (!level.adjacent(h.pos, near.pos) && h.handle(near.pos)) h.next();
 	}
 
 	private static List<Hero> room(long seed, int depth, int count, int health) {

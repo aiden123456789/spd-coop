@@ -1,0 +1,8 @@
+Class: FixedStep. Turns variable frame times into a whole number of fixed simulation steps.
+  public FixedStep(float step, int maxSteps)   // e.g. 1/40f and 5
+  int advance(float elapsed)                    // how many steps to run for this frame
+  float step()
+Rules:
+1. Keep an accumulator. advance adds elapsed (negative or NaN elapsed counts as 0) and returns floor(accumulator / step), subtracting that many steps.
+2. Never return more than maxSteps. When the limit is hit, drop the excess so the accumulator is below one step (the game slows down instead of spiralling).
+3. Use a tolerance of 1e-6 so that 40 calls of advance(1/40f) return exactly 40 steps in total.

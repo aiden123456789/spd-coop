@@ -213,6 +213,8 @@ public final class Stage {
 		@Override public boolean exists() { return Stage.class.getResource("/" + name) != null; }
 	}
 
+	private static final java.util.Map<String, Object> PREFS = new java.util.HashMap<>();
+
 	@SuppressWarnings("unchecked")
 	private static <T> T proxy(Class<T> type) {
 		InvocationHandler h = (p, m, a) -> {
@@ -224,7 +226,14 @@ public final class Stage {
 				case "equals": return p == a[0];
 				default: break;
 			}
-			if (type == Preferences.class && a != null && a.length == 2 && r != void.class && r != Preferences.class) return a[1];
+			if (type == Preferences.class && a != null && a.length >= 1 && a[0] instanceof String key) {
+				// Settings live in memory for the run, so tests can change them.
+				if (m.getName().startsWith("put") && a.length == 2) { PREFS.put(key, a[1]); return p; }
+				if (m.getName().equals("contains")) return PREFS.containsKey(key);
+				if (m.getName().equals("remove")) { PREFS.remove(key); return null; }
+				if (m.getName().startsWith("get") && PREFS.containsKey(key)) return PREFS.get(key);
+				if (a.length == 2 && r != void.class && r != Preferences.class) return a[1];
+			}
 			if (r == boolean.class) return false;
 			if (r == int.class) return 0;
 			if (r == long.class) return 0L;

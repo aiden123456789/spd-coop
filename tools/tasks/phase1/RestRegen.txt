@@ -1,0 +1,12 @@
+Class: RestRegen. Heals a hero who stands still away from enemies, like this:
+  public RestRegen(float stillFor, float interval)   // e.g. 2.0 and 3.0
+  int update(float now, boolean moved, boolean enemyNear, boolean canHeal)   // returns whole HP to add now
+Rules:
+1. Remember the time of the last movement. A new RestRegen counts as having moved at time 0.
+2. If moved is true, record now as the last movement, reset the partial healing to 0, and return 0.
+3. If enemyNear is true or canHeal is false, reset the partial healing to 0 and return 0.
+4. Otherwise, healing only accrues while now - lastMove >= stillFor. It accrues at 1 HP per interval seconds,
+   measured from the later of (lastMove + stillFor) and the previous update time.
+5. Return the whole HP accrued so far and keep the fraction for later. Never return a negative number.
+6. Calls with the same now twice return 0 the second time.
+Example: stillFor 2, interval 3. update(0,true,..)=0; update(2,false,false,true)=0; update(5,..)=1; update(6.5,..)=0; update(8,..)=1.

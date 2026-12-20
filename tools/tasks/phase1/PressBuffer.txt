@@ -1,0 +1,13 @@
+Class: PressBuffer. Remembers one attack press so a slightly early press still counts.
+  public PressBuffer(float window)          // e.g. 0.25
+  void press(float now, int targetId)       // targetId -1 means "no particular target"
+  boolean pending(float now)
+  int target()                              // target of the remembered press, or -1
+  int take(float now)                       // returns the remembered target and forgets the press; -2 if none pending
+  void clear()
+Rules:
+1. Only the latest press is remembered.
+2. pending(now) is true while a press exists and now - pressTime <= window.
+3. take(now): if pending, returns its target (which may be -1) and forgets it; otherwise forgets any stale press and returns -2.
+4. A window of 0 or less means a press is pending only at exactly the same time it was made.
+5. clear() forgets the press.

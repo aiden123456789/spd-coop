@@ -1,0 +1,65 @@
+package spdcoop.realtime.ui;
+
+import com.shatteredpixel.shatteredpixeldungeon.Chrome;
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.ui.StyledButton;
+import com.watabou.noosa.ColorBlock;
+import spdcoop.api.AttackMode;
+import spdcoop.realtime.RealTime;
+import spdcoop.realtime.RtHero;
+import spdcoop.realtime.Settings;
+
+/** Shows the attack mode, cycles it on click, and draws the weapon cooldown under it. */
+public final class AttackModeButton extends StyledButton {
+	public static final float WIDTH = 31, HEIGHT = 12;
+	private ColorBlock barBack, bar;
+
+	public AttackModeButton() {
+		super(Chrome.Type.GREY_BUTTON_TR, label(Settings.attackMode()), 6);
+	}
+
+	@Override
+	protected void createChildren() {
+		super.createChildren();
+		barBack = new ColorBlock(1, 1, 0xFF222222);
+		add(barBack);
+		bar = new ColorBlock(1, 1, 0xFFFFCC33);
+		add(bar);
+	}
+
+	@Override
+	protected void layout() {
+		super.layout();
+		barBack.x = x + 2; barBack.y = y + height - 3;
+		barBack.size(width - 4, 2);
+		bar.x = barBack.x; bar.y = barBack.y;
+	}
+
+	@Override
+	protected void onClick() {
+		text(label(Settings.nextAttackMode()));
+	}
+
+	/** The F6 key changed the mode. */
+	public void refresh() { text(label(Settings.attackMode())); }
+
+	@Override
+	public void update() {
+		super.update();
+		float fill = 1f;
+		if (Dungeon.hero instanceof RtHero h && RealTime.active()) {
+			float left = h.spdcoop$weapon().readyAt() - RealTime.world();
+			fill = left <= 0 ? 1f : Math.max(0f, 1f - left / 1.5f);
+		}
+		bar.size((width - 4) * fill, 2);
+		bar.visible = barBack.visible = RealTime.active();
+	}
+
+	static String label(AttackMode mode) {
+		return switch (mode) {
+			case AUTO -> "AUTO";
+			case MANUAL -> "MANUAL";
+			case OFF -> "OFF";
+		};
+	}
+}

@@ -1,0 +1,15 @@
+Class: AttackGate. Tracks when one creature may attack next in a real-time game.
+Fields are private. Methods:
+  boolean ready(float now)
+  void engage(float now, float windup)
+  void disengage()
+  void attacked(float now, float cooldown)
+  float readyAt()
+  boolean engaged()
+Rules:
+1. A new gate is not engaged and readyAt() is 0, so ready(now) is true for any now >= 0.
+2. ready(now) is true when now >= readyAt().
+3. engage(now, windup): if not already engaged, mark engaged and set readyAt to max(readyAt, now + windup). If already engaged, do nothing.
+4. disengage(): mark not engaged. readyAt is unchanged.
+5. attacked(now, cooldown): set readyAt to now + cooldown. Engaged state is unchanged.
+6. A negative windup or cooldown is treated as 0.

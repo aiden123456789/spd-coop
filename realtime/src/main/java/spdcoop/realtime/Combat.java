@@ -1,0 +1,190 @@
+package spdcoop.realtime;
+
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Adrenaline;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Chill;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Regeneration;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Slow;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Speed;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroAction;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
+import com.shatteredpixel.shatteredpixeldungeon.effects.FloatingText;
+import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
+import com.shatteredpixel.shatteredpixeldungeon.ui.AttackIndicator;
+import com.shatteredpixel.shatteredpixeldungeon.ui.BuffIndicator;
+import com.watabou.utils.Callback;
+import java.util.ArrayList;
+import java.util.List;
+import spdcoop.api.AttackMode;
+import spdcoop.api.Balance;
+import spdcoop.realtime.logic.AttackGate;
+import spdcoop.realtime.logic.TargetPicker;
+
+/** Hero and enemy attack timing. Rule code only; the screen is updated through the original's own calls. */
+public final class Combat {
+	/** How often an idle hero re-checks what it can see. */
+	static final float REFRESH = 0.2f;
+	/** Fork rule: rest healing stops while an enemy is this close (counted in steps along each axis). */
+	static final int REST_ENEMY_RADIUS = 5;
+
+	/** Attack button or key held down (solo play). */
+	public static volatile boolean held;
+	/** Set while the hero swings on its own, so the click handler does not intercept it. */
+	static boolean swinging;
+
+	private Combat() {}
+
+	public static boolean swinging() { return swinging; }
+
+	/** The original swing delay, scaled like any other action, as a cooldown in seconds. */
+	public static float heroWeaponDelay(Hero h, float delay) {
+		return delay * Balance.get().heroAttack() / timeScale(h);
+	}
+
+	/** Hero housekeeping and automatic swings, before creatures act. */
+	static void beforeStep(Hero h, float world, float real) {
+		if (!h.isAlive()) return;
+		RtHero x = (RtHero) h;
+		RtActor r = (RtActor) h;
+		restHeal(h, x, world);
+
+		boolean idle = r.spdcoop$parked() && h.ready;
+		if (!idle) return;
+		// An idle hero's next action starts now, not when it last acted.
+		if (r.spdcoop$rtTime() < world) r.spdcoop$rtTime(world);
+		if (h.paralysed > 0) {
+			r.spdcoop$parked(false); // let the original turn code handle paralysis
+			return;
+		}
+		if (world >= x.spdcoop$refreshAt()) {
+			x.spdcoop$refreshAt(world + REFRESH);
+			Dungeon.observe();
+			h.checkVisibleMobs();
+			AttackIndicator.updateState();
+			BuffIndicator.refreshHero();
+		}
+		if (h.curAction == null && x.spdcoop$weapon().ready(world)) autoSwing(h, x, world);
+	}
+
+	private static void autoSwing(Hero h, RtHero x, float world) {
+		AttackMode mode = Settings.attackMode();
+		if (mode == AttackMode.OFF) return;
+		boolean pressed = x.spdcoop$presses().pending(world);
+		if (mode == AttackMode.MANUAL && !pressed && !held) return;
+		int tapped = pressed && x.spdcoop$presses().target() >= 0 ? x.spdcoop$presses().target() : x.spdcoop$tapped();
+		Mob target = choose(h, mode, tapped, x.spdcoop$current(), true);
+		if (target == null) return;
+		if (pressed) x.spdcoop$presses().take(world);
+		swing(h, target);
+	}
+
+	/** Runs the original attack on a target in reach. Keeps the hero idle afterwards so aiming is not cancelled. */
+	static void swing(Hero h, Char target) {
+		RtActor r = (RtActor) h;
+		((RtHero) h).spdcoop$current(target.id());
+		swinging = true;
+		try {
+			((RtHero) h).spdcoop$swing(new HeroAction.Attack(target));
+		} finally {
+			swinging = false;
+		}
+		if (h.ready && h.curAction == null) {
+			r.spdcoop$parked(true);
+			r.spdcoop$parkedAt(RealTime.real());
+		}
+	}
+
+	static Mob choose(Hero h, AttackMode mode, int tapped, int current, boolean pressed) {
+		if (h.fieldOfView == null || Dungeon.level == null) return null;
+		List<TargetPicker.Foe> foes = new ArrayList<>();
+		List<Mob> mobs = new ArrayList<>(Dungeon.level.mobs);
+		for (Mob m : mobs) {
+			if (!m.isAlive()) continue;
+			boolean visible = m.pos >= 0 && m.pos < h.fieldOfView.length && h.fieldOfView[m.pos] && m.invisible <= 0;
+			foes.add(new TargetPicker.Foe(m.id(), visible && h.canAttack(m) ? 1 : 99, m.HP,
+					m.alignment == Char.Alignment.ENEMY, m.state == m.HUNTING || m.state == m.FLEEING,
+					visible, m.isInvulnerable(h.getClass()), false));
+		}
+		TargetPicker.Mode pick = mode == AttackMode.MANUAL ? TargetPicker.Mode.MANUAL : TargetPicker.Mode.AUTO;
+		int id = TargetPicker.pick(foes, 1, pick, tapped, current, h.invisible > 0, pressed);
+		for (Mob m : mobs) if (m.id() == id) return m;
+		return null;
+	}
+
+	/** Fork rule: 1 HP every 3 s after standing still for 2 s with no enemy close. */
+	private static void restHeal(Hero h, RtHero x, float world) {
+		if (Dungeon.level == null) return;
+		boolean moved = h.pos != x.spdcoop$lastPos();
+		x.spdcoop$lastPos(h.pos);
+		boolean enemyNear = false;
+		for (Mob m : Dungeon.level.mobs) {
+			if (m.isAlive() && m.alignment == Char.Alignment.ENEMY && manhattan(h.pos, m.pos) <= REST_ENEMY_RADIUS) {
+				enemyNear = true;
+				break;
+			}
+		}
+		boolean canHeal = h.HP < h.HT && Regeneration.regenOn() && !h.isStarving();
+		int heal = x.spdcoop$rest().update(world, moved, enemyNear, canHeal);
+		if (heal > 0) {
+			h.HP = Math.min(h.HT, h.HP + heal);
+			if (h.sprite != null) h.sprite.showStatusWithIcon(CharSprite.POSITIVE, Integer.toString(heal), FloatingText.HEALING);
+		}
+	}
+
+	private static int manhattan(int a, int b) {
+		int w = Dungeon.level.width();
+		return Math.abs(a % w - b % w) + Math.abs(a / w - b / w);
+	}
+
+	// ---- enemies ----
+
+	/** Wraps every place an enemy starts an attack: wind-up on contact, then the online version's cooldown. */
+	public static boolean enemyAttack(Mob m, Char enemy, java.util.function.BooleanSupplier attack) {
+		if (!RealTime.active()) return attack.getAsBoolean();
+		AttackGate gate = ((RtMob) m).spdcoop$gate();
+		float world = RealTime.world();
+		gate.engage(world, Balance.get().enemyWindup());
+		if (!gate.ready(world)) {
+			// Wait no longer than one step, so the enemy can still follow a hero who walks off.
+			// The wait is in clock seconds; spend() divides by the slow/haste factor, so pre-multiply.
+			float wait = Math.max(RealTime.DT, Math.min(gate.readyAt() - world, Balance.get().enemyStep()));
+			((RtChar) m).spdcoop$spend(wait * timeScale(m));
+			return true;
+		}
+		boolean result = attack.getAsBoolean();
+		gate.attacked(world, enemyCooldown(m));
+		return result;
+	}
+
+	static float enemyCooldown(Mob m) {
+		float cooldown = Balance.get().enemyAttack(m.getClass().getSimpleName());
+		if (m.buff(Adrenaline.class) != null) cooldown /= 1.5f;
+		return cooldown / timeScale(m);
+	}
+
+	/** The same speed factors the original applies to every action. */
+	static float timeScale(Char c) {
+		float scale = 1f;
+		if (c.buff(Slow.class) != null) scale *= 0.5f;
+		else if (c.buff(Chill.class) != null) scale *= c.buff(Chill.class).speedFactor();
+		if (c.buff(Speed.class) != null) scale *= 2f;
+		return scale;
+	}
+
+	/** Shows a swing and resolves it at once, instead of waiting for the animation to end. */
+	public static void swingSprite(CharSprite sprite, int cell, Char attacker) {
+		if (!RealTime.active()) {
+			sprite.attack(cell);
+			return;
+		}
+		sprite.attack(cell, new Callback() {
+			@Override
+			public void call() {
+				sprite.idle();
+			}
+		});
+		attacker.onAttackComplete();
+	}
+}
