@@ -4,6 +4,7 @@ dependencies {
     compileOnly project(':realtime')
     compileOnly project(':controller')
     compileOnly project(':server')
+    compileOnly project(':shopkeeper')
     compileOnly "net.fabricmc:fabric-loader:$fabric_loader"
     compileOnly "net.fabricmc:sponge-mixin:$mixin"
     compileOnly "org.ow2.asm:asm-tree:$asm"

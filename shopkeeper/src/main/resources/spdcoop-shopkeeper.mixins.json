@@ -1,0 +1,9 @@
+{
+  "required": true,
+  "minVersion": "0.8.7",
+  "package": "spdcoop.shopkeeper.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "mixins": ["ShopkeeperMixin"],
+  "client": ["ShopkeeperMenuMixin", "WindowAccess"],
+  "injectors": { "defaultRequire": 1 }
+}

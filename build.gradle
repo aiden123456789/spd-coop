@@ -38,10 +38,11 @@ dependencies {
     mods project(path: ':base', configuration: 'archives0')
     mods project(path: ':realtime', configuration: 'archives0')
     mods project(path: ':controller', configuration: 'archives0')
+    mods project(path: ':shopkeeper', configuration: 'archives0')
     testmods project(path: ':server', configuration: 'archives0')
     testmods project(path: ':testkit', configuration: 'archives0')
 }
-configure([project(':api'), project(':net'), project(':base'), project(':realtime'), project(':controller'), project(':server'), project(':testkit')]) {
+configure([project(':api'), project(':net'), project(':base'), project(':realtime'), project(':controller'), project(':shopkeeper'), project(':server'), project(':testkit')]) {
     configurations { archives0 { canBeConsumed = true; canBeResolved = false } }
     artifacts { archives0 jar }
 }

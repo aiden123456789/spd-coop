@@ -1,0 +1,263 @@
+package spdcoop.shopkeeper;
+
+import com.shatteredpixel.shatteredpixeldungeon.Badges;
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.AscensionChallenge;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Invisibility;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Necromancer;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Wraith;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.ImpShopkeeper;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Shopkeeper;
+import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
+import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.journal.Notes;
+import com.shatteredpixel.shatteredpixeldungeon.mechanics.Ballistica;
+import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
+import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
+import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
+import com.watabou.noosa.Game;
+import com.watabou.utils.Bundlable;
+import com.watabou.utils.Bundle;
+import com.watabou.utils.PathFinder;
+import com.watabou.utils.Random;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * A shopkeeper who has had enough. He takes the best value of each stat from the creatures of
+ * his region (see {@link Region}), except his dodge, which is the worst of them.
+ *
+ * <p>Beside his enemy he always uses his fists. At range he takes turns: one spell, one step
+ * closer. The casting goes through canAttack and doAttack, the same way the game's own casters
+ * work, so the real-time mod's wind-up and cooldown apply to him without knowing about him.
+ */
+public final class AngryShopkeeper extends Mob {
+	private static final String FLOOR = "floor", IMP = "imp", STOCK = "stock", CAST_NEXT = "cast_next", MINION = "minion";
+
+	/** Things the player sold him and has not bought back. */
+	public final ArrayList<Item> stock = new ArrayList<>();
+
+	private Region region;
+	private int floor;
+	private boolean imp;
+	/** At range: whether the next action is a spell rather than a step. */
+	private boolean castNext = true;
+	private boolean castThisTurn;
+	private Spell last;
+	private int casts;
+	/** Actor id of his one living summon, or -1. */
+	private int minion = -1;
+
+	/** For loading a save. */
+	public AngryShopkeeper() {}
+
+	public AngryShopkeeper(int floor, boolean imp) {
+		learn(floor, imp);
+		HP = HT = region.health;
+	}
+
+	private void learn(int floor, boolean imp) {
+		this.floor = floor;
+		this.imp = imp;
+		region = Region.of(floor);
+		spriteClass = imp ? KeeperSprites.Imp.class : KeeperSprites.Human.class;
+		defenseSkill = region.dodge;
+		baseSpeed = region.speed;
+		EXP = region.exp;
+		maxLvl = region.maxLevel;
+		// Immune to being turned into an ally, which would strand his stock.
+		properties.add(Property.MINIBOSS);
+	}
+
+	/** Starts the fight. */
+	void confront(Char foe) {
+		aggro(foe);
+		target = foe.pos;
+		enemySeen = true;
+		yell("Thieves pay in blood!");
+	}
+
+	// ---- stats ----
+
+	@Override public int damageRoll() { return region.strongest.damageRoll(); }
+	@Override public int attackSkill(Char target) { return region.accuracy; }
+	@Override public int drRoll() { return super.drRoll() + region.toughest.drRoll(); }
+	/** He does not use up one of the floor's monster places. */
+	@Override public float spawningWeight() { return 0; }
+	/** Like the peaceful shopkeeper, he stays when a floor is repopulated. */
+	@Override public boolean reset() { return true; }
+
+	public Region region() { return region; }
+	/** For tests: how many spells he has cast since he appeared, and the latest. */
+	public int casts() { return casts; }
+	public Spell lastSpell() { return last; }
+
+	@Override public String name() { return Messages.get(keeperClass(), "name"); }
+
+	@Override
+	public String description() {
+		return "The shopkeeper has closed for the day and is coming for you. He hits as hard, takes as much and knows as much magic as anything in this part of the dungeon, but he is slow to dodge.";
+	}
+
+	private Class<? extends Shopkeeper> keeperClass() { return imp ? ImpShopkeeper.class : Shopkeeper.class; }
+
+	// ---- fighting ----
+
+	@Override
+	protected boolean act() {
+		castThisTurn = false;
+		boolean result = super.act();
+		// A step, or a turn spent stuck, is followed by a spell.
+		if (!castThisTurn) castNext = true;
+		return result;
+	}
+
+	@Override
+	protected boolean canAttack(Char foe) {
+		return super.canAttack(foe) || castNext && !castable(foe).isEmpty();
+	}
+
+	@Override
+	protected boolean doAttack(Char foe) {
+		if (super.canAttack(foe)) return super.doAttack(foe);
+		List<Spell> options = castable(foe);
+		if (options.isEmpty()) { // the foe moved out of line since canAttack
+			spend(TICK);
+			return true;
+		}
+		// Random, but not the same one twice running when there is a choice.
+		if (options.size() > 1) options.remove(last);
+		cast(Random.element(options), foe);
+		return true;
+	}
+
+	/** The spells that would work on this foe right now. */
+	private List<Spell> castable(Char foe) {
+		List<Spell> out = new ArrayList<>();
+		boolean clear = new Ballistica(pos, foe.pos, Ballistica.MAGIC_BOLT).collisionPos == foe.pos;
+		for (Spell s : region.spells) if (s.summons() ? minion() == null && summonCell(foe) != -1 : clear) out.add(s);
+		return out;
+	}
+
+	private void cast(Spell spell, Char foe) {
+		castNext = false;
+		castThisTurn = true;
+		last = spell;
+		casts++;
+		spend(TICK);
+		Invisibility.dispel(this);
+		// Effects land at once; the picture is only a picture, so nothing waits for it.
+		if (sprite instanceof KeeperSprites.Caster c && Game.scene() instanceof GameScene
+				&& (sprite.visible || foe.sprite.visible)) c.showSpell(spell, foe);
+		if (spell.summons()) {
+			summon(spell, foe);
+			return;
+		}
+		if (!hit(this, foe, true)) {
+			foe.sprite.showStatus(CharSprite.NEUTRAL, foe.defenseVerb());
+			return;
+		}
+		spell.afflict(foe);
+		if (spell.max > 0) {
+			int damage = Math.round(Random.NormalIntRange(spell.min, spell.max) * AscensionChallenge.statModifier(this));
+			foe.damage(damage, spell.source());
+		}
+		if (foe == Dungeon.hero && !foe.isAlive()) {
+			Badges.validateDeathFromEnemyMagic();
+			Dungeon.fail(this);
+			GLog.n(Messages.capitalize(Messages.get(Char.class, "kill", name())));
+		}
+	}
+
+	// ---- summons: one at a time ----
+
+	private Mob minion() {
+		return Actor.findById(minion) instanceof Mob m && m.isAlive() && m.alignment == alignment ? m : null;
+	}
+
+	/**
+	 * The free cell beside the foe that is nearest to him, or -1. Cells in his own line of fire
+	 * are a last resort: a summon standing there would block every bolt after it.
+	 */
+	private int summonCell(Char foe) {
+		List<Integer> line = new Ballistica(pos, foe.pos, Ballistica.MAGIC_BOLT).path;
+		int best = -1, inLine = -1;
+		for (int o : PathFinder.NEIGHBOURS8) {
+			int cell = foe.pos + o;
+			if (!Dungeon.level.insideMap(cell) || !Dungeon.level.passable[cell] || Actor.findChar(cell) != null) continue;
+			if (fieldOfView == null || !fieldOfView[cell]) continue;
+			if (line.contains(cell)) {
+				inLine = cell;
+				continue;
+			}
+			if (best == -1 || Dungeon.level.trueDistance(pos, cell) < Dungeon.level.trueDistance(pos, best)) best = cell;
+		}
+		return best != -1 ? best : inLine;
+	}
+
+	private void summon(Spell spell, Char foe) {
+		int cell = summonCell(foe);
+		Mob m;
+		if (spell == Spell.SUMMON_WRAITH) {
+			Wraith w = Wraith.spawnAt(cell, Wraith.class);
+			if (w == null) return;
+			w.adjustStats(4); // as strong as a spectral necromancer's
+			m = w;
+		} else {
+			m = new Necromancer.NecroSkeleton();
+			m.pos = cell;
+			GameScene.add(m);
+			Dungeon.level.occupyCell(m);
+		}
+		m.aggro(foe);
+		minion = m.id();
+	}
+
+	// ---- winning ----
+
+	@Override
+	public void die(Object cause) {
+		Mob m = minion();
+		if (m != null) m.die(null);
+		freeStock();
+		super.die(cause);
+	}
+
+	private void freeStock() {
+		for (Heap h : Dungeon.level.heaps.valueList()) {
+			if (h.type != Heap.Type.FOR_SALE) continue;
+			h.type = Heap.Type.HEAP;
+			if (h.sprite != null) h.sprite.view(h);
+		}
+		for (Item i : stock) Dungeon.level.drop(i, pos).sprite.drop();
+		stock.clear();
+		Notes.remove(Notes.Landmark.SHOP);
+		GLog.p("The shopkeeper is dead. Everything in the shop is yours.");
+	}
+
+	// ---- saves ----
+
+	@Override
+	public void storeInBundle(Bundle b) {
+		super.storeInBundle(b);
+		b.put(FLOOR, floor);
+		b.put(IMP, imp);
+		b.put(STOCK, stock);
+		b.put(CAST_NEXT, castNext);
+		b.put(MINION, minion);
+	}
+
+	@Override
+	public void restoreFromBundle(Bundle b) {
+		learn(b.getInt(FLOOR), b.getBoolean(IMP));
+		super.restoreFromBundle(b);
+		stock.clear();
+		for (Bundlable i : b.getCollection(STOCK)) if (i != null) stock.add((Item) i);
+		castNext = b.getBoolean(CAST_NEXT);
+		minion = b.getInt(MINION);
+	}
+}
