@@ -19,16 +19,33 @@ do. The game's files are only read.
 
 ## Setup
 
-Needs JDK 17. Create `local.properties` with the path to your copy of the game's desktop jar:
+You need your own copy of Shattered Pixel Dungeon 4.0.4 (the desktop jar): this repo holds no
+game code, art or sound, and the repo rules check fails if any of it leaks into a build.
+
+### Playing
+
+    ./gradlew runGame          # starts the game with the mods
+
+Or build the player download with `./gradlew distWindows` - a runtime plus the mods, no game
+files - and launch it against your own copy of the game.
+
+### Developing
+
+JDK 17. Create `local.properties` in the repo root with the path to your copy of the game's
+desktop jar:
 
     game.jar=C:/path/to/ShatteredPD-v4.0.4-Java.jar
 
 | Command | Does |
 |---|---|
+| `./gradlew verify` | Unit tests, headless play, and the no-game-files check - run it before committing |
 | `./gradlew runGame` | Starts the game with the mods |
-| `./gradlew verify` | Unit tests, headless play, and the no-game-files check |
+| `./gradlew headlessCheck` | Bot soaks on the real rules, no window (`-Pdeep=10` for a longer run) |
 | `./gradlew distWindows` | Builds the player download in `dist/` |
 | `tools/try-windows.ps1 -Game <folder>` | Starts that download and checks the window |
+
+`STATUS.md` says what is done and what is next; `docs/` holds the plans and `docs/progress.md`
+the per-phase log.
 
 ## Changing the game
 
