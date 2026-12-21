@@ -1,0 +1,168 @@
+Task: write the stand-in classes for the server's room runtime, in package `spdcoop.server`.
+
+You write exactly ONE java block, containing one file with one public class `Stands` and its
+nested public static classes. The automatic check is `./gradlew --offline :server:compileJava`.
+
+## What these are for
+
+A room runs the real game rules with no window, no GL and no audio. The game's rules talk to
+the window through sprites and effects: they ask a sprite to play an animation, to move, to
+attack, to show a status, and they pass a `Callback` that the sprite must run when the visual
+finishes. With no window nothing runs those callbacks, so the rules wait forever.
+
+`Stands` replaces the window. It draws nothing, records what the rules asked to be shown, and
+fires every completion callback immediately, so a visual effect never makes the rules wait.
+
+You cannot see the game jar. Every game type, field and method signature you need is listed
+below exactly as the working probe uses it. Copy those usages; do not invent signatures, and
+do not add game types that are not listed.
+
+## Game types you may use, with the exact usage the probe proved
+
+```java
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
+import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
+import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
+import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSprite;
+import com.watabou.noosa.Camera;
+import com.watabou.noosa.Gizmo;
+import com.watabou.noosa.Group;
+import com.watabou.noosa.MovieClip;
+import com.watabou.noosa.particles.Emitter;
+import com.watabou.noosa.tweeners.Tweener;
+import com.watabou.utils.Callback;
+import com.watabou.utils.PathFinder;
+import com.watabou.utils.PointF;
+import com.watabou.utils.Reflection;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.List;
+```
+
+- `CharSprite` has fields `ch` (a `Char`) and the inherited `parent` (a `Group`), and `visible`.
+- `Char` has field `sprite` and methods `onAttackComplete()`, `onOperateComplete()`, `pos`.
+- `Level` has `width()`, `height()`, `length()`, `mobs`, `heaps.valueList()`.
+- `Dungeon.level` is the current `Level`; `Dungeon.hero` the current `Hero`.
+- `Char.Alignment.ENEMY` exists; `Mob` extends `Char` and has `alignment`, `pos`, `beckon(int)`.
+- `Tweener` has a public field `listener` of type `Callback`, and `Callback` has `onComplete(Tweener)`
+  and `call()`.
+- `Emitter` has `start(Factory, float, int)` and `pos(float, float, float, float)`.
+- `ItemSprite` has `view(Heap)`, `link(Heap)`, `place(int)`, `drop()`, `drop(int)`, field `heap`.
+- `Reflection.newInstance(Class)` makes a bare instance.
+- `Actor.now()` is a `float`, `Actor.add(Actor)` and `Actor.addDelayed(Actor, float)` exist,
+  `Actor.add(Actor)` is in `com.shatteredpixel.shatteredpixeldungeon.actors.Actor`.
+
+## The working probe, verbatim
+
+This is the code you are productizing. It is correct; your job is to turn it into a clean,
+documented class in its own package, with the event recording replaced by the sink described
+below. Keep its behaviour exactly.
+
+```java
+/** Stand-in effect layer: records the effect and fires its completion callback at once. */
+static class NetGroup extends Group {
+  @Override public Gizmo add(Gizmo g){ ev("effect"); finish(g); return g; }
+  @Override public Gizmo addToFront(Gizmo g){ return add(g); }
+  @Override public Gizmo addToBack(Gizmo g){ return add(g); }
+  @Override public Gizmo recycle(Class<? extends Gizmo> c){ Gizmo g=Reflection.newInstance(c); return g; }
+  static void finish(Gizmo g){
+    if(g instanceof com.watabou.noosa.tweeners.Tweener t){ if(t.listener!=null) t.listener.onComplete(t); return; }
+    for(Class<?> k=g.getClass();k!=null&&k!=Gizmo.class;k=k.getSuperclass()) for(Field x:k.getDeclaredFields()) if(x.getType()==Callback.class) try{
+      x.setAccessible(true); Callback cb=(Callback)x.get(g); if(cb!=null){ x.set(g,null); cb.call(); return; } }catch(IllegalAccessException e){ throw new RuntimeException(e); } }
+}
+/** Stand-in sprite: draws nothing, records the event, completes at once. */
+static class NetSprite extends CharSprite {
+  NetSprite(Char c){ parent=new NetGroup(); ch=c; c.sprite=this; visible=true; }
+  @Override public void play(MovieClip.Animation a){}
+  @Override public void place(int cell){}
+  @Override public PointF worldToCamera(int cell){ return new PointF(cell%Dungeon.level.width()*16, cell/Dungeon.level.width()*16); }
+  @Override public com.watabou.noosa.particles.Emitter emitter(){ return Hook.emitter(); }
+  @Override public com.watabou.noosa.particles.Emitter centerEmitter(){ return Hook.emitter(); }
+  @Override public com.watabou.noosa.particles.Emitter bottomEmitter(){ return Hook.emitter(); }
+  @Override public void idle(){}
+  @Override public boolean looping(){ return false; }
+  @Override public void move(int a,int b){ ev("move"); }
+  @Override public void attack(int cell, Callback cb){ ev("attack"); if(cb!=null) cb.call(); else ch.onAttackComplete(); }
+  @Override public void operate(int cell, Callback cb){ ev("operate"); if(cb!=null) cb.call(); else ch.onOperateComplete(); }
+  @Override public void zap(int cell, Callback cb){ ev("zap"); if(cb!=null){ cb.call(); return; }
+    for(Class<?> k=ch.getClass();k!=null;k=k.getSuperclass()) try{ Method m=k.getDeclaredMethod(ch.getClass().getSimpleName().equals("Spinner")?"shootWeb":"onZapComplete"); m.setAccessible(true); m.invoke(ch); return; }catch(NoSuchMethodException e){}catch(Exception e){ throw new RuntimeException(e); } }
+  @Override public void showStatusWithIcon(int c,String t,int i,Object... a){ ev("status"); }
+  @Override public void die(){ ev("die"); }
+  @Override public void add(State s){} @Override public void remove(State s){}
+  @Override public void bloodBurstA(PointF p,int d){ ev("blood"); }
+  @Override public void flash(){} @Override public void turnTo(int a,int b){}
+  @Override public void showAlert(){} @Override public void showSleep(){} @Override public void showLost(){}
+  @Override public void hideAlert(){} @Override public void hideSleep(){} @Override public void hideLost(){} @Override public void hideEmo(){}
+}
+static class Em extends Emitter {
+  @Override public void start(Factory f,float i,int q){ Probe.ev("particles"); }
+  @Override public void pos(float x,float y,float w,float h){} }
+static class Drop extends ItemSprite {
+  Drop(){ super(); }
+  @Override public ItemSprite view(Heap h){ return this; } @Override public void link(Heap h){ heap=h; }
+  @Override public void place(int c){} @Override public void drop(){ Probe.ev("drop"); } @Override public void drop(int from){ Probe.ev("drop"); } }
+```
+
+`Hook.emitter()` returns a new `Em`. `ev(String)` in the probe counts an event by name; you
+replace it with the sink below. `State` in `add(State s)` is the nested enum `CharSprite.State`,
+so it needs no import inside a `CharSprite` subclass. `Factory` in `start` is the nested class
+`com.watabou.noosa.particles.Emitter.Factory`, imported as
+`import com.watabou.noosa.particles.Emitter.Factory;`. There is no `com.watabou.noosa.State` and
+no `com.watabou.noosa.particles.Factory`; those two names were my error in an earlier draft of
+this task and cost a compile round.
+
+## What you write
+
+`Stands` is a final class with a private constructor and these members:
+
+1. `public interface Sink { void record(String what); }` — the event vocabulary is the same
+   set of names the probe used: `effect`, `move`, `attack`, `operate`, `zap`, `status`,
+   `die`, `blood`, `particles`, `drop`.
+
+2. `public static final class Recording implements Sink` — collects into a `List<String>`,
+   with `public List<String> events()` returning an unmodifiable view, `public int count(String what)`
+   and `public void clear()`. It must be safe to use as a sink that records nothing by
+   passing a null `Sink` where one is optional, so every method that takes a `Sink` tolerates
+   null and simply does not record.
+
+3. `public static final class Group extends com.watabou.noosa.Group` — the probe's `NetGroup`,
+   taking a `Sink` in its constructor.
+
+4. `public static final class Sprite extends CharSprite` — the probe's `NetSprite`, taking a
+   `Char` and a `Sink`. Its `parent` is a new `Group` sharing that sink, and it sets
+   `ch.sprite = this` and `visible = true`.
+
+5. `public static final class Emitter extends com.watabou.noosa.particles.Emitter` — the
+   probe's `Em`, taking a `Sink`. `public static Emitter emitter(Sink s)` returns one.
+
+6. `public static final class Drop extends ItemSprite` — the probe's `Drop`, taking a `Sink`.
+
+7. `public static void dress(Level level, Sink sink)` — gives every `Char` on the floor a
+   `Sprite` and every `Heap` whose `sprite` is null a `Drop`, mirroring the probe's setup:
+   iterate `level.mobs` and call `beckon(Dungeon.hero.pos)` on each whose `alignment` is
+   `Char.Alignment.ENEMY`. Also give `Dungeon.hero` a `Sprite` if it has none.
+
+   Split the stand-in part out into `public static void standIns(Level level, Sink sink)` and
+   have `dress` call it, because the rules create sprites while they play, not only at floor
+   entry: a mob spawned mid-fight, an item dropped into a new heap, and above all a gas blob.
+   `Blob.emitter` is a plain public field that only the window ever fills in, and sixteen blob
+   subclasses call `emitter.pour(...)` on it unguarded, so a blob with no emitter is a null
+   pointer in the middle of a fight. `com.shatteredpixel.shatteredpixeldungeon.effects.BlobEmitter`
+   fills it in: its constructor takes a `Blob` and calls `blob.use(this)` itself, and it never
+   emits without a window, so `new BlobEmitter(b)` is the whole fix. Call `standIns` on every
+   beat, not just at entry.
+
+8. `public static void enter(Level level)` — sets `Dungeon.level` and calls
+   `PathFinder.setMapSize(level.width(), level.height())`.
+
+The `zap` fallback that looks up `onZapComplete` (or `shootWeb` for a `Spinner`) by reflection
+must keep working and must not throw a checked exception; wrap it as the probe does.
+
+Style: follow the conventions in the shared block. Short Javadoc on the class and on each
+public member. No blank lines inside a method body. ` Dress` and `enter` are the only
+methods that touch `Dungeon` statics; everything else only records.

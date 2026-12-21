@@ -1,0 +1,16 @@
+// The room runtime: several live floors in one JVM, each a room that swaps the game's
+// static state in and out around its own step. Not browser-safe and not shipped to a
+// player yet - it is a test mod until Part 3 gives the in-game host an entrypoint.
+dependencies {
+    compileOnly files(rootProject.gameJar)
+    compileOnly project(':api')
+    compileOnly project(':net')
+    compileOnly "net.fabricmc:fabric-loader:$fabric_loader"
+    compileOnly "net.fabricmc:sponge-mixin:$mixin"
+    compileOnly "io.github.llamalad7:mixinextras-fabric:0.5.5"
+}
+dependencies {
+    testImplementation files(rootProject.gameJar)
+    testImplementation project(':api')
+    testImplementation project(':net')
+}

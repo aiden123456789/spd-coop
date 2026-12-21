@@ -43,7 +43,8 @@ import com.shatteredpixel.shatteredpixeldungeon.sprites.RatSprite;
 public final class Stage {
 	private Stage() {}
 
-	static void boot() {
+	/** Brings the game up with no window: fake app, files, settings and camera. Idempotent enough for one test run. */
+	public static void boot() {
 		Gdx.app = proxy(Application.class);
 		Gdx.files = (Files) Proxy.newProxyInstance(Stage.class.getClassLoader(), new Class<?>[] {Files.class}, (p, m, a) -> {
 			if (m.getName().equals("absolute")) return new FileHandle(new File((String) a[0]));

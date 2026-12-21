@@ -27,6 +27,9 @@ import spdcoop.api.Balance;
 import spdcoop.realtime.Combat;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.Settings;
+import spdcoop.server.Room;
+import spdcoop.server.Server;
+import spdcoop.server.Stands;
 import spdcoop.testkit.mixin.ActorAccess;
 
 /** Plays the game's own rules without a window. Exits with an error if any check fails. */
@@ -47,6 +50,7 @@ public final class HeadlessMain {
 		floors();
 		turns(Integer.getInteger("spdcoop.runs", 100));
 		realTime(Integer.getInteger("spdcoop.rooms", 20));
+		serverRooms(2);
 		weapons();
 		engine();
 		System.out.println(failures == 0 ? "HEADLESS CHECK PASSED" : "HEADLESS CHECK FAILED: " + failures);
@@ -121,6 +125,67 @@ public final class HeadlessMain {
 			}
 		}
 		check("five heroes share real-time floors", finished == rooms, finished + "/" + rooms + show(errors));
+	}
+
+	/** What a room's stand-ins recorded, busiest first, so a failure says what really happened. */
+	private static String kinds(Stands.Recording r) {
+		Map<String, Integer> n = new TreeMap<>();
+		for (String e : r.events()) n.merge(e, 1, Integer::sum);
+		List<String> seen = new ArrayList<>();
+		for (Map.Entry<String, Integer> e : n.entrySet()) seen.add(e.getValue() + " " + e.getKey());
+		seen.sort((x, y) -> Integer.compare(Integer.parseInt(y.split(" ", 2)[0]), Integer.parseInt(x.split(" ", 2)[0])));
+		return seen.isEmpty() ? "nothing recorded" : String.join(", ", seen);
+	}
+
+	/**
+	 * Two rooms in one game, live at the same time and stepped in turn: the server runtime's own
+	 * check, that swapping the game's statics in and out leaves every floor with its own actors,
+	 * its own clock and its own fighting. {@link #realTime} runs one floor at a time instead.
+	 */
+	private static void serverRooms(int runs) {
+		int distinct = 0, fought = 0, followed = 0, stuck = 0;
+		String tally = "nothing ran";
+		Map<String, Integer> errors = new TreeMap<>();
+		for (int r = 0; r < runs; r++) {
+			try {
+				Stands.Recording first = new Stands.Recording();
+				Stands.Recording second = new Stands.Recording();
+				Server server = new Server();
+				server.start(7000 + r);
+				Room a = server.open(1 + r, 0, HeroClass.WARRIOR, first);
+				Room b = server.open(3 + r, 0, HeroClass.MAGE, second);
+				for (Room room : server.rooms()) {
+					for (Hero h : room.heroes()) h.HP = h.HT = 500;
+				}
+				for (int tick = 1; tick <= 40 * 20; tick++) {
+					if (tick % 8 == 0) {
+						// A stand-in for the players: walk at whatever is closest and swing.
+						for (Room room : server.rooms()) {
+							room.withGlobals(() -> {
+								for (Hero h : room.heroes()) {
+									if (h.isAlive() && h.ready && h.curAction == null) seek(h);
+								}
+							});
+						}
+					}
+					server.step(Server.DT);
+				}
+				distinct += a.level() != b.level() && a.depth() != b.depth() ? 1 : 0;
+				// What the last run produced, so a failure says which half came up empty.
+				tally = a.actions() + "+" + b.actions() + " turns; "
+						+ kinds(first) + " | " + kinds(second);
+				fought += a.actions() > 0 && b.actions() > 0
+						&& first.count("attack") > 0 && second.count("attack") > 0 ? 1 : 0;
+				followed += b.heroes().contains(Dungeon.hero) ? 1 : 0;
+				stuck += a.spins() + b.spins();
+			} catch (RuntimeException e) {
+				note(errors, e);
+			}
+		}
+		check("two rooms in one game are different floors", distinct == runs, distinct + "/" + runs + show(errors));
+		check("both rooms fought and got their turns", fought == runs, fought + "/" + runs + " last run: " + tally + show(errors));
+		check("the hero the game switches to follows the room being stepped", followed == runs, followed + "/" + runs);
+		check("no actor in a room was pushed out for spinning", stuck == 0, stuck + " pushed out");
 	}
 
 	private static void weapons() {
@@ -420,7 +485,9 @@ public final class HeadlessMain {
 			for (Mob m : level.mobs) if (m.alignment == Char.Alignment.ENEMY) m.beckon(h.pos);
 			return;
 		}
-		if (!level.adjacent(h.pos, near.pos) && h.handle(near.pos)) h.next();
+		// An enemy in sight is an attack whether or not it is beside us; Hero.handle() decides which,
+		// and skipping the adjacent case here left the hero swinging only at whatever walked into it.
+		if (h.handle(near.pos)) h.next();
 	}
 
 	private static List<Hero> room(long seed, int depth, int count, int health) {

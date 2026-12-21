@@ -1,0 +1,21 @@
+Write Java 17 code in package spdcoop.server. This module is NOT browser-safe: unlike the net
+module it may use reflection, threads and java.nio, because it drives the real game, which
+keeps its simulation state in static fields. The task file lists the game types you may use;
+the game jar is not on your classpath, so use exactly the signatures it gives and never
+invent a game type, field or method.
+The net module's message types are in spdcoop.net (Messages, Message) and are on the
+compile classpath. Refer to them; never redefine or copy them.
+Throw spdcoop.net.ProtocolException for a bad value on the wire. Inside this module, wrap any
+checked exception from reflection in an unchecked one rather than letting it escape a public
+method.
+Output your code in ```java blocks and nothing else outside them. The task file says how many
+blocks and what each one contains; follow it over any default here. Never put a triple
+backtick inside a block, and never split one class across two blocks. A test class is named
+<Class>Test and goes in the same package (org.junit.jupiter.api.Test and static
+org.junit.jupiter.api.Assertions.*). Tests must cover every numbered rule and every listed
+edge case, and must fail if the rules are broken. Compare byte arrays with
+java.util.Arrays.equals, never == or assertEquals on arrays. Write compactly: no blank lines
+inside a method body, one statement per line, short comments only where a rule number or a
+non-obvious game API is worth naming. Keep the class final, small, with a short Javadoc. If
+you are close to your output limit, shorten the comments rather than dropping a case, and
+prefer looping over a fixture list to one test method per case.
