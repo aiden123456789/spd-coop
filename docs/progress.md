@@ -87,4 +87,38 @@ Not done or not checked:
 - Bosses are checked for errors and stuck turns, not yet tuned or played by hand.
 - Live combat has not been watched in the window; it is covered by the headless checks.
 
-## Next: Phase 3, controller (Release 2)
+## Phase 3: controller (Release 2)
+
+Done when a full run needs no mouse in all three modes. Checked in the window: a
+turn-based pad-only run from title to combat, real time with the stick click
+switching Auto and Manual, and every menu and window navigated by pad.
+
+- `MenuNav` frames the buttons of Title, HeroSelect and Start; `WindowNav` frames the
+  buttons inside an open window and takes input first while one is open, because the
+  original's key signal dispatches the most recently added listener first.
+  `HighlightNav` steps the frame, wraps at the edges, and breaks ties by order.
+- `NavFrame` draws the highlight as four colour blocks in one child group added once, so
+  windows opened later draw over it. It hides while a window is open and comes back on
+  the next directional press, so nothing peeks over an open window.
+- Pad layout per the plan: left stick walks in every mode; D-pad for ability, loot,
+  resume and cycle; bumpers jump between enemies while aiming and cycle targets in real
+  time; left bumper held plus A/B/X/Y uses hotbar slots 1 to 4.
+- Right stick click switches Auto and Manual in real time; turn-based keeps the
+  original's click at the cursor. The original turns stick click into a tap at the
+  controller pointer and hides the key event, so `KeyEventMixin` takes it out of the
+  queue in real time; with real time off nothing changes.
+- The mode badge (`AttackModeButton`) follows the setting from every change path:
+  click, F6 and the pad.
+- Settings rows for stick dead zone and vibration. The dead zone is an option slider,
+  which is not a button, so it stays mouse-only; a documented limitation.
+- Dev key mapping behind `SPDCOOP_KEYS_AS_PAD=1`: I/J/K/L d-pad, U A, O B, 7/8/9/0
+  X/Y/L1/R1, P right stick click, W/A/S/D left stick.
+- Checks: headless gate and repo rules; window runs of turn-based title-to-combat,
+  real time entry, the stick click both ways with no stray click, and menus and
+  windows framed and clean.
+
+Not done or not checked:
+- The gamepad tab in Settings shows, but its rows were not exercised by hand.
+- Option sliders stay mouse-only, so the dead zone row needs a mouse or a keyboard.
+
+## Next: Phase 4, first connection (two players on one floor)

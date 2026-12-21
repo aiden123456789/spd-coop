@@ -7,7 +7,7 @@ def gameJar = local.getProperty('game.jar') ?: System.getenv('SPD_GAME_JAR')
 if (!gameJar || !file(gameJar).exists())
     throw new GradleException("Set game.jar in local.properties to your own copy of the game's jar file.")
 ext.gameJar = file(gameJar)
-version = '0.2.0'  // the release version; every module uses it
+version = '0.3.0'  // the release version; every module uses it
 
 subprojects {
     apply plugin: 'java'
