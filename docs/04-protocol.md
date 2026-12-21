@@ -1,0 +1,151 @@
+# Protocol 1
+
+The wire format for multiplayer. Compact binary, one message per WebSocket **binary**
+frame. WebSocket is the transport from the start because browsers can use it later;
+this document describes only the bytes inside a frame. The message records live in
+`spdcoop.net.Messages`; the encoder and decoder are `spdcoop.net.Codec`.
+
+## 1. Primitives
+
+Every multi-byte integer is a varint unless stated otherwise. No padding, no alignment,
+no endianness beyond the varint rules.
+
+- **u8** — one byte, 0 to 255.
+- **bool** — one byte: `0` false, `1` true. Any other value is invalid on decode.
+- **varint** — unsigned LEB128. Seven data bits per byte, least-significant group first;
+  bit 7 set means another byte follows. The shortest form is canonical: `0` is `0x00`,
+  `127` is `0x7F`, `128` is `0x80 0x01`, `300` is `0xAC 0x02`. A value uses at most ten
+  bytes; the tenth byte may be `0x01` at most (it carries the 64th bit). An eleventh
+  byte, or a tenth byte of `0x02` or more, is overflow and invalid. A varint encodes a
+  `long` by its 64-bit pattern, so a negative long becomes a large varint; decode must
+  restore the exact pattern.
+- **zigzag** — a signed value mapped to unsigned first: `encode(n) = varint((n << 1) ^ (n >> 63))`
+  for 64-bit, `(n << 1) ^ (n >> 31)` for 32-bit. So `0 → 0`, `-1 → 1`, `1 → 2`,
+  `-2 → 3`, `Integer.MIN_VALUE → 4294967295`, `Long.MIN_VALUE` is the largest varint.
+- **string** — varint byte length, then that many UTF-8 bytes. The length counts bytes,
+  not characters.
+- **bytes** — varint byte length, then that many raw bytes. Any content, including empty.
+
+## 2. Envelope
+
+```
+[u8 type][payload]
+```
+
+The type byte's high bit gives the direction: clear for client-to-server (types
+`0x01`–`0x09`), set for server-to-client (types `0x81`–`0x8B`). One `decode` call
+serves both ends; anything else is an unknown type and invalid. Type `0x00`, the gaps
+(`0x0A`–`0x7F`, `0x80`, `0x8C` and above) and any byte not listed below are invalid.
+
+## 3. Client to server
+
+| Type | Message | Payload, in order |
+|---|---|---|
+| `0x01` | `Hello` | varint proto · string gameVer · string name · string password |
+| `0x02` | `Move` | zigzag dx · zigzag dy |
+| `0x03` | `Attack` | bool pressed |
+| `0x04` | `Target` | zigzag actorId (`-1` clears) |
+| `0x05` | `Mode` | u8 mode: `0` AUTO, `1` MANUAL, `2` OFF |
+| `0x06` | `UseItem` | zigzag slot · zigzag x · zigzag y |
+| `0x07` | `Choose` | zigzag questionId · zigzag choice (`-1` none) |
+| `0x08` | `Chat` | string text |
+| `0x09` | `Ping` | varint clientTime (ms since the epoch) |
+
+`Hello` is always the first message a joiner sends. `proto` is `Protocol.VERSION`.
+The codec stays dumb about limits (`Protocol.NAME_MAX`, `CHAT_MAX`): the server checks them.
+
+## 4. Server to client
+
+| Type | Message | Payload, in order |
+|---|---|---|
+| `0x81` | `Welcome` | zigzag playerId · varint proto · zigzag heroId |
+| `0x82` | `Refuse` | string reason |
+| `0x83` | `Snapshot` | zigzag depth · varint timeMs · bytes floor · bytes hero |
+| `0x84` | `Delta` | varint count · count × change |
+| `0x85` | `Event` | u8 subtype · payload (section 5) |
+| `0x86` | `Question` | zigzag questionId · string prompt · varint choiceCount · choiceCount × string · varint timeoutMs |
+| `0x87` | `Result` | zigzag questionId · zigzag choice |
+| `0x88` | `Party` | varint count · count × member |
+| `0x89` | `Respawn` | varint timerMs (`0` off) |
+| `0x8A` | `Pong` | varint serverTime · varint echo |
+| `0x8B` | `ChatMessage` | zigzag playerId · string name · string text |
+
+**Snapshot**: `floor` and `hero` are gzip-compressed saves in the game's own Bundle
+format (about 2.6 KB and 0.7 KB). Only the ends that hold the game classes parse them;
+the codec treats them as opaque bytes. `depth` is zigzag (a branch floor can be negative).
+
+**Delta change** — `[zigzag entityId][u8 kind][bytes payload]`, and the payload depends
+on the kind:
+
+| Kind | Meaning | Payload |
+|---|---|---|
+| `1` | moved | zigzag x then zigzag y, and nothing else |
+| `2` | hit points | zigzag hp, and nothing else |
+| `3` | status | one u8, exactly one byte |
+| `4` | removed | empty, exactly zero bytes |
+
+For kinds 1 and 2 the payload is not a fixed length: it is *exactly* the canonical
+varint encoding of those values, so validating means parsing the payload as varints in
+its own right and requiring the whole payload to be consumed with none left over. A
+two-byte `{0x04, 0x02}` is a valid kind 1 payload (x = 2, y = 1); a three-byte kind 1
+payload, a one-byte kind 2 payload, or a kind 2 payload of two varints is invalid. Any
+other kind byte is invalid too.
+
+**Question**: `choiceCount` may be `0`. `timeoutMs` is how long the asker has to answer;
+`0` means no timeout.
+
+**Party member** — `[zigzag playerId][string name][zigzag hp][zigzag hpMax][zigzag depth][bool alive]`.
+
+## 5. Event payloads
+
+| Subtype | Event | Payload |
+|---|---|---|
+| `1` | `Swing` | zigzag actorId · zigzag x · zigzag y |
+| `2` | `Hit` | zigzag targetId · zigzag sourceId · zigzag dmg |
+| `3` | `Bolt` | zigzag fromX · zigzag fromY · zigzag toX · zigzag toY |
+| `4` | `Sound` | string name |
+| `5` | `Text` | string text |
+
+Any other subtype byte is invalid. Events are transient visuals and log lines; state
+changes travel as `Delta`. Auto-attack runs on the server, so a laggy client still sees
+every swing as an event.
+
+## 6. Decode strictness
+
+`Codec.decode(byte[])` accepts exactly one well-formed message and rejects everything
+else with `ProtocolException`:
+
+1. Empty input.
+2. Unknown type byte (section 2).
+3. Any truncated field: a missing byte of a varint, a string or bytes shorter than its
+   length claims, a missing payload field.
+4. Trailing bytes after the last field of the one message.
+5. A bool byte other than `0` or `1`.
+6. A varint that overflows: more than ten bytes, or a tenth byte of `0x02` or more.
+7. A mode byte above `2`; a delta kind outside `1`–`4`; an event subtype outside `1`–`5`;
+   a `proto` field whose varint does not fit in an `int`, so that `4294967297` cannot
+   arrive looking like protocol `1`.
+8. A delta payload that does not match its kind exactly (section 4).
+
+The encoder never produces any of these, and always produces the canonical shortest
+varint form, so the same message always encodes to the same bytes. A `null` field
+(anywhere) is a `ProtocolException` on encode.
+
+## 7. Flow, for context
+
+```
+joiner                                    host
+Hello(proto, ver, name, password)  -->
+                       Welcome | Refuse  <--
+Snapshot(depth, time, floor, hero) <--          (right after Welcome)
+... Delta / Event / Question / Party / Respawn / ChatMessage / Pong ...
+Move / Attack / Target / Mode / UseItem / Choose / Chat / Ping -->
+```
+
+The server decides everything; the client predicts only its own walking. `Pong.echo`
+is the `Ping.clientTime` just received. Questions get an answer through `Choose`, and
+the outcome is broadcast as `Result` so everyone sees the same thing.
+
+Phases beyond the first connection may add messages; they take new type bytes at the
+end of each range and never change the meaning of existing ones. `Protocol.VERSION`
+rises when the format changes incompatibly, and `Hello`/`Welcome` negotiate it.

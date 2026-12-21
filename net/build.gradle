@@ -1,0 +1,7 @@
+// Message types and the codec shared by client and server. Pure Java: no game jar and no
+// Fabric at runtime. RepoRules keeps these classes free of threads, sockets and reflection,
+// so the web build (Part 4) can use the same messages.
+dependencies {
+    compileOnly project(':api')
+    testImplementation project(':api')
+}

@@ -1,0 +1,242 @@
+Task: write the wire codec for the multiplayer protocol, plus its test class.
+
+You write exactly two classes.
+
+1. `Codec` — in package `spdcoop.net`, `public final class Codec`, private constructor, with exactly these two public static methods:
+
+       public static byte[] encode(Message message)
+       public static Message decode(byte[] data)
+
+   Both throw `spdcoop.net.ProtocolException` for any invalid input or unsupportable value. Never let any other exception type escape either method (no `IndexOutOfBoundsException`, no `NegativeArraySizeException`, no `IllegalArgumentException` from `String` construction, no `NullPointerException`). A `null` argument to either method, and a `null` field anywhere inside a message being encoded, is a `ProtocolException`.
+
+2. `CodecTest` — JUnit 5, same package, covering every rule and every edge case listed at the end of this file.
+
+The automatic check is `./gradlew --offline :net:test`: it compiles both classes and runs the tests. Nothing else.
+
+---
+
+## The types that already exist
+
+All of these are in the same package already. Use them; never redefine, copy or subclass them. `spdcoop.api.AttackMode` is an enum with exactly three constants in this order: `AUTO`, `MANUAL`, `OFF`.
+
+Every message record below implements `spdcoop.net.Message` (a marker interface with no methods) and has a `public static final int TYPE` byte.
+
+    record Hello(int proto, String gameVer, String name, String password)   TYPE 0x01
+    record Move(int dx, int dy)                                             TYPE 0x02
+    record Attack(boolean pressed)                                          TYPE 0x03
+    record Target(int actorId)                                              TYPE 0x04
+    record Mode(AttackMode mode)                                            TYPE 0x05
+    record UseItem(int slot, int x, int y)                                  TYPE 0x06
+    record Choose(int questionId, int choice)                               TYPE 0x07
+    record Chat(String text)                                                TYPE 0x08
+    record Ping(long clientTime)                                            TYPE 0x09
+    record Welcome(int playerId, int proto, int heroId)                    TYPE 0x81
+    record Refuse(String reason)                                            TYPE 0x82
+    record Snapshot(int depth, long timeMs, byte[] floor, byte[] hero)      TYPE 0x83
+    record Delta(List<Delta.Change> changes)                                TYPE 0x84
+    record Event(Messages.GameEvent event)                                  TYPE 0x85
+    record Question(int questionId, String prompt, List<String> choices, long timeoutMs)  TYPE 0x86
+    record Result(int questionId, int choice)                               TYPE 0x87
+    record Party(List<Messages.Party.Member> members)                        TYPE 0x88
+    record Respawn(long timerMs)                                            TYPE 0x89
+    record Pong(long serverTime, long echo)                                 TYPE 0x8A
+    record ChatMessage(int playerId, String name, String text)              TYPE 0x8B
+
+`Delta` has four kind constants and a nested change record:
+
+    Delta.KIND_MOVE = 1, Delta.KIND_HP = 2, Delta.KIND_STATE = 3, Delta.KIND_REMOVE = 4
+    record Delta.Change(int entityId, int kind, byte[] payload)
+
+`Party` has a nested member record:
+
+    record Party.Member(int playerId, String name, int hp, int hpMax, int depth, boolean alive)
+
+`Event` wraps a sealed interface `Messages.GameEvent` whose only method is `int subtype()`. Five records implement it, each with a `public static final int SUBTYPE`:
+
+    record Swing(int actorId, int x, int y)          SUBTYPE 1
+    record Hit(int targetId, int sourceId, int dmg)  SUBTYPE 2
+    record Bolt(int fromX, int fromY, int toX, int toY)  SUBTYPE 3
+    record Sound(String name)                        SUBTYPE 4
+    record Text(String text)                         SUBTYPE 5
+
+Refer to nested types as `Messages.Delta.Change`, `Messages.Party.Member`, `Messages.Swing` and so on. `GameEvent` is `Messages.GameEvent`.
+
+---
+
+## The wire format
+
+Compact binary. No padding, no alignment, no endianness beyond the varint rules below. One message per encoded array.
+
+### Primitives
+
+- **u8** — one byte, 0 to 255.
+- **bool** — one byte: `0` false, `1` true. Any other value is invalid on decode.
+- **varint** — unsigned LEB128. Seven data bits per byte, least-significant group first; bit 7 set means another byte follows. The shortest form is canonical and the encoder must always produce it: `0` is `0x00`, `127` is `0x7F`, `128` is `0x80 0x01`, `300` is `0xAC 0x02`. A varint uses at most ten bytes; the tenth byte carries the 64th bit and may be at most `0x01`. An eleventh byte, or a tenth byte of `0x02` or more, is overflow and invalid on decode. A varint encodes a `long` by its 64-bit two's-complement pattern, so a negative long becomes a large varint; decode must restore the exact 64-bit pattern, including for negative values.
+- **zigzag** — a signed value mapped to unsigned first: `(n << 1) ^ (n >> 63)` for a 64-bit value, `(n << 1) ^ (n >> 31)` for a 32-bit value, then written as a varint. So `0 → 0`, `-1 → 1`, `1 → 2`, `-2 → 3`, `Integer.MIN_VALUE → 4294967295`, and `Long.MIN_VALUE` is the largest varint of all.
+- **string** — varint byte length, then that many UTF-8 bytes. The length counts bytes, not characters, so a string with non-ASCII characters is longer on the wire than `String.length()`.
+- **bytes** — varint byte length, then that many raw bytes. Any content, including empty.
+
+### Envelope
+
+    [u8 type][payload]
+
+The type byte's high bit gives the direction: clear for client-to-server (`0x01`–`0x09`), set for server-to-client (`0x81`–`0x8B`). One `decode` call serves both ends and knows no session state. Type `0x00`, the gaps `0x0A`–`0x7F`, `0x80`, and `0x8C` and above are unknown types and invalid.
+
+### Client to server payloads, in field order
+
+    0x01 Hello      varint proto · string gameVer · string name · string password
+    0x02 Move        zigzag dx · zigzag dy
+    0x03 Attack      bool pressed
+    0x04 Target      zigzag actorId
+    0x05 Mode        u8 mode: 0 = AUTO, 1 = MANUAL, 2 = OFF
+    0x06 UseItem     zigzag slot · zigzag x · zigzag y
+    0x07 Choose      zigzag questionId · zigzag choice
+    0x08 Chat        string text
+    0x09 Ping        varint clientTime
+
+### Server to client payloads, in field order
+
+    0x81 Welcome      zigzag playerId · varint proto · zigzag heroId
+    0x82 Refuse       string reason
+    0x83 Snapshot     zigzag depth · varint timeMs · bytes floor · bytes hero
+    0x84 Delta        varint count · count × change
+    0x85 Event        u8 subtype · payload
+    0x86 Question     zigzag questionId · string prompt · varint choiceCount · choiceCount × string · varint timeoutMs
+    0x87 Result       zigzag questionId · zigzag choice
+    0x88 Party        varint count · count × member
+    0x89 Respawn      varint timerMs
+    0x8A Pong         varint serverTime · varint echo
+    0x8B ChatMessage  zigzag playerId · string name · string text
+
+`Snapshot.floor` and `Snapshot.hero` are opaque gzip-compressed blobs; the codec never looks inside them. `depth` is zigzag because a branch floor can be negative.
+
+**Delta change** — `[zigzag entityId][u8 kind][bytes payload]`, where the payload depends on the kind:
+
+    kind 1 moved      payload is zigzag x then zigzag y, and nothing else
+    kind 2 hit points payload is zigzag hp, and nothing else
+    kind 3 status     payload is exactly one byte, a u8
+    kind 4 removed    payload is empty, exactly zero bytes
+
+Kinds 1 and 2 do **not** have a fixed payload length. The payload is exactly the canonical varint encoding of those values, so validating kind 1 or 2 means parsing the payload as varints in its own right and requiring the whole payload to be consumed with nothing left over. A two-byte `{0x04, 0x02}` is a valid kind 1 payload (x = 2, y = 1). A kind 1 payload of one byte or of three bytes, a kind 2 payload of zero bytes or of two varints, a kind 3 payload of two bytes, a kind 4 payload of one byte: all invalid. Any other kind byte is invalid.
+
+Do not check a kind 1 or kind 2 payload by comparing `payload.length` to a constant; that rejects legal values such as hp = 300.
+
+**Question** — `choiceCount` may be `0`. `timeoutMs` `0` means no timeout.
+
+**Party member** — `[zigzag playerId][string name][zigzag hp][zigzag hpMax][zigzag depth][bool alive]`.
+
+### Event payloads
+
+    subtype 1 Swing  zigzag actorId · zigzag x · zigzag y
+    subtype 2 Hit    zigzag targetId · zigzag sourceId · zigzag dmg
+    subtype 3 Bolt   zigzag fromX · zigzag fromY · zigzag toX · zigzag toY
+    subtype 4 Sound  string name
+    subtype 5 Text   string text
+
+Any other subtype byte is invalid.
+
+### Decode strictness
+
+`decode` accepts exactly one well-formed message and rejects everything else with `ProtocolException`:
+
+1. Empty input.
+2. Unknown type byte.
+3. Any truncated field: a missing byte of a varint, a string or bytes shorter than its length claims, a missing payload field, a `count` larger than the changes actually present.
+4. Trailing bytes after the last field of the one message.
+5. A bool byte other than `0` or `1`.
+6. A varint that overflows: more than ten bytes, or a tenth byte of `0x02` or more.
+7. A mode byte above `2`; a delta kind outside `1`–`4`; an event subtype outside `1`–`5`.
+8. A delta payload that does not match its kind exactly.
+
+Check a claimed string or bytes length against what is actually left before allocating, so a length claim of four billion with two bytes present is a `ProtocolException`, not an `OutOfMemoryError`.
+
+### Encoder rules
+
+The encoder never produces any of the eight invalid cases above, always produces the canonical shortest varint form, and is deterministic: the same message always encodes to the same bytes, whatever order the list fields happen to be in. `encode` writes a type byte, then the fields in the order listed, and nothing else.
+
+---
+
+## What CodecTest must cover
+
+Write it compactly or it will not fit in one reply. Structure it as roughly eight to twelve `@Test` methods that **loop over shared fixtures**, not one method per case:
+
+- `static List<Message> fixtures()` returning every message listed below, and `static List<byte[]> invalid()` returning every rejected byte array listed below.
+- `roundTrip()` loops `fixtures()`, encodes, decodes, compares.
+- `reencodeIsIdempotent()` loops `fixtures()`.
+- `rejects()` loops `invalid()` with one `assertThrows` each, and names the rule in the assertion message.
+- Separate small methods only for the cases that need their own arithmetic: the pinned byte arrays, the varint and zigzag boundary patterns, the long-string and long-bytes cases, and the prefix-truncation loop.
+
+Use `assertEquals` on records with value-typed fields, and `assertArrayEquals` or `Arrays.equals` on anything holding `byte[]` — records with `byte[]` fields use identity equals, so `assertEquals` on a decoded `Snapshot` or `Delta.Change` against the original would fail even when the codec is right. For those, compare field by field. A helper `static void same(Message a, Message b)` that dispatches on the runtime type and compares field by field is worth writing once and reusing.
+
+**Round trip** — encode then decode then compare, for every one of the 20 top-level messages and every one of the 5 events wrapped in `Messages.Event`. Use at least these values, which between them cover every field type and both directions:
+
+    Hello(1, "4.0.4", "Ada", "secret")
+    Hello(1, "4.0.4", "", "")
+    Move(0, 0), Move(-1, 1), Move(1, -1)
+    Attack(true), Attack(false)
+    Target(-1), Target(42)
+    Mode(AUTO), Mode(MANUAL), Mode(OFF)     all three, in all three orders on the wire
+    UseItem(3, -5, 7)
+    Choose(9, -1), Choose(9, 2)
+    Chat("hello")
+    Ping(1703123456789L), Ping(-1L)
+    Welcome(7, 1, 12)
+    Refuse("wrong password")
+    Snapshot(-2, 1703123456789L, new byte[]{1, 2, 3}, new byte[0])
+    Delta(List.of())
+    Delta with one Change per kind: entityId 5 kind 1 payload {0x04, 0x02}; entityId 6 kind 2 payload {0x1E}; entityId 7 kind 3 payload {(byte) 0xFF}; entityId 8 kind 4 payload empty
+    Delta with three Changes in one list
+    Event(new Swing(3, 4, 5)), Event(new Hit(4, 3, 9)), Event(new Bolt(0, 0, 5, 5)), Event(new Sound("sword1")), Event(new Text("The rat misses."))
+    Question(4, "Hit what?", List.of("rat", "snake"), 5000L)
+    Question(5, "Where?", List.of(), 0L)
+    Result(4, 0), Result(4, -1)
+    Party(List.of())
+    Party with two Members: (1, "Ada", 10, 20, -1, false) and (2, "Bo", 20, 20, 3, true)
+    Respawn(0L), Respawn(15000L)
+    Pong(1703123456790L, 1703123456789L)
+    ChatMessage(1, "Ada", "hi all")
+
+**Varint boundaries**, as the single varint field of a message (`Ping.clientTime`, `Respawn.timerMs`, `Pong.echo`): `0`, `1`, `127`, `128`, `16383`, `16384`, `2147483647`, `4294967296L`, `9223372036854775807L`, `-1L`, and `Long.MIN_VALUE`. Each must round trip with the exact bit pattern preserved. `-1L` and `Long.MIN_VALUE` are the ten-byte cases.
+
+**Zigzag boundaries**, as `Target.actorId`: `0`, `-1`, `1`, `-2`, `Integer.MAX_VALUE`, `Integer.MIN_VALUE`. Also `Snapshot.depth` negative.
+
+**Strings**: the empty string; a 1000-character string mixing CJK `地` and the emoji `😀`, which is much longer in bytes than in characters and is the case that catches a codec using `String.length()` for the wire length; and a 200-character ASCII string, whose length varint needs two bytes.
+
+**Bytes**: the empty array; a 300-byte array, whose length varint needs two bytes.
+
+**Canonical encoding, pinned byte for byte** — assert `encode` returns exactly these arrays:
+
+    Hello(1, "4.0.4", "", "")   →  {0x01, 0x01, 0x05, 0x34, 0x2E, 0x30, 0x2E, 0x34, 0x00, 0x00}   (10 bytes)
+    Move(0, 0)                  →  {0x02, 0x00, 0x00}
+    Move(-1, 1)                 →  {0x02, 0x01, 0x02}
+    Attack(true)                →  {0x03, 0x01}
+    Attack(false)               →  {0x03, 0x00}
+    Ping(1L)                    →  {0x09, 0x01}
+    Ping(128L)                  →  {0x09, 0x80, 0x01}
+    Ping(300L)                  →  {0x09, 0xAC, 0x02}
+    Ping(-1L)                   →  {0x09, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x01}
+    Ping(Long.MAX_VALUE)        →  {0x09, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x7F}
+    Ping(Long.MIN_VALUE)        →  {0x09, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x01}
+    Mode(AUTO)                  →  {0x05, 0x00}
+    Mode(OFF)                   →  {0x05, 0x02}
+    Delta(List.of())            →  {0x84, 0x00}
+    Respawn(0L)                 →  {0x89, 0x00}
+
+Also assert that encoding the same message twice gives identical arrays, and that encoding a message with a `List.of()` field and one with a mutable `ArrayList` holding the same elements gives identical arrays.
+
+**Every rejection rule, each with an `assertThrows(ProtocolException.class, ...)`**:
+
+- rule 1: `decode(new byte[0])`.
+- rule 2: unknown type bytes `0x00`, `0x0A`, `0x7F`, `0x80`, `0x8C`, `0xFF`, each followed by at least one payload byte.
+- rule 3: for several representative encoded messages, every proper prefix must throw — loop `i` from `1` to `encoded.length - 1` and assert `decode(Arrays.copyOf(encoded, i))` throws. Cover at least `Hello`, `Snapshot` with both blobs, a `Delta` with three changes, a `Question` with choices, and a `Party` with two members. Also a `Delta` whose `count` claims three changes but supplies one.
+- rule 4: a valid encoding with one extra trailing byte appended, for `Move`, `Chat` and `Snapshot`.
+- rule 5: `Attack` with bool byte `0x02` and `0xFF`: `{0x03, 0x02}` and `{0x03, (byte) 0xFF}`. Also a `Party.Member` with `alive` byte `0x02`.
+- rule 6: an eleven-byte varint in `Ping`, and a ten-byte varint whose last byte is `0x02`. Also `{0x09, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x01}` (ten continuation bytes then `0x01`) must throw.
+- rule 7: `{0x05, 0x03}` mode above 2; a `Delta` change with kind `0` and with kind `5`; an `Event` with subtype `0x00` and with `0x06`; a `Hello` whose `proto` varint is `{0xFF, 0xFF, 0xFF, 0xFF, 0x0F}` (4294967295, does not fit an int).
+- rule 8: kind 1 with a one-byte payload `{0x02}` and with a three-byte payload `{0x02, 0x02, 0x04}`; kind 2 with a zero-byte payload and with a payload of two complete varints `{0x02, 0x04}`; kind 3 with a two-byte payload; kind 4 with a one-byte payload.
+- and the matching positive cases that a naive fixed-length check would wrongly reject: a kind 2 change whose payload is `{0xAC, 0x02}` (hp = 300, two varint bytes) and a kind 1 change whose payload is `{0x04, 0x02}` must both round trip successfully.
+- length overflow: a `Chat` whose length varint claims 100 bytes with only 2 present; a `Snapshot` whose `floor` length claims 100 with nothing left.
+
+**Re-encode idempotence**: for every message in the round-trip list, `encode(decode(encode(m)))` must equal `encode(m)` byte for byte. This catches a decoder that accepts something the encoder would never produce.
+
+Write the tests so each one names the rule it checks in a `@DisplayName` or in a comment. Keep `Codec` under about 250 lines: one small private reader/writer pair over an index and a `byte[]`, and a switch on the type byte in each direction.

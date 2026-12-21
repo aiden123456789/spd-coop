@@ -26,7 +26,7 @@ public final class RepoRules {
 			Pattern.compile("(?i).*\\.(png|jpe?g|gif|ogg|mp3|wav|ttf|otf|fnt|class|jar|zip|dex|apk|wasm)");
 	private static final String WRAPPER = "gradle/wrapper/gradle-wrapper.jar";
 	/** Packages that must also compile for the web version. */
-	private static final Set<String> BROWSER_SAFE = Set.of("spdcoop/api/");
+	private static final Set<String> BROWSER_SAFE = Set.of("spdcoop/api/", "spdcoop/net/");
 	private static final Pattern NOT_IN_BROWSER = Pattern.compile("java/lang/(Thread|Process|ProcessBuilder|ClassLoader)"
 			+ "|java/(net|nio/file|lang/reflect|util/concurrent)/.*|sun/.*");
 	/** Smaller files can match by chance. */
