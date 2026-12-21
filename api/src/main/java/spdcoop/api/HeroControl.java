@@ -15,4 +15,9 @@ public interface HeroControl {
 	void target(int actorId);
 
 	void attackMode(AttackMode mode);
+
+	AttackMode attackMode();
+
+	/** True while the real-time clock runs (on a floor, with real time switched on). */
+	boolean realTime();
 }

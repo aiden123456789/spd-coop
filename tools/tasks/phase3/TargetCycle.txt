@@ -1,0 +1,9 @@
+Class: TargetCycle. Picks the next or previous enemy for a "switch target" button.
+  public record Foe(int id, int dx, int dy) {}   // offset from the hero in tiles; y grows DOWN
+  public static int step(List<Foe> foes, int currentId, int direction)   // direction +1 = next, -1 = previous
+Rules:
+1. If foes is empty return -1.
+2. Order foes clockwise by angle around the hero, starting at north: angle = atan2(dx, -dy) normalised to [0, 2*pi). Ties in angle are ordered by distance (dx*dx + dy*dy, nearest first), then by id.
+3. If currentId is not among the foes, return the id of the NEAREST foe (smallest dx*dx + dy*dy, ties by lower id), whatever the direction.
+4. Otherwise return the id of the foe after the current one in that order (direction +1) or before it (direction -1), wrapping around. A single foe returns itself.
+5. Examples: foes 1(0,-2) N, 2(2,0) E, 3(0,3) S, 4(-1,0) W. step(current 1, +1) = 2; step(1, -1) = 4; step(4, +1) = 1; step(current 99, +1) = 4 (nearest, distance 1).

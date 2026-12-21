@@ -194,6 +194,7 @@ public final class HeadlessMain {
 		walking();
 		counters();
 		itemTime();
+		controls();
 		bots(Integer.getInteger("spdcoop.bots", 10));
 		deepBots(Integer.getInteger("spdcoop.deep", 2));
 		RealTime.start(false);
@@ -281,6 +282,35 @@ public final class HeadlessMain {
 		}
 		// 17 listed fields, plus Mob.investigatingTurns once for each of the 15 classes.
 		check("turn counters in balance.json exist", found == 17 + names.length, found + " fields found");
+	}
+
+	/** The controller mod finds visible enemies and switches the real-time target through HeroControl. */
+	private static void controls() {
+		spdcoop.api.HeroControl control = spdcoop.api.HeroControls.get();
+		check("real time installs the shared hero control", control instanceof spdcoop.realtime.SoloControl,
+				String.valueOf(control));
+		if (control == null) return;
+		Rat first = arena(new Dagger());
+		Hero hero = Dungeon.hero;
+		Level level = Dungeon.level;
+		for (int o : new int[] {-2, 2 * level.width()}) {
+			int cell = hero.pos + o;
+			if (!level.passable[cell] || level.findMob(cell) != null) continue;
+			Rat r = new Rat();
+			r.pos = cell;
+			level.mobs.add(r);
+			Stage.dress(r);
+			Actor.add(r);
+		}
+		run(0.5f);
+		List<spdcoop.controller.logic.TargetCycle.Foe> foes = spdcoop.controller.GamePad.foes();
+		int id = spdcoop.controller.logic.TargetCycle.step(foes, -1, 1);
+		control.target(id);
+		int next = spdcoop.controller.logic.TargetCycle.step(foes, id, 1);
+		control.target(next);
+		int tapped = ((spdcoop.realtime.RtHero) hero).spdcoop$tapped();
+		check("controller target switching reaches the hero", foes.size() >= 2 && id == first.id() && tapped == next && next != id,
+				foes.size() + " enemies seen, nearest " + id + " (rat beside the hero " + first.id() + "), then " + next + ", hero targets " + tapped);
 	}
 
 	/** Using an item takes the original's turn cost in seconds, like the online version. */

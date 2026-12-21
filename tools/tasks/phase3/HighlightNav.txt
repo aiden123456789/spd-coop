@@ -1,0 +1,12 @@
+Class: HighlightNav. Moves a highlight between buttons on screen with a direction pad, like a game console menu.
+  public record Box(float x, float y, float w, float h) { public float cx() { return x + w / 2; } public float cy() { return y + h / 2; } }
+  public static int next(List<Box> boxes, int current, int dx, int dy)
+Screen coordinates: x grows right, y grows DOWN. (dx, dy) is one of (1,0), (-1,0), (0,1), (0,-1).
+Rules:
+1. If boxes is empty return -1. If current is not a valid index, return the index of the box whose centre is nearest the top-left (smallest cy, then smallest cx); ignore dx, dy.
+2. A candidate is any other box whose centre lies strictly in the direction: for dx=1, candidate.cx > current.cx + 0.5; dx=-1, candidate.cx < current.cx - 0.5; dy=1, candidate.cy > current.cy + 0.5; dy=-1, candidate.cy < current.cy - 0.5.
+3. Score each candidate as along + 2 * across, where along is the absolute centre distance in the pressed direction and across is the absolute centre distance on the other axis. Pick the lowest score; ties go to the lower index.
+4. If there is no candidate, wrap around: among the other boxes, choose the one FARTHEST in the opposite direction (for dx=1: the smallest cx) whose across distance is at most half the current box's size on the across axis (h for left/right, w for up/down); ties go to the lower index. If none qualifies, return current.
+5. Examples, boxes A(0,0,10,10) B(20,0,10,10) C(0,20,10,10) D(20,20,10,10): from A right -> B, from A down -> C, from B down -> D, from B right -> wraps to A, from A up -> wraps to C.
+
+Format reminder: put the Box record INSIDE the HighlightNav class as a nested public record, so the answer is exactly two ```java blocks.

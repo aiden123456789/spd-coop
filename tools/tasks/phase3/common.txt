@@ -1,0 +1,4 @@
+Write Java 17 code, package spdcoop.controller.logic, using only java.lang and java.util. No other libraries.
+Output exactly two ```java blocks: first the class, then a JUnit 5 test class named <Class>Test in the same package
+(org.junit.jupiter.api.Test and static org.junit.jupiter.api.Assertions.*). Tests must cover every numbered rule.
+Compare floats in tests with a tolerance of 1e-4. Keep the class small, final, with a short Javadoc.

@@ -1,0 +1,40 @@
+package spdcoop.realtime;
+
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.ui.AttackIndicator;
+import spdcoop.api.AttackMode;
+import spdcoop.api.HeroControl;
+
+/** Solo play: input acts on the local hero straight away. */
+public final class SoloControl implements HeroControl {
+	@Override
+	public void move(int dx, int dy) {
+		Hero h = Dungeon.hero;
+		if (h == null || !h.ready || Dungeon.level == null) return;
+		int cell = h.pos + Integer.signum(dx) + Integer.signum(dy) * Dungeon.level.width();
+		if (cell != h.pos && h.handle(cell)) h.next();
+	}
+
+	@Override
+	public void attack(boolean pressed) {
+		Combat.held = pressed;
+		Hero h = Dungeon.hero;
+		if (pressed && h instanceof RtHero x && RealTime.active()) x.spdcoop$presses().press(RealTime.world(), x.spdcoop$tapped());
+	}
+
+	@Override
+	public void target(int actorId) {
+		Hero h = Dungeon.hero;
+		if (h == null) return;
+		((RtHero) h).spdcoop$tapped(actorId);
+		Actor a = actorId < 0 ? null : Actor.findById(actorId);
+		if (a instanceof Char c) AttackIndicator.target(c);
+	}
+
+	@Override public void attackMode(AttackMode mode) { Settings.attackMode(mode); }
+	@Override public AttackMode attackMode() { return Settings.attackMode(); }
+	@Override public boolean realTime() { return RealTime.active(); }
+}

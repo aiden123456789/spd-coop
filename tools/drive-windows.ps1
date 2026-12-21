@@ -4,6 +4,8 @@
 # usage: drive-windows.ps1 -Game <game folder or jar> -Steps "wait 4000; shot a; click 0.5 0.6; key SPACE 2000; shot b"
 #   click X Y   fractions of the window's inner area      key NAME [ms]   hold a key (W, SPACE, F6...)
 #   wait MS     shot NAME   saves run/player/NAME.png
+#   ready       waits (up to 30 s) until the window shows a drawn screen, then 1.5 s more for buttons to settle
+# The game's output is in run/player/mod/spd-coop/logs/latest.log.
 param([Parameter(Mandatory)][string]$Game, [Parameter(Mandatory)][string]$Steps)
 $ErrorActionPreference = 'Stop'
 $Game = (Resolve-Path $Game).Path
@@ -41,8 +43,9 @@ public class Drive {
 [void][Drive]::SetProcessDPIAware()  # real pixel sizes on scaled displays
 $vk = @{ SPACE = 0x20; ENTER = 0x0D; ESC = 0x1B; F6 = 0x75; LEFT = 0x25; UP = 0x26; RIGHT = 0x27; DOWN = 0x28 }
 Start-Process cmd.exe -WindowStyle Hidden -ArgumentList '/c', "`"`"$mod\start.bat`" --game `"$Game`"`""
-$java = "$mod\runtime\bin\javaw.exe"; $p = $null; $end = (Get-Date).AddSeconds(15)
-while (-not $p -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 100; $p = Get-Process javaw -ErrorAction SilentlyContinue | Where-Object Path -eq $java | Select-Object -First 1 }
+$java = "$mod\runtime\bin\javaw.exe"
+$p = $null; $end = (Get-Date).AddSeconds(15)
+while (-not $p -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 100; $p = Get-Process ([IO.Path]::GetFileNameWithoutExtension($java)) -ErrorAction SilentlyContinue | Where-Object Path -eq $java | Select-Object -First 1 }
 if (-not $p) { 'start.bat did not start the game'; exit 1 }
 try {
     $h = [IntPtr]::Zero; $end = (Get-Date).AddSeconds(30)
@@ -53,6 +56,19 @@ try {
         if ($p.HasExited) { "game closed before: $step"; exit 1 }
         switch ($a[0]) {
             'wait' { Start-Sleep -Milliseconds ([int]$a[1]) }
+            'ready' {
+                $until = (Get-Date).AddSeconds(30); $colours = 0
+                while ($colours -lt 40 -and (Get-Date) -lt $until) {
+                    Start-Sleep -Milliseconds 300
+                    $r = New-Object Drive+Rect; [void][Drive]::GetWindowRect($h, [ref]$r)
+                    if ($r.R - $r.L -lt 100) { continue }
+                    $b = New-Object Drawing.Bitmap ($r.R - $r.L), ($r.B - $r.T)
+                    $g = [Drawing.Graphics]::FromImage($b); $dc = $g.GetHdc(); [void][Drive]::PrintWindow($h, $dc, 2); $g.ReleaseHdc($dc)
+                    $seen = @{}; for ($x = 20; $x -lt $b.Width - 20; $x += 37) { for ($y = 50; $y -lt $b.Height - 20; $y += 37) { $seen[$b.GetPixel($x, $y).ToArgb()] = 1 } }
+                    $colours = $seen.Count; $g.Dispose(); $b.Dispose()
+                }
+                Start-Sleep -Milliseconds 1500
+            }
             'shot' {
                 $r = New-Object Drive+Rect; [void][Drive]::GetWindowRect($h, [ref]$r)
                 $b = New-Object Drawing.Bitmap ($r.R - $r.L), ($r.B - $r.T)

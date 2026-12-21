@@ -6,4 +6,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = 'spd-coop'
-include 'loader', 'api', 'base', 'realtime', 'testkit', 'tools'
+include 'loader', 'api', 'base', 'realtime', 'controller', 'testkit', 'tools'

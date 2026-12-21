@@ -20,6 +20,7 @@ public final class Main {
 		}
 		boolean headless = SpdGameProvider.entrypoint != null;
 		Path dir = Path.of("").toAbsolutePath();
+		if (!headless) keepLog(dir.resolve("logs").resolve("latest.log"));
 		try {
 			SpdGameProvider.game = GameLocator.locate(game, dir, !headless);
 		} catch (GameLocator.NotFound e) {
@@ -29,5 +30,31 @@ public final class Main {
 		}
 		// There is no separate "server" build of this game, so everything runs as the client side.
 		Knot.launch(rest.toArray(String[]::new), EnvType.CLIENT);
+	}
+
+	/**
+	 * The packaged game runs without a console, so its output (including any crash) would be lost.
+	 * Copy everything it prints to a file next to start.bat, for bug reports.
+	 */
+	private static void keepLog(Path file) {
+		try {
+			java.nio.file.Files.createDirectories(file.getParent());
+			java.io.OutputStream log = new java.io.BufferedOutputStream(java.nio.file.Files.newOutputStream(file));
+			System.setOut(new java.io.PrintStream(new Tee(System.out, log), true, java.nio.charset.StandardCharsets.UTF_8));
+			System.setErr(new java.io.PrintStream(new Tee(System.err, log), true, java.nio.charset.StandardCharsets.UTF_8));
+		} catch (java.io.IOException e) {
+			System.err.println("Could not open " + file + ": " + e);
+		}
+	}
+
+	/** Writes to the console and the log file; flushes so a crash still leaves a complete file. */
+	private static final class Tee extends java.io.OutputStream {
+		private final java.io.OutputStream a, b;
+
+		Tee(java.io.OutputStream a, java.io.OutputStream b) { this.a = a; this.b = b; }
+
+		@Override public void write(int x) throws java.io.IOException { a.write(x); synchronized (b) { b.write(x); } }
+		@Override public void write(byte[] d, int o, int n) throws java.io.IOException { a.write(d, o, n); synchronized (b) { b.write(d, o, n); } }
+		@Override public void flush() throws java.io.IOException { a.flush(); synchronized (b) { b.flush(); } }
 	}
 }

@@ -5,6 +5,17 @@
   "name": "spd-coop real-time combat",
   "description": "Runs the dungeon on a real-time clock. Weapons swing on their own cooldown; items and abilities stay manual.",
   "license": "GPL-3.0-or-later",
-  "mixins": ["spdcoop-realtime.mixins.json"],
-  "depends": { "shatteredpd": "4.0.4", "spdcoop-api": "*", "spdcoop-base": "*" }
+  "mixins": [
+    "spdcoop-realtime.mixins.json"
+  ],
+  "depends": {
+    "shatteredpd": "4.0.4",
+    "spdcoop-api": "*",
+    "spdcoop-base": "*"
+  },
+  "entrypoints": {
+    "main": [
+      "spdcoop.realtime.RealTimeMod"
+    ]
+  }
 }

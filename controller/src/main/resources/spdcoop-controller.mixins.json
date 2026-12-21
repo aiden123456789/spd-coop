@@ -1,0 +1,22 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "spdcoop.controller.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "mixins": [
+    "HeroVibrateMixin"
+  ],
+  "client": [
+    "StickMixin",
+    "WindowNavMixin",
+    "ButtonAccess",
+    "GamePadMixin",
+    "QuickSlotAccess",
+    "PadKeysMixin",
+    "GroupAccess",
+    "GameSceneAccess"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
