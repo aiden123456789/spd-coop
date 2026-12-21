@@ -50,17 +50,17 @@ final class ShopkeeperCheck {
 		floors.open(depth);
 		Region g = Region.of(depth);
 		AngryShopkeeper k = new AngryShopkeeper(depth, depth == 20);
-		int hp = 0, acc = 0, dodge = 999;
+		int hp = 0, acc = 0, dodge = 0;
 		float speed = 0;
 		List<String> names = new ArrayList<>();
 		for (Mob m : g.creatures) {
 			hp = Math.max(hp, m.HT);
 			acc = Math.max(acc, m.attackSkill(null));
-			dodge = Math.min(dodge, m.defenseSkill);
+			dodge = Math.max(dodge, m.defenseSkill);
 			speed = Math.max(speed, m.speed());
 			names.add(m.getClass().getSimpleName());
 		}
-		r.check("floor " + depth + " shopkeeper has his region's best stats and worst dodge",
+		r.check("floor " + depth + " shopkeeper has his region's best stats",
 				k.HT == hp && k.HP == hp && k.attackSkill(null) == acc && k.defenseSkill == dodge && k.speed() == speed
 						&& g.firstFloor == (depth == 20 ? 16 : depth) && !g.spells.isEmpty(),
 				"HP " + k.HT + ", accuracy " + acc + ", dodge " + dodge + ", speed " + speed + ", hits like " + g.strongest.getClass().getSimpleName()

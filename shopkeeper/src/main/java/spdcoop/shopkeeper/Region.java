@@ -2,6 +2,7 @@ package spdcoop.shopkeeper;
 
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.MobSpawner;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Wraith;
 import com.watabou.utils.Random;
 import com.watabou.utils.Reflection;
 import java.util.ArrayList;
@@ -54,7 +55,8 @@ public final class Region {
 			accuracy = max(m -> m.attackSkill(null));
 			exp = max(m -> m.EXP);
 			maxLevel = max(m -> m.maxLvl);
-			dodge = creatures.stream().mapToInt(m -> m.defenseSkill).min().orElse(0);
+			// Wraiths are all but untouchable. None are in the spawn rotation today; keep it that way here.
+			dodge = max(m -> m instanceof Wraith ? 0 : m.defenseSkill);
 			speed = (float) creatures.stream().mapToDouble(Mob::speed).max().orElse(1);
 			strongest = highestRoller(Mob::damageRoll);
 			toughest = highestRoller(Mob::drRoll);

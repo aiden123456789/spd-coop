@@ -28,8 +28,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A shopkeeper who has had enough. He takes the best value of each stat from the creatures of
- * his region (see {@link Region}), except his dodge, which is the worst of them.
+ * A shopkeeper who has had enough. He takes the best value of each stat, dodge included, from
+ * the creatures of his region (see {@link Region}).
  *
  * <p>Beside his enemy he always uses his fists. At range he takes turns: one spell, one step
  * closer. The casting goes through canAttack and doAttack, the same way the game's own casters
@@ -100,7 +100,7 @@ public final class AngryShopkeeper extends Mob {
 
 	@Override
 	public String description() {
-		return "The shopkeeper has closed for the day and is coming for you. He hits as hard, takes as much and knows as much magic as anything in this part of the dungeon, but he is slow to dodge.";
+		return "The shopkeeper has closed for the day and is coming for you. He hits as hard, takes as much, dodges as well and knows as much magic as anything in this part of the dungeon.";
 	}
 
 	private Class<? extends Shopkeeper> keeperClass() { return imp ? ImpShopkeeper.class : Shopkeeper.class; }
