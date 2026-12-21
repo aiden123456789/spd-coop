@@ -170,7 +170,7 @@ public final class Combat {
 
 	/** The original attack delay as a cooldown in seconds, worked out just as the hero's is. */
 	static float enemyCooldown(Mob m) {
-		return m.attackDelay() * Balance.get().enemyAttack() / timeScale(m);
+		return m.attackDelay() * Balance.get().enemyAttack(Settings.difficulty()) / timeScale(m);
 	}
 
 	/** The same speed factors the original applies to every action. */

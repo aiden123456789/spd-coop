@@ -25,7 +25,9 @@ public final class Balance {
 	public float enemyWindup() { return number("enemy", "windup"); }
 
 	/** Seconds for one turn's worth of enemy attack, the counterpart of {@link #heroAttack}. */
-	public float enemyAttack() { return number("enemy", "attack"); }
+	public float enemyAttack(Difficulty d) {
+		return (float) root.getJSONObject("enemy").getJSONObject("attack").getDouble(d.key);
+	}
 
 	/**
 	 * Fields of one original class (by simple name) that change by a fixed step each turn, with

@@ -5,7 +5,10 @@
  },
  "enemy": {
   "step": 0.3,
-  "attack": 1.0,
+  "attack": {
+   "easy": 3.0,
+   "normal": 1.0
+  },
   "windup": 1.0,
   "turnCounters": {
    "_note": "Counters the original changes by one step per enemy turn. In real time the step follows seconds instead. Value = step per turn.",

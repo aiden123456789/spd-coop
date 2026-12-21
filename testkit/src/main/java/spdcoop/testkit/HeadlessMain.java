@@ -24,6 +24,7 @@ import java.util.TreeMap;
 import org.spongepowered.asm.mixin.MixinEnvironment;
 import spdcoop.api.AttackMode;
 import spdcoop.api.Balance;
+import spdcoop.api.Difficulty;
 import spdcoop.realtime.Combat;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.Settings;
@@ -43,8 +44,8 @@ public final class HeadlessMain {
 		MixinEnvironment.getCurrentEnvironment().audit();
 		check("every patch applies", true, "");
 		Balance b = Balance.get();
-		check("balance numbers load", b.heroStep() > 0 && b.enemyAttack() > 0 && b.enemyWindup() > 0,
-				"hero step " + b.heroStep() + " s, enemy attack " + b.enemyAttack() + " s");
+		check("balance numbers load", b.heroStep() > 0 && b.enemyAttack(Difficulty.EASY) == 3 * b.enemyAttack(Difficulty.NORMAL) && b.enemyWindup() > 0,
+				"hero step " + b.heroStep() + " s, enemy attack " + b.enemyAttack(Difficulty.NORMAL) + " s");
 		Stage.boot();
 		GamesInProgress.selectedClass = HeroClass.WARRIOR;
 		floors();
@@ -256,7 +257,8 @@ public final class HeadlessMain {
 		check("Off never swings", off == 0, off + " swings");
 		Settings.attackMode(AttackMode.AUTO);
 
-		enemySpeeds();
+		enemySpeeds(Difficulty.EASY, 3);
+		enemySpeeds(Difficulty.NORMAL, 1);
 		walking();
 		counters();
 		itemTime();
@@ -296,8 +298,9 @@ public final class HeadlessMain {
 		for (int i = 0, n = Math.round(seconds / RealTime.DT); i < n; i++) RealTime.tick();
 	}
 
-	/** One turn of attacking is one second for enemies too, and quick ones keep their edge. */
-	private static void enemySpeeds() {
+	/** Seconds per enemy turn on each difficulty; quick enemies keep their edge on both. */
+	private static void enemySpeeds(Difficulty d, int turns) {
+		Settings.difficulty(d);
 		Settings.attackMode(AttackMode.OFF);
 		for (Mob m : new Mob[] {new Rat(), new com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Skeleton(),
 				new com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Monk()}) {
@@ -311,9 +314,9 @@ public final class HeadlessMain {
 			Actor.add(m);
 			m.aggro(hero);
 			run(31); // the first second is the wind-up
-			float want = 30 / m.attackDelay();
+			float want = 30 / (m.attackDelay() * turns);
 			int hits = Stage.attacks(m);
-			check(m.getClass().getSimpleName() + " attacks once per " + m.attackDelay() + " s", Math.abs(hits - want) <= want / 10, hits + " attacks in 30 s, expected about " + Math.round(want));
+			check(m.getClass().getSimpleName() + " on " + d + " attacks once per " + m.attackDelay() * turns + " s", Math.abs(hits - want) <= Math.max(1, want / 10), hits + " attacks in 30 s, expected about " + Math.round(want));
 		}
 		Settings.attackMode(AttackMode.AUTO);
 	}

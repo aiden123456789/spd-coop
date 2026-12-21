@@ -3,6 +3,7 @@ package spdcoop.controller;
 import com.shatteredpixel.shatteredpixeldungeon.ui.CheckBox;
 import com.shatteredpixel.shatteredpixeldungeon.ui.OptionSlider;
 import com.watabou.noosa.ColorBlock;
+import spdcoop.api.Difficulty;
 import spdcoop.api.RealTimeToggles;
 import com.watabou.noosa.ui.Component;
 import java.lang.reflect.Field;
@@ -17,6 +18,7 @@ public final class PadSettingsUi {
 	private static OptionSlider deadZone;
 	private static CheckBox vibration;
 	private static CheckBox realTime;
+	private static OptionSlider difficulty;
 	private static Field heightField;
 
 	private PadSettingsUi() {}
@@ -54,6 +56,14 @@ public final class PadSettingsUi {
 			};
 			realTime.checked(RealTimeToggles.get().realTime());
 			t.add(realTime);
+			difficulty = new OptionSlider("Real-time difficulty", "Easy", "Normal", 0, 1) {
+				@Override
+				protected void onChange() {
+					RealTimeToggles.get().setDifficulty(Difficulty.values()[getSelectedValue()]);
+				}
+			};
+			difficulty.setSelectedValue(RealTimeToggles.get().difficulty().ordinal());
+			t.add(difficulty);
 		}
 	}
 
@@ -71,14 +81,20 @@ public final class PadSettingsUi {
 		if (w > 200) {
 			deadZone.setRect(0, y, w / 2 - 1, 21);
 			vibration.setRect(w / 2 + 1, y, w / 2 - 1, 16);
-			if (realTime != null) realTime.setRect(0, y + 23, w / 2 - 1, 16);
+			if (realTime != null) {
+				realTime.setRect(0, y + 23, w / 2 - 1, 16);
+				difficulty.setRect(w / 2 + 1, y + 23, w / 2 - 1, 21);
+			}
 			h = Math.max(deadZone.bottom(), vibration.bottom());
-			if (realTime != null) h = Math.max(h, realTime.bottom());
+			if (realTime != null) h = Math.max(h, difficulty.bottom());
 		} else {
 			deadZone.setRect(0, y, w, 21);
 			vibration.setRect(0, y + 22, w, 16);
-			if (realTime != null) realTime.setRect(0, y + 44, w, 16);
-			h = realTime != null ? realTime.bottom() : vibration.bottom();
+			if (realTime != null) {
+				realTime.setRect(0, y + 44, w, 16);
+				difficulty.setRect(0, y + 61, w, 21);
+			}
+			h = realTime != null ? difficulty.bottom() : vibration.bottom();
 		}
 		setHeight(t, h);
 	}

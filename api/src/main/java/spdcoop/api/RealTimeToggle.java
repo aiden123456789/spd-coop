@@ -9,4 +9,9 @@ public interface RealTimeToggle {
 	boolean realTime();
 
 	void setRealTime(boolean on);
+
+	/** Applies to real time only; the original's turns are always one for one. */
+	Difficulty difficulty();
+
+	void setDifficulty(Difficulty d);
 }

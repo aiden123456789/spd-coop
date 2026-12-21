@@ -172,7 +172,7 @@ so far:
 | Value | Online version |
 |---|---|
 | Hero swing | 1.0 s × weapon speed × 1.2 per missing strength point |
-| Enemy attack | 3.0 s unless listed. **Not used:** ours is 1.0 s × the original's attack delay, the same rule as the hero, so blows are one for one as in the original |
+| Enemy attack | 3.0 s unless listed. **Not used:** ours is the original's attack delay × 1 s on Normal, the same rule as the hero, and × 3 s on Easy |
 | Enemy wind-up on first contact | 1.0 s |
 | Hero and enemy step | 0.15 s and 0.30 s at normal speed |
 | Most item uses | 1.0 s body lock |

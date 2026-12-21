@@ -108,8 +108,9 @@ From `docs/progress.md`, still open:
 - A full run played by hand has never been watched; everything is covered headless or by
   scripted window runs. Live combat has not been watched in the window either.
 - Bosses are checked for errors and stuck turns, not tuned or played by hand.
-- Enemies attack one for one with the hero (one turn is one second for both). Until this change
-  most waited 3 s, so real time was far easier than the original; difficulty by hand is unchecked.
+- Real-time difficulty (Settings, Input tab): Normal, the default, has enemies attack one for one
+  with the hero; Easy gives the hero three swings to each enemy attack, about the pace before
+  this change. Neither has been played by hand, and the slider has not been seen in a window.
 - Enemy item use: off by default per the plan, and not built. The original's enemies do not use
   items, so "off" is the current behaviour.
 - Phase 3: the gamepad tab in Settings shows, but its rows were not exercised by hand; option
