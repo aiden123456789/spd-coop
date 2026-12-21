@@ -5,11 +5,14 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.ImpShopkeeper;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Shopkeeper;
 import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.items.food.Food;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
+import com.shatteredpixel.shatteredpixeldungeon.levels.RegularLevel;
+import com.shatteredpixel.shatteredpixeldungeon.levels.rooms.special.ShopRoom;
 import com.shatteredpixel.shatteredpixeldungeon.mechanics.Ballistica;
 import com.watabou.utils.Bundle;
 import java.util.ArrayList;
@@ -17,6 +20,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import spdcoop.shopkeeper.AngryShopkeeper;
+import spdcoop.shopkeeper.Guard;
+import spdcoop.shopkeeper.GuardOwner;
 import spdcoop.shopkeeper.Provoke;
 import spdcoop.shopkeeper.Region;
 import spdcoop.shopkeeper.Spell;
@@ -37,6 +42,7 @@ final class ShopkeeperCheck {
 		pattern(r, floors, tick, 16);
 		melee(r, floors, tick);
 		win(r, floors, tick);
+		for (int depth : new int[] {6, 11, 16}) guards(r, floors, tick, depth);
 		save(r, floors);
 	}
 
@@ -157,6 +163,99 @@ final class ShopkeeperCheck {
 		r.check("killing him frees every item, bought-back goods too", !k.isAlive() && goods > 0 && goods(Heap.Type.FOR_SALE) == 0
 				&& goods(Heap.Type.HEAP) >= loose + goods && returned, goods + " items freed");
 		for (int i = 0; i < 40; i++) tick.run();
+	}
+
+	/** Monsters in the shop die in one blow each; he shouts once per visit and goes back to his post. */
+	private static void guards(Report r, Floors floors, Runnable tick, int depth) {
+		Hero hero = floors.open(depth);
+		Shopkeeper keeper = null;
+		for (Mob m : Dungeon.level.mobs) if (m instanceof Shopkeeper s) keeper = s;
+		if (keeper == null) {
+			r.check("floor " + depth + " has a shop", false, "none on this seed");
+			return;
+		}
+		for (Mob m : new ArrayList<>(Dungeon.level.mobs)) {
+			if (m == keeper) continue;
+			Actor.remove(m);
+			Dungeon.level.mobs.remove(m);
+		}
+		hero.lvl = 30;
+		Guard guard = ((GuardOwner) keeper).spdcoop$guard();
+		int post = keeper.pos;
+		List<Integer> cells = new ArrayList<>();
+		for (int c = 0; c < Dungeon.level.length(); c++) {
+			if (((RegularLevel) Dungeon.level).room(c) instanceof ShopRoom && Dungeon.level.passable[c]
+					&& Dungeon.level.distance(c, post) >= 2) cells.add(c);
+		}
+		play(tick, hero, 5, () -> false);
+		boolean calm = keeper.pos == post && guard.shouts() == 0;
+
+		// One of everything that spawns here, one at a time.
+		int alone = 0, home = 0;
+		List<Mob> kinds = Region.of(depth).creatures;
+		for (Mob kind : kinds) {
+			Mob m = enter(kind.getClass(), cells.get(alone % cells.size()), hero);
+			int before = guard.shouts();
+			Shopkeeper k = keeper;
+			play(tick, hero, 15, () -> !Dungeon.level.mobs.contains(m));
+			boolean dead = !Dungeon.level.mobs.contains(m) && guard.shouts() == before + 1;
+			play(tick, hero, 15, () -> k.pos == post);
+			alone += dead ? 1 : 0;
+			home += keeper.pos == post ? 1 : 0;
+			clearIntruders(keeper);
+		}
+		r.check("floor " + depth + " shopkeeper kills any intruder in one blow and shouts once", calm && alone == kinds.size(), alone + "/" + kinds.size());
+		r.check("floor " + depth + " shopkeeper goes back to his post", home == kinds.size(), home + "/" + kinds.size());
+
+		// Two together: one shout, and both die before he heads back.
+		int before = guard.shouts();
+		Mob a = enter(Rat.class, cells.get(0), hero), b = enter(Rat.class, cells.get(cells.size() - 1), hero);
+		Shopkeeper k = keeper;
+		play(tick, hero, 30, () -> !Dungeon.level.mobs.contains(a) && !Dungeon.level.mobs.contains(b));
+
+		boolean both = !Dungeon.level.mobs.contains(a) && !Dungeon.level.mobs.contains(b);
+		play(tick, hero, 15, () -> k.pos == post);
+		r.check("floor " + depth + ": two intruders, one shout, both dead, then home", both && guard.shouts() == before + 1 && keeper.pos == post,
+				(guard.shouts() - before) + " shouts");
+
+		// Monsters cannot hurt him or make him blame the hero; the hero still can.
+		for (int i = 0; i < 5; i++) {
+			keeper.damage(50, new Rat());
+			play(tick, hero, 3, () -> false);
+		}
+		boolean unhurt = Dungeon.level.mobs.contains(keeper) && keeper.isAlive() && angry() == null;
+		play(tick, hero, 25, () -> false);
+		Dungeon.level.heroFOV[keeper.pos] = true;
+		keeper.damage(1, hero);
+		play(tick, hero, 5, () -> false);
+		Dungeon.level.heroFOV[keeper.pos] = true;
+		keeper.damage(1, hero);
+		r.check("floor " + depth + " shopkeeper shrugs off monsters but not the hero", unhurt && angry() != null, "");
+	}
+
+	private static void play(Runnable tick, Hero hero, int seconds, java.util.function.BooleanSupplier until) {
+		for (int i = 0; i < 40 * seconds && !until.getAsBoolean(); i++) {
+			hero.HP = hero.HT = 100_000;
+			tick.run();
+		}
+	}
+
+	private static Mob enter(Class<? extends Mob> kind, int cell, Hero hero) {
+		Mob m = com.watabou.utils.Reflection.newInstance(kind);
+		m.pos = cell;
+		Dungeon.level.mobs.add(m);
+		Stage.dress(m);
+		Actor.add(m);
+		m.state = m.PASSIVE; // stays put, so the count of visits is exact
+		return m;
+	}
+
+	private static void clearIntruders(Shopkeeper keeper) {
+		for (Mob m : new ArrayList<>(Dungeon.level.mobs)) {
+			if (m == keeper) continue;
+			Actor.remove(m);
+			Dungeon.level.mobs.remove(m);
+		}
 	}
 
 	private static void save(Report r, Floors floors) {

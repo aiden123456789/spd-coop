@@ -19,6 +19,8 @@ public final class KeeperSprites {
 
 	interface Caster {
 		void showSpell(Spell spell, Char foe);
+		/** The movement alone: nothing in the rules waits for it. */
+		void showPunch(int cell);
 	}
 
 	public static class Human extends ShopkeeperSprite implements Caster {
@@ -30,6 +32,7 @@ public final class KeeperSprites {
 		}
 
 		@Override public void showSpell(Spell spell, Char foe) { show(this, spell, foe); }
+		@Override public void showPunch(int cell) { attack(cell, this::idle); }
 
 		@Override
 		public void onComplete(Animation anim) {
@@ -47,6 +50,7 @@ public final class KeeperSprites {
 		}
 
 		@Override public void showSpell(Spell spell, Char foe) { show(this, spell, foe); }
+		@Override public void showPunch(int cell) { attack(cell, this::idle); }
 
 		@Override
 		public void onComplete(Animation anim) {

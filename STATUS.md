@@ -96,7 +96,7 @@ disappear.
 | `base/` | Keeps modded saves apart from the original's | Done (phase 0) |
 | `realtime/` | The 40-steps-a-second clock, walking, attack modes | Done (phases 1–2) |
 | `controller/` | Pad-only menus and windows, stick math, target cycling | Done (phase 3) |
-| `shopkeeper/` | Killable shopkeepers: stats and spells drawn from the region's own creatures. Checked headless in `ShopkeeperCheck` | Rules done; the menu button, sprites and spell effects have not been watched in a window |
+| `shopkeeper/` | Shopkeepers throw monsters out of the shop, and can be fought: stats and spells drawn from the region's own creatures. Checked headless in `ShopkeeperCheck` | Rules done; the menu button, sprites and spell effects have not been watched in a window |
 | `net/` | Protocol, message records, wire codec, WebSocket frame layer and handshake, delta payloads; browser-safe. 45 tests | Part 3 done; client reuse comes in part 4 of the plan |
 | `server/` | Room runtime, WebSocket transport (`ws/`), `Session`, `Lobby`. 34 tests | Phase 4 in progress; `GameServer` and the host entrypoint missing |
 | `testkit/` | Headless game with bots; not shipped | Done; two-room check added in part 2 |
