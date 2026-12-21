@@ -100,7 +100,8 @@ public final class HighlightNav {
         return wrap >= 0 ? wrap : current;
     }
 
-    private static int nearestTopLeft(List<Box> boxes) {
+    /** Index of the box nearest the top-left corner: where a menu's focus starts. */
+    public static int nearestTopLeft(List<Box> boxes) {
         int best = 0;
         float bestCy = boxes.get(0).cy();
         float bestCx = boxes.get(0).cx();

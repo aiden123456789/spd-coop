@@ -5,7 +5,6 @@ import com.shatteredpixel.shatteredpixeldungeon.ui.Button;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
 import com.watabou.input.ControllerHandler;
 import com.watabou.input.KeyEvent;
-import com.watabou.noosa.ColorBlock;
 import com.watabou.noosa.Gizmo;
 import com.watabou.noosa.Group;
 import com.watabou.utils.Signal;
@@ -24,17 +23,20 @@ public final class WindowNav implements Signal.Listener<KeyEvent> {
 	static final int DOWN = Input.Keys.DPAD_DOWN + ControllerHandler.DPAD_KEY_OFFSET;
 	static final int LEFT = Input.Keys.DPAD_LEFT + ControllerHandler.DPAD_KEY_OFFSET;
 	static final int RIGHT = Input.Keys.DPAD_RIGHT + ControllerHandler.DPAD_KEY_OFFSET;
-	private static final int COLOUR = 0xFFFFDD44;
 
 	private final Window window;
+	private final NavFrame frame;
 	private Button current;
-	private final ColorBlock[] frame = new ColorBlock[4];
 
-	public WindowNav(Window window) { this.window = window; }
+	public WindowNav(Window window) {
+		this.window = window;
+		frame = new NavFrame(window);
+	}
 
 	@Override
 	public boolean onSignal(KeyEvent e) {
 		if (!ControllerHandler.controllerActive || window.parent == null) return false;
+		MenuNav.hideFrame(); // a window is open: the menu's frame must not peek out over it
 		int dx = e.code == RIGHT ? 1 : e.code == LEFT ? -1 : 0;
 		int dy = e.code == DOWN ? 1 : e.code == UP ? -1 : 0;
 		boolean press = e.code == Input.Keys.BUTTON_A;
@@ -49,18 +51,25 @@ public final class WindowNav implements Signal.Listener<KeyEvent> {
 		}
 		List<HighlightNav.Box> boxes = new ArrayList<>();
 		for (Button b : buttons) boxes.add(new HighlightNav.Box(b.left(), b.top(), b.width(), b.height()));
-		int i = HighlightNav.next(boxes, buttons.indexOf(current), dx, dy);
+		int prev = buttons.indexOf(current);
+		if (prev < 0) prev = HighlightNav.nearestTopLeft(boxes); // first press moves from the start button
+		int i = HighlightNav.next(boxes, prev, dx, dy);
 		if (i >= 0) {
 			current = buttons.get(i);
-			drawFrame();
+			frame.show(current);
 		}
 		return true;
 	}
 
 	/** Buttons a player could click right now, in screen order. */
 	List<Button> buttons() {
+		return buttonsIn(window);
+	}
+
+	/** The buttons of a group tree, in screen order. */
+	static List<Button> buttonsIn(Group group) {
 		List<Button> out = new ArrayList<>();
-		collect(window, out);
+		collect(group, out);
 		return out;
 	}
 
@@ -75,28 +84,6 @@ public final class WindowNav implements Signal.Listener<KeyEvent> {
 			}
 			if (m instanceof Group child) collect(child, out);
 		}
-	}
-
-	private void drawFrame() {
-		for (int i = 0; i < 4; i++) {
-			if (frame[i] == null || frame[i].parent == null) {
-				frame[i] = new ColorBlock(1, 1, COLOUR);
-				window.add(frame[i]);
-			} else {
-				window.bringToFront(frame[i]);
-			}
-		}
-		float x = current.left() - 1, y = current.top() - 1, w = current.width() + 2, h = current.height() + 2;
-		place(frame[0], x, y, w, 1);
-		place(frame[1], x, y + h - 1, w, 1);
-		place(frame[2], x, y, 1, h);
-		place(frame[3], x + w - 1, y, 1, h);
-	}
-
-	private static void place(ColorBlock b, float x, float y, float w, float h) {
-		b.x = x;
-		b.y = y;
-		b.size(w, h);
 	}
 
 	/** The framed button, or null. For tests. */

@@ -1,0 +1,12 @@
+package spdcoop.api;
+
+/**
+ * Reads and writes the player's choice between the original turn-based rules and real-time
+ * combat. The real-time mod installs one; settings UIs check {@link RealTimeToggles#get()} so
+ * the option stays hidden when real time is not installed.
+ */
+public interface RealTimeToggle {
+	boolean realTime();
+
+	void setRealTime(boolean on);
+}

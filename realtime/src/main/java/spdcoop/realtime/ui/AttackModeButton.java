@@ -13,9 +13,11 @@ import spdcoop.realtime.Settings;
 public final class AttackModeButton extends StyledButton {
 	public static final float WIDTH = 31, HEIGHT = 12;
 	private ColorBlock barBack, bar;
+	private String shown;
 
 	public AttackModeButton() {
 		super(Chrome.Type.GREY_BUTTON_TR, label(Settings.attackMode()), 6);
+		shown = label(Settings.attackMode());
 	}
 
 	@Override
@@ -37,15 +39,22 @@ public final class AttackModeButton extends StyledButton {
 
 	@Override
 	protected void onClick() {
-		text(label(Settings.nextAttackMode()));
+		shown = label(Settings.nextAttackMode());
+		text(shown);
 	}
 
 	/** The F6 key changed the mode. */
-	public void refresh() { text(label(Settings.attackMode())); }
+	public void refresh() { shown = label(Settings.attackMode()); text(shown); }
 
 	@Override
 	public void update() {
 		super.update();
+		// the mode can also change from the controller pad, which knows nothing about this widget
+		String want = label(Settings.attackMode());
+		if (!want.equals(shown)) {
+			shown = want;
+			text(want);
+		}
 		float fill = 1f;
 		if (Dungeon.hero instanceof RtHero h && RealTime.active()) {
 			float left = h.spdcoop$weapon().readyAt() - RealTime.world();
