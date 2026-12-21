@@ -1,4 +1,4 @@
-Write Java 17 code in package spdcoop.server. This module is NOT browser-safe: unlike the net
+Write Java 17 code in package spdcoop.server, or in the sub-package the task file names. This module is NOT browser-safe: unlike the net
 module it may use reflection, threads and java.nio, because it drives the real game, which
 keeps its simulation state in static fields. The task file lists the game types you may use;
 the game jar is not on your classpath, so use exactly the signatures it gives and never

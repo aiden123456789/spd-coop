@@ -1,0 +1,96 @@
+Task: write the WebSocket opening handshake, in package `spdcoop.net`.
+
+You write exactly TWO java blocks: block 1 is `WsHandshake`, block 2 is `WsHandshakeTest`. The
+automatic check is `./gradlew --offline :net:test`.
+
+## What this is for
+
+RFC 6455 §1.2. A browser or our own client opens a TCP connection and sends an HTTP GET with
+an `Upgrade: websocket` header; the server answers `101 Switching Protocols` and after that
+the connection carries `WsFrame` bytes instead of HTTP. This class is only that exchange: it
+parses the request head, checks it, and produces the response bytes. It never touches a
+socket, and the socket-owning class (`spdcoop.server.ws.WsServer`) is written separately.
+
+`WsFrame` is already written and in the same package; refer to it if you need a close frame,
+but the handshake itself does not.
+
+## Rules
+
+1. `public static final String GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";` — the fixed
+   string RFC 6455 §1.3 concatenates with the client's key.
+
+2. `public static String accept(String key)` — the value for the `Sec-WebSocket-Accept`
+   header: base64 of the SHA-1 digest of `key + GUID`, ASCII, no padding stripped. The digest
+   comes from `java.security.MessageDigest`; wrap `NoSuchAlgorithmException` in
+   `ProtocolException` rather than letting it escape.
+
+3. The key must be non-empty and must decode as base64 to exactly 16 bytes (RFC 6455 §5.2
+   requires the client to send 16 bytes of random, base64 encoded). Anything else — empty,
+   not base64, or the wrong length once decoded — is `ProtocolException`.
+
+4. `public record Request(String method, String path, Map<String, String> headers) {}` —
+   nested. `headers` maps lower-cased header names to their values, insertion-ordered, with
+   leading and trailing whitespace trimmed from both. Duplicate names keep the first value.
+
+5. `public static Request parse(String head)` — the request head only: the request line and
+   the headers, up to but not including the blank line that ends them. Lines are separated by
+   CRLF, and a bare LF must be accepted too, because peers do send it. The first line is
+   `METHOD SP PATH SP HTTP/1.1`; anything else is `ProtocolException`. An empty head, a head
+   with no request line, or a header line with no colon is `ProtocolException`.
+
+6. `public static boolean upgrade(Request r)` — true when the request is a GET whose `upgrade`
+   header is `websocket` case-insensitively, whose `connection` header contains the token
+   `upgrade` case-insensitively (it may be a list, as in `keep-alive, Upgrade`), and whose
+   `sec-websocket-version` header is exactly `13`.
+
+7. `public static String key(Request r)` — the `sec-websocket-key` value, or null when the
+   header is absent. It does not validate; `accept` does.
+
+8. `public static byte[] response(String key)` — the accepted handshake as ASCII bytes:
+   the status line, `Upgrade: websocket`, `Connection: Upgrade`,
+   `Sec-WebSocket-Accept: <accept(key)>`, each line ending CRLF, and a blank line ending the
+   head. It runs `accept` so a bad key throws here rather than producing a bad response.
+
+9. `public static byte[] reject(int status, String reason)` — a plain HTTP response for a
+   request we will not upgrade: `HTTP/1.1 <status> <reason>`, `Content-Length: 0`,
+   `Connection: close`, blank line, all CRLF, all ASCII. A status outside 400–599 is
+   `ProtocolException`. A null reason becomes the status text alone.
+
+10. No other exception type escapes any method here.
+
+## The fixed vector
+
+RFC 6455 §1.3 gives one, and it is the only check that the digest and the concatenation are
+right rather than merely self-consistent. The client key is base64 of the sixteen-byte string
+`the sample nonce`:
+
+```
+key    dGhlIHNhbXBsZSBub25jZQ==
+accept s3pPLMBiTxaQ9kYGzzhZRbK+xOo=
+```
+
+Pin that pair in the test as a literal, and also check that two calls with the same key give
+the same answer.
+
+## What the test covers
+
+`WsHandshakeTest` must fail if any rule above is broken. Cover, at minimum:
+
+- the §1.3 vector above, and the GUID constant's exact value.
+- `accept` rejecting empty, non-base64, and a key that decodes to 15 or 17 bytes.
+- `parse` of a realistic head: a GET line, several headers in mixed case, an `Origin` and a
+  `User-Agent` we do not care about, a header value with inner spaces preserved, and a bare
+  LF somewhere.
+- `parse` rejecting an empty head, a POST line with no version, and a header line with no
+  colon.
+- header names lower-cased, values trimmed, a duplicated name keeping its first value.
+- `upgrade` true for a good request; false for each of: wrong method, `upgrade` header
+  missing, `upgrade` header set to something else, `connection` header missing, `connection`
+  header present but not containing the upgrade token, `connection` as a list that does
+  contain it (which must be **true**), and version `8` or missing.
+- `response` bytes: check the four header lines and the trailing blank line exactly, not just
+  that it contains the accept value.
+- `reject` for 400 and 426, and rejection of a status of 200 or 700.
+
+Style: the shared block's conventions. Tabs. Short Javadoc on the class and every public
+member. No blank lines inside a method body. Compare byte arrays with `java.util.Arrays.equals`.

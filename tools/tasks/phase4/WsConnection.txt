@@ -1,0 +1,175 @@
+Write two files for the spd-coop multiplayer server: the WebSocket connection that owns one
+socket, and its test.
+
+This is the transport under the game. Everything below this line in the stack already exists
+and is on your compile classpath, so refer to it and never copy it:
+
+  NOTE: the draft of this task once said to build the parser with expectMasked false. That was
+  wrong. A server's peers are clients and a client's frames MUST be masked, so build it with
+  expectMasked true - `new WsFrame.Parser()` already defaults to that. An unmasked data frame
+  from a peer is a protocol error under RFC 6455 5.1.
+
+  spdcoop.net.WsFrame         - frame encoding and parsing (pure bytes, no sockets)
+      int  OP_CONT 0x0, OP_TEXT 0x1, OP_BINARY 0x2, OP_CLOSE 0x8, OP_PING 0x9, OP_PONG 0xA
+      int  CLOSE_NORMAL 1000, CLOSE_GOING_AWAY 1001, CLOSE_PROTOCOL 1002,
+           CLOSE_POLICY 1008, CLOSE_TOO_BIG 1009
+      int  MAX_FRAME = 1 << 20, MAX_MESSAGE = 4 << 20
+      record Frame(int opcode, boolean fin, byte[] payload)
+      byte[] encode(int opcode, byte[] payload, boolean mask)
+      byte[] encode(int opcode, byte[] payload, boolean mask, byte[] key)
+      byte[] close(int code, String reason)
+      int    status(Frame close)          - the close code the peer sent, 1005 if absent
+      String reason(Frame close)          - the reason text, "" if absent
+      Parser - new Parser(boolean expectMasked); List<Frame> feed(byte[] data, int off, int n);
+               boolean closed()
+      feed throws spdcoop.net.ProtocolException when a frame breaks the rules, and returns the
+      list of messages that completed in that chunk. A message split over several chunks
+      yields nothing until its last fragment arrives, then one Frame with fin true.
+
+  spdcoop.net.WsHandshake     - the HTTP upgrade (the caller does this, not you)
+
+Your class does NOT parse HTTP and does NOT listen on a port. A `java.net.Socket` that has
+already finished the HTTP upgrade is handed to you. Accepting sockets, reading the request
+head and writing the 101 response belong to WsServer, which someone else is writing.
+
+Use only java.net, java.io, java.util, java.util.concurrent and spdcoop.net. No game classes:
+this layer must never touch the simulation.
+
+=============================== FILE 1: WsConnection.java ===============================
+
+Package spdcoop.server.ws. Public final class WsConnection. Short Javadoc saying: one socket,
+one reader thread, one inbox the host drains; this class holds no game state and knows nothing
+about rooms.
+
+Threads. There is one reader thread per connection, started by start(). It is a daemon thread
+named "ws-reader-" plus a per-instance number. It is the only thread that reads from the
+socket. Writes are guarded by a lock so that a ping answered from the reader thread can never
+interleave half a frame with a snapshot the host thread is writing. The host thread is the
+only thread that calls drain().
+
+State fields: the Socket, the Parser (constructed with expectMasked true, because a server's
+peers are clients and a client's frames must be masked), the inbox, a volatile boolean closed,
+a lock object, and a counter of messages dropped.
+
+The inbox is an ArrayBlockingQueue<byte[]> of capacity MAX_INBOX = 4096. It is private; the
+host reaches it only through drain(). It holds whole messages, never control frames.
+
+Rules:
+
+1. WsConnection(Socket socket) throws IllegalArgumentException when socket is null. It keeps
+   the socket and does nothing else - no thread, no read. A connection is inert until start().
+2. public void start() throws IllegalStateException if this connection was already started.
+   It starts the reader thread. Starting is a one-shot: there is no stop-and-restart.
+3. The reader loop reads up to 8192 bytes at a time from socket.getInputStream() and passes
+   each chunk to parser.feed(). For every Frame the parser returns:
+   - OP_TEXT or OP_BINARY: offer the payload to the inbox. If the inbox is full, treat it as
+     rule 9.
+   - OP_PING: answer immediately from the reader thread with a PONG carrying the very same
+     payload bytes. Do not queue it for the host: a ping must be answered even when the host
+     is busy stepping rooms.
+   - OP_PONG: ignore it.
+   - OP_CLOSE: apply rule 8.
+4. public int drain(java.util.List<byte[]> into) - non-blocking. It removes every message
+   currently in the inbox, appending them to `into` in the order they arrived, and returns how
+   many it removed. It never throws and never waits. `into` must not be null.
+5. public void send(String text) throws IOException - encodes `text` as UTF-8 into one
+   OP_TEXT frame and writes it. It throws IOException when `text` is null.
+6. public void send(byte[] payload) throws IOException - one OP_BINARY frame. It throws
+   IOException when `payload` is null, and throws nothing when `payload` is empty: an empty
+   binary message is legal and goes out as a zero-length frame.
+7. Both send methods are guarded by the same lock, take the connection closed-check under it,
+   and write the whole encoded frame to the socket's OutputStream in a single write call
+   followed by flush. If the connection is already closed they throw IOException with the
+   message "closed". If the write itself fails they close the connection (rule 8's cleanup,
+   without sending a close frame) and rethrow the IOException. A failing send must never leave
+   the reader thread running.
+8. public void close(int code, String reason) - idempotent: calling it twice is harmless and
+   the second call returns immediately. The first call does, in this order: (a) mark closed;
+   (b) under the lock, best-effort send the close frame from WsFrame.close(code, reason),
+   swallowing any IOException; (c) close the socket, swallowing any IOException; (d) interrupt
+   the reader thread if it is not this thread. It never throws. A null `reason` means no
+   reason text, which WsFrame.close already handles - pass it through.
+9. When the inbox is full the reader thread closes the connection with
+   WsFrame.CLOSE_POLICY and the reason "inbox full", then stops reading. It does not block
+   waiting for the host to drain. This is the only place CLOSE_POLICY is used.
+10. If parser.feed throws ProtocolException, the reader thread closes the connection with
+    WsFrame.CLOSE_PROTOCOL and the exception's message (or "bad frame" when that message is
+    null), then stops. A bad frame is fatal for the connection.
+11. The reader loop ends - quietly, no close frame, no exception - when the peer closes the
+    TCP connection: read() returns -1. Mark the connection closed. This is a plain disconnect,
+    not an error, so do not send anything back.
+12. Any other IOException from the socket ends the loop the same way rule 11 does. Never let
+    an exception escape the reader thread: the thread must always die, and the connection must
+    always end up marked closed. Use a try/finally whose finally block marks closed and
+    interrupts nobody.
+13. public boolean closed() - true once the connection has ended for any reason: our close(),
+    a close from the peer, a protocol error, an inbox overflow, a failed write or a dropped
+    TCP connection.
+14. public String remote() - the peer's address as a String, from
+    socket.getRemoteSocketAddress(), or "closed" when that returns null or throws.
+15. public int dropped() - how many messages the inbox refused since the connection started.
+    Only rule 9 increments it, and it counts the messages offered after the point the inbox
+    first filled, not the one that triggered the close.
+
+Do not add getters for the socket, the parser or the inbox. Do not add a listener or callback
+interface. The host thread polls drain() once per beat; nothing needs a wakeup.
+
+=============================== FILE 2: WsConnectionTest.java ===============================
+
+Same package. JUnit 5, `import static org.junit.jupiter.api.Assertions.*`.
+
+You need a real socket pair on loopback, because the point of this class is threading. Put the
+setup in one helper and reuse it:
+
+  - open a `new ServerSocket(0)` on InetAddress.getLoopbackAddress();
+  - connect a client `Socket` to it;
+  - `accept()` on the server side;
+  - return both sockets. Wrap each pair in a small private static final helper class in the
+    test that also owns the WsConnection and, if it made one, the reader thread.
+
+Give every test a timeout: `@Timeout(10)` on the class from org.junit.jupiter.api.Timeout, so
+a broken thread shows up as a failure and not as a hung build.
+
+For assertions that must wait for the reader thread, poll in a loop with
+Thread.sleep(10) between attempts up to about 5 seconds, and fail with a clear message when
+the deadline passes. Never assert on a race.
+
+Rules to cover, one test method each or grouped by theme:
+
+- Rules 1-2: a null socket is refused. A connection built but never started receives nothing
+  - write a frame straight down the raw client socket, wait 200 ms, and assert the inbox is
+    still empty. start() twice throws IllegalStateException.
+- Rules 5-6: a text message and a binary message both arrive in the inbox with their exact
+  bytes. Send from the raw client socket with WsFrame.encode(opcode, bytes, true) - clients
+  must mask, and our Parser expects masked input. Drain and compare with assertArrayEquals.
+- Rule 6: an empty binary payload round-trips.
+- Rules 5-6: send(null) and send((String) null) both throw IOException, and the connection is
+  still usable afterwards.
+- Rule 4: two messages sent back to back arrive in order, and drain returns 2. Draining an
+  empty inbox returns 0.
+- Rule 4: drain appends to a list that already holds items rather than clearing it.
+- Rule 3 ping: send a PING with payload "hi" from the raw client, read the raw response, and
+  assert it is one frame, opcode OP_PONG, fin true, payload "hi". Read it with a plain
+  byte-at-a-time read or with a second WsFrame.Parser(expectMasked false) - the server's
+  frames are unmasked.
+- Rule 3 pong: send a PONG from the client and assert nothing lands in the inbox.
+- Rule 3 fragmentation: send "Hel" then "lo" as two OP_CONT/OP_TEXT fragments (first frame
+  opcode OP_TEXT with fin false, second OP_CONT with fin true) and assert one inbox entry
+  holding "Hello".
+- Rule 10: write bytes that are not a valid frame - for example a single byte 0xFF - and
+  assert the connection becomes closed() within the deadline.
+- Rule 11: close the raw client socket without a close frame and assert closed() becomes true.
+- Rule 8: a close frame from the peer (WsFrame.close(CLOSE_GOING_AWAY, "bye")) makes
+  closed() true. Calling our own close() afterwards is a no-op that does not throw.
+- Rule 7: after the connection is closed, send("x") throws IOException with the message
+  "closed", and closed() stays true.
+- Rule 8 idempotence: calling close() twice in a row does not throw and leaves closed() true.
+- Rules 9 and 15: never drain, send 5000 one-byte messages from the client, and assert that
+  the connection ends up closed() and dropped() is at least 1. Wait for closed() with the
+  polling helper before reading dropped().
+- Rule 14: remote() is non-null and contains the loopback address or port while open, and is
+  "closed" after the connection has ended. Do not assert an exact string - the address format
+  varies. Just assert it is not null and not empty while open.
+- A two-way test: both sides send, both sides receive, then both close cleanly.
+
+Keep the tests fast. The overflow test is the only one that moves bulk data.

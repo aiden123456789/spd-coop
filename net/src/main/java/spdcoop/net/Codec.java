@@ -235,7 +235,9 @@ public final class Codec {
         return in;
     }
 
-    private static final class W {
+    // Package-private, not private: Deltas builds a change's payload with this exact writer, so
+    // the host and the codec can never drift apart on the varint encoding.
+    static final class W {
         private byte[] b;
         private int n;
 
@@ -307,7 +309,7 @@ public final class Codec {
         }
     }
 
-    private static final class R {
+    static final class R {
         private final byte[] d;
         private int i;
 
@@ -351,6 +353,11 @@ public final class Codec {
         int zig() {
             long v = varint();
             return (int) ((v >>> 1) ^ -(v & 1L));
+        }
+
+        // True once every byte has been read, so a caller can reject trailing bytes.
+        boolean done() {
+            return i >= d.length;
         }
 
         int proto() {

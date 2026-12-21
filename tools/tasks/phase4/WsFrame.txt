@@ -1,0 +1,147 @@
+Task: write the WebSocket frame layer, in package `spdcoop.net` (the shared block's package is
+right for this one).
+
+You write exactly TWO java blocks: block 1 is `WsFrame`, block 2 is `WsFrameTest`. The automatic
+check is `./gradlew --offline :net:test`.
+
+## What this is for
+
+`docs/04-protocol.md` specifies the bytes *inside* one WebSocket message; this class does the
+WebSocket layer around them, RFC 6455. Both ends are ours and there is no library to add, so
+this is hand-rolled. It is pure byte logic: no sockets, no threads, no I/O of any kind. The
+class that owns a socket (`spdcoop.server.ws.WsConnection`) feeds it whatever the peer sent and
+takes back complete messages.
+
+A browser will speak the same protocol in part 4, which is why this lives in `net` and not next
+to the sockets.
+
+## Rules
+
+Opcodes are 4 bits in the low nibble of the first byte:
+
+```java
+public static final int OP_CONT = 0x0;   // continuation of a fragmented message
+public static final int OP_TEXT = 0x1;   // UTF-8 text
+public static final int OP_BINARY = 0x2; // arbitrary bytes
+public static final int OP_CLOSE = 0x8;
+public static final int OP_PING = 0x9;
+public static final int OP_PONG = 0xA;
+```
+
+Close status codes, as 2 big-endian bytes then a UTF-8 reason:
+
+```java
+public static final int CLOSE_NORMAL = 1000;
+public static final int CLOSE_GOING_AWAY = 1001;
+public static final int CLOSE_PROTOCOL = 1002;
+public static final int CLOSE_TOO_BIG = 1009;
+```
+
+Limits, both in bytes of payload:
+
+```java
+public static final int MAX_FRAME = 1 << 20;    // one frame the peer may send
+public static final int MAX_MESSAGE = 4 << 20;  // one message across all its fragments
+```
+
+### `encode`
+
+1. `public static byte[] encode(int opcode, byte[] payload, boolean mask)` — one frame.
+   Header: byte 0 is `0x80 | opcode` (FIN set, no RSV bits); byte 1 is the mask bit plus the
+   length; then the masking key if masking; then the payload.
+2. Length forms (RFC 6455 §5.2), always the shortest that fits: 0–125 stored in byte 1;
+   126–65535 as `126` then 2 bytes big-endian; 65536 and up as `127` then 8 bytes
+   big-endian. A payload of exactly 126 bytes therefore uses the 2-byte form, not the
+   1-byte form.
+3. `mask` true means the 4-byte key follows the length and every payload byte is XORed with
+   `key[i % 4]`. `mask` false means no key and no XOR.
+4. An overload `encode(int opcode, byte[] payload, boolean mask, byte[] key)` takes the key
+   explicitly, for a test that needs a fixed one. It must reject a null or wrong-length key
+   when `mask` is true with `ProtocolException`, and ignore it when `mask` is false.
+5. An unknown opcode, or a null payload when `mask` is false, is `ProtocolException`. A null
+   payload with `mask` true is treated as empty.
+
+### `Frame`
+
+6. `public record Frame(int opcode, boolean fin, byte[] payload) {}` — nested in `WsFrame`.
+   `payload` is a defensive copy on the way in and out is the stored array.
+
+### `Parser`
+
+7. `public static final class Parser` — nested, incremental, not thread-safe, one peer.
+   `public Parser(boolean expectMasked)` where `expectMasked` true means the peer is a client
+   and its frames must be masked. Also `public Parser()` meaning the same as `true`.
+8. `public List<Frame> feed(byte[] data, int off, int len)` — feed the bytes just read;
+   returns the messages completed by them, in order, and may be empty. It keeps whatever
+   partial header or payload it has not finished yet.
+9. `public boolean closed()` — true once a close frame has been returned. The owner stops
+   reading after that.
+10. `feed` returns **one entry per message**, not per frame. A fragmented message comes back
+    as a single `Frame` whose opcode is the first fragment's (TEXT or BINARY) and whose payload
+    is the fragments concatenated. Control frames are not fragmentable and come back as they
+    arrive, with their own opcode.
+
+### What the parser rejects
+
+Every one of these throws `ProtocolException` with a short message naming the problem. The
+owner turns the throw into a close frame; the parser itself does not know about sockets.
+
+11. RSV bits (bits 4–6 of byte 0) set — a negotiated extension this does not speak.
+12. An opcode that is not one of the six above.
+13. A frame whose length prefix is not the shortest form is *accepted* (peers do send it), but
+    a 127-form length whose top byte is non-zero, or any declared length above `MAX_FRAME`, is
+    rejected.
+14. An unmasked frame when `expectMasked`. A masked frame when not `expectMasked` is accepted.
+15. A control opcode with FIN clear, or with a payload over 125 bytes.
+16. `OP_CONT` when no data message is open.
+17. A TEXT or BINARY frame while a message is already open (fragments must be contiguous).
+18. A message whose fragments together exceed `MAX_MESSAGE`.
+19. An incomplete close frame: a CLOSE payload of exactly 1 byte is too short for the status
+    code, so it is rejected; 0 bytes is a valid "no code". A payload of 2 or more bytes starts
+    with a 2-byte big-endian status code and the rest is the UTF-8 reason.
+20. Any other exception escaping `feed`. Wrap checked exceptions rather than letting them out.
+
+### A close frame, for the owner to send back
+
+21. `public static byte[] close(int code, String reason)` — an unmasked CLOSE frame with the
+    2-byte status and the UTF-8 reason. A null reason means no reason bytes. A code outside
+    1000–4999 is `ProtocolException`.
+22. `public static int status(Frame close)` — the status code of a CLOSE frame, or
+    `CLOSE_NORMAL` when it has no payload. `public static String reason(Frame close)` — the
+    reason as a String, or `""` when there is none.
+
+## The fixed vector for masking
+
+A round trip through our own encoder only proves the XOR is self-consistent, so the test also
+pins the worked example in RFC 6455 §5.7. A client text frame carrying `Hello`, masked with
+the key `37 fa 21 3d`, is exactly these eleven bytes:
+
+```
+81 85 37 fa 21 3d 7f 9f 4d 51 58
+```
+
+`81` is FIN plus opcode TEXT; `85` is the mask bit plus length 5; then the key; then the five
+masked payload bytes `7f 9f 4d 51 58`. Put that array in the test literally, compare it with
+`Arrays.equals` against `encode(OP_TEXT, "Hello".getBytes(UTF_8), true, key)`, and feed the
+same bytes to a `Parser` and check the message comes back as `Hello`.
+
+## What the test covers
+
+`WsFrameTest` must fail if any rule above is broken. Cover, at minimum:
+
+- `encode`/`feed` round trip for payload lengths 0, 1, 125, 126, 127, 65535, 65536 and a
+  value above `MAX_FRAME` rejected; both masked and unmasked; TEXT and BINARY.
+- the §5.7 vector above, byte for byte, in both directions.
+- a header split across `feed` calls: one byte, then the rest, then the payload in two pieces,
+  still one message out.
+- fragmentation: BINARY then CONT with FIN, assembled in order; a PING landing between the
+  two fragments and reported separately, in the order it arrived.
+- each rejection in rules 11 to 19, one assertion each.
+- `closed()` false before the close frame and true after.
+- `close`/`status`/`reason` round trip, including the empty-reason and no-payload cases.
+- `feed` returning an empty list for a partial frame, and returning frames in arrival order
+  when one `feed` call carries two whole messages.
+
+Style: the shared block's conventions. Tabs. Short Javadoc on the class and every public
+member, and a line naming the rule number in the comment where one is worth naming. No blank
+lines inside a method body.

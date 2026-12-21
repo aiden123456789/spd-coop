@@ -1,0 +1,123 @@
+Write `spdcoop.server.Session`, the per-player half of the multiplayer host.
+
+This class does NOT touch the game. No `Dungeon`, no `Hero`, no `Room`, no `Char`. It is the
+thin thing that gives one connected player an id and a name, turns messages they send into
+records, and turns records into bytes on their socket. Everything above it - the lobby that
+hands out ids, the host loop that steps rooms - is written by someone else.
+
+## What already exists; refer to it, never copy it
+
+`spdcoop.server.ws.WsConnection` (same module, already written and tested). Its public API,
+exactly:
+
+    public WsConnection(Socket socket)
+    public void start()                                  // one-shot; starts the reader thread
+    public int drain(List<byte[]> into)                  // appends queued frames, returns how many
+    public void send(String text) throws IOException
+    public void send(byte[] payload) throws IOException  // one BINARY frame per call
+    public void close(int code, String reason)           // idempotent, never throws
+    public boolean closed()
+    public int dropped()
+    public String remote()
+
+`spdcoop.net.Codec` has exactly two public statics and nothing else:
+
+    public static byte[] encode(Message message)
+    public static Message decode(byte[] data)            // throws ProtocolException
+
+`spdcoop.net.Message` is an empty marker interface. Every message is a record in
+`spdcoop.net.Messages` - `Messages.Hello`, `Messages.Move`, `Messages.Welcome`,
+`Messages.Delta` and so on. `spdcoop.net.ProtocolException extends RuntimeException`.
+
+## Rules
+
+1. `new Session(int id, String name, WsConnection conn)` - a null `conn` or a null `name` is
+   an `IllegalArgumentException`; a negative `id` is an `IllegalArgumentException`. The
+   session is inert until the caller sends to it or calls `take()`; the constructor must not
+   start threads, call `start()` or touch the socket.
+2. `id()` and `name()` return what the constructor was given, unchanged.
+3. `conn()` returns the connection it was given. It is the only way out to the socket; do not
+   add a getter for a parser, an inbox or a thread.
+4. `send(Message m)` - a null `m` is a `NullPointerException`. Encode with `Codec.encode`,
+   then `conn.send(byte[])`. If the write throws `IOException`, set the lost flag (rule 7) and
+   rethrow the same exception. `send` declares `throws IOException`.
+5. `send` writes exactly one frame per message. It never batches, never coalesces and never
+   writes a message the caller did not pass.
+6. `take()` returns `List<Message>` and never throws. It drains the connection's inbox with
+   one `drain` call and decodes every payload it got. A payload that decodes to a message is
+   appended; the returned list is in the order the frames arrived and is empty when nothing
+   arrived.
+7. A payload that fails to decode (`ProtocolException` from `Codec.decode`) stops the scan:
+   the rest of that drain is dropped, the lost flag is set, and `take()` returns the messages
+   it decoded before the bad one. The session is not closed by `take()` - that is the caller's
+   decision, made by looking at `lost()`.
+8. `lost()` is true once any send has failed or any decode has failed, or once the connection
+   reports itself closed. It is never reset. A lost session may still be asked to `take()`
+   (which returns empty) and to `close()`.
+9. `close(int code, String reason)` delegates to `conn.close(code, reason)` and is idempotent:
+   a second call does nothing. It sets the lost flag. It never throws.
+10. Two sessions may share nothing. Every field is per-instance; there are no statics except
+    a private counter if you want one, and this class does not need one.
+11. Do not add a listener, callback or consumer interface. Do not add a queue of outgoing
+    messages. Do not add a `flush`. Do not cache decoded messages between `take()` calls.
+
+## Tests
+
+`SessionTest` in `spdcoop.server`. You need a real socket pair, because `WsConnection` owns a
+`Socket` and will not take a mock. Use a loopback pair like this:
+
+    private static final class Pair implements AutoCloseable {
+        final Socket client;
+        final Socket server;
+        final WsConnection conn;
+        Pair() throws IOException {
+            ServerSocket ss = new ServerSocket(0, 4, InetAddress.getLoopbackAddress());
+            client = new Socket();
+            client.connect(new InetSocketAddress(InetAddress.getLoopbackAddress(), ss.getLocalPort()), 5000);
+            server = ss.accept();
+            ss.close();
+            conn = new WsConnection(server);
+            conn.start();
+        }
+        public void close() throws IOException {
+            conn.close(WsFrame.CLOSE_GOING_AWAY, "test over");
+            client.close();
+        }
+    }
+
+Frame helpers you will need, from `spdcoop.net.WsFrame`: `WsFrame.encode(opcode, payload, fin)`
+always sets FIN, so to write a non-FIN frame you must rewrite the first byte yourself;
+`WsFrame.OP_TEXT` and `WsFrame.OP_BINARY`; and for reading the server's frames back off the raw
+client use `new WsFrame.Parser(false)` - the server's frames are unmasked, because `Parser`'s
+constructor argument says whether the *peer* must mask, and a server's peer is a client that
+does. Put `@Timeout(10)` on the class and poll for expected state with a deadline of about 5
+seconds rather than sleeping a fixed amount.
+
+Cover every rule:
+
+- rule 1: null conn, null name and negative id each throw `IllegalArgumentException`; a
+  constructed session has not touched the socket (assert `conn().closed()` is false and that
+  nothing has been written by reading from the raw client with a short so-timeout).
+- rules 2, 3: the getters return what was given, same instance for `conn()`.
+- rules 4, 5, 6: send a `Messages.Move` and read the frame back off the raw client - it is
+  `OP_BINARY` and `Codec.decode` of its payload equals the message. Send three messages and
+  confirm three separate frames arrive, not one.
+- rule 6: write frames from the raw client with `WsFrame.encode(WsFrame.OP_BINARY,
+  Codec.encode(someMessage), true)` and check `take()` returns them in order; `take()` on an
+  idle session returns an empty list.
+- rule 7: write one good frame, then one frame whose payload is the single byte
+  `{(byte) 0x7F}` - type 0x7F is not a message type in either direction, so `Codec.decode`
+  throws "unknown type" - then a second good frame; `take()` returns exactly the one good
+  message, `lost()` is true, and the session is still open (`conn().closed()` false) because
+  `take()` does not close.
+- rule 8: after a failed send the session is lost. To force one, close the raw client socket
+  and then `send`; expect an `IOException` and `lost()` true. Also confirm `lost()` is true
+  once the connection is closed from the other side, and that `take()` on a lost session
+  returns empty rather than throwing.
+- rule 9: `close(1000, "bye")` twice; the connection reports closed after the first, the
+  second is a no-op, and neither throws. Read the close frame off the raw client if you want
+  to check the code - `WsFrame.status(frame)` and `WsFrame.reason(frame)` read it back.
+- rule 11: no test needed, but do not write tests that reach for private state.
+
+Use `Arrays.equals` for byte arrays. Do not test `Codec` or `WsConnection` themselves - they
+have their own tests. Keep the whole test class under about 200 lines.
