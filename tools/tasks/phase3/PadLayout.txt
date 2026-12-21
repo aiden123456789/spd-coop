@@ -1,0 +1,23 @@
+Write a final class PadLayout: the controller layout table and button-name mapping for a dungeon crawler mod. It is pure data and lookup: no game libraries, no state.
+
+Button codes are libGDX Input.Keys values, given here as public static final int constants:
+A=96, B=97, X=99, Y=100, L1=102, R1=103, L2=104, R2=105, THUMBL=106, THUMBR=107, START=108, SELECT=109, DPAD_UP=19, DPAD_DOWN=20, DPAD_LEFT=21, DPAD_RIGHT=22. D-pad buttons arrive with DPAD_OFFSET=1000 added, so also define DPAD_UP_PAD=1019, DPAD_DOWN_PAD=1020, DPAD_LEFT_PAD=1021, DPAD_RIGHT_PAD=1022.
+
+Add a public enum Mode { TURN_BASED, REAL_TIME_AUTO, REAL_TIME_MANUAL }.
+
+Rules:
+1. name(int code) returns the button's display name: A->"A", B->"B", X->"X", Y->"Y", L1->"Left bumper", R1->"Right bumper", L2->"Left trigger", R2->"Right trigger", THUMBL->"Left stick click", THUMBR->"Right stick click", START->"Start", SELECT->"Select", the four D-pad codes with the offset ->"Up","Down","Left","Right". Any other code ->null.
+2. hotbarSlot(int code) returns the hotbar slot a face button uses while the left bumper is held: A->0, B->1, X->2, Y->3. Any other code ->-1.
+3. action(int code, Mode mode) returns what the button does, per this table (mode is never null; a null code or mode returns null):
+   - L1 and R1: TURN_BASED ->"Zoom"; REAL_TIME_AUTO and REAL_TIME_MANUAL ->"Previous / next target".
+   - L2: TURN_BASED ->"Right-click"; REAL_TIME_AUTO ->"Hold: stop attacking"; REAL_TIME_MANUAL ->"Hold: stay on target".
+   - R2: every mode ->"Click at cursor".
+   - THUMBR: TURN_BASED ->"Click at cursor"; REAL_TIME_AUTO ->"Switch auto / manual"; REAL_TIME_MANUAL ->"Click at cursor".
+   - THUMBL: every mode ->"Wait or pick up".
+   - START: every mode ->"Menu". SELECT: every mode ->"Journal".
+   - A, B, X, Y and the four D-pad codes: every mode ->null (their behaviour depends on context, not the mode).
+   - Any other code ->null.
+4. isFace(int code) is true exactly for A, B, X, Y.
+5. Every lookup is a pure function of its arguments; two calls with equal arguments return equal results.
+
+The test class must check: every name mapping and a few unknown codes; every hotbarSlot; at least one action for every table row above in each mode where it differs, plus the D-pad and face buttons returning null; isFace for all buttons; and rule 5 with repeated calls.

@@ -19,6 +19,7 @@ import java.util.Set;
 import spdcoop.api.AttackMode;
 import spdcoop.api.HeroControl;
 import spdcoop.api.HeroControls;
+import spdcoop.controller.logic.PadLayout;
 import spdcoop.controller.logic.TargetCycle;
 import spdcoop.controller.mixin.ButtonAccess;
 import spdcoop.controller.mixin.GameSceneAccess;
@@ -87,13 +88,7 @@ public final class GamePad implements Signal.Listener<KeyEvent> {
 	}
 
 	private static int slotFor(int code) {
-		return switch (code) {
-			case Input.Keys.BUTTON_A -> 0;
-			case Input.Keys.BUTTON_B -> 1;
-			case Input.Keys.BUTTON_X -> 2;
-			case Input.Keys.BUTTON_Y -> 3;
-			default -> -1;
-		};
+		return PadLayout.hotbarSlot(code);
 	}
 
 	/** An item or ability is waiting for the player to pick a cell (the default listener has no prompt). */
