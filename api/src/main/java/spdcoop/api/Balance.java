@@ -24,11 +24,8 @@ public final class Balance {
 	public float enemyStep() { return number("enemy", "step"); }
 	public float enemyWindup() { return number("enemy", "windup"); }
 
-	/** Seconds between attacks for an enemy, by the original's simple class name. */
-	public float enemyAttack(String className) {
-		JSONObject special = root.getJSONObject("enemy").getJSONObject("attackByClass");
-		return special.has(className) ? (float) special.getDouble(className) : number("enemy", "attack");
-	}
+	/** Seconds for one turn's worth of enemy attack, the counterpart of {@link #heroAttack}. */
+	public float enemyAttack() { return number("enemy", "attack"); }
 
 	/**
 	 * Fields of one original class (by simple name) that change by a fixed step each turn, with

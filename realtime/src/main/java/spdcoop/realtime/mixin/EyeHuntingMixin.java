@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import spdcoop.realtime.Combat;
 
-/** Puts the online version's wind-up and cooldown in front of Eye's attacks. */
+/** Puts a wind-up and a cooldown in front of Eye's attacks. */
 @Mixin(targets = "com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Eye$Hunting")
 abstract class EyeHuntingMixin {
 	@WrapOperation(method = "act", at = @At(value = "INVOKE", target = "Lcom/shatteredpixel/shatteredpixeldungeon/actors/mobs/Eye;doAttack(Lcom/shatteredpixel/shatteredpixeldungeon/actors/Char;)Z"))
