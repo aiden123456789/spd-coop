@@ -26,6 +26,7 @@ public enum PadAction {
 	BAG_LEFT("Previous bag", Page.BUTTONS, "a4+", "b6"),
 	BAG_RIGHT("Next bag", Page.BUTTONS, "a5+", "b7"),
 	QUICK("Quick items", Page.BUTTONS, "b17", ""),
+	QUICKSWAP("Swap to quickslot", Page.BUTTONS, "b18", ""),
 	HERO("Hero & talents", Page.BUTTONS, "b4,b19", "b8"),
 	SEARCH("Search", Page.BUTTONS, "b7,b16", "b10"),
 
@@ -68,7 +69,7 @@ public enum PadAction {
 	/** Without these the player could not get back to the button settings. */
 	public boolean essential() { return this == SELECT || this == BACK || name().startsWith("MOVE_"); }
 
-	private boolean inventoryOnly() { return this == BAG_LEFT || this == BAG_RIGHT; }
+	private boolean inventoryOnly() { return this == BAG_LEFT || this == BAG_RIGHT || this == QUICKSWAP; }
 	private boolean dungeonOnly() { return this == TARGET_LEFT || this == TARGET_RIGHT; }
 
 	/** Whether one input can do both, because the two are never wanted at the same time. */

@@ -38,6 +38,19 @@ class PadMapTest {
 		assertEquals(List.of("a4+"), m.inputs(PadAction.TARGET_LEFT));
 	}
 
+	@Test void swapTakesAnEmptyButtonAndSharesWithTheEnemyButtons() {
+		assertEquals(List.of("b18"), new PadMap(true).inputs(PadAction.QUICKSWAP));
+		assertEquals(List.of(), new PadMap(false).inputs(PadAction.QUICKSWAP));
+		PadMap m = new PadMap(true);
+		assertTrue(m.assign(PadAction.TARGET_LEFT, 0, "b18").done());
+		assertEquals(List.of("b18"), m.inputs(PadAction.QUICKSWAP));
+		assertEquals(List.of("b18"), m.inputs(PadAction.TARGET_LEFT));
+		sound(m, "after sharing");
+		PadMap g = new PadMap(true);
+		assertTrue(g.assign(PadAction.MODE, 0, "b18").done());
+		assertEquals(List.of(), PadMap.read(g.write().replaceAll(";QUICKSWAP=[^;]*", ""), true).inputs(PadAction.QUICKSWAP));
+	}
+
 	@Test void theLastSelectCannotBeTakenAway() {
 		PadMap m = new PadMap(true);
 		assertFalse(m.assign(PadAction.ABILITY, 0, "b0").done());

@@ -5,11 +5,13 @@ import com.shatteredpixel.shatteredpixeldungeon.SPDAction;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
+import com.shatteredpixel.shatteredpixeldungeon.items.EquipableItem;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.CellSelector;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Button;
 import com.shatteredpixel.shatteredpixeldungeon.ui.InventoryPane;
+import com.shatteredpixel.shatteredpixeldungeon.ui.InventorySlot;
 import com.shatteredpixel.shatteredpixeldungeon.ui.QuickSlotButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RadialMenu;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
@@ -541,6 +543,10 @@ final class PadDriver {
 		if (all.isEmpty()) return false;
 		int at = -1;
 		for (int i = 0; i < all.size(); i++) if (PadCursor.over(all.get(i))) at = i;
+		if (at >= 0 && pad.pressed(PadAction.QUICKSWAP)) {
+			swapToQuickslot(all.get(at));
+			return true;
+		}
 		if (at < 0 && (!PadCursor.shown() || dx != 0 || dy != 0)) {
 			PadCursor.to(nearest(all)); // the item that was there may be used up
 			return false;
@@ -565,6 +571,18 @@ final class PadDriver {
 			best = b;
 		}
 		return best;
+	}
+
+	/** What the cursor is on goes to a quickslot, or off the hero when it is being worn. */
+	private static void swapToQuickslot(Button b) {
+		if (!(b instanceof InventorySlot slot)) return;
+		Item item = slot.item();
+		if (item == null) return;
+		if (item.isEquipped(Dungeon.hero)) {
+			if (item instanceof EquipableItem eq) eq.execute(Dungeon.hero, EquipableItem.AC_UNEQUIP);
+		} else if (item.defaultAction() != null) { // the game's long-press on the slot holds the same
+			QuickSlotButton.set(item);
+		}
 	}
 
 	private static void changeBag(InventoryPane pane, int dir) {

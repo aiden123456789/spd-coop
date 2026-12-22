@@ -397,4 +397,33 @@ Not checked: two computers, the firewall prompt.
   ember and the Wandmaker leaves. The choices part is now 12 checks, 223 across the nine parts, and the
   unit tests and repo rules are green.
 
+## A button to swap to a quickslot from the inventory. Done 2026-12-22
+
+- The report: alongside easy swap and unequipping, a button to swap to quick access slots in the
+  inventory, with on-screen glyphs in the inventory. The game has half of this already -- a long
+  press on an inventory slot puts its item to a quickslot -- but that gesture is not wired to the
+  controller, and nothing anywhere unequips. The new button is the controller's version of both:
+  one press, doing what the cursor is on.
+- `PadAction.QUICKSWAP` ("Swap to quickslot", buttons page) presses in the open inventory pane: on
+  an equipped item it unequips through the game's own path -- a cursed item gets the game's own
+  warning -- and on anything else in the bag it goes to the first free quickslot, replacing the
+  first when all are full, the game's own `QuickSlotButton.set`, behind the same guard the game's
+  long press uses: an item with no default action stays put. Window-mode inventory (interface size
+  below two) is untouched, as the rest of the pad inventory path leaves it.
+- The default is b18, "R paddle 2" on the Xbox looks and "R5" on the Steam one -- the one free
+  suitable input on a known gamepad: Guide and the system button are unusable, and b16, b17 and b19
+  are taken. An unknown controller starts empty, like Quick items, until the player maps it in
+  "Controller buttons". Being an inventory-page action it shares its input with the enemy-target
+  buttons, so one button can do both -- the bag page and the fight are never up at once.
+- `PadHints` draws the glyph over the slot the cursor is on in the open pane, in the same corner as
+  the toolbar glyph, and hides it when the pane is closed or the cursor is off an item.
+- Multiplayer caveat: `Dungeon.quickslot` is one bar for the whole party, so an assignment overwrites
+  the shared slot a friend may be using. Left as is; a per-hero bar would be a protocol change.
+- `PadMapTest` locks it in: b18 by default on a known pad, empty on an unknown one, sharing with the
+  enemy buttons, and an older map without the action takes b18 only if the player has not given it
+  away. The nine headless parts stay green (223 checks), and the unit tests and repo rules pass.
+- Not checked on a real controller, as with the rest of the pad driving. The two-window script sends
+  only keys and mouse, and the driver and hints do nothing without an active gamepad, so a window
+  run would prove only that keyboard and mouse play is untouched.
+
 ## Next: the rest of Phase 5
