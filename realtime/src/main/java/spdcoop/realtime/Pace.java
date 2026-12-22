@@ -19,18 +19,18 @@ import spdcoop.api.Balance;
 
 /**
  * How long a step takes. With no enemy in the hero's room or hallway everyone walks at the quick
- * real-time pace. With one there, a step takes as long as an attack, so a fight goes turn by turn
- * and leaves time to think.
+ * real-time pace. With one there, a step takes a turn, like an attack, so a fight goes turn by
+ * turn and leaves time to think. The clock itself runs a little quicker then: see {@link RealTime#turnSeconds}.
  */
 public final class Pace {
 	private Pace() {}
 
-	/** Seconds for one of the hero's steps at normal speed. */
+	/** Turns one of the hero's steps takes at normal speed. */
 	public static float heroStep(Hero h) {
 		return fighting(h) ? Balance.get().heroAttack() : Balance.get().heroStep();
 	}
 
-	/** Seconds for one of this creature's steps at normal speed. Easy gives enemies a third of the turns, steps included. */
+	/** Turns one of this creature's steps takes at normal speed. Easy gives enemies a third of the turns, steps included. */
 	public static float mobStep(Mob m) {
 		for (Hero h : RealTime.heroes.get()) {
 			if (!h.isAlive() || !fighting(h) || !area(Dungeon.level, h.pos)[m.pos]) continue;

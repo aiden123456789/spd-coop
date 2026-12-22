@@ -310,8 +310,10 @@ public final class HeadlessMain {
 		return hero;
 	}
 
+	/** Runs for this many seconds of rule time, which is one per turn also when turns are quicker. */
 	private static void run(float seconds) {
-		for (int i = 0, n = Math.round(seconds / RealTime.DT); i < n; i++) RealTime.tick();
+		float start = RealTime.world();
+		for (int i = 0, n = Math.round(seconds / RealTime.DT); i < n && RealTime.world() - start < seconds; i++) RealTime.tick();
 	}
 
 	/** The choice on the hero screen belongs to the game it starts, not to the others. */
