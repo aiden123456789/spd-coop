@@ -3,13 +3,16 @@ package spdcoop.testkit;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.GamesInProgress;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Dagger;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import java.util.ArrayList;
 import java.util.List;
+import spdcoop.api.Difficulty;
 import spdcoop.realtime.Pace;
 import spdcoop.realtime.QuickKeys;
 import spdcoop.realtime.RealTime;
@@ -38,6 +41,7 @@ final class TurnCheck {
 		TurnCheck c = new TurnCheck(r, floors);
 		c.circle();
 		c.switchedOff();
+		c.steps();
 		c.perGame();
 		c.keys();
 		RealTime.start(false);
@@ -72,13 +76,67 @@ final class TurnCheck {
 		if (hero.handle(row + 3)) hero.next();
 		for (int i = 0; i < 400 && !(hero.pos == row + 3 && hero.ready); i++) RealTime.tick();
 		float each = (RealTime.real() - start) / 3;
-		boolean off = !Pace.fighting(hero) && !RealTime.showsFight() && RealTime.turnSeconds() == 1;
+		boolean off = !Pace.fighting(hero) && !RealTime.showsFight() && Math.abs(RealTime.turnSeconds() - 0.15f) < 1e-3f;
 		Settings.chooseSlowCombat(true);
 		open();
 		after(rat(hero.pos + 5));
 		run(0.1f);
 		boolean on = Pace.fighting(hero) && RealTime.turnSeconds() < 1;
 		r.check("a game started without slow combat stays quick next to an enemy", off && on && Math.abs(each - 0.15f) < 0.05f, String.format("%.2f s a tile, off %s, on %s", each, off, on));
+	}
+
+	/** The three ways to play, by how long the hero's and a chasing rat's steps take. */
+	private void steps() {
+		float[][] want = {{0.15f, 0.3f}, {0.75f, 0.75f}, {0.15f, 0.15f}};
+		String[] names = {"Easy", "Normal with slow combat", "Normal without"};
+		StringBuilder seen = new StringBuilder();
+		boolean ok = true;
+		for (int i = 0; i < 3; i++) {
+			Settings.chooseDifficulty(i == 0 ? Difficulty.EASY : Difficulty.NORMAL);
+			Settings.chooseSlowCombat(i < 2); // on Easy it must not matter
+			int row = open();
+			float hero = stride(this.hero, () -> { if (this.hero.handle(row + 4)) this.hero.next(); });
+			open();
+			Rat rat = after(rat(this.hero.pos + 5));
+			float mob = stride(rat, () -> rat.paralysed = 0);
+			boolean fight = i == 1;
+			ok &= Math.abs(mob - want[i][1]) < 0.04f && Pace.fighting(this.hero) == fight;
+			// The hero of the first walk was alone, so ask for the step in sight of the rat.
+			ok &= Math.abs(hero - 0.15f) < 0.04f && Math.abs(Pace.heroStep(this.hero) * RealTime.turnSeconds() - want[i][0]) < 0.01f;
+			seen.append(seen.length() == 0 ? "" : ", ").append(names[i]).append(String.format(": rat %.2f s", mob));
+		}
+		// Without slow combat, a swing and a bite each take as long as a step.
+		int row = open();
+		hero.belongings.weapon = new Dagger();
+		hero.belongings.weapon.identify();
+		Rat rat = after(rat(row + 1));
+		rat.paralysed = 0;
+		rat.HP = rat.HT = 1_000_000;
+		if (hero.handle(rat.pos)) hero.next();
+		run(1);
+		int mine = Stage.attacks(hero), its = Stage.attacks(rat);
+		run(15);
+		float swing = 15f / (Stage.attacks(hero) - mine), bite = 15f / (Stage.attacks(rat) - its);
+		Settings.chooseDifficulty(Difficulty.NORMAL);
+		Settings.chooseSlowCombat(true);
+		r.check("on Normal without slow combat everyone attacks as fast as they walk", Math.abs(swing - 0.15f) < 0.03f && Math.abs(bite - 0.15f) < 0.03f,
+				String.format("a swing every %.2f s, a bite every %.2f s", swing, bite));
+		r.check("Easy outruns enemies, Normal goes by turns or step for step", ok, seen.toString());
+	}
+
+	/** Seconds between two steps of {@code c}, the first pause left out. */
+	private float stride(Char c, Runnable go) {
+		go.run();
+		int last = c.pos, steps = 0;
+		float first = 0, now = 0;
+		for (int i = 0; i < 400 && steps < 4; i++) {
+			RealTime.tick();
+			if (c.pos == last) continue;
+			last = c.pos;
+			now = RealTime.real();
+			if (steps++ == 0) first = now;
+		}
+		return steps < 2 ? -1 : (now - first) / (steps - 1);
 	}
 
 	private void perGame() {

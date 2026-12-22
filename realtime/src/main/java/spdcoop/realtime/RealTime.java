@@ -14,7 +14,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.function.Supplier;
-import spdcoop.api.Balance;
 import spdcoop.realtime.logic.FixedStep;
 import spdcoop.realtime.mixin.ActorStatics;
 
@@ -164,7 +163,7 @@ public final class RealTime {
 		}
 		c.real += DT;
 		boolean frozen = all.stream().anyMatch(RealTime::freezesTime);
-		c.turnSeconds = all.stream().anyMatch(h -> h.isAlive() && Pace.fighting(h)) ? Balance.get().combatTurn() : 1;
+		c.turnSeconds = (float) all.stream().filter(Hero::isAlive).mapToDouble(Pace::turnSeconds).min().orElse(1);
 		if (!frozen) c.world += DT / c.turnSeconds;
 
 		for (Hero h : all) {
