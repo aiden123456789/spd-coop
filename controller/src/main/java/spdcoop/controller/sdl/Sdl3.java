@@ -32,6 +32,7 @@ public interface Sdl3 extends Library {
 	/** The type of the device itself, whatever its button mapping says. */
 	int SDL_GetRealGamepadType(Pointer gamepad);
 	short SDL_GetGamepadVendor(Pointer gamepad);
+	short SDL_GetGamepadProduct(Pointer gamepad);
 	/** What is printed on a face button. */
 	int SDL_GetGamepadButtonLabel(Pointer gamepad, int button);
 	byte SDL_GetGamepadButton(Pointer gamepad, int button);

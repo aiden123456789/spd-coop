@@ -69,20 +69,59 @@ class PadReaderTest {
 		assertEquals("RT", PadNames.of("a5+", PadNames.Family.XBOX, true));
 		assertEquals("ZR", PadNames.of("a5+", PadNames.Family.NINTENDO, true));
 		assertEquals("L stick up", PadNames.of("a1-", PadNames.Family.XBOX, true));
-		assertEquals("Button 1", PadNames.of("b0", PadNames.Family.XBOX, false));
-		assertEquals("Axis 2-", PadNames.of("a1-", PadNames.Family.XBOX, false));
+		assertEquals("Button 1", PadNames.of("b0", null, false));
+		assertEquals("Axis 2-", PadNames.of("a1-", null, false));
 	}
 
 	@Test void theControllerIsRecognised() {
-		assertEquals(PadNames.Family.PS5, PadNames.detect(6, 6, 0x54C, "DualSense Wireless Controller", 5));
-		assertEquals(PadNames.Family.XBOX, PadNames.detect(3, 3, 0x45E, "Xbox Series X Controller", 1));
-		assertEquals(PadNames.Family.NINTENDO, PadNames.detect(7, 7, 0x57E, "Nintendo Switch Pro Controller", 2));
-		assertEquals(PadNames.Family.PS4, PadNames.detect(1, 5, 0x54C, "Wireless Controller", 0)); // only the device itself says so
-		assertEquals(PadNames.Family.PS4, PadNames.detect(1, 1, 0x54C, "Wireless Controller", 0));
-		assertEquals(PadNames.Family.PS5, PadNames.detect(1, 1, 0, "PS5 Controller", 0));
-		assertEquals(PadNames.Family.XBOX, PadNames.detect(1, 0, 0x45E, null, 1));
-		assertEquals(PadNames.Family.XBOX_360, PadNames.detect(1, 1, 0x2DC8, "8BitDo Ultimate", 1));
-		assertEquals(PadNames.Family.NINTENDO, PadNames.detect(1, 1, 0x2DC8, "8BitDo SN30", 2));
+		assertEquals(PadNames.Family.PS5, PadNames.detect(6, 6, 0x54C, 0, "DualSense Wireless Controller", 5));
+		assertEquals(PadNames.Family.XBOX, PadNames.detect(3, 3, 0x45E, 0, "Xbox Series X Controller", 1));
+		assertEquals(PadNames.Family.NINTENDO, PadNames.detect(7, 7, 0x57E, 0, "Nintendo Switch Pro Controller", 2));
+		assertEquals(PadNames.Family.PS4, PadNames.detect(1, 5, 0x54C, 0, "Wireless Controller", 0)); // only the device itself says so
+		assertEquals(PadNames.Family.PS4, PadNames.detect(1, 1, 0x54C, 0, "Wireless Controller", 0));
+		assertEquals(PadNames.Family.PS5, PadNames.detect(1, 1, 0, 0, "PS5 Controller", 0));
+		assertEquals(PadNames.Family.XBOX, PadNames.detect(1, 0, 0x45E, 0, null, 1));
+		assertEquals(PadNames.Family.XBOX_360, PadNames.detect(1, 1, 0x2DC8, 0, "8BitDo Ultimate", 1));
+		assertEquals(PadNames.Family.NINTENDO, PadNames.detect(1, 1, 0x2DC8, 0, "8BitDo SN30", 2));
+	}
+
+	@Test void steamAndGameCubeButtonsAreNamedAsPrinted() {
+		PadNames.Family steam = PadNames.Family.STEAM, cube = PadNames.Family.GAMECUBE;
+		assertEquals("A B X Y", faces(steam));
+		assertEquals("A X B Y", faces(cube));
+		assertEquals("B A Y X", faces(PadNames.Family.NINTENDO));
+		assertEquals("A B X Y", faces(PadNames.Family.XBOX));
+		String[] in = {"b4", "b6", "b7", "b8", "b9", "b10", "b15", "b16", "b17", "b18", "b19", "a4+", "a5+"};
+		String[] out = {"View", "Menu", "L3", "R3", "L1", "R1", "...", "R4", "L4", "R5", "L5", "L2", "R2"};
+		for (int i = 0; i < in.length; i++) assertEquals(out[i], PadNames.of(in[i], steam, true));
+		assertEquals("Z", PadNames.of("b10", cube, true));
+		assertEquals("L", PadNames.of("a4+", cube, true));
+	}
+
+	private static String faces(PadNames.Family f) {
+		return PadNames.of("b0", f, true) + " " + PadNames.of("b1", f, true) + " " + PadNames.of("b2", f, true) + " " + PadNames.of("b3", f, true);
+	}
+
+	@Test void steamControllersAreToldApart() {
+		// What the real SDL 3.4.14 answers for each: a standard controller from Valve, with A at the bottom.
+		for (int second : new int[] {0x1302, 0x1303, 0x1304, 0x1305, 0x1205}) assertEquals(PadNames.Family.STEAM, PadNames.detect(1, 1, 0x28DE, second, "Steam Controller", 1));
+		for (int first : new int[] {0x1102, 0x1106, 0x1142, 0x11FF}) assertEquals(PadNames.Family.XBOX_360, PadNames.detect(1, 1, 0x28DE, first, "Steam Controller", 1));
+		assertEquals(PadNames.Family.NINTENDO, PadNames.detect(7, 7, 0x28DE, 0x11FF, "Steam Virtual Gamepad", 2)); // a Switch controller through Steam
+		assertEquals(PadNames.Family.STEAM, PadNames.detect(1, 1, 0x0F0D, 0x01AB, "HORIPAD STEAM", 1));
+		assertEquals(PadNames.Family.GAMECUBE, PadNames.detect(11, 11, 0x057E, 0x0337, "GameCube", 1));
+	}
+
+	@Test void anUnknownControllerHasLettersOnceThePlayerSaysWhatItLooksLike() {
+		assertEquals("Button 1", PadNames.of("b0", null, false));
+		assertEquals("A", PadNames.of("b0", PadNames.Family.XBOX, false));
+		assertEquals("B", PadNames.of("b0", PadNames.Family.NINTENDO, false));
+		assertEquals("Button 31", PadNames.of("b30", PadNames.Family.XBOX, false));
+		// Each action's first button is called the same as on a controller that is known.
+		PadMap known = new PadMap(true), other = new PadMap(false);
+		for (PadAction a : PadAction.values()) {
+			if (a == PadAction.MODE || known.inputs(a).isEmpty()) continue;
+			assertEquals(PadNames.of(known.input(a, 0), PadNames.Family.XBOX, true), PadNames.of(other.input(a, 0), PadNames.Family.XBOX, false), a.title);
+		}
 	}
 
 	@Test void everyButtonHasAPicture() {
@@ -92,6 +131,7 @@ class PadReaderTest {
 			for (PadAction a : PadAction.values()) {
 				for (String i : map.inputs(a)) picture(i, f, true);
 				for (String i : other.inputs(a)) picture(i, f, false);
+				for (String i : other.inputs(a)) picture(i, null, false);
 			}
 		}
 	}

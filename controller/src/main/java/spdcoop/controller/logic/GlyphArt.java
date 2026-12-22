@@ -32,13 +32,17 @@ public final class GlyphArt {
 			Map.entry('Y', "x xx x x  x  x "), Map.entry('Z', "xxx  x x x  xxx"),
 			Map.entry('0', "xxxx xx xx xxxx"), Map.entry('1', " x xx  x  x xxx"), Map.entry('2', "xx   x x x  xxx"), Map.entry('3', "xx   x x   xxx "),
 			Map.entry('4', "x xx xxxx  x  x"), Map.entry('5', "xxxx  xx   xxx "), Map.entry('6', " xxx  xxxx xxxx"), Map.entry('7', "xxx  x x  x  x "),
-			Map.entry('8', "xxxx xxxxx xxxx"), Map.entry('9', "xxxx xxxx  xxx "), Map.entry('+', "    x xxx x    "), Map.entry('-', "      xxx      "));
+			Map.entry('8', "xxxx xxxxx xxxx"), Map.entry('9', "xxxx xxxx  xxx "), Map.entry('+', "    x xxx x    "), Map.entry('-', "      xxx      "), Map.entry('.', "             x "));
 
 	private GlyphArt() {}
 
 	/** The picture for an input, or null when there is none to show. */
 	public static int[][] draw(String input, Family family, boolean known) {
 		if (input == null || input.isEmpty()) return null;
+		if (!known && family != null) {
+			String g = PadNames.guess(input);
+			if (g != null) return draw(g, family, true);
+		}
 		char kind = input.charAt(0), end = input.charAt(input.length() - 1);
 		if (kind == 'h') return pad("udlr".indexOf(end));
 		int n = PadNames.number(input);
@@ -51,18 +55,18 @@ public final class GlyphArt {
 		if (n >= 11 && n <= 14) return pad(n - 11);
 		return switch (n) {
 			case 4 -> switch (family) {
-				case XBOX -> disc(DARK, PANES, LIGHT);
+				case XBOX, STEAM -> disc(DARK, PANES, LIGHT);
 				case XBOX_360 -> disc(DARK, PREVIOUS, LIGHT);
-				case NINTENDO -> disc(DARK, MINUS, LIGHT);
+				case NINTENDO, GAMECUBE -> disc(DARK, MINUS, LIGHT);
 				default -> key(PadNames.of(input, family, true));
 			};
 			case 6 -> switch (family) {
-				case XBOX -> disc(DARK, LINES, LIGHT);
+				case XBOX, STEAM -> disc(DARK, LINES, LIGHT);
 				case XBOX_360 -> disc(DARK, NEXT, LIGHT);
 				case NINTENDO -> disc(DARK, PLUS, LIGHT);
 				default -> key(PadNames.of(input, family, true));
 			};
-			case 7, 8 -> press(n == 7 ? "L" : "R", family.playStation());
+			case 7, 8 -> press(n == 7 ? "L" : "R", family.numbered());
 			case 9, 10 -> key(PadNames.of(input, family, true));
 			default -> key(PadNames.of(input, family, true).replace("paddle ", "P"));
 		};
@@ -76,7 +80,8 @@ public final class GlyphArt {
 			default -> disc(DARK, TRIANGLE, 0xFF5CD6A8);
 		};
 		String letter = PadNames.of("b" + n, f, true);
-		if (f == Family.NINTENDO) return disc(DARK, letter(letter.charAt(0)), 0xFFFFFFFF);
+		if (f == Family.GAMECUBE) return disc(letter.equals("A") ? GREEN : letter.equals("B") ? RED : DIM, letter(letter.charAt(0)), 0xFFFFFFFF);
+		if (f == Family.NINTENDO || f == Family.STEAM) return disc(DARK, letter(letter.charAt(0)), 0xFFFFFFFF);
 		return disc(new int[] {GREEN, RED, BLUE, YELLOW}[n], letter(letter.charAt(0)), 0xFFFFFFFF);
 	}
 

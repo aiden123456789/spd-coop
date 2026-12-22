@@ -41,6 +41,7 @@ public final class WndPadButtons extends Window {
 		add(title);
 		float y = title.bottom() + 2;
 		RenderedTextBlock text = PixelScene.renderTextBlock(note != null ? note : d == null ? "No controller found. Plug one in, or press a button on it."
+				: family == null ? "This controller doesn't say what is printed on it. Pick what it looks like at the bottom."
 				: "Pick a button to change it. The second one is a spare.", 5);
 		text.maxWidth(w);
 		text.setPos(0, y);
@@ -81,7 +82,7 @@ public final class WndPadButtons extends Window {
 		};
 		done.setRect(w * 0.76f, y, w * 0.24f, TAB);
 		PadNames.Family look = Pads.look();
-		RedButton pictures = new RedButton((look == null ? "Auto: " : "") + family.title, 6) {
+		RedButton pictures = new RedButton((look == null ? "Auto: " : "") + (family == null ? "numbers" : family.title), 6) {
 			@Override protected void onClick() {
 				int next = look == null ? 0 : look.ordinal() + 1;
 				Pads.look(next < PadNames.Family.values().length ? PadNames.Family.values()[next] : null);

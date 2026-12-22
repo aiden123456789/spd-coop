@@ -166,11 +166,16 @@ Not done or not checked:
   to enemy in the dungeon. In menus and windows moving goes from button to button.
 - Button pictures (`GlyphArt`) are drawn from the kind of controller, which `PadNames.detect` takes from SDL's type,
   the maker and the name. A pretend Xbox controller that repeats a real one gives way to it. The player can
-  choose another look. The inventory button shows its own (`PadHints`), and tooltips name the player's own buttons.
+  choose another look. The second Steam Controller, the Steam Deck and the Horipad for Steam have a look of their
+  own (L1, L4, View, Menu); the first Steam Controller looks like an Xbox 360 one. GameCube pads have A X B Y.
+  A controller SDL doesn't know has numbers until the player says what it looks like; then the letters follow
+  the same guess as its first button map. The inventory button shows its own (`PadHints`), and tooltips name the player's own buttons.
 - This replaces the fixed layout of phase 3, with its hotbar chord on the left bumper.
 - Dev keys changed: see `PadKeysMixin`.
 - Checked without a window: the SDL layer against a stand-in library with four devices, and the driver on
-  the game's own quickslots, bag, inventory and windows. Not checked: a real controller, real SDL.
+  the game's own quickslots, bag, inventory and windows. Checked by hand with the real SDL 3.4.14: made-up Xbox, Switch,
+  GameCube and Steam controllers, and a real second Steam Controller being found. Not checked: pressing the buttons
+  of a real controller. On that Steam Controller look at View and Menu first: SDL's driver names them the other way round.
 
 ## Phase 4: first connection. Done 2026-12-22
 

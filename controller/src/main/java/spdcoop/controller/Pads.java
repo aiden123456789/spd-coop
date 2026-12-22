@@ -113,10 +113,13 @@ public final class Pads {
 
 	private static final String LOOK = "spdcoop_pad_look";
 
-	/** Whose buttons to show: what the controller says it is, unless the player has said otherwise. */
+	/**
+	 * Whose buttons to show: what the controller says it is, unless the player has said otherwise. Null for
+	 * a controller nobody knows: its buttons have numbers until the player says what it looks like.
+	 */
 	static PadNames.Family family(PadDevice d) {
 		PadNames.Family chosen = look();
-		return chosen != null ? chosen : d == null ? PadNames.Family.XBOX : d.family();
+		return chosen != null ? chosen : d == null ? PadNames.Family.XBOX : d.known() ? d.family() : null;
 	}
 
 	/** The player's own choice, or null to go by the controller. */

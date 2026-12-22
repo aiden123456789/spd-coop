@@ -143,7 +143,7 @@ public final class SdlPads {
 			if (o.handle == null) return null;
 			o.name = sdl.SDL_GetGamepadName(o.handle);
 			o.family = PadNames.detect(sdl.SDL_GetGamepadType(o.handle), sdl.SDL_GetRealGamepadType(o.handle),
-					sdl.SDL_GetGamepadVendor(o.handle) & 0xFFFF, o.name, sdl.SDL_GetGamepadButtonLabel(o.handle, 0));
+					sdl.SDL_GetGamepadVendor(o.handle) & 0xFFFF, sdl.SDL_GetGamepadProduct(o.handle) & 0xFFFF, o.name, sdl.SDL_GetGamepadButtonLabel(o.handle, 0));
 			System.out.println("Controller: " + o.name + ", shown as " + o.family.title);
 			o.profile = PadDevice.GAMEPAD;
 		} else {
