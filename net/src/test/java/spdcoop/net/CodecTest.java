@@ -20,7 +20,7 @@ public final class CodecTest {
     static {
         add("rule 1", new byte[0]);
         add("rule 2", new byte[] {0x00, 0x00});
-        add("rule 2", new byte[] {0x0A, 0x00});
+        add("rule 2", new byte[] {0x0B, 0x00});
         add("rule 2", new byte[] {0x7F, 0x00});
         add("rule 2", new byte[] {(byte) 0x80, 0x00});
         add("rule 2", new byte[] {(byte) 0x8C, 0x00});
@@ -33,7 +33,9 @@ public final class CodecTest {
         add("rule 3", new byte[] {0x08, 0x64, 'h', 'i'});
         add("rule 3", new byte[] {(byte) 0x83, 0x00, 0x00, 0x64});
         add("rule 7", new byte[] {(byte) 0x84, 0x01, 0x05, 0x00, 0x00});
-        add("rule 7", new byte[] {(byte) 0x84, 0x01, 0x05, 0x05, 0x00});
+        add("rule 7", new byte[] {(byte) 0x84, 0x01, 0x05, 0x06, 0x00});
+        add("rule 8", new byte[] {(byte) 0x84, 0x01, 0x05, 0x05, 0x00});
+        add("rule 3", new byte[] {0x0A, 0x00});
         add("rule 8", new byte[] {(byte) 0x84, 0x01, 0x05, 0x01, 0x01, 0x02});
         add("rule 8", new byte[] {(byte) 0x84, 0x01, 0x05, 0x01, 0x03, 0x02, 0x02, 0x04});
         add("rule 8", new byte[] {(byte) 0x84, 0x01, 0x05, 0x02, 0x00});
@@ -59,11 +61,14 @@ public final class CodecTest {
     }
     static List<Message> fixtures() {
         List<Message> f = new ArrayList<>();
-        f.add(new Messages.Hello(1, "4.0.4", "Ada", "secret"));
-        f.add(new Messages.Hello(1, "4.0.4", "", ""));
+        f.add(new Messages.Hello(1, "4.0.4", "Ada", "secret", "MAGE"));
+        f.add(new Messages.Hello(1, "4.0.4", "", "", ""));
         f.add(new Messages.Move(0, 0));
         f.add(new Messages.Move(-1, 1));
         f.add(new Messages.Move(1, -1));
+        f.add(new Messages.Act(0, 0));
+        f.add(new Messages.Act(31, 17));
+        f.add(new Messages.Act(-1, Integer.MIN_VALUE));
         f.add(new Messages.Attack(true));
         f.add(new Messages.Attack(false));
         f.add(new Messages.Target(-1));
@@ -91,6 +96,7 @@ public final class CodecTest {
         f.add(new Messages.Delta(List.of(new Messages.Delta.Change(7, Messages.Delta.KIND_HP, new byte[] {(byte) 0xAC, 0x02}))));
         f.add(new Messages.Delta(List.of(new Messages.Delta.Change(8, Messages.Delta.KIND_STATE, new byte[] {(byte) 0xFF}))));
         f.add(new Messages.Delta(List.of(new Messages.Delta.Change(9, Messages.Delta.KIND_REMOVE, new byte[0]))));
+        f.add(new Messages.Delta(List.of(new Messages.Delta.Change(10, Messages.Delta.KIND_ADD, new byte[] {0x1F, (byte) 0x8B, 0}))));
         f.add(threeChanges());
         f.add(new Messages.Event(new Messages.Swing(3, 4, 5)));
         f.add(new Messages.Event(new Messages.Hit(4, 3, 9)));
@@ -198,9 +204,10 @@ public final class CodecTest {
     }
     @Test
     void pinnedEncodings() {
-        assertArrayEquals(new byte[] {0x01, 0x01, 0x05, 0x34, 0x2E, 0x30, 0x2E, 0x34, 0x00, 0x00}, Codec.encode(new Messages.Hello(1, "4.0.4", "", "")));
+        assertArrayEquals(new byte[] {0x01, 0x01, 0x05, 0x34, 0x2E, 0x30, 0x2E, 0x34, 0x00, 0x00, 0x00}, Codec.encode(new Messages.Hello(1, "4.0.4", "", "", "")));
         assertArrayEquals(new byte[] {0x02, 0x00, 0x00}, Codec.encode(new Messages.Move(0, 0)));
         assertArrayEquals(new byte[] {0x02, 0x01, 0x02}, Codec.encode(new Messages.Move(-1, 1)));
+        assertArrayEquals(new byte[] {0x0A, 0x04, 0x06}, Codec.encode(new Messages.Act(2, 3)));
         assertArrayEquals(new byte[] {0x03, 0x01}, Codec.encode(new Messages.Attack(true)));
         assertArrayEquals(new byte[] {0x03, 0x00}, Codec.encode(new Messages.Attack(false)));
         assertArrayEquals(new byte[] {0x09, 0x01}, Codec.encode(new Messages.Ping(1L)));
@@ -265,7 +272,7 @@ public final class CodecTest {
     }
     @Test
     void listImplementationDoesNotAffectEncoding() {
-        Messages.Hello hello = new Messages.Hello(1, "4.0.4", "Ada", "secret");
+        Messages.Hello hello = new Messages.Hello(1, "4.0.4", "Ada", "secret", "MAGE");
         assertArrayEquals(Codec.encode(hello), Codec.encode(hello));
         assertArrayEquals(Codec.encode(new Messages.Delta(List.of())), Codec.encode(new Messages.Delta(new ArrayList<>())));
         List<Messages.Delta.Change> one = List.of(new Messages.Delta.Change(1, Messages.Delta.KIND_STATE, new byte[] {7}));
@@ -278,7 +285,7 @@ public final class CodecTest {
     @Test
     void everyProperPrefixIsRejected() {
         List<byte[]> encodings = new ArrayList<>();
-        encodings.add(Codec.encode(new Messages.Hello(1, "4.0.4", "Ada", "secret")));
+        encodings.add(Codec.encode(new Messages.Hello(1, "4.0.4", "Ada", "secret", "MAGE")));
         encodings.add(Codec.encode(new Messages.Snapshot(-2, 1703123456789L, new byte[] {1, 2, 3}, new byte[] {4, 5})));
         encodings.add(Codec.encode(threeChanges()));
         encodings.add(Codec.encode(new Messages.Question(4, "Hit what?", List.of("rat", "snake"), 5000L)));
@@ -293,9 +300,10 @@ public final class CodecTest {
     @Test
     void encodeRejectsNulls() {
         assertThrows(ProtocolException.class, () -> Codec.encode(null));
-        assertThrows(ProtocolException.class, () -> Codec.encode(new Messages.Hello(1, null, "a", "b")));
-        assertThrows(ProtocolException.class, () -> Codec.encode(new Messages.Hello(1, "a", null, "b")));
-        assertThrows(ProtocolException.class, () -> Codec.encode(new Messages.Hello(1, "a", "b", null)));
+        assertThrows(ProtocolException.class, () -> Codec.encode(new Messages.Hello(1, null, "a", "b", "c")));
+        assertThrows(ProtocolException.class, () -> Codec.encode(new Messages.Hello(1, "a", null, "b", "c")));
+        assertThrows(ProtocolException.class, () -> Codec.encode(new Messages.Hello(1, "a", "b", null, "c")));
+        assertThrows(ProtocolException.class, () -> Codec.encode(new Messages.Hello(1, "a", "b", "c", null)));
         assertThrows(ProtocolException.class, () -> Codec.encode(new Messages.Chat(null)));
         assertThrows(ProtocolException.class, () -> Codec.encode(new Messages.Refuse(null)));
         assertThrows(ProtocolException.class, () -> Codec.encode(new Messages.ChatMessage(1, null, "x")));
@@ -320,10 +328,15 @@ public final class CodecTest {
             assertEquals(m.gameVer(), a.gameVer());
             assertEquals(m.name(), a.name());
             assertEquals(m.password(), a.password());
+            assertEquals(m.heroClass(), a.heroClass());
         } else if (expected instanceof Messages.Move m) {
             Messages.Move a = (Messages.Move) actual;
             assertEquals(m.dx(), a.dx());
             assertEquals(m.dy(), a.dy());
+        } else if (expected instanceof Messages.Act m) {
+            Messages.Act a = (Messages.Act) actual;
+            assertEquals(m.x(), a.x());
+            assertEquals(m.y(), a.y());
         } else if (expected instanceof Messages.Attack m) {
             assertEquals(m.pressed(), ((Messages.Attack) actual).pressed());
         } else if (expected instanceof Messages.Target m) {

@@ -4,7 +4,7 @@ import spdcoop.api.AttackMode;
 import java.util.List;
 
 /**
- * Every message on the wire, as a record. Client-to-server types are 0x01 to 0x09;
+ * Every message on the wire, as a record. Client-to-server types are 0x01 to 0x0A;
  * server-to-client types are 0x81 to 0x8B, so the high bit of the type byte says the
  * direction and one {@code decode} serves both ends. The byte-level layout of each payload
  * is in {@code docs/04-protocol.md}; the codec must match it exactly.
@@ -17,8 +17,11 @@ public final class Messages {
 
 	// ---------------------------------------------------------------- client to server
 
-	/** First message a joiner sends. {@code password} may be empty. */
-	public record Hello(int proto, String gameVer, String name, String password) implements Message {
+	/**
+	 * First message a joiner sends. {@code password} may be empty. {@code heroClass} is the name of
+	 * the game's own hero class constant, "WARRIOR" for example; the server checks it.
+	 */
+	public record Hello(int proto, String gameVer, String name, String password, String heroClass) implements Message {
 		public static final int TYPE = 0x01;
 	}
 
@@ -62,6 +65,14 @@ public final class Messages {
 		public static final int TYPE = 0x09;
 	}
 
+	/**
+	 * Act on the cell (x, y), as a click on it would: walk there, attack what stands on it, open
+	 * it. The server decides which, so the client never has to.
+	 */
+	public record Act(int x, int y) implements Message {
+		public static final int TYPE = 0x0A;
+	}
+
 	// ---------------------------------------------------------------- server to client
 
 	/** Acceptance: the joiner's id, the protocol in use, and this player's actor id on the floor. */
@@ -93,6 +104,11 @@ public final class Messages {
 		public static final int KIND_STATE = 3;
 		/** Gone from the floor: payload is empty. */
 		public static final int KIND_REMOVE = 4;
+		/**
+		 * Arrived on the floor: payload is the actor itself, a gzip-compressed save in the game's
+		 * Bundle format. Covers a creature spawned mid-fight and every hero but the receiver's own.
+		 */
+		public static final int KIND_ADD = 5;
 
 		public record Change(int entityId, int kind, byte[] payload) {}
 	}

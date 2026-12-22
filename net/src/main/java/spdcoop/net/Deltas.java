@@ -8,7 +8,7 @@ package spdcoop.net;
  *
  * <p>The layouts are the ones {@link Messages.Delta} documents: kind 1 is zigzag x then zigzag y,
  * kind 2 is zigzag hp. Kinds 3 and 4 are fixed-width and need no help here - kind 3 is one byte
- * and kind 4 is empty.
+ * and kind 4 is empty - and neither does kind 5, which is a save only the game can read.
  *
  * <p>{@code DeltasTest} proves the match by round-tripping a whole {@link Messages.Delta} through
  * {@link Codec#encode} and {@link Codec#decode} and reading the payload back out of the change

@@ -41,6 +41,7 @@ public final class Codec {
             w.string(x.gameVer());
             w.string(x.name());
             w.string(x.password());
+            w.string(x.heroClass());
         } else if (m instanceof Messages.Move x) {
             w.u8(Messages.Move.TYPE);
             w.zig(x.dx());
@@ -69,6 +70,10 @@ public final class Codec {
         } else if (m instanceof Messages.Ping x) {
             w.u8(Messages.Ping.TYPE);
             w.varint(x.clientTime());
+        } else if (m instanceof Messages.Act x) {
+            w.u8(Messages.Act.TYPE);
+            w.zig(x.x());
+            w.zig(x.y());
         } else if (m instanceof Messages.Welcome x) {
             w.u8(Messages.Welcome.TYPE);
             w.zig(x.playerId());
@@ -155,7 +160,7 @@ public final class Codec {
         R r = new R(data);
         int type = r.u8();
         Message m = switch (type) {
-            case 0x01 -> new Messages.Hello(r.proto(), r.string(), r.string(), r.string());
+            case 0x01 -> new Messages.Hello(r.proto(), r.string(), r.string(), r.string(), r.string());
             case 0x02 -> new Messages.Move(r.zig(), r.zig());
             case 0x03 -> new Messages.Attack(r.bool());
             case 0x04 -> new Messages.Target(r.zig());
@@ -164,6 +169,7 @@ public final class Codec {
             case 0x07 -> new Messages.Choose(r.zig(), r.zig());
             case 0x08 -> new Messages.Chat(r.string());
             case 0x09 -> new Messages.Ping(r.varint());
+            case 0x0A -> new Messages.Act(r.zig(), r.zig());
             case 0x81 -> new Messages.Welcome(r.zig(), r.proto(), r.zig());
             case 0x82 -> new Messages.Refuse(r.string());
             case 0x83 -> new Messages.Snapshot(r.zig(), r.varint(), r.bytes(), r.bytes());
@@ -466,6 +472,10 @@ public final class Codec {
             } else if (kind == Messages.Delta.KIND_REMOVE) {
                 if (p.length != 0) {
                     throw new ProtocolException("rule 8: bad remove payload");
+                }
+            } else if (kind == Messages.Delta.KIND_ADD) {
+                if (p.length == 0) {
+                    throw new ProtocolException("rule 8: empty add payload");
                 }
             } else {
                 throw new ProtocolException("rule 7: bad delta kind");

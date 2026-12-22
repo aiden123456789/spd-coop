@@ -1,4 +1,4 @@
-# Protocol 1
+# Protocol 2
 
 The wire format for multiplayer. Compact binary, one message per WebSocket **binary**
 frame. WebSocket is the transport from the start because browsers can use it later;
@@ -33,15 +33,15 @@ no endianness beyond the varint rules.
 ```
 
 The type byte's high bit gives the direction: clear for client-to-server (types
-`0x01`–`0x09`), set for server-to-client (types `0x81`–`0x8B`). One `decode` call
+`0x01`–`0x0A`), set for server-to-client (types `0x81`–`0x8B`). One `decode` call
 serves both ends; anything else is an unknown type and invalid. Type `0x00`, the gaps
-(`0x0A`–`0x7F`, `0x80`, `0x8C` and above) and any byte not listed below are invalid.
+(`0x0B`–`0x7F`, `0x80`, `0x8C` and above) and any byte not listed below are invalid.
 
 ## 3. Client to server
 
 | Type | Message | Payload, in order |
 |---|---|---|
-| `0x01` | `Hello` | varint proto · string gameVer · string name · string password |
+| `0x01` | `Hello` | varint proto · string gameVer · string name · string password · string heroClass |
 | `0x02` | `Move` | zigzag dx · zigzag dy |
 | `0x03` | `Attack` | bool pressed |
 | `0x04` | `Target` | zigzag actorId (`-1` clears) |
@@ -50,9 +50,14 @@ serves both ends; anything else is an unknown type and invalid. Type `0x00`, the
 | `0x07` | `Choose` | zigzag questionId · zigzag choice (`-1` none) |
 | `0x08` | `Chat` | string text |
 | `0x09` | `Ping` | varint clientTime (ms since the epoch) |
+| `0x0A` | `Act` | zigzag x · zigzag y |
 
 `Hello` is always the first message a joiner sends. `proto` is `Protocol.VERSION`.
 The codec stays dumb about limits (`Protocol.NAME_MAX`, `CHAT_MAX`): the server checks them.
+`heroClass` is the name of the game's own class constant, such as `WARRIOR`; an unknown one is refused.
+
+`Act` means "act on this cell", as a click on it would. The server decides whether that is
+walking, attacking or opening a door.
 
 ## 4. Server to client
 
@@ -83,6 +88,7 @@ on the kind:
 | `2` | hit points | zigzag hp, and nothing else |
 | `3` | status | one u8, exactly one byte |
 | `4` | removed | empty, exactly zero bytes |
+| `5` | added | the actor as a gzip-compressed Bundle, at least one byte |
 
 For kinds 1 and 2 the payload is not a fixed length: it is *exactly* the canonical
 varint encoding of those values, so validating means parsing the payload as varints in
@@ -90,6 +96,10 @@ its own right and requiring the whole payload to be consumed with none left over
 two-byte `{0x04, 0x02}` is a valid kind 1 payload (x = 2, y = 1); a three-byte kind 1
 payload, a one-byte kind 2 payload, or a kind 2 payload of two varints is invalid. Any
 other kind byte is invalid too.
+
+A snapshot holds the floor and the receiver's own hero. Every other hero follows as an `added`
+change, and so does any creature that appears later. As with a snapshot, the codec treats the
+save as opaque bytes.
 
 **Question**: `choiceCount` may be `0`. `timeoutMs` is how long the asker has to answer;
 `0` means no timeout.
@@ -122,7 +132,7 @@ else with `ProtocolException`:
 4. Trailing bytes after the last field of the one message.
 5. A bool byte other than `0` or `1`.
 6. A varint that overflows: more than ten bytes, or a tenth byte of `0x02` or more.
-7. A mode byte above `2`; a delta kind outside `1`–`4`; an event subtype outside `1`–`5`;
+7. A mode byte above `2`; a delta kind outside `1`–`5`; an event subtype outside `1`–`5`;
    a `proto` field whose varint does not fit in an `int`, so that `4294967297` cannot
    arrive looking like protocol `1`.
 8. A delta payload that does not match its kind exactly (section 4).
@@ -135,11 +145,11 @@ varint form, so the same message always encodes to the same bytes. A `null` fiel
 
 ```
 joiner                                    host
-Hello(proto, ver, name, password)  -->
+Hello(proto, ver, name, password, class) -->
                        Welcome | Refuse  <--
 Snapshot(depth, time, floor, hero) <--          (right after Welcome)
 ... Delta / Event / Question / Party / Respawn / ChatMessage / Pong ...
-Move / Attack / Target / Mode / UseItem / Choose / Chat / Ping -->
+Act / Move / Attack / Target / Mode / UseItem / Choose / Chat / Ping -->
 ```
 
 The server decides everything; the client predicts only its own walking. `Pong.echo`
