@@ -254,6 +254,7 @@ final class FallCheck {
 
 		helping(room, ha, hb, a, b, had);
 		ankhs(room, ha, hb, a, had);
+		walledAnkh(room, ha, hb, a, had);
 
 		// Two returns are left after the first one. Then only a friend helps.
 		move(b, hb, 2);
@@ -428,6 +429,56 @@ final class FallCheck {
 		until(400, () -> ha.buff(LostInventory.class) == null);
 		until(20, () -> false);
 		if (!carries(room, ha).equals(had)) check.check("the ankh's backpack gives everything back", false, "had " + had + ", has " + carries(room, ha));
+	}
+
+	/** A boss rebuilds the floor around a hero lying there; the ankh still gets them up onto open ground. */
+	private void walledAnkh(Room room, Hero ha, Hero hb, NetCheck.Client a, String had) throws Exception {
+		room.withHero(hb, () -> hb.pos = away(room, ha.pos));
+		room.withHero(ha, () -> {
+			new Ankh().collect();
+			ha.damage(5000, new Gold());
+		});
+		boolean asked = until(100, () -> a.question != null);
+		until(40, () -> false); // let the body settle where it fell
+		int fell = ha.pos;
+		// The floor rebuilds itself around the body, as a boss phase does, and the way in seals.
+		room.withGlobals(() -> {
+			room.level().passable[fell] = false;
+			room.level().locked = true;
+		});
+		// Resting is skipped for the dying, so the body stays in the rock while the window is open.
+		boolean stayed = true;
+		for (int i = 0; i < 6; i++) {
+			until(20, () -> false);
+			stayed &= ha.pos == fell;
+		}
+		List<String> choices = a.question == null ? List.of() : a.question.choices();
+		// Swap the armour for a potion, then go on.
+		if (choices.size() >= 3) {
+			a.answer(1);
+			until(100, () -> a.question != null && a.question.kind() == Messages.Question.KIND_ITEM);
+			a.answer(a.known.id(a.item(PotionOfHealing.class)));
+			until(100, () -> a.question != null && a.question.kind() == Messages.Question.KIND_BUTTON);
+			a.answer(choices.size() - 1);
+		}
+		boolean up = until(200, () -> ha.isAlive());
+		boolean[] stood = {false};
+		room.withGlobals(() -> stood[0] = room.level().passable[ha.pos] && Actor.findChar(ha.pos) == ha);
+		// Put the floor back, and take the backpack that fell with them, so later phases are undisturbed.
+		room.withGlobals(() -> {
+			room.level().passable[fell] = true;
+			room.level().locked = false;
+		});
+		until(20, () -> false);
+		int at = pack(room.level());
+		if (at >= 0) room.withHero(ha, () -> ha.pos = at);
+		until(20, () -> false);
+		if (at >= 0 && room.level().heaps.get(at) != null) a.send(new Messages.Act(at % room.level().width(), at / room.level().width()));
+		until(400, () -> ha.buff(LostInventory.class) == null);
+		until(20, () -> false);
+		check.check("an ankh on a sealed floor gets the hero up out of the rock a boss built around them",
+				asked && stayed && up && stood[0] && carries(room, ha).equals(had) && differs() == null,
+				"asked " + asked + ", stayed " + stayed + ", up " + up + ", stands on open floor " + stood[0] + ", has " + carries(room, ha) + ", " + differs());
 	}
 
 	/** The host program ends and starts again, with the heroes on two floors. */

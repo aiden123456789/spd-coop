@@ -542,10 +542,11 @@ public final class Room {
 	/**
 	 * This cell, or the free one the fewest steps from it when somebody is there. The cells right
 	 * beside a hero are often all taken: the start of a fight in a corner is a likely time to
-	 * be joined. Traps and pits are not free cells.
+	 * be joined. Traps and pits are not free cells. Never rock: a boss can rebuild the floor around
+	 * a hero who lies there, so when the cell is impassable the nearest open floor stands in instead.
 	 */
 	private int freeCell(int at) {
-		if (Actor.findChar(at) == null) return at;
+		if (level.passable[at] && Actor.findChar(at) == null) return at;
 		int best = -1;
 		PathFinder.buildDistanceMap(at, level.passable);
 		for (int cell = 0; cell < level.length(); cell++) {
@@ -553,7 +554,16 @@ public final class Room {
 			if (cell == at || Actor.findChar(cell) != null) continue;
 			if (best < 0 || PathFinder.distance[cell] < PathFinder.distance[best]) best = cell;
 		}
-		return best < 0 ? at : best;
+		if (best >= 0) return best;
+		// Rock with no way through from here: the boss walled this cell off. Straight-line nearest
+		// open floor beats standing forever inside stone nobody can reach.
+		int fx = at % level.width(), fy = at / level.width(), near = -1, nd = Integer.MAX_VALUE;
+		for (int cell = 0; cell < level.length(); cell++) {
+			if (!level.passable[cell] || Actor.findChar(cell) != null) continue;
+			int d = Math.abs(cell % level.width() - fx) + Math.abs(cell / level.width() - fy);
+			if (d < nd) { nd = d; near = cell; }
+		}
+		return near < 0 ? at : near;
 	}
 
 	public int depth() { return depth; }

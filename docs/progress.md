@@ -333,4 +333,20 @@ Not checked: two computers, the firewall prompt.
   and the client's picture of the floor agrees. No defect found; the audit also ruled out two suspected
   edges (an orphan pack husk across floors, and easy mode keeping the lost-inventory effect by design).
 
+## An ankh on a sealed boss floor. Done 2026-12-22
+
+- A play-test report: an ankh used in the second boss fight broke the fight, with no progression after.
+  The cause: a boss phase rebuilds the floor (walls round the arena, doors changing), and a hero lying there
+  at the time ends up inside a rock cell. The body does not move while the ankh window is open (`rest` is
+  skipped for the dying), so getting up placed the hero where they fell — which was now rock. They could
+  neither move nor go on. `Room.freeCell` never returns an impassable cell now: it takes the nearest free
+  floor, or the straight-line nearest when no way out leads from the rock. All three callers are covered —
+  arriving, getting up, and being helped up.
+- `FallCheck` gains the phase: a hero falls with an ankh on a sealed floor, the floor rebuilds around the
+  body, the window is answered, and the hero must stand up on open floor with the gear and the client's map
+  intact. The phase was confirmed to fail against the old `freeCell` (the hero stands in the rock) and to
+  pass against the new one. The fall part is now 23 checks, 220 across the nine parts.
+- From the same report, still open: the boss room's door locks the moment one hero crosses the threshold,
+  which can leave a second hero outside; and the offering-flames reward vanishing in multiplayer.
+
 ## Next: the rest of Phase 5
