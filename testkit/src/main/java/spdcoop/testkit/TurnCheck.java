@@ -19,6 +19,7 @@ import spdcoop.realtime.QuickKeys;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.RtHero;
 import spdcoop.realtime.Settings;
+import spdcoop.realtime.logic.Beat;
 import spdcoop.realtime.logic.TurnMeter;
 import spdcoop.server.headless.Stage;
 
@@ -136,7 +137,7 @@ final class TurnCheck {
 					if (hero.handle(row + (hero.pos == row ? level.width() : 0))) hero.next();
 				}
 				RealTime.tick();
-				float phase = RealTime.world() - (float) Math.floor(RealTime.world());
+				float phase = Beat.phase(RealTime.world());
 				for (int i = 0; i < 3; i++) {
 					Char c = i == 0 ? hero : rats[i - 1];
 					boolean hit = Stage.attacks(c) != was[i], step = c.pos != at[i];

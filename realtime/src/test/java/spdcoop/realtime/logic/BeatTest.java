@@ -26,5 +26,7 @@ class BeatTest {
 		assertFalse(Beat.open(5.5f, 0));
 		assertTrue(Beat.open(5.55f, 5.5f));
 		assertEquals(6, Beat.next(5.5f));
+		assertEquals(0, Beat.phase(5.9999f));
+		assertEquals(7, Beat.next(5.9999f));
 	}
 }

@@ -138,9 +138,13 @@ public abstract class HeroMixin implements RtHero {
 		if (!RealTime.active() || target == self.pos || self.rooted) return;
 		float left = spdcoop$weapon.readyAt() - RealTime.world();
 		if (left <= 0 || !Pace.fighting(self)) return;
-		spdcoop$waiting = true; // waiting is not work, so it costs no food
-		self.spendConstant(left);
-		spdcoop$waiting = false;
+		if (Beats.keeps(self)) {
+			Beats.hold(self, spdcoop$weapon.readyAt());
+		} else {
+			spdcoop$waiting = true; // waiting is not work, so it costs no food
+			self.spendConstant(left);
+			spdcoop$waiting = false;
+		}
 		spdcoop$heldUntil = RealTime.world() + left;
 		cir.setReturnValue(true); // the step is still wanted, and is tried again after the wait
 	}

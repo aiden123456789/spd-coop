@@ -68,6 +68,14 @@ public final class Beats {
 		show(x, end, turns);
 	}
 
+	/** The hero does nothing until then, and may go on right after. */
+	public static void hold(Hero h, float until) {
+		RtHero x = (RtHero) h;
+		((RtActor) h).spdcoop$rtTime(until);
+		x.spdcoop$freeAt(until);
+		x.spdcoop$busyUntil(RealTime.real() + (until - RealTime.world()) * RealTime.turnSeconds() - 2 * RealTime.DT);
+	}
+
 	/** The hero just swung: the next swing or step comes when this one is over. */
 	public static void swung(Hero h, float delay) {
 		RtHero x = (RtHero) h;

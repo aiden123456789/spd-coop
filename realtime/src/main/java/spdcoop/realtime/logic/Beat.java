@@ -10,6 +10,8 @@ public final class Beat {
 	public static final float GRACE = 0.25f;
 	private static final float[] PARTS = {1, 1 / 2f, 1 / 3f, 1 / 4f};
 	private static final float EPS = 0.02f;
+	/** The clock adds up small steps. A hair before a beat is on it. */
+	private static final float HAIR = 1e-3f;
 
 	private Beat() {}
 
@@ -23,9 +25,9 @@ public final class Beat {
 	}
 
 	/** How far it is from the last beat to the next one, from 0 to 1. */
-	public static float phase(float now) { return now - (float) Math.floor(now); }
+	public static float phase(float now) { return Math.max(0, now - (float) Math.floor(now + HAIR)); }
 
-	public static float next(float now) { return (float) Math.floor(now) + 1; }
+	public static float next(float now) { return (float) Math.floor(now + HAIR) + 1; }
 
 	/** Whether someone who was free may act now: just after a beat, or just after their own last action. */
 	public static boolean open(float now, float freeSince) {

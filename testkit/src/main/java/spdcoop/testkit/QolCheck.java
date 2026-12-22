@@ -182,7 +182,7 @@ final class QolCheck {
 				}
 				int sneaks = Statistics.sneakAttacks;
 				click(rat.pos);
-				run(0.2f);
+				run(0.8f); // it comes on the next beat
 				if (Statistics.sneakAttacks == sneaks + 1 && rat.HP < rat.HT) landed++;
 				run(5);
 				if (Statistics.sneakAttacks == sneaks + 1) once++;
