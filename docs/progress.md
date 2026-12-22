@@ -595,4 +595,10 @@ Not checked: two computers, the firewall prompt.
   packaged server with two games and types at it. Not tried: the question for the game's folder on the first
   start, closing its window instead of typing `stop`, and players from another computer.
 
-## Next: the rest of Phase 5
+## What is left
+
+- Phase 5: playable monsters, and five people playing a run to its end. Everything else in the phase is built.
+- Known gaps: going up stairs can need a second click; the Ghost's and the Imp's rewards are one for the party;
+  whether the Wandmaker's reward was taken is forgotten when the host ends; the original's public dungeon, where
+  things come back, is not built. What has not been tried by hand is listed in `STATUS.md`.
+- Phases 6 (macOS and Linux) and 7 (web) are not started.

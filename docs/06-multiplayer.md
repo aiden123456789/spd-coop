@@ -168,5 +168,10 @@ continue it. A server run by hand uses `saves/multiplayer.dat`; `-Dspdcoop.save=
 ## The dedicated server
 
 This answers the question left open earlier: the dedicated server keeps the loader and its
-no-window patches, and is `ServerMain` run by hand. What phase 5 adds is the config file and the
-console.
+no-window patches, and each of its games is a `ServerMain`, the same as behind "Host game". `Dedicated` in
+the loader reads `server.txt`, starts one process for each game on ports that follow each other, writes what is
+typed to their input and shows the lines they mark for the console. When their input ends they save and stop.
+
+`-Dspdcoop.console=true` makes a `ServerMain` listen to commands (`Console`); `Bans` is a file that the games of
+one server share. A ban holds for an address and for a player's secret, whichever is met again. Everybody on the
+server's own computer has one address, so there only the secret counts.

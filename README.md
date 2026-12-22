@@ -15,7 +15,7 @@ do. The game's files are only read.
 | `base/` | Keeps modded saves apart from the original's |
 | `net/` | Messages between players and host. Must stay browser-safe |
 | `server/` | Runs floors with no window and sends them to the players |
-| `client/` | The Multiplayer window, hosting and joining |
+| `client/` | The Multiplayer window, lobby and chat, hosting and joining |
 | `shopkeeper/` | Shopkeepers throw monsters out of the shop, and can be fought; beat one and his stock is free |
 | `testkit/` | Plays the real rules with no window. Not shipped to players |
 | `tools/` | Repo checker, Windows launch test, local-model scripts |
@@ -35,8 +35,12 @@ Or build the player download with `./gradlew distWindows` - a runtime plus the m
 files - and launch it against your own copy of the game.
 
 To play together, click **Multiplayer** on the title screen. One player hosts with "Players: any
-computer" and a password; the others enter the address the host is shown. This is an early version:
-one floor, walking and fighting. The connection is not encrypted, so use a network you trust.
+computer" and a password; the others enter the address the host is shown, and see in the lobby who is
+there before they go down. Up to five players share one run, from the first floor to the Amulet. The
+connection is not encrypted, so use a network you trust.
+
+To run games on a computer nobody plays on, build the server download with `./gradlew distWindowsServer`
+and read the `README.txt` in it.
 
 ### Developing
 
@@ -51,7 +55,9 @@ desktop jar:
 | `./gradlew runGame` | Starts the game with the mods |
 | `./gradlew headlessCheck` | Bot soaks on the real rules, no window (`-Pdeep=10` for a longer run) |
 | `./gradlew distWindows` | Builds the player download in `dist/` |
-| `tools/try-windows.ps1 -Game <folder>` | Starts that download and checks the window |
+| `./gradlew distWindowsServer` | Builds the dedicated server's download |
+| `tools/try-windows.ps1 -Game <folder>` | Starts the player download and checks the window |
+| `tools/try-server.ps1 -Game <folder>` | Starts the server download and types at it |
 | `tools/two-windows.ps1 -Game <jar> -Steps "..."` | Plays host and joiner in two real windows |
 
 `STATUS.md` says what is done and what is next; `docs/` holds the plans and `docs/progress.md`

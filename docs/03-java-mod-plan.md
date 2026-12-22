@@ -322,6 +322,7 @@ WebSocket from the start, since browsers can use it later. Compact binary, not J
 The original's screens stay. Incoming data fills the game's own objects, the rules are
 off, and about 18 direct calls from screens to rules become messages. New screens: join,
 host, lobby, party bars, chat, respawn and spectate. Both earlier mods work unchanged.
+All of these exist since 2026-12-22.
 
 ### 5.5 Co-op rules
 
@@ -334,6 +335,8 @@ and the Easy-mode gear drop are fixed. Other oddities become server settings.
 Config for port, rooms, password, difficulty and limits. Console commands for list, kick,
 ban, save and stop. Saves every minute and on shutdown. The operator supplies the game jar.
 Packaged as a Windows zip first, then Linux and Docker.
+
+Built for Windows on 2026-12-22: `server.txt`, one process for each game, `gradlew distWindowsServer`.
 
 ## 6. Part 4: web on all devices
 
@@ -439,6 +442,8 @@ Each phase ends with something to run. **L** = local, **C** = lead.
 - L: lobby, chat and party screens, server config and console, one co-op rule at a time
 - **Done when:** five players split up, drop, rejoin and finish. **Release 3: multiplayer and
   dedicated server, Windows**
+- As of 2026-12-22 all of it is built but playable monsters, which are a batch of their own. Nobody has played
+  the done-when yet
 
 ### Phase 6: macOS and Linux
 - C: launch and runtime differences, controller drivers

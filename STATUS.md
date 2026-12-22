@@ -1,14 +1,14 @@
 # Status
 
-Where the project stands: **Phase 4 (first connection) is done.** Two Windows players can fight
-on one floor: one hosts from the title screen, the other joins by address. Next is phase 5,
-which turns that one floor into a whole co-op run; its six planned steps are done (fair start, items,
-choices, floor changes, stairs, falling and rejoining). The rest of the phase is listed below.
+Where the project stands: **everything planned for phase 5 is built but playable monsters**, which are a batch
+of their own. Up to five players share a whole run: many floors, falling and rejoining, saves, the ending, a
+lobby and a chat, a list of games and a dedicated server for Windows. It has been played by scripts and
+bots only, so what is missing before Release 3 is people playing it; see the unchecked items below.
 
 - Version 0.3.0. Releases so far: 1 (0.2.0, solo real time, Windows), 2 (0.3.0, controller).
 - The plan lives in `docs/03-java-mod-plan.md` §8; the per-phase log of what was checked and
   what was learned is `docs/progress.md`. This file is the summary and the to-do list.
-- Last updated 2026-12-22, after merging `main` into phase 5 and taking over the revive rules of pull request 4.
+- Last updated 2026-12-22, after the interface and phase 5 batch on the branch `play-fixes-2`.
 
 ## Plan and status of each phase
 
@@ -19,7 +19,7 @@ choices, floor changes, stairs, falling and rejoining). The rest of the phase is
 | 2 | 1 real-time | Real-time complete: per-second enemy counters, bosses, item timing | Bots finish runs with every class | Done 2026-12-20 — **Release 1 (0.2.0)** |
 | 3 | 2 controller | Pad-only menus and windows, stick click as the Auto/Manual switch, highlight nav | A full run needs no mouse in all three modes | Done — **Release 2 (0.3.0)** |
 | 4 | 3 multiplayer | First connection: protocol, codec, transport, rooms, lobby, replica | **Two Windows players fight on one floor** | Done 2026-12-22; not released on its own |
-| 5 | 3 multiplayer | Full multiplayer: many floors, rejoin, saves, command checks, public dungeon, playable monsters, lobby/chat/party screens | Five players split up, drop, rejoin and finish | Under way: the co-op run (six steps) is done — **Release 3** planned here (multiplayer + dedicated server, Windows) |
+| 5 | 3 multiplayer | Full multiplayer: many floors, rejoin, saves, command checks, public dungeon, playable monsters, lobby/chat/party screens | Five players split up, drop, rejoin and finish | Built, except playable monsters. Five players finishing a run has not been played — **Release 3** planned here (multiplayer + dedicated server, Windows) |
 | 6 | — | macOS and Linux: launch and runtime differences, controller drivers, packaging | All three systems share a room | Not started (no Mac to test on) |
 | 7 | 4 web | TeaVM build, browser graphics and sound, touch layout | A phone, a browser and a desktop finish a floor together | Not started — **Release 4** planned here |
 
@@ -56,13 +56,16 @@ Since then, in phase 5: items, searching, resting, talents, shops and quests, le
 that changes about the floor or shows on a creature, and every way from one floor to another. A fallen
 hero gets up again, players who leave get their hero back, and the run is saved.
 
-Not yet, all phase 5:
+The run can be won together, with the Amulet's ending or by carrying it out. Friends have portraits with
+health, experience and a compass, and can be watched. A hero belongs to the player who first took the name.
+What one player can ask of the server is limited, and joining goes through a lobby with a chat.
+
+Not yet: playing as a monster; the public dungeon of the other fork, whose items and bosses come back;
+quests of the Ghost and the Imp for each player; rankings and badges for a run won together.
 
 ## After phase 4
 
-- **Phase 5** (Release 3): the "not yet" list above, command checks, public dungeon,
-  playable monsters; lobby, chat and party screens; server config and console; one co-op rule
-  at a time.
+- **Phase 5** (Release 3): playable monsters, and a run played by hand with several people.
 - **Phase 6**: macOS and Linux launch and runtime differences, controller drivers, packaging
   scripts, Docker file, install guide.
 - **Phase 7** (Release 4): TeaVM build, browser graphics and sound, speed; touch layout,
@@ -73,16 +76,16 @@ Not yet, all phase 5:
 
 | Module | What is in it | State |
 |---|---|---|
-| `loader/` | Finds and checks the game, teaches Fabric Loader to start it | Done (phase 0) |
+| `loader/` | Finds and checks the game, teaches Fabric Loader to start it, and runs the games of a dedicated server (`Dedicated`) | Done |
 | `api/` | Interfaces shared by the mods, incl. `HeroControl`; browser-safe | Done; grows with parts 3–4 |
 | `dropamount/` | Dropping a stack asks how many. `DropAmount.drop` needs no window, for the server to call. Checked headless in `DropCheck` | Rules done; the window has not been seen on screen, and the protocol has no drop message yet |
 | `base/` | Keeps modded saves apart from the original's | Done (phase 0) |
 | `realtime/` | The 40-steps-a-second clock, walking, attack modes | Done (phases 1–2) |
-| `controller/` | SDL 3 input, a button map the player can change, quickslots, bags, pad-only menus and windows | Done, not tried with a real controller yet |
+| `controller/` | SDL 3 input, a button map the player can change, quickslots, bags, pad-only menus and windows | Done, not tried with a real controller yet. Since then button hints at the bottom of the screen and a wheel in place of the quickslots |
 | `shopkeeper/` | Shopkeepers throw monsters out of the shop, and can be fought: stats and spells drawn from the region's own creatures. Checked headless in `ShopkeeperCheck` | Rules done; the menu button, sprites and spell effects have not been watched in a window |
-| `net/` | Protocol 5, message records, wire codec, WebSocket frame layer and handshake, delta payloads; browser-safe | Done for phase 4 |
-| `server/` | Room runtime, WebSocket transport (`ws/`), `Session`, `Lobby`, `GameServer`, `ServerMain`, the no-window patches (`headless/`) | Done for phase 4 |
-| `client/` | Multiplayer window, hosting, and the picture of the host's floor | Done for phase 4 |
+| `net/` | Protocol 5, message records, wire codec, WebSocket frame layer and handshake, delta payloads; browser-safe | Done for phase 5 |
+| `server/` | Room runtime, WebSocket transport (`ws/`), `Session`, `Lobby`, `GameServer`, `ServerMain`, the operator's `Console` and `Bans`, the no-window patches (`headless/`) | Done for phase 5, without playable monsters |
+| `client/` | Multiplayer window, list of games, lobby, chat, hosting, portraits, watching a friend, and the picture of the host's floor | Done for phase 5 |
 | `testkit/` | Headless game with bots; not shipped | Done; two players over real sockets added in part 6 |
 | `tools/` | Repo rules checker, Windows launch test, local-model scripts and task specs | Ongoing |
 
@@ -102,8 +105,12 @@ From `docs/progress.md`, still open:
 - Phase 3: the gamepad tab in Settings shows, but its rows were not exercised by hand; option
   sliders stay mouse-only, so the dead zone row needs a mouse or keyboard.
 - Multiplayer has been played by script in two windows on one computer. Two computers and the
-  Windows firewall prompt have not been tried. The Multiplayer window works by pad, but typing a
-  name, password or address needs a keyboard.
+  Windows firewall prompt have not been tried, neither for hosting nor for the dedicated server. The
+  windows work by pad, but typing a name, password, address or chat line needs a keyboard.
+- The button hints, the wheel and the healing button have been seen with a keyboard standing in for a
+  controller, never with a real one.
+- Winning together is checked headless and its window was seen; nobody has carried the Amulet up through a whole dungeon.
+- The dedicated server's first start, which asks for the game's folder, and closing its window have not been tried.
 - macOS and Linux have never run (phase 6).
 
 ## Gates
@@ -114,9 +121,11 @@ From `docs/progress.md`, still open:
 | `./gradlew headlessCheck` | Bots play the real rules with no window (deeper soak: `-Pdeep=10`) |
 | `./gradlew runGame` | Starts the game with the mods |
 | `./gradlew distWindows` | Builds the player download in `dist/` |
-| `tools/try-windows.ps1 -Game <folder>` | Starts that download and checks the window |
+| `./gradlew distWindowsServer` | Builds the dedicated server's download |
+| `tools/try-windows.ps1 -Game <folder>` | Starts the player download and checks the window |
+| `tools/try-server.ps1 -Game <folder>` | Starts the server download with two games and types at it |
 | `tools/two-windows.ps1 -Game <jar> -Steps "..."` | Plays host and joiner in two real windows, with pictures |
 
 `./gradlew headlessCheck -Ponly=<part>` runs one part: `rules`, `net`, `floor`, `choices`,
-`stairs`, `fall`, `solo` or `engine`.
+`end`, `console`, `stairs`, `fall`, `gear`, `solo` or `engine`.
 For a repeatable floor in a window check, set `JAVA_TOOL_OPTIONS=-Dspdcoop.seed=4242` first.
