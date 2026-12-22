@@ -20,26 +20,31 @@ public final class Pace {
 	}
 
 	/**
-	 * Turns one of this creature's steps takes at normal speed. Whatever a fighting hero can see keeps to
-	 * turns. Easy gives enemies a third of the turns, steps included.
+	 * Turns one of this creature's steps takes at normal speed. Whatever a fighting hero can see, and
+	 * whatever is after them, keeps to turns. Easy gives enemies a third of the turns, steps included.
 	 */
 	public static float mobStep(Mob m) {
 		for (Hero h : RealTime.heroes()) {
-			if (!h.isAlive() || !sees(h, m) || !fighting(h)) continue;
+			if (!h.isAlive() || !sees(h, m) && !after(m, h) || !fighting(h)) continue;
 			return m.alignment == Char.Alignment.ENEMY ? Balance.get().enemyAttack(Settings.difficulty()) : Balance.get().heroAttack();
 		}
 		return Balance.get().enemyStep();
 	}
 
-	/** Whether an enemy is after this hero and in their line of sight. One without the other is not a fight yet. */
+	/** Whether an enemy is in this hero's line of sight, or after them from anywhere. Either one is enough. */
 	public static boolean fighting(Hero h) {
 		if (Dungeon.level == null) return false;
-		for (Mob m : Dungeon.level.mobs) if (after(m, h) && sees(h, m)) return true;
+		for (Mob m : Dungeon.level.mobs) if (after(m, h) || threat(m) && sees(h, m)) return true;
 		return false;
 	}
 
+	/** An enemy, asleep or not, but no statue or other thing that only stands there. */
+	private static boolean threat(Mob m) {
+		return m.isAlive() && m.alignment == Char.Alignment.ENEMY && m.state != m.PASSIVE;
+	}
+
 	private static boolean after(Mob m, Hero h) {
-		return m.isAlive() && m.alignment == Char.Alignment.ENEMY && m.state == m.HUNTING && m.isTargeting(h);
+		return threat(m) && m.state == m.HUNTING && m.isTargeting(h);
 	}
 
 	/** Really sees: enemies felt through walls, by mind vision for example, are not in the line of sight. */
