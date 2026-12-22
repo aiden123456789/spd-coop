@@ -22,7 +22,9 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import spdcoop.api.HeroControls;
 import spdcoop.realtime.Combat;
+import spdcoop.realtime.Heal;
 import spdcoop.realtime.QuickKeys;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.Settings;
@@ -56,6 +58,10 @@ public abstract class GameSceneMixin extends PixelScene {
 	/** What a click on that quickslot would do: use its item, or pick one for it when it is empty. */
 	@Unique
 	private static void spdcoop$useSlot(int n) {
+		if (n == QuickKeys.HEAL) {
+			Heal.press();
+			return;
+		}
 		QuickSlotButton b = QuickSlotButtonAccess.spdcoop$quickslots()[n];
 		if (b == null) return;
 		Button what = Dungeon.quickslot.isNonePlaceholder(n) ? ((QuickSlotButtonAccess) b).spdcoop$itemSlot() : b;
@@ -95,6 +101,10 @@ public abstract class GameSceneMixin extends PixelScene {
 			if (event.code == Input.Keys.F6 && event.pressed && RealTime.active()) {
 				Settings.nextAttackMode();
 				button.refresh();
+			}
+			if (KeyBindings.getActionForKey(event) == Heal.ACTION && !GameScene.interfaceBlockingHero()) {
+				if (event.pressed) HeroControls.get().heal();
+				return true;
 			}
 			int slot = spdcoop$slotFor(KeyBindings.getActionForKey(event));
 			return slot >= 0 && RealTime.active() && !GameScene.showingWindow() && QuickKeys.key(slot, event.pressed);

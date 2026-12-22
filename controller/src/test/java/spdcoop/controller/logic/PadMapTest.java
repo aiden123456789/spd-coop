@@ -35,13 +35,15 @@ class PadMapTest {
 	@Test void bagsAndEnemiesCanShareAButton() {
 		PadMap m = new PadMap(true);
 		assertTrue(m.assign(PadAction.BAG_LEFT, 0, "b9").done());
-		assertEquals(List.of("a4+"), m.inputs(PadAction.TARGET_LEFT));
+		assertEquals(List.of("a4+"), m.inputs(PadAction.HEAL));
 	}
 
 	@Test void swapTakesAnEmptyButtonAndSharesWithTheEnemyButtons() {
 		assertEquals(List.of("b18"), new PadMap(true).inputs(PadAction.QUICKSWAP));
 		assertEquals(List.of(), new PadMap(false).inputs(PadAction.QUICKSWAP));
 		PadMap m = new PadMap(true);
+		assertEquals(List.of("b18"), m.inputs(PadAction.TARGET_LEFT));
+		m.clear(PadAction.TARGET_LEFT, 0);
 		assertTrue(m.assign(PadAction.TARGET_LEFT, 0, "b18").done());
 		assertEquals(List.of("b18"), m.inputs(PadAction.QUICKSWAP));
 		assertEquals(List.of("b18"), m.inputs(PadAction.TARGET_LEFT));
@@ -49,6 +51,15 @@ class PadMapTest {
 		PadMap g = new PadMap(true);
 		assertTrue(g.assign(PadAction.MODE, 0, "b18").done());
 		assertEquals(List.of(), PadMap.read(g.write().replaceAll(";QUICKSWAP=[^;]*", ""), true).inputs(PadAction.QUICKSWAP));
+	}
+
+	/** Whoever changed their buttons before healing had one keeps every button where it was. */
+	@Test void healingTakesNoButtonFromAnOlderMap() {
+		String older = new PadMap(true).write().replaceAll(";HEAL=[^;]*", "").replace("TARGET_LEFT=b18", "TARGET_LEFT=a4+");
+		PadMap m = PadMap.read(older, true);
+		assertEquals(List.of("a4+"), m.inputs(PadAction.TARGET_LEFT));
+		assertEquals(List.of(), m.inputs(PadAction.HEAL));
+		sound(m, "after reading an older map");
 	}
 
 	@Test void theLastSelectCannotBeTakenAway() {

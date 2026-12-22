@@ -59,6 +59,7 @@ public final class PadTips {
 					out.add(new Tip("Attack", PadAction.ATTACK));
 					out.add(new Tip("Enemy", PadAction.TARGET_LEFT, PadAction.TARGET_RIGHT));
 				}
+				out.add(new Tip("Heal", PadAction.HEAL));
 				out.add(new Tip("Quickslots", PadAction.SLOT_LEFT, PadAction.SLOT_RIGHT));
 				out.add(new Tip("Inventory", PadAction.INVENTORY));
 				out.add(new Tip("Search", PadAction.SEARCH));

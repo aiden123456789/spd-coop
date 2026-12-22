@@ -10,6 +10,7 @@ import spdcoop.api.RealTimeToggle;
 public final class RealTimeMod implements ModInitializer {
 	@Override
 	public void onInitialize() {
+		Heal.register();
 		HeroControls.set(new SoloControl());
 		RealTimeToggles.set(new RealTimeToggle() {
 			@Override public boolean realTime() { return Settings.realTime(); }

@@ -57,6 +57,7 @@ import spdcoop.net.Messages;
 import spdcoop.net.Messages.Delta;
 import spdcoop.net.ProtocolException;
 import spdcoop.realtime.Combat;
+import spdcoop.realtime.Heal;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.RtHero;
 import spdcoop.realtime.Settings;
@@ -723,6 +724,7 @@ public final class NetGame {
 			if (creatures.get(actorId) instanceof Mob m) AttackIndicator.target(m);
 			send(new Messages.Target(actorId));
 		}
+		@Override public void heal() { Heal.press(); }
 		@Override public void attackMode(AttackMode mode) { Settings.attackMode(mode); }
 		@Override public AttackMode attackMode() { return Settings.attackMode(); }
 		@Override public boolean realTime() { return true; }

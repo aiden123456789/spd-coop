@@ -297,6 +297,7 @@ final class PadDriver {
 		for (PadAction a : new PadAction[] {PadAction.ATTACK, PadAction.ABILITY, PadAction.JOURNAL, PadAction.ZOOM_IN, PadAction.ZOOM_OUT})
 			if (pad.pressed(a)) hold(a);
 		HeroControl control = HeroControls.get();
+		if (pad.pressed(PadAction.HEAL) && control != null) control.heal();
 		if (pad.pressed(PadAction.MODE) && control != null && control.realTime())
 			control.attackMode(control.attackMode() == AttackMode.AUTO ? AttackMode.MANUAL : AttackMode.AUTO);
 	}

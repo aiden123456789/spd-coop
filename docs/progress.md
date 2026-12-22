@@ -449,4 +449,20 @@ Not checked: two computers, the firewall prompt.
 - Watched in two windows with rats put next to the heroes by a throw-away mod outside the repo. The
   enemy count below the button, never caught in a picture before, is there and overlaps nothing.
 
+## One button to heal. Done 2026-12-22
+
+- V on the keyboard, and the left trigger on a controller, use the item that heals the hero best: the
+  smallest that makes up for everything missing, or else the largest there is. The key is in the game's own
+  list of keys as "Use a healing item" and can be changed there; the button is in "Controller buttons".
+- It counts the waterskin, healing potions, honeyed healing, phantom meat, and the aquatic elixir
+  while standing in water. An unidentified potion is never touched, since choosing it would give it away.
+- Nothing is wasted: only water is used for less than a quarter of the hero's health, a second potion
+  waits while the first still works, and with the challenge that turns healing into poison, potions are left out.
+- Pressed while the hero is busy it waits its turn, like the quickslot keys. In a network game the choice is
+  made in the player's window and sent as an ordinary item use, so the protocol is the same.
+- The left trigger used to pick the previous enemy. No button on a common controller was free; the right
+  trigger still goes round all enemies, and "Previous enemy" now starts on the lower right paddle. Buttons
+  the player has already changed and saved stay as they are.
+- Solo part of the headless checks: 6 more, 65 there now. The key was tried in a network game window.
+
 ## Next: the rest of Phase 5
