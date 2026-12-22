@@ -7,6 +7,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Dagger;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.watabou.utils.GameSettings;
@@ -41,6 +42,7 @@ final class TurnCheck {
 		TurnCheck c = new TurnCheck(r, floors);
 		c.circle();
 		c.rhythm();
+		c.together();
 		c.steps();
 		c.keys();
 		RealTime.start(false);
@@ -102,6 +104,56 @@ final class TurnCheck {
 		((RtHero) hero).spdcoop$current(far.id());
 		boolean chosen = Pace.foe(hero) == far;
 		r.check("the red ring is for the enemy the hero fights, else the closest that is after them", none && closest && chosen, none + " " + closest + " " + chosen);
+	}
+
+	/** Whatever moment the player picks, what they do and what every enemy does happens on the same beat. */
+	private void together() {
+		int hits = 0, bites = 0, steps = 0, worstWait = 0;
+		StringBuilder off = new StringBuilder();
+		for (int n = 0; n < 24; n++) {
+			int row = open();
+			hero.belongings.weapon = new Dagger();
+			hero.belongings.weapon.identify();
+			Rat[] rats = {rat(row + 1), rat(row + 2)};
+			for (int i = 0; i < 2; i++) {
+				rats[i].aggro(hero);
+				rats[i].state = rats[i].HUNTING;
+				run((1 + n * (i + 3) % 13) / 40f); // each starts at a moment of its own
+				rats[i].paralysed = 0;
+			}
+			run(2.5f + n / 40f);
+			if (hero.handle(rats[0].pos)) hero.next();
+			int first = 0;
+			while (Stage.attacks(hero) == 0 && first < 80) { RealTime.tick(); first++; }
+			worstWait = Math.max(worstWait, first);
+			int[] was = {Stage.attacks(hero), Stage.attacks(rats[0]), Stage.attacks(rats[1])};
+			int[] at = {hero.pos, rats[0].pos, rats[1].pos};
+			run(1);
+			for (int i = 0; i < 3; i++) at[i] = (i == 0 ? hero : rats[i - 1]).pos;
+			for (int i = 0; i < 3; i++) was[i] = Stage.attacks(i == 0 ? hero : rats[i - 1]);
+			for (int t = 0; t < 400; t++) {
+				if (t == 200 + n) { // walk away: they follow, step for step
+					if (hero.handle(row + (hero.pos == row ? level.width() : 0))) hero.next();
+				}
+				RealTime.tick();
+				float phase = RealTime.world() - (float) Math.floor(RealTime.world());
+				for (int i = 0; i < 3; i++) {
+					Char c = i == 0 ? hero : rats[i - 1];
+					boolean hit = Stage.attacks(c) != was[i], step = c.pos != at[i];
+					if (!hit && !step) continue;
+					was[i] = Stage.attacks(c);
+					at[i] = c.pos;
+					if (step) steps++;
+					else if (i == 0) hits++;
+					else bites++;
+					// The clock moves a thirtieth of a turn at a time.
+					if (phase > (i == 0 ? 0.3f : 0.07f)) off.append(String.format(" %d:%s%s %.2f", n, i == 0 ? "hero" : "rat", step ? " step" : "", phase));
+				}
+			}
+		}
+		r.check("the hero's and the enemies' turns happen together", off.length() == 0 && hits > 100 && bites > 200 && steps > 24,
+				hits + " hits, " + bites + " bites, " + steps + " steps" + (off.length() > 300 ? off.substring(0, 300) : off));
+		r.check("a click waits no longer than for the next beat", worstWait <= 31, String.format("%.2f s", worstWait * RealTime.DT));
 	}
 
 	/** How long a chasing rat's steps take, and the hero's in its sight. A choice stored by an older version changes nothing. */

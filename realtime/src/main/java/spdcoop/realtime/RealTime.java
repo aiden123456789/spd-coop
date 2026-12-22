@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import spdcoop.api.Balance;
+import spdcoop.realtime.logic.Beat;
 import spdcoop.realtime.logic.FixedStep;
 import spdcoop.realtime.logic.TurnMeter;
 import spdcoop.realtime.mixin.ActorStatics;
@@ -108,7 +109,12 @@ public final class RealTime {
 
 	/** How far along the player's own turn is in a fight, from 0 to 1. The beat goes on while they stand still. */
 	public static float heroBeat() {
-		return ((RtHero) Dungeon.hero).spdcoop$turn().beat(shownTime(), Balance.get().combatTurn());
+		TurnMeter turn = ((RtHero) Dungeon.hero).spdcoop$turn();
+		float now = shownTime();
+		if (now < turn.until()) return turn.progress(now);
+		if (replica == null) return Beat.phase(world());
+		// The host has the beat, but the enemy's turns are on it.
+		return (replicaFoe.until() > 0 ? replicaFoe : turn).beat(now, Balance.get().combatTurn());
 	}
 
 	/** How far along the turn of the enemy they face is, from 0 to 1, or -1 if none is awake. */
@@ -183,7 +189,7 @@ public final class RealTime {
 			resetClocks(all);
 		}
 		c.real += DT;
-		boolean frozen = all.stream().anyMatch(RealTime::freezesTime);
+		boolean frozen = frozen();
 		c.turnSeconds = (float) all.stream().filter(Hero::isAlive).mapToDouble(Pace::turnSeconds).min().orElse(1);
 		if (!frozen) c.world += DT / c.turnSeconds;
 
@@ -248,8 +254,12 @@ public final class RealTime {
 		ActorStatics.spdcoop$rtCurrent(a);
 		acting = a;
 		r.spdcoop$nextCalled(false);
+		float before = r.spdcoop$rtTime();
 		boolean keepGoing = a instanceof Mob m ? TurnCounters.act(m, r.spdcoop$rtTime(), r::spdcoop$rtAct) : r.spdcoop$rtAct();
-		if (a instanceof Mob m) turnOf(m);
+		if (a instanceof Mob m) {
+			Beats.ended(m, before);
+			turnOf(m);
+		}
 		if (!keepGoing && !r.spdcoop$nextCalled()) {
 			r.spdcoop$parked(true);
 			r.spdcoop$parkedAt(clock.real);
@@ -264,6 +274,9 @@ public final class RealTime {
 		boolean waits = r.spdcoop$gate().engaged() && !r.spdcoop$gate().ready(now);
 		r.spdcoop$turn().begin(now, (waits ? r.spdcoop$gate().readyAt() : ((RtActor) m).spdcoop$rtTime()) - now);
 	}
+
+	/** Whether one of the heroes here has stopped time. */
+	public static boolean frozen() { return heroes().stream().anyMatch(RealTime::freezesTime); }
 
 	public static boolean freezesTime(Hero h) {
 		return h.buff(TimekeepersHourglass.timeFreeze.class) != null || h.buff(Swiftthistle.TimeBubble.class) != null;

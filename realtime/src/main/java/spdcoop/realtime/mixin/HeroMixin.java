@@ -14,11 +14,13 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import spdcoop.api.AttackMode;
+import spdcoop.realtime.Beats;
 import spdcoop.realtime.Combat;
 import spdcoop.realtime.HeroInput;
 import spdcoop.realtime.Pace;
 import spdcoop.realtime.PickUp;
 import spdcoop.realtime.RealTime;
+import spdcoop.realtime.RtActor;
 import spdcoop.realtime.RtHero;
 import spdcoop.realtime.logic.AttackGate;
 import spdcoop.realtime.logic.PressBuffer;
@@ -47,7 +49,16 @@ public abstract class HeroMixin implements RtHero {
 	@Unique private float spdcoop$heldUntil;
 
 	@Override public AttackGate spdcoop$weapon() { return spdcoop$weapon; }
+	@Unique private float spdcoop$waitsFor;
+	@Unique private float spdcoop$freeAt;
+	@Unique private float spdcoop$before;
+
 	@Override public float spdcoop$bodyUntil() { return spdcoop$bodyUntil; }
+	@Override public void spdcoop$busyUntil(float real) { spdcoop$bodyUntil = Math.max(spdcoop$bodyUntil, real); }
+	@Override public float spdcoop$waitsFor() { return spdcoop$waitsFor; }
+	@Override public void spdcoop$waitsFor(float w) { spdcoop$waitsFor = w; }
+	@Override public float spdcoop$freeAt() { return spdcoop$freeAt; }
+	@Override public void spdcoop$freeAt(float w) { spdcoop$freeAt = w; }
 	@Override public TurnMeter spdcoop$turn() { return spdcoop$turn; }
 	@Override public PressBuffer spdcoop$presses() { return spdcoop$presses; }
 	@Override public RestRegen spdcoop$rest() { return spdcoop$rest; }
@@ -71,6 +82,8 @@ public abstract class HeroMixin implements RtHero {
 		spdcoop$rest = new RestRegen(2f, 3f);
 		spdcoop$presses.clear();
 		spdcoop$bodyUntil = 0;
+		spdcoop$waitsFor = 0;
+		spdcoop$freeAt = 0;
 		spdcoop$turn = new TurnMeter();
 		spdcoop$heldUntil = 0;
 		spdcoop$refreshAt = 0;
@@ -81,11 +94,13 @@ public abstract class HeroMixin implements RtHero {
 	/** Anything that takes the hero's time also keeps the body busy, even while time is frozen. */
 	@Inject(method = "spendConstant", at = @At("HEAD"))
 	private void spdcoop$busy(float time, CallbackInfo ci) {
-		if (RealTime.active() && time > 0) {
-			spdcoop$bodyUntil = Math.max(spdcoop$bodyUntil, RealTime.real() + time * RealTime.turnSeconds());
-			spdcoop$turn.begin(RealTime.real(), time * RealTime.turnSeconds());
-		}
+		spdcoop$before = ((RtActor) this).spdcoop$rtTime();
 		spdcoop$count(time);
+	}
+
+	@Inject(method = "spendConstant", at = @At("RETURN"))
+	private void spdcoop$spent(float time, CallbackInfo ci) {
+		if (RealTime.active() && time > 0) Beats.spent((Hero) (Object) this, spdcoop$before, time);
 	}
 
 	/** Hunger is paid for doing things. Standing still, resting and being paralysed are free. */
@@ -130,10 +145,11 @@ public abstract class HeroMixin implements RtHero {
 		cir.setReturnValue(true); // the step is still wanted, and is tried again after the wait
 	}
 
-	/** Being hit while waiting to step away must not cancel the step: that is when it is needed most. */
+	/** Being hit while waiting for the beat or for the last swing must not cancel the step: that is when it is needed most. */
 	@Inject(method = "interrupt", at = @At("HEAD"), cancellable = true)
 	private void spdcoop$keepStep(CallbackInfo ci) {
-		if (RealTime.active() && ((Hero) (Object) this).curAction != null && RealTime.world() <= spdcoop$heldUntil + 2 * RealTime.DT) ci.cancel();
+		Hero self = (Hero) (Object) this;
+		if (RealTime.active() && self.curAction != null && (Beats.waits(self) || RealTime.world() <= spdcoop$heldUntil + 2 * RealTime.DT)) ci.cancel();
 	}
 
 	/** Every step ends the fight, unless it was a step towards the enemy, and picks up what is there. */
@@ -191,9 +207,7 @@ public abstract class HeroMixin implements RtHero {
 			return;
 		}
 		spdcoop$count(delay);
-		float swing = Combat.heroWeaponDelay(self, delay);
-		spdcoop$weapon.attacked(RealTime.world(), swing);
-		spdcoop$turn.begin(RealTime.real(), swing * RealTime.turnSeconds());
+		Beats.swung(self, delay);
 	}
 
 	/** Taking damage does not stop a held movement key in real time. */

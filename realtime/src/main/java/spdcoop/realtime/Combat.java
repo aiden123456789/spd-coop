@@ -20,6 +20,7 @@ import java.util.List;
 import spdcoop.api.AttackMode;
 import spdcoop.api.Balance;
 import spdcoop.realtime.logic.AttackGate;
+import spdcoop.realtime.logic.Beat;
 import spdcoop.realtime.logic.TargetPicker;
 
 /** Hero and enemy attack timing. Rule code only; the screen is updated through the original's own calls. */
@@ -67,8 +68,7 @@ public final class Combat {
 
 		boolean idle = r.spdcoop$parked() && h.ready;
 		if (!idle) return;
-		// An idle hero's next action starts now, not when it last acted.
-		if (r.spdcoop$rtTime() < world) r.spdcoop$rtTime(world);
+		Beats.idle(h);
 		if (h.paralysed > 0) {
 			r.spdcoop$parked(false); // let the original turn code handle paralysis
 			return;
@@ -80,7 +80,9 @@ public final class Combat {
 			AttackIndicator.updateState();
 			BuffIndicator.refreshHero();
 		}
-		if (h.curAction == null && x.spdcoop$weapon().ready(world)) autoSwing(h, x, world);
+		boolean free = x.spdcoop$weapon().ready(world) && Beats.mayAct(h);
+		if (h.curAction == null && free) autoSwing(h, x, world);
+		else if (!free && Beats.keeps(h)) x.spdcoop$presses().keep(world); // it is for the next beat
 	}
 
 	private static void autoSwing(Hero h, RtHero x, float world) {
@@ -180,8 +182,14 @@ public final class Combat {
 		if (!RealTime.active()) return attack.getAsBoolean();
 		AttackGate gate = ((RtMob) m).spdcoop$gate();
 		float world = RealTime.world();
-		gate.engage(world, Balance.get().enemyWindup());
+		boolean beat = Beats.keeps(m);
+		float windup = Balance.get().enemyWindup();
+		gate.engage(world, beat ? Beat.end(world, windup) - world : windup);
 		if (!gate.ready(world)) {
+			if (beat) { // nobody walks off between two beats
+				((RtActor) m).spdcoop$rtTime(gate.readyAt());
+				return true;
+			}
 			// Wait no longer than one step, so the enemy can still follow a hero who walks off.
 			// The wait is in clock seconds; spend() divides by the slow/haste factor, so pre-multiply.
 			float wait = Math.max(RealTime.DT, Math.min(gate.readyAt() - world, Balance.get().enemyStep()));
@@ -189,7 +197,8 @@ public final class Combat {
 			return true;
 		}
 		boolean result = attack.getAsBoolean();
-		gate.attacked(world, enemyCooldown(m));
+		float cooldown = enemyCooldown(m);
+		gate.attacked(world, beat ? Beat.end(world, cooldown) - world : cooldown);
 		return result;
 	}
 
