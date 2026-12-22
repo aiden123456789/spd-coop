@@ -140,7 +140,7 @@ final class QolCheck {
 		int w = level.width();
 		hero.handle(row + w);
 		hero.next();
-		run(0.5f);
+		run(2.5f); // the last swing, then the step
 		boolean moved = hero.pos == row + w;
 		int then = Stage.attacks(hero);
 		run(5);

@@ -54,6 +54,7 @@ public final class HeadlessMain {
 		serverRooms(2);
 		DropCheck.run(HeadlessMain::check, () -> room(77, 2, 1, 1000).get(0));
 		weapons();
+		PaceCheck.run(HeadlessMain::check, depth -> room(6100 + depth, depth, 1, 500).get(0));
 		QolCheck.run(HeadlessMain::check, depth -> room(6100 + depth, depth, 1, 500).get(0));
 		engine();
 		ShopkeeperCheck.run(HeadlessMain::check, HeadlessMain::shopFloor, RealTime::tick);
@@ -371,21 +372,6 @@ public final class HeadlessMain {
 		float perTile = moves == 0 ? 0 : (end - start) / moves;
 		check("the hero walks a tile every 0.15 s", hero.pos == target && Math.abs(perTile - 0.15f) < 0.03f,
 				moves + " tiles from " + from + ", " + String.format("%.3f", perTile) + " s each");
-
-		// A rat across the room walks toward the hero.
-		Rat rat = new Rat();
-		rat.pos = farCell(level, hero.pos, 12);
-		level.mobs.add(rat);
-		Stage.dress(rat);
-		Actor.add(rat);
-		rat.aggro(hero);
-		rat.state = rat.HUNTING;
-		int ratMoves = 0, ratLast = rat.pos;
-		for (int i = 0; i < 120; i++) {
-			RealTime.tick();
-			if (rat.pos != ratLast) { ratMoves++; ratLast = rat.pos; }
-		}
-		check("a rat walks a tile every 0.3 s", ratMoves >= 8 && ratMoves <= 11, ratMoves + " tiles in 3 s, expected 10");
 	}
 
 	/** Every turn counter named in balance.json exists, and an Evil Eye's beam cooldown follows seconds. */

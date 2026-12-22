@@ -14,8 +14,8 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import spdcoop.api.AttackMode;
-import spdcoop.api.Balance;
 import spdcoop.realtime.Combat;
+import spdcoop.realtime.Pace;
 import spdcoop.realtime.PickUp;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.RtHero;
@@ -39,6 +39,7 @@ public abstract class HeroMixin implements RtHero {
 	@Unique private float spdcoop$refreshAt;
 	@Unique private float spdcoop$turns;
 	@Unique private boolean spdcoop$waiting;
+	@Unique private int spdcoop$stepFrom = -1;
 
 	@Override public AttackGate spdcoop$weapon() { return spdcoop$weapon; }
 	@Override public float spdcoop$bodyUntil() { return spdcoop$bodyUntil; }
@@ -93,18 +94,32 @@ public abstract class HeroMixin implements RtHero {
 		return RealTime.active() ? spdcoop$quicker(time) : time;
 	}
 
-	/** A step is quicker here than in the original, but as much work. */
+	/** A step can be quicker here than in the original, but is as much work. */
 	@Unique
 	private float spdcoop$quicker(float time) {
-		float quick = time * Balance.get().heroStep();
+		float quick = time * Pace.heroStep((Hero) (Object) this);
 		spdcoop$count(time - quick);
 		return quick;
+	}
+
+	/** Near enemies a step waits for the last swing to finish, the way a turn would. */
+	@Inject(method = "getCloser", at = @At("HEAD"), cancellable = true)
+	private void spdcoop$finishSwing(int target, CallbackInfoReturnable<Boolean> cir) {
+		Hero self = (Hero) (Object) this;
+		spdcoop$stepFrom = self.pos;
+		if (!RealTime.active() || target == self.pos || self.rooted) return;
+		float left = spdcoop$weapon.readyAt() - RealTime.world();
+		if (left <= 0 || !Pace.fighting(self)) return;
+		spdcoop$waiting = true; // waiting is not work, so it costs no food
+		self.spendConstant(left);
+		spdcoop$waiting = false;
+		cir.setReturnValue(true); // the step is still wanted, and is tried again after the wait
 	}
 
 	/** Every step ends the fight, unless it was a step towards the enemy, and picks up what is there. */
 	@Inject(method = "getCloser", at = @At("RETURN"))
 	private void spdcoop$stepped(int target, CallbackInfoReturnable<Boolean> cir) {
-		if (!RealTime.active() || !cir.getReturnValueZ()) return;
+		if (!RealTime.active() || !cir.getReturnValueZ() || ((Hero) (Object) this).pos == spdcoop$stepFrom) return;
 		spdcoop$current = spdcoop$tapped = -1;
 		spdcoop$presses.clear();
 		PickUp.sweep((Hero) (Object) this);

@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-import spdcoop.api.Balance;
+import spdcoop.realtime.Pace;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.RtChar;
 import spdcoop.realtime.RtMob;
@@ -28,12 +28,12 @@ public abstract class CharMixin implements RtChar {
 
 	/**
 	 * Every enemy step spends one turn just before its sprite moves. Give back all but the
-	 * online version's step time (0.3 s), and treat the step as breaking contact.
+	 * creature's step time (see {@link Pace}), and treat the step as breaking contact.
 	 */
 	@Inject(method = "moveSprite", at = @At("HEAD"))
 	private void spdcoop$enemyStep(int from, int to, CallbackInfoReturnable<Boolean> cir) {
 		if (!RealTime.active() || from == to || !((Object) this instanceof Mob) || RealTime.acting() != (Object) this) return;
-		spend(-(1f - Balance.get().enemyStep()) / speed());
+		spend(-(1f - Pace.mobStep((Mob) (Object) this)) / speed());
 		((RtMob) (Object) this).spdcoop$gate().disengage();
 	}
 }
