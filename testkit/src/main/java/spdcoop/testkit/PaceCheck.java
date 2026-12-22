@@ -3,6 +3,9 @@ package spdcoop.testkit;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Light;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MindVision;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM100;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
@@ -10,10 +13,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Monk;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Dagger;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
-import com.shatteredpixel.shatteredpixeldungeon.levels.RegularLevel;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
-import com.shatteredpixel.shatteredpixeldungeon.levels.rooms.Room;
-import com.shatteredpixel.shatteredpixeldungeon.levels.rooms.connection.ConnectionRoom;
 import com.watabou.utils.PathFinder;
 import java.util.ArrayList;
 import spdcoop.api.AttackMode;
@@ -21,9 +21,10 @@ import spdcoop.api.Difficulty;
 import spdcoop.realtime.Pace;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.Settings;
+import spdcoop.realtime.ui.CombatBorder;
 import spdcoop.server.headless.Stage;
 
-/** Quick steps when it is quiet, a step per turn with an enemy in the same room or hallway. */
+/** Quick steps when it is quiet, a step per turn with an enemy after the hero and in their line of sight. */
 final class PaceCheck {
 	interface Report { void check(String name, boolean ok, String detail); }
 	/** A fresh floor with one hero on it. */
@@ -48,7 +49,8 @@ final class PaceCheck {
 		c.mobs(Difficulty.NORMAL, 0.75f);
 		c.mobs(Difficulty.EASY, 2.25f);
 		Settings.difficulty(Difficulty.NORMAL);
-		c.places();
+		c.doors();
+		c.border();
 		c.hitAndRun();
 		c.attacks();
 		c.bosses();
@@ -58,24 +60,43 @@ final class PaceCheck {
 
 	private void hero() {
 		int row = open(1);
-		float quiet = walk(row + 3) / 3;
+		float alone = walk(row + 3) / 3;
 		Rat rat = rat(row + 1 - level.width());
+		rat.paralysed = 1; // stays put, whatever it is told to feel
 		rat.state = rat.SLEEPING;
-		rat.paralysed = 1; // stays asleep, and stays put
 		run(0.5f);
-		float near = walk(row) / 3;
-		int away = find(row);
-		if (away < 0) away = level.getTransition(null).cell();
-		rat.pos = away;
-		float gone = walk(row + 3) / 3;
-		r.check("the hero runs when alone and steps every 0.75 s with an enemy in the room", near(quiet, 0.15f) && near(near, 0.75f) && near(gone, 0.15f),
-				String.format("%.2f s a tile alone, %.2f with a sleeping rat, %.2f once it is in another room", quiet, near, gone));
-		rat.pos = row;
+		float asleep = walk(row) / 3;
+		rat.state = rat.WANDERING;
+		float unaware = walk(row + 3) / 3;
+		after(rat);
+		float fight = walk(row) / 3;
+		int seen = rat.pos;
+		rat.pos = elsewhere(row);
+		float hidden = walk(row + 3) / 3;
+		r.check("the hero slows down only for an enemy that is both after them and in sight",
+				near(alone, 0.15f) && near(asleep, 0.15f) && near(unaware, 0.15f) && near(hidden, 0.15f) && near(fight, 0.75f),
+				String.format("seconds a tile: alone %.2f, asleep in sight %.2f, wandering in sight %.2f, hunting out of sight %.2f, hunting in sight %.2f",
+						alone, asleep, unaware, hidden, fight));
+
+		Buff.prolong(hero, MindVision.class, 20);
+		Dungeon.observe();
+		boolean felt = hero.fieldOfView[rat.pos] && !Pace.fighting(hero);
+		hero.buff(MindVision.class).detach();
+		rat.pos = seen;
+		Dungeon.observe();
+		boolean back = Pace.fighting(hero);
 		rat.alignment = Char.Alignment.ALLY;
 		boolean ally = !Pace.fighting(hero);
 		rat.alignment = Char.Alignment.ENEMY;
-		rat.state = rat.PASSIVE;
-		r.check("allies and things that only stand there don't slow anyone", ally && !Pace.fighting(hero), "");
+		rat.aggro(rat(row + 2 - level.width()));
+		boolean other = !Pace.fighting(hero);
+		r.check("mind vision, allies and enemies after someone else don't count", felt && back && ally && other, felt + " " + back + " " + ally + " " + other);
+	}
+
+	/** Makes it hunt the hero. */
+	private void after(Mob m) {
+		m.aggro(hero);
+		m.state = m.HUNTING;
 	}
 
 	private void mobs(Difficulty d, float want) {
@@ -103,51 +124,53 @@ final class PaceCheck {
 				lastNear = Pace.fighting(hero);
 			}
 		}
-		r.check("on " + d + " a rat runs up at 0.3 s a tile and slows to " + want + " s in the hero's room",
+		r.check("on " + d + " a hunting rat runs up at 0.3 s a tile and slows to " + want + " s in sight",
 				near >= 3 && far >= 8 && Math.abs(slow / near - want) < 0.1f && Math.abs(fast / far - 0.3f) < 0.1f,
 				String.format("%.2f s over %d steps, %.2f over %d", slow / near, near, fast / far, far));
 	}
 
-	/** Doorways belong to both sides, and hallways count. */
-	private void places() {
-		int doors = 0, both = 0, halls = 0, inHall = 0, sides = 0, outside = 0;
+	/** A closed door hides a hunting enemy; the moment it stands in the doorway, the fight is on. */
+	private void doors() {
+		int doors = 0, hidden = 0, open = 0;
 		for (int depth : new int[] {1, 2, 3, 6, 8, 11, 13, 16, 18, 21}) {
 			load(depth);
+			hero.fieldOfView = level.heroFOV;
 			Rat rat = rat(hero.pos);
+			after(rat);
 			for (int c = 0; c < level.length(); c++) {
 				if (level.map[c] != Terrain.DOOR) continue;
-				for (int o : PathFinder.NEIGHBOURS4) {
-					if (!level.passable[c + o] || !level.passable[c - o]) continue;
+				for (int o : new int[] {1, level.width()}) {
+					if (!level.passable[c + o] || !level.passable[c - o] || level.losBlocking[c + o] || level.losBlocking[c - o]) continue;
 					doors++;
-					rat.pos = c;
 					hero.pos = c + o;
-					if (Pace.fighting(hero)) both++;
+					rat.pos = c - o;
+					Dungeon.observe();
+					if (!Pace.fighting(hero)) hidden++;
+					rat.pos = c;
+					Level.set(c, Terrain.OPEN_DOOR);
+					Dungeon.observe();
+					if (Pace.fighting(hero)) open++;
+					Level.set(c, Terrain.DOOR);
 					break;
 				}
 			}
-			for (Room room : ((RegularLevel) level).rooms()) {
-				if (!(room instanceof ConnectionRoom)) continue;
-				int first = -1, last = -1;
-				for (int c = 0; c < level.length(); c++) {
-					if (!level.passable[c] || !room.inside(level.cellToPoint(c))) continue;
-					if (first < 0) first = c;
-					last = c;
-				}
-				if (first == last) continue;
-				halls++;
-				hero.pos = first;
-				rat.pos = last;
-				if (Pace.fighting(hero)) inHall++;
-				int away = find(first);
-				if (away < 0) continue; // sealed off behind a secret door
-				sides++;
-				rat.pos = away;
-				if (!Pace.fighting(hero)) outside++;
-			}
 		}
-		r.check("an enemy in the doorway counts from both sides", doors > 20 && both == doors, both + "/" + doors);
-		r.check("an enemy in the same hallway counts, one in a room elsewhere doesn't", halls > 10 && inHall == halls && sides > 10 && outside == sides,
-				inHall + "/" + halls + " and " + outside + "/" + sides);
+		r.check("a closed door hides a hunting enemy, and the doorway doesn't", doors > 20 && hidden >= doors * 0.95f && open == doors,
+				hidden + " and " + open + " of " + doors);
+	}
+
+	/** Two blinks in half a second, and none after. */
+	private void border() {
+		int blinks = 0;
+		float before = 0;
+		boolean rising = false;
+		for (int i = 0; i <= 200; i++) {
+			float b = CombatBorder.brightness(0.5f - i * 0.0025f);
+			if (b > before + 1e-4f) rising = true;
+			else if (rising && b < before - 1e-4f) { blinks++; rising = false; }
+			before = b;
+		}
+		r.check("the red border blinks twice in half a second", blinks == 2 && before < 0.01f && CombatBorder.brightness(0) == 0, blinks + " blinks");
 	}
 
 	/** Every hit costs a turn before the hero can step away, so nobody hits and runs for free. */
@@ -156,6 +179,7 @@ final class PaceCheck {
 		hero.belongings.weapon = new Dagger();
 		Rat rat = rat(row + 1);
 		rat.paralysed = 1;
+		after(rat);
 		run(0.5f);
 		click(rat.pos);
 		for (int i = 0; i < 80 && Stage.attacks(hero) == 0; i++) RealTime.tick();
@@ -225,12 +249,14 @@ final class PaceCheck {
 		r.check("the hero swings every 0.75 s and enemies keep the same turns", bad.length() == 0, bad.toString());
 
 		int row = open(1);
-		com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff.prolong(hero, com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Light.class, 20);
+		Buff.prolong(hero, Light.class, 20);
 		run(6);
-		float quiet = hero.buff(com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Light.class).cooldown();
-		rat(row + 1).paralysed = 1;
+		float quiet = hero.buff(Light.class).cooldown();
+		Rat rat = rat(row + 1);
+		rat.paralysed = 1;
+		after(rat);
 		run(6);
-		float fight = quiet - hero.buff(com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Light.class).cooldown();
+		float fight = quiet - hero.buff(Light.class).cooldown();
 		r.check("effects count turns too", near(20 - quiet, 6) && near(fight, 8), String.format("6 s used %.1f turns alone and %.1f in a fight", 20 - quiet, fight));
 	}
 
@@ -240,12 +266,14 @@ final class PaceCheck {
 		for (int depth : new int[] {5, 10, 15, 20, 25}) {
 			load(depth);
 			int far = -1;
+			hero.fieldOfView = level.heroFOV;
+			Dungeon.observe();
 			PathFinder.buildDistanceMap(hero.pos, level.passable, 4);
-			for (int c = 0; c < level.length(); c++) if (PathFinder.distance[c] > 0 && PathFinder.distance[c] <= 3 && level.map[c] != Terrain.DOOR) far = c;
+			for (int c = 0; c < level.length(); c++) if (PathFinder.distance[c] > 0 && PathFinder.distance[c] <= 3 && hero.fieldOfView[c] && level.map[c] != Terrain.DOOR) far = c;
 			boolean quiet = !Pace.fighting(hero);
-			rat(far);
+			after(rat(far));
 			if (quiet && far >= 0 && Pace.fighting(hero)) ok++;
-			else bad.add(depth + " quiet " + quiet + " far " + far + " hero " + hero.pos + " on " + level.map[hero.pos]);
+			else bad.add(depth + " quiet " + quiet + " far " + far + " hero " + hero.pos + " seen " + (far >= 0 && hero.fieldOfView[far]));
 		}
 		r.check("it works on the boss floors too", ok == 5, ok + "/5 " + bad);
 	}
@@ -295,28 +323,23 @@ final class PaceCheck {
 		return c;
 	}
 
-	/** The nearest reachable cell in a proper room that has nothing to do with this one, some way off. -1 if there is none. */
+	/** The nearest cell some way off, out of the hero's sight when they stand on {@code cell} or near it. -1 if there is none. */
 	private int find(int cell) {
-		RegularLevel l = (RegularLevel) level;
-		int at = hero.pos, best = -1;
-		hero.pos = cell;
 		PathFinder.buildDistanceMap(cell, level.passable);
 		int[] d = PathFinder.distance.clone();
-		Rat probe = new Rat();
-		level.mobs.add(probe);
-		for (int c = 0; c < level.length(); c++) {
-			if (d[c] == Integer.MAX_VALUE || d[c] < 12 || l.room(c) == null || l.room(c) instanceof ConnectionRoom) continue;
-			if (best >= 0 && d[best] <= d[c]) continue;
-			probe.pos = c;
-			boolean others = level.mobs.size() > 1;
-			ArrayList<Mob> all = new ArrayList<>(level.mobs);
-			if (others) { level.mobs.clear(); level.mobs.add(probe); }
-			boolean same = Pace.fighting(hero);
-			if (others) { level.mobs.clear(); level.mobs.addAll(all); }
-			if (!same) best = c;
+		boolean[] seen = new boolean[level.length()], one = new boolean[level.length()];
+		int at = hero.pos;
+		for (int x = 0; x <= 3; x++) {
+			hero.pos = cell + x;
+			level.updateFieldOfView(hero, one);
+			for (int c = 0; c < one.length; c++) seen[c] |= one[c];
 		}
-		level.mobs.remove(probe);
 		hero.pos = at;
+		int best = -1;
+		for (int c = 0; c < level.length(); c++) {
+			if (d[c] == Integer.MAX_VALUE || d[c] < 12 || seen[c] || level.getTransition(c) != null) continue;
+			if (best < 0 || d[c] < d[best]) best = c;
+		}
 		return best;
 	}
 

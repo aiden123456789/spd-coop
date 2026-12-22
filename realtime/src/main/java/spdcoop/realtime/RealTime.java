@@ -84,6 +84,8 @@ public final class RealTime {
 	 * of the clock, and no creature here takes a turn.
 	 */
 	public static Runnable replica;
+	/** Whether the host says that this window's hero is in a fight. Only it knows whom enemies are after. */
+	public static boolean replicaFighting;
 
 	private RealTime() {}
 
