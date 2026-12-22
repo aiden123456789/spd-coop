@@ -56,6 +56,8 @@ Not yet, all phase 5:
 - Stairs: the game stays on the first floor.
 - Drops, sprung traps, keys and other changes to the floor are not shown to the players.
 - Experience, levels and maximum health are not sent, so those numbers stay still.
+- Difficulty: a network game always runs on Normal, whatever the host picked for solo play.
+- Enemies gather on the players within seconds of the start, which kills idle heroes. Not yet looked into.
 - A dead hero stays dead, and a player who drops out cannot take their hero back.
 
 ## After phase 4
@@ -75,9 +77,11 @@ Not yet, all phase 5:
 |---|---|---|
 | `loader/` | Finds and checks the game, teaches Fabric Loader to start it | Done (phase 0) |
 | `api/` | Interfaces shared by the mods, incl. `HeroControl`; browser-safe | Done; grows with parts 3–4 |
+| `dropamount/` | Dropping a stack asks how many. `DropAmount.drop` needs no window, for the server to call. Checked headless in `DropCheck` | Rules done; the window has not been seen on screen, and the protocol has no drop message yet |
 | `base/` | Keeps modded saves apart from the original's | Done (phase 0) |
 | `realtime/` | The 40-steps-a-second clock, walking, attack modes | Done (phases 1–2) |
 | `controller/` | Pad-only menus and windows, stick math, target cycling | Done (phase 3) |
+| `shopkeeper/` | Shopkeepers throw monsters out of the shop, and can be fought: stats and spells drawn from the region's own creatures. Checked headless in `ShopkeeperCheck` | Rules done; the menu button, sprites and spell effects have not been watched in a window |
 | `net/` | Protocol 2, message records, wire codec, WebSocket frame layer and handshake, delta payloads; browser-safe | Done for phase 4 |
 | `server/` | Room runtime, WebSocket transport (`ws/`), `Session`, `Lobby`, `GameServer`, `ServerMain`, the no-window patches (`headless/`) | Done for phase 4 |
 | `client/` | Multiplayer window, hosting, and the picture of the host's floor | Done for phase 4 |
@@ -91,6 +95,10 @@ From `docs/progress.md`, still open:
 - A full run played by hand has never been watched; everything is covered headless or by
   scripted window runs. Live combat has not been watched in the window either.
 - Bosses are checked for errors and stuck turns, not tuned or played by hand.
+- Real-time difficulty (picked beside Start on the hero screen and kept with each saved game; also
+  in Settings, Input tab): Normal, the default, has enemies attack one for one
+  with the hero; Easy gives the hero three swings to each enemy attack, about the pace before
+  this change. The button has not been seen in a window.
 - Enemy item use: off by default per the plan, and not built. The original's enemies do not use
   items, so "off" is the current behaviour.
 - Phase 3: the gamepad tab in Settings shows, but its rows were not exercised by hand; option

@@ -24,6 +24,7 @@ import java.util.TreeMap;
 import org.spongepowered.asm.mixin.MixinEnvironment;
 import spdcoop.api.AttackMode;
 import spdcoop.api.Balance;
+import spdcoop.api.Difficulty;
 import spdcoop.realtime.Combat;
 import spdcoop.realtime.HeroInput;
 import spdcoop.realtime.RealTime;
@@ -46,8 +47,8 @@ public final class HeadlessMain {
 		MixinEnvironment.getCurrentEnvironment().audit();
 		check("every patch applies", true, "");
 		Balance b = Balance.get();
-		check("balance numbers load", b.heroStep() > 0 && b.enemyAttack("Rat") > 0 && b.enemyWindup() > 0,
-				"hero step " + b.heroStep() + " s, rat attack " + b.enemyAttack("Rat") + " s");
+		check("balance numbers load", b.heroStep() > 0 && b.enemyAttack(Difficulty.EASY) == 3 * b.enemyAttack(Difficulty.NORMAL) && b.enemyWindup() > 0,
+				"hero step " + b.heroStep() + " s, enemy attack " + b.enemyAttack(Difficulty.NORMAL) + " s");
 		Stage.boot();
 		GamesInProgress.selectedClass = HeroClass.WARRIOR;
 		// -Ponly=net: just the part being worked on. The full check always runs everything.
@@ -62,9 +63,15 @@ public final class HeadlessMain {
 		serverRooms(2);
 		roomInput();
 		joinCrowded();
+		ownEyes();
 		NetCheck.run(HeadlessMain::check);
+		DropCheck.run(HeadlessMain::check, () -> room(77, 2, 1, 1000).get(0));
 		weapons();
+		PaceCheck.run(HeadlessMain::check, depth -> room(6100 + depth, depth, 1, 500).get(0));
+		QolCheck.run(HeadlessMain::check, depth -> room(6100 + depth, depth, 1, 500).get(0));
 		engine();
+		ShopkeeperCheck.run(HeadlessMain::check, HeadlessMain::shopFloor, RealTime::tick);
+		RealTime.start(false);
 		System.out.println(failures == 0 ? "HEADLESS CHECK PASSED" : "HEADLESS CHECK FAILED: " + failures);
 		System.exit(failures == 0 ? 0 : 1);
 	}
@@ -240,6 +247,7 @@ public final class HeadlessMain {
 		int[] held = swings(server, h);
 		second.held = false;
 		first.mode = AttackMode.AUTO;
+		room.withHero(h[0], () -> { if (h[0].handle(rat[0].pos)) h[0].next(); }); // Auto carries on a fight the player starts
 		int[] auto = swings(server, h);
 		check("each player in a room has their own controls",
 				off[0] == 0 && off[1] == 0 && held[0] == 0 && held[1] >= 9 && auto[0] >= 9 && auto[1] <= 1,
@@ -259,6 +267,26 @@ public final class HeadlessMain {
 		boolean open = room.heroes().stream().allMatch(h -> room.level().passable[h.pos]);
 		check("players joining a crowded spot get cells of their own", cells == around + 4 && open,
 				(around + 4) + " heroes on " + cells + " cells");
+	}
+
+	/** Two heroes far apart: each sees the cells around them and not the ones around the other. */
+	private static void ownEyes() {
+		Server server = new Server();
+		server.start(4242);
+		Room room = server.open(1, 0, HeroClass.WARRIOR, new Stands.Recording());
+		Hero a = room.hero(), b = room.addHero(HeroClass.MAGE);
+		room.withGlobals(() -> {
+			for (Mob m : new ArrayList<>(room.level().mobs)) Actor.remove(m);
+			room.level().mobs.clear();
+			b.pos = farCell(room.level(), a.pos, 40);
+		});
+		boolean ok = true;
+		for (int i = 0; i < 80; i++) {
+			server.step();
+			// The first second lets both of them look around once.
+			if (i >= 40) ok &= a.fieldOfView[a.pos] && b.fieldOfView[b.pos] && !a.fieldOfView[b.pos] && !b.fieldOfView[a.pos];
+		}
+		check("each player in a room sees with their own eyes", ok, "cells " + a.pos + " and " + b.pos);
 	}
 
 	/** Runs ten seconds and returns how often each hero swung in them. */
@@ -317,14 +345,16 @@ public final class HeadlessMain {
 		for (MeleeWeapon w : new MeleeWeapon[] {new Dagger(), new Scimitar(), new Gauntlet(), new Glaive()}) {
 			Rat rat = arena(w);
 			Hero hero = Dungeon.hero;
+			run(0.1f);
+			if (hero.handle(rat.pos)) hero.next(); // the first punch is the player's
 			run(30);
 			int swings = Stage.attacks(hero);
 			float want = 30 / Combat.heroWeaponDelay(hero, hero.attackDelay()) + 1;
-			check(w.getClass().getSimpleName() + " swings on its own in Auto", Math.abs(swings - want) <= 1.5f,
+			check(w.getClass().getSimpleName() + " keeps swinging in Auto once the player has struck", Math.abs(swings - want) <= 1.5f,
 					swings + " swings in 30 s, expected about " + Math.round(want));
 			if (w instanceof Dagger) {
 				int bites = Stage.attacks(rat);
-				check("a rat bites after 1 s, then every 3 s", bites >= 9 && bites <= 11, bites + " bites in 30 s, expected 10");
+				check("a rat bites after 1 s, then as often as the hero swings", Math.abs(bites - 30) <= 2, bites + " bites in 30 s, expected about 30");
 			}
 		}
 
@@ -346,6 +376,9 @@ public final class HeadlessMain {
 		check("Off never swings", off == 0, off + " swings");
 		Settings.attackMode(AttackMode.AUTO);
 
+		difficultyPerGame();
+		enemySpeeds(Difficulty.EASY, 3);
+		enemySpeeds(Difficulty.NORMAL, 1);
 		walking();
 		counters();
 		itemTime();
@@ -381,8 +414,57 @@ public final class HeadlessMain {
 		return rat;
 	}
 
+	/** A quiet floor with one sturdy hero, for the shopkeeper checks. */
+	private static Hero shopFloor(int depth) {
+		Hero hero = room(4200 + depth, depth, 1, 100_000).get(0);
+		Settings.attackMode(AttackMode.OFF);
+		RealTime.start(true);
+		return hero;
+	}
+
+	/** Runs for this many seconds of rule time, which is one per turn also when turns are quicker. */
 	private static void run(float seconds) {
-		for (int i = 0, n = Math.round(seconds / RealTime.DT); i < n; i++) RealTime.tick();
+		float start = RealTime.world();
+		for (int i = 0, n = Math.round(seconds / RealTime.DT); i < n && RealTime.world() - start < seconds; i++) RealTime.tick();
+	}
+
+	/** The choice on the hero screen belongs to the game it starts, not to the others. */
+	private static void difficultyPerGame() {
+		int slot = GamesInProgress.curSlot;
+		GamesInProgress.curSlot = 1;
+		Settings.chooseDifficulty(Difficulty.EASY);
+		Dungeon.init();
+		GamesInProgress.curSlot = 2;
+		Settings.chooseDifficulty(Difficulty.NORMAL);
+		Dungeon.init();
+		Difficulty second = Settings.difficulty();
+		GamesInProgress.curSlot = 1;
+		Difficulty first = Settings.difficulty();
+		GamesInProgress.curSlot = slot;
+		check("each saved game keeps its own difficulty", first == Difficulty.EASY && second == Difficulty.NORMAL, first + " and " + second);
+	}
+
+	/** Seconds per enemy turn on each difficulty; quick enemies keep their edge on both. */
+	private static void enemySpeeds(Difficulty d, int turns) {
+		Settings.difficulty(d);
+		Settings.attackMode(AttackMode.OFF);
+		for (Mob m : new Mob[] {new Rat(), new com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Skeleton(),
+				new com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Monk()}) {
+			Rat rat = arena(new Dagger());
+			Hero hero = Dungeon.hero;
+			Actor.remove(rat);
+			Dungeon.level.mobs.remove(rat);
+			m.pos = rat.pos;
+			Dungeon.level.mobs.add(m);
+			Stage.dress(m);
+			Actor.add(m);
+			m.aggro(hero);
+			run(31); // the first second is the wind-up
+			float want = 30 / (m.attackDelay() * turns);
+			int hits = Stage.attacks(m);
+			check(m.getClass().getSimpleName() + " on " + d + " attacks once per " + m.attackDelay() * turns + " s", Math.abs(hits - want) <= Math.max(1, want / 10), hits + " attacks in 30 s, expected about " + Math.round(want));
+		}
+		Settings.attackMode(AttackMode.AUTO);
 	}
 
 	private static void walking() {
@@ -393,7 +475,7 @@ public final class HeadlessMain {
 		level.mobs.clear();
 		RealTime.start(true);
 		run(0.1f);
-		int target = farCell(level, hero.pos, 8);
+		int target = seenCell(level, hero.pos, 8);
 		int from = hero.pos, moves = 0, last = hero.pos;
 		float start = RealTime.world(), end = start;
 		if (hero.handle(target)) hero.next();
@@ -404,21 +486,6 @@ public final class HeadlessMain {
 		float perTile = moves == 0 ? 0 : (end - start) / moves;
 		check("the hero walks a tile every 0.15 s", hero.pos == target && Math.abs(perTile - 0.15f) < 0.03f,
 				moves + " tiles from " + from + ", " + String.format("%.3f", perTile) + " s each");
-
-		// A rat across the room walks toward the hero.
-		Rat rat = new Rat();
-		rat.pos = farCell(level, hero.pos, 12);
-		level.mobs.add(rat);
-		Stage.dress(rat);
-		Actor.add(rat);
-		rat.aggro(hero);
-		rat.state = rat.HUNTING;
-		int ratMoves = 0, ratLast = rat.pos;
-		for (int i = 0; i < 120; i++) {
-			RealTime.tick();
-			if (rat.pos != ratLast) { ratMoves++; ratLast = rat.pos; }
-		}
-		check("a rat walks a tile every 0.3 s", ratMoves >= 8 && ratMoves <= 11, ratMoves + " tiles in 3 s, expected 10");
 	}
 
 	/** Every turn counter named in balance.json exists, and an Evil Eye's beam cooldown follows seconds. */
@@ -520,8 +587,17 @@ public final class HeadlessMain {
 	}
 
 	/** A reachable cell about {@code steps} steps away. */
-	private static int farCell(Level level, int from, int steps) {
-		PathFinder.buildDistanceMap(from, level.passable);
+	private static int farCell(Level level, int from, int steps) { return cell(level, from, steps, level.passable); }
+
+	/** The same, over cells the hero has seen. The game finds no paths over others. */
+	private static int seenCell(Level level, int from, int steps) {
+		boolean[] seen = new boolean[level.length()];
+		for (int c = 0; c < seen.length; c++) seen[c] = level.passable[c] && level.visited[c];
+		return cell(level, from, steps, seen);
+	}
+
+	private static int cell(Level level, int from, int steps, boolean[] over) {
+		PathFinder.buildDistanceMap(from, over);
 		int best = -1;
 		for (int c = 0; c < level.length(); c++) {
 			int d = PathFinder.distance[c];

@@ -121,6 +121,19 @@ Not done or not checked:
 - The gamepad tab in Settings shows, but its rows were not exercised by hand.
 - Option sliders stay mouse-only, so the dead zone row needs a mouse or a keyboard.
 
+## Quality of life, from play testing
+
+- Every hero is unlocked, and there is no tutorial mode: the first doors of floors 1 and 2 are never
+  hidden and the guidebook is optional. The arrow on the hero screen goes back, like Esc. (`base/`)
+- Walking over items picks them up, and picking up takes no time. A search no longer holds the hero up.
+- Auto only keeps hitting the enemy the player struck first. Moving away ends the fight.
+- A sneak attack stays possible until the hero or the enemy moves, or the hero strikes (`Ambush`).
+- Hunger counts the turns the hero's actions would take, not seconds. Standing still is free, so
+  healing by waiting is free too.
+- With an enemy in the hero's room or hallway a step takes as long as an attack, for hero and enemies
+  alike, and waits for the last swing. A turn then lasts 0.75 s (`hero.combatTurn`), effects included. Otherwise everyone walks at the quick pace (`Pace`, `PaceCheck`).
+- Checks: `QolCheck`. The hero screen's arrow and the first-run menus are not covered headless.
+
 ## Phase 4: first connection. Done 2026-12-22
 
 - One player hosts from the title screen's Multiplayer button, another joins by address, and both
@@ -142,6 +155,8 @@ Not checked: two computers, the firewall prompt.
 - The real windows found four bugs the headless checks had passed: clashing creature ids, two
   heroes on one cell, another player's items in the quickslots, and the journal overwritten.
   The first three now have a headless check that fails on the old code.
+- A floor has one array for what "the hero" sees, and every hero adopts it on their turn. A room now
+  swaps in each hero's own (`ownEyes` check); before, whoever looked last decided what all could see.
 - Comparing a client with the server straight after a beat is a race on a busy computer. The check
   reads on for up to a second without stepping the server, so a lost change still fails it.
 

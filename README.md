@@ -11,10 +11,12 @@ do. The game's files are only read.
 |---|---|
 | `loader/` | Finds and checks the game, and teaches Fabric Loader how to start it |
 | `api/` | Interfaces and balance numbers shared by the mods. Must stay browser-safe |
+| `dropamount/` | Dropping a stack asks how many |
 | `base/` | Keeps modded saves apart from the original's |
 | `net/` | Messages between players and host. Must stay browser-safe |
 | `server/` | Runs floors with no window and sends them to the players |
 | `client/` | The Multiplayer window, hosting and joining |
+| `shopkeeper/` | Shopkeepers throw monsters out of the shop, and can be fought; beat one and his stock is free |
 | `testkit/` | Plays the real rules with no window. Not shipped to players |
 | `tools/` | Repo checker, Windows launch test, local-model scripts |
 | `data/` | `balance.json`, taken from the online version |

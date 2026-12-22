@@ -251,6 +251,10 @@ final class NetCheck {
 		// Both fight, in their own modes; one of the rats arrives mid-game.
 		Rat[] rats = {rat(room, ha), rat(room, hb)};
 		a.send(new Messages.Mode(AttackMode.AUTO));
+		// Auto carries on a fight the player starts, so ann clicks the rat once - after seeing it, since
+		// a new enemy coming into view stops whatever the hero is doing.
+		until(40, () -> false);
+		a.send(new Messages.Act(rats[0].pos % w, rats[0].pos / w));
 		b.send(new Messages.Mode(AttackMode.MANUAL));
 		int swings = a.swings;
 		until(400, () -> false);

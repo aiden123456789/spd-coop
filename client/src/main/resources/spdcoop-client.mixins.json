@@ -8,7 +8,6 @@
     "DungeonMixin",
     "GameSceneMixin",
     "HeroMixin",
-    "IntroMixin",
     "ItemActionsMixin",
     "ItemMixin",
     "LeaveMixin",

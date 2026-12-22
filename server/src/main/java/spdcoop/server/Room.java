@@ -163,6 +163,9 @@ public final class Room {
 		Dungeon.hero = h;
 		QuickSlot q = QUICKSLOTS.get(h);
 		if (q != null) Dungeon.quickslot = q;
+		// The floor keeps one array for what "the hero" sees, and a hero adopts it on every turn. Each
+		// must find their own there, or whoever looked last decides what everyone sees.
+		if (h.fieldOfView != null) level.heroFOV = h.fieldOfView;
 		return h;
 	}
 

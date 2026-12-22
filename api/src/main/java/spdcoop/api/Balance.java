@@ -21,13 +21,14 @@ public final class Balance {
 
 	public float heroStep() { return number("hero", "step"); }
 	public float heroAttack() { return number("hero", "attack"); }
+	/** Real seconds a turn lasts while an enemy is in the hero's room or hallway. It is one second otherwise. */
+	public float combatTurn() { return number("hero", "combatTurn"); }
 	public float enemyStep() { return number("enemy", "step"); }
 	public float enemyWindup() { return number("enemy", "windup"); }
 
-	/** Seconds between attacks for an enemy, by the original's simple class name. */
-	public float enemyAttack(String className) {
-		JSONObject special = root.getJSONObject("enemy").getJSONObject("attackByClass");
-		return special.has(className) ? (float) special.getDouble(className) : number("enemy", "attack");
+	/** Seconds for one turn's worth of enemy attack, the counterpart of {@link #heroAttack}. */
+	public float enemyAttack(Difficulty d) {
+		return (float) root.getJSONObject("enemy").getJSONObject("attack").getDouble(d.key);
 	}
 
 	/**

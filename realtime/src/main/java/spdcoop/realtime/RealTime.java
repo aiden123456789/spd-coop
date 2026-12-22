@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import spdcoop.api.Balance;
 import spdcoop.realtime.logic.FixedStep;
 import spdcoop.realtime.mixin.ActorStatics;
 
@@ -20,7 +21,7 @@ import spdcoop.realtime.mixin.ActorStatics;
  * Replaces the original's turn loop with a clock that advances 40 times a second.
  *
  * <p>Every creature keeps the original's "next action" time, and one original turn is one
- * second. A creature whose turn ended without calling {@code next()} is waiting for an
+ * second, or a little less in a fight (see {@link #turnSeconds}). A creature whose turn ended without calling {@code next()} is waiting for an
  * animation, exactly as in the original, and is skipped until it does.
  */
 public final class RealTime {
@@ -40,6 +41,7 @@ public final class RealTime {
 		private float world;
 		/** Seconds of play that have passed, frozen time included. */
 		private float real;
+		private float turnSeconds = 1;
 		private float lastNow = Float.NaN;
 		private int turns;
 		private int loopTrips;
@@ -68,7 +70,7 @@ public final class RealTime {
 		public int loopTrips() { return loopTrips; }
 
 		private void hero(Hero h) {
-			if (heroFor != null) Dungeon.hero = h;
+			if (heroFor != null) Dungeon.hero = heroFor.apply(h);
 		}
 	}
 
@@ -97,6 +99,14 @@ public final class RealTime {
 	public static boolean inRoom() { return clock.heroFor != null; }
 	public static float world() { return clock.world; }
 	public static float real() { return clock.real; }
+	/** The heroes the current clock serves: the player's own, or everyone in the room. */
+	public static List<Hero> heroes() { return clock.heroes.get(); }
+	/**
+	 * Real seconds one turn lasts right now. In a fight every turn is shorter, for steps, attacks, spells
+	 * and effects alike, so they all keep the original's proportions. In a room one hero's fight sets the
+	 * pace for everyone on the floor, since they share its clock.
+	 */
+	public static float turnSeconds() { return clock.turnSeconds; }
 	/** The creature whose turn is running, or null. */
 	public static Actor acting() { return acting; }
 	/** How often a creature had to be stopped for acting too often. Tests expect zero. */
@@ -129,7 +139,8 @@ public final class RealTime {
 		}
 		c.real += DT;
 		boolean frozen = all.stream().anyMatch(RealTime::freezesTime);
-		if (!frozen) c.world += DT;
+		c.turnSeconds = all.stream().anyMatch(h -> h.isAlive() && Pace.fighting(h)) ? Balance.get().combatTurn() : 1;
+		if (!frozen) c.world += DT / c.turnSeconds;
 
 		for (Hero h : all) {
 			c.hero(h);
@@ -200,7 +211,7 @@ public final class RealTime {
 		acting = null;
 	}
 
-	static boolean freezesTime(Hero h) {
+	public static boolean freezesTime(Hero h) {
 		return h.buff(TimekeepersHourglass.timeFreeze.class) != null || h.buff(Swiftthistle.TimeBubble.class) != null;
 	}
 }

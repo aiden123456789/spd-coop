@@ -57,7 +57,7 @@ public final class NetGame {
 	private final WsConnection conn;
 	private final Map<Integer, Char> creatures = new HashMap<>();
 	private final HeroControl solo = HeroControls.get();
-	private final int slot = GamesInProgress.curSlot;
+	private final int slot;
 	/** Lines to print once the dungeon screen, and with it the log, exists. */
 	private final List<String> greetings;
 	private AttackMode sentMode;
@@ -82,21 +82,28 @@ public final class NetGame {
 		GamesInProgress.selectedClass = cls;
 		Dungeon.daily = Dungeon.dailyReplay = false;
 		Dungeon.customSeedText = "";
-		Saves.load(s.depth(), s.floor(), s.hero());
-		Dungeon.challenges = 0;
-		if (Dungeon.hero.id() != heroId) throw new IOException("the host sent someone else's hero");
-		current = new NetGame(conn, heroId, greetings);
+		// Not one of the player's own slots: starting a game writes its difficulty to the current slot.
+		int slot = GamesInProgress.curSlot;
+		GamesInProgress.curSlot = 0;
+		try {
+			Saves.load(s.depth(), s.floor(), s.hero());
+			Dungeon.challenges = 0;
+			if (Dungeon.hero.id() != heroId) throw new IOException("the host sent someone else's hero");
+			current = new NetGame(conn, heroId, slot, greetings);
+		} finally {
+			if (current == null) GamesInProgress.curSlot = slot;
+		}
 	}
 
-	private NetGame(WsConnection conn, int heroId, List<String> greetings) {
+	private NetGame(WsConnection conn, int heroId, int slot, List<String> greetings) {
 		this.conn = conn;
+		this.slot = slot;
 		this.greetings = new ArrayList<>(greetings);
 		creatures.put(heroId, Dungeon.hero);
 		for (Mob m : Dungeon.level.mobs) creatures.put(m.id(), m);
 		Hero h = Dungeon.hero;
 		h.fieldOfView = Dungeon.level.heroFOV;
 		h.viewDistance = Dungeon.level.viewDistance;
-		GamesInProgress.curSlot = 0;
 		InterlevelScene.mode = InterlevelScene.Mode.NONE;
 		RealTime.replica = this::frame;
 		HeroControls.set(new NetControl());
