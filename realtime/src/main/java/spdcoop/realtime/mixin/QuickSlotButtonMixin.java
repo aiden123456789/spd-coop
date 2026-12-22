@@ -3,6 +3,7 @@ package spdcoop.realtime.mixin;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Button;
 import com.shatteredpixel.shatteredpixeldungeon.ui.QuickSlotButton;
+import com.watabou.input.ControllerHandler;
 import com.watabou.input.KeyBindings;
 import com.watabou.noosa.BitmapText;
 import java.util.List;
@@ -47,10 +48,10 @@ abstract class QuickSlotButtonMixin extends Button {
 		PixelScene.align(spdcoop$key);
 	}
 
-	/** The player can change the key at any time. */
+	/** The player can change the key at any time. With a controller in hand it is of no use. */
 	@Inject(method = "update", at = @At("TAIL"))
 	private void spdcoop$name(CallbackInfo ci) {
-		List<Integer> keys = keyAction() == null ? List.of() : KeyBindings.getKeyboardKeysForAction(keyAction());
+		List<Integer> keys = keyAction() == null || ControllerHandler.controllerActive ? List.of() : KeyBindings.getKeyboardKeysForAction(keyAction());
 		String name = keys.isEmpty() ? "" : KeyLabel.of(KeyBindings.getKeyName(keys.get(0)));
 		if (name.equals(spdcoop$key.text())) return;
 		spdcoop$key.text(name);

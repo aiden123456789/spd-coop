@@ -2,12 +2,16 @@ package spdcoop.controller;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
+import com.shatteredpixel.shatteredpixeldungeon.SPDAction;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.watabou.input.ControllerHandler;
+import com.watabou.input.GameAction;
 import com.watabou.noosa.Game;
 import com.watabou.utils.GameSettings;
 import java.util.HashMap;
 import java.util.Map;
 import org.lwjgl.glfw.GLFW;
+import spdcoop.controller.logic.PadAction;
 import spdcoop.controller.logic.PadMap;
 import spdcoop.controller.logic.PadNames;
 import spdcoop.controller.logic.PadReader;
@@ -99,11 +103,65 @@ public final class Pads {
 	/** Keeps it for the next time the game starts. */
 	public static void save(String profile, PadMap map) { GameSettings.put(SAVED + profile, map.write()); }
 
+	/** The first input for this action on the controller in use, or "". */
+	static String input(PadAction a) {
+		PadDevice d = device();
+		return d == null ? "" : map(d.profile(), d.known()).input(a, 0);
+	}
+
+	// ---- what the buttons look like
+
+	private static final String LOOK = "spdcoop_pad_look";
+
+	/** Whose buttons to show: what the controller says it is, unless the player has said otherwise. */
+	static PadNames.Family family(PadDevice d) {
+		PadNames.Family chosen = look();
+		return chosen != null ? chosen : d == null ? PadNames.Family.XBOX : d.family();
+	}
+
+	/** The player's own choice, or null to go by the controller. */
+	static PadNames.Family look() {
+		try {
+			return PadNames.Family.valueOf(GameSettings.getString(LOOK, ""));
+		} catch (IllegalArgumentException e) {
+			return null;
+		}
+	}
+
+	static void look(PadNames.Family f) { GameSettings.put(LOOK, f == null ? "" : f.name()); }
+
+	/** Codes for our actions, for where the game wants the name of a key. */
+	private static final int NAMED = 9000;
+
+	/** A code for the button that does this, or 0. */
+	public static int keyFor(GameAction action) {
+		PadAction a = action == SPDAction.EXAMINE ? PadAction.EXAMINE
+				: action == SPDAction.WAIT || action == SPDAction.WAIT_OR_PICKUP || action == SPDAction.REST ? PadAction.WAIT
+				: action == SPDAction.INVENTORY ? PadAction.INVENTORY
+				: action == SPDAction.TAG_ATTACK ? PadAction.ATTACK
+				: action == SPDAction.TAG_ACTION ? PadAction.ABILITY
+				: action == SPDAction.JOURNAL ? PadAction.JOURNAL
+				: action == SPDAction.ZOOM_IN ? PadAction.ZOOM_IN
+				: action == SPDAction.ZOOM_OUT ? PadAction.ZOOM_OUT
+				: action == SPDAction.LEFT_CLICK || action == SPDAction.TAG_LOOT ? PadAction.SELECT
+				: action == SPDAction.BACK ? Game.scene() instanceof GameScene && !GameScene.showingWindow() ? PadAction.PAUSE : PadAction.BACK
+				: null;
+		return a == null || input(a).isEmpty() ? 0 : NAMED + a.ordinal();
+	}
+
+	/** What is printed on that button, or null if the code is none of ours. */
+	public static String nameOf(int code) {
+		int n = code - NAMED;
+		if (n < 0 || n >= PadAction.values().length) return null;
+		PadDevice d = device();
+		return PadNames.of(input(PadAction.values()[n]), family(d), d == null || d.known());
+	}
+
 	// ---- input from elsewhere
 
 	/** An input of the game's own library or of the developer keys, by its name in the button map. */
 	public static void give(String input, float value) {
-		if (givenDevice == null) givenDevice = new PadDevice("Controller", PadDevice.GAMEPAD, PadNames.Family.OTHER, true, given);
+		if (givenDevice == null) givenDevice = new PadDevice("Controller", PadDevice.GAMEPAD, PadNames.Family.XBOX_360, true, given);
 		if (value > 0.02f) given.put(input, value);
 		else given.remove(input);
 	}
