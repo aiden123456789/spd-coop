@@ -59,8 +59,12 @@ public final class Session {
 		}
 	}
 
-	/** Rule 6/7: one drain, decode in arrival order, stop at the first bad payload. Never throws. */
+	/**
+	 * Rule 6/7: one drain, decode in arrival order, stop at the first bad payload. Never throws.
+	 * Nothing after a bad payload is ever handed out, even when it arrives in a later drain.
+	 */
 	public List<Message> take() {
+		if (lost) return new ArrayList<>();
 		List<byte[]> frames = new ArrayList<>();
 		conn.drain(frames);
 		List<Message> out = new ArrayList<>();
