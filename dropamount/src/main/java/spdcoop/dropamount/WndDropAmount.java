@@ -2,90 +2,51 @@ package spdcoop.dropamount;
 
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
-import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RedButton;
-import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
 import com.shatteredpixel.shatteredpixeldungeon.windows.IconTitle;
 
-/** How many to drop: minus and plus around the number, then Drop, or Drop all. */
+/** How many to drop, in one row: minus, "Drop n", plus. */
 final class WndDropAmount extends Window {
-	private static final int WIDTH = 120, ROW = 18, GAP = 2, STEP = 24;
-	/** Stacks bigger than this also get buttons that move by ten. */
-	private static final int BIG = 10;
+	private static final int WIDTH = 100, ROW = 18, GAP = 2, STEP = 20;
 
-	private final Hero hero;
 	private final Item item;
-	private final RenderedTextBlock number;
 	private final RedButton drop;
-	private final float rowTop;
 	private int amount = 1;
 
 	WndDropAmount(Hero hero, Item item) {
-		this.hero = hero;
 		this.item = item;
 
 		IconTitle title = new IconTitle(item);
 		title.setRect(0, 0, WIDTH, 0);
 		add(title);
+		float top = title.bottom() + 2 * GAP;
 
-		rowTop = title.bottom() + 2 * GAP;
-		boolean big = item.quantity() > BIG;
-		float left = 0, right = WIDTH;
-		if (big) {
-			step("-10", -10, left);
-			step("+10", 10, right - STEP);
-			left += STEP + 1;
-			right -= STEP + 1;
-		}
-		step("-", -1, left);
-		step("+", 1, right - STEP);
-
-		number = PixelScene.renderTextBlock("1", 9);
-		add(number);
-
+		step("-", -1, 0, top);
 		drop = new RedButton("Drop 1") {
-			@Override protected void onClick() { finish(amount); }
+			@Override
+			protected void onClick() {
+				hide();
+				// The game may have moved on while the window was open; this checks what is still true.
+				DropAmount.drop(hero, item, amount);
+			}
 		};
 		add(drop);
-		drop.setRect(0, rowTop + ROW + 2 * GAP, WIDTH, ROW);
+		drop.setRect(STEP + GAP, top, WIDTH - 2 * (STEP + GAP), ROW);
+		step("+", 1, WIDTH - STEP, top);
 
-		RedButton all = new RedButton("Drop all") {
-			@Override protected void onClick() { finish(Integer.MAX_VALUE); }
-		};
-		add(all);
-		all.setRect(0, drop.bottom() + GAP, WIDTH, ROW);
-
-		show();
-		resize(WIDTH, (int) all.bottom());
+		resize(WIDTH, (int) drop.bottom());
 	}
 
-	private void step(String label, int by, float x) {
+	private void step(String label, int by, float x, float y) {
 		RedButton b = new RedButton(label) {
-			@Override protected void onClick() { change(by); }
+			@Override
+			protected void onClick() {
+				amount = DropAmount.wrap(amount + by, item.quantity());
+				drop.text("Drop " + amount);
+			}
 		};
 		add(b);
-		b.setRect(x, rowTop, STEP, ROW);
-	}
-
-	private void change(int by) {
-		amount = clamp(amount + by, item.quantity());
-		show();
-	}
-
-	/** From 1 to the whole stack. */
-	static int clamp(int wanted, int stack) { return Math.max(1, Math.min(wanted, stack)); }
-
-	private void show() {
-		number.text(amount + " of " + item.quantity());
-		number.setPos((WIDTH - number.width()) / 2, rowTop + (ROW - number.height()) / 2);
-		PixelScene.align(number);
-		drop.text("Drop " + amount);
-	}
-
-	/** The game may have moved on while the window was open; drop() checks what is still true. */
-	private void finish(int n) {
-		hide();
-		DropAmount.drop(hero, item, n);
+		b.setRect(x, y, STEP, ROW);
 	}
 }

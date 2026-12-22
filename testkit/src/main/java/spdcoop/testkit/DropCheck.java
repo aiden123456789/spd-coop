@@ -72,6 +72,7 @@ final class DropCheck {
 		boolean all = DropAmount.drop(hero, potions, 99) && !hero.belongings.backpack.contains(potions)
 				&& Dungeon.level.heaps.get(hero.pos).peek().quantity() == 3;
 		r.check("drop amounts are kept in range and nothing is copied", none && stranger && all, "");
+		r.check("the amount goes round at both ends", DropAmount.wrap(0, 5) == 5 && DropAmount.wrap(6, 5) == 1 && DropAmount.wrap(3, 5) == 3, "");
 		boolean again = !DropAmount.drop(hero, potions, 1);
 		r.check("a stack that is gone cannot be dropped again", again, "");
 	}

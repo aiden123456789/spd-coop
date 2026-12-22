@@ -19,6 +19,9 @@ public final class DropAmount {
 		return true;
 	}
 
+	/** From 1 to the whole stack, going round at the ends: one below 1 is everything. */
+	public static int wrap(int wanted, int stack) { return wanted < 1 ? stack : wanted > stack ? 1 : wanted; }
+
 	/**
 	 * Drops {@code amount} of a stack at the hero's feet for the usual one turn. More than the
 	 * stack holds drops all of it. Needs no window, so a server can call it for a remote player.
