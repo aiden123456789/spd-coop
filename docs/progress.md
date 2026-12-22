@@ -136,11 +136,12 @@ Not done or not checked:
   host tells each window through the status byte. The border has not been seen in a window.
 - Time holds while the hero's own shot is in the air, so an enemy that takes a step cannot make it miss,
   and a click on the cell an enemy just left means the enemy (`Shots`, `ShotCheck`).
-- In a fight a circle over the hero's head fills up as the turn passes (`TurnCircle`); the counter and
-  spinner in the corner are hidden in real time. The walking animation ends with the step, not the turn.
-- Easy has no combat pace: it is quick all the time, and the hero outruns enemies. Normal has the
-  choice, beside the difficulty or on the hosting window. Without the combat pace, a turn in
-  a fight on Normal is as short as a quick step, 0.15 s, for steps, swings, bites and effects alike.
+- In a fight a circle over the hero's head shows the rhythm (`TurnCircle`): the white middle is the
+  hero's turns and keeps the beat while they stand still, the red ring is the turns of the enemy they
+  face, who acts when it is full. In a network game the host tells each window when that enemy's turn
+  begins. The counter and spinner in the corner are hidden in real time. The walking animation ends
+  with the step, not the turn.
+- Easy has no combat pace: it is quick all the time, and the hero outruns enemies. Normal always has it.
 - Quickslot keys pressed while the hero is busy are used as soon as the hero is free (`QuickKeys`).
   The original ignores them. None of these four has been seen in a window. Rules: `TurnCheck`.
 - Checks: `QolCheck`. The hero screen's arrow and the first-run menus are not covered headless.

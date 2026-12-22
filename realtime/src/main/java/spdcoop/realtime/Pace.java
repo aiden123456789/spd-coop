@@ -5,48 +5,60 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import spdcoop.api.Balance;
+import spdcoop.api.Difficulty;
 
 /**
- * How long a step takes. Normally everyone walks at the quick real-time pace. With an enemy in sight or
- * after the hero, Normal goes by turns: a step takes one, like an attack. With slow combat turns are long
- * enough to think; without it they are as short as one of the hero's quick steps, for swings and bites
- * too. {@link RealTime#turnSeconds} says how long. Easy never changes pace.
+ * How long a step takes. Normally everyone walks at the quick real-time pace. In a fight a step takes
+ * a turn, like an attack, so it goes turn by turn and leaves time to think. The clock itself runs a
+ * little quicker then: see {@link RealTime#turnSeconds}. Easy never slows down: there nothing ever
+ * counts as a fight here.
  */
 public final class Pace {
 	private Pace() {}
 
 	/** Turns one of the hero's steps takes at normal speed. */
 	public static float heroStep(Hero h) {
-		return byTurns(h) ? Balance.get().heroAttack() : Balance.get().heroStep();
+		return fighting(h) ? Balance.get().heroAttack() : Balance.get().heroStep();
 	}
 
 	/**
-	 * Turns one of this creature's steps takes at normal speed. Whatever a hero in a fight can see, and
-	 * whatever is after them, keeps to turns. Without slow combat, Normal lets the others walk as fast as
-	 * the hero as well. Otherwise they are slower.
+	 * Turns one of this creature's steps takes at normal speed. Whatever a fighting hero can see, and
+	 * whatever is after them, keeps to turns.
 	 */
 	public static float mobStep(Mob m) {
 		for (Hero h : RealTime.heroes()) {
-			if (!h.isAlive() || !sees(h, m) && !after(m, h) || !byTurns(h)) continue;
-			return Balance.get().heroAttack();
+			if (h.isAlive() && (sees(h, m) || after(m, h)) && fighting(h)) return Balance.get().heroAttack();
 		}
-		return Settings.stepForStep() ? Balance.get().heroStep() : Balance.get().enemyStep();
+		return Balance.get().enemyStep();
 	}
 
 	/** Seconds a turn lasts for this hero's sake. */
-	static float turnSeconds(Hero h) {
-		if (!byTurns(h)) return 1;
-		return Settings.slowCombat() ? Balance.get().combatTurn() : Balance.get().heroStep();
-	}
+	static float turnSeconds(Hero h) { return fighting(h) ? Balance.get().combatTurn() : 1; }
 
-	/** Whether the hero is in a fight on Normal, where a step takes a turn. */
-	public static boolean byTurns(Hero h) {
-		return Dungeon.level != null && (Settings.slowCombat() || Settings.stepForStep()) && threatened(h);
-	}
-
-	/** Whether the hero is in a fight that everyone slows down for. This is what the screen shows. */
+	/** Whether the hero is in a fight, which on Normal everyone slows down for. */
 	public static boolean fighting(Hero h) {
-		return Dungeon.level != null && Settings.slowCombat() && threatened(h);
+		return Dungeon.level != null && Settings.difficulty() == Difficulty.NORMAL && threatened(h);
+	}
+
+	/**
+	 * The enemy whose turns matter most to a fighting hero, or null: the one they are hitting, else the
+	 * closest of those after them, else the closest in sight that is awake.
+	 */
+	public static Mob foe(Hero h) {
+		if (!h.isAlive() || !fighting(h)) return null;
+		Mob best = null;
+		int least = Integer.MAX_VALUE;
+		for (Mob m : Dungeon.level.mobs) {
+			boolean after = after(m, h);
+			if (!after && !(threat(m) && m.state != m.SLEEPING && sees(h, m))) continue;
+			int rank = Dungeon.level.distance(h.pos, m.pos) + (after ? 0 : 1000);
+			if (m.id() == ((RtHero) h).spdcoop$current()) rank = -1;
+			if (rank < least || rank == least && m.id() < best.id()) {
+				best = m;
+				least = rank;
+			}
+		}
+		return best;
 	}
 
 	/** Whether an enemy is in this hero's line of sight, or after them from anywhere. Either one is enough. */

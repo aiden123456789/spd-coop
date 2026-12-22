@@ -47,6 +47,8 @@ final class NetCheck {
 		boolean orphan;
 		/** The host says this player's hero is in a fight. */
 		boolean fighting;
+		int foeTurns;
+		float foeTurn;
 		/** Another hero's arrival changed this player's quickslots. */
 		boolean slotsTaken;
 		/** Actor id to {x, y, hp}, built from the snapshot and the deltas alone. */
@@ -102,6 +104,9 @@ final class NetCheck {
 				case Delta.KIND_HP -> at[2] = Deltas.readHp(c.payload());
 				case Delta.KIND_STATE -> {
 					if (c.entityId() == welcome.heroId()) fighting = (c.payload()[0] & Delta.STATE_FIGHTING) != 0;
+				}
+				case Delta.KIND_FOE_TURN -> {
+					if (c.entityId() == welcome.heroId()) { foeTurns++; foeTurn = Deltas.readFoeTurn(c.payload())[0]; }
 				}
 				case Delta.KIND_REMOVE -> world.remove(c.entityId());
 				case Delta.KIND_ADD -> {
@@ -254,6 +259,7 @@ final class NetCheck {
 		check.check("nonsense from a player is ignored", ha.pos == before && !a.conn.closed(), "");
 
 		boolean calm = !a.fighting && !b.fighting;
+		int quiet = a.foeTurns;
 		// Both fight, in their own modes; one of the rats arrives mid-game.
 		Rat[] rats = {rat(room, ha), rat(room, hb)};
 		a.send(new Messages.Mode(AttackMode.AUTO));
@@ -271,6 +277,8 @@ final class NetCheck {
 		b.send(new Messages.Attack(false));
 		until(40, () -> false);
 		check.check("both players are told when their hero is in a fight", calm && a.fighting && b.fighting, calm + " " + a.fighting + " " + b.fighting);
+		check.check("each player is told of the turns of the enemy they face", a.foeTurns > quiet + 2 && b.foeTurns > 2 && Math.abs(a.foeTurn - 0.75f) < 0.06f && Math.abs(b.foeTurn - 0.75f) < 0.06f,
+				String.format("%d and %d turns, of %.2f and %.2f s", a.foeTurns - quiet, b.foeTurns, a.foeTurn, b.foeTurn));
 		da = differs(a);
 		db = differs(b);
 		check.check("two players fight on one floor", hurt && untouched == 0 && a.swings > swings && da == null && db == null,

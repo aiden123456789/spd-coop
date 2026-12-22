@@ -111,6 +111,11 @@ public final class Messages {
 		 * Bundle format. Covers a creature spawned mid-fight and every hero but the receiver's own.
 		 */
 		public static final int KIND_ADD = 5;
+		/**
+		 * On a hero: the enemy they face began a turn. Payload is two u8, how long it lasts and how much of
+		 * that is left, in steps of 20 ms. Two zeros mean that no enemy is awake.
+		 */
+		public static final int KIND_FOE_TURN = 6;
 
 		public record Change(int entityId, int kind, byte[] payload) {}
 	}

@@ -109,6 +109,7 @@ public final class NetGame {
 		InterlevelScene.mode = InterlevelScene.Mode.NONE;
 		RealTime.replica = this::frame;
 		RealTime.replicaFighting = false;
+		RealTime.replicaFoe.clear();
 		HeroControls.set(new NetControl());
 		Thread t = new Thread(this::ping, "net-ping");
 		t.setDaemon(true);
@@ -258,6 +259,13 @@ public final class NetGame {
 			}
 			case Delta.KIND_STATE -> {
 				if (c == Dungeon.hero) RealTime.replicaFighting = (d.payload()[0] & Delta.STATE_FIGHTING) != 0;
+			}
+			case Delta.KIND_FOE_TURN -> {
+				if (c != Dungeon.hero) return;
+				float[] t = Deltas.readFoeTurn(d.payload());
+				float until = RealTime.replicaTime + t[1];
+				if (t[0] > 0) RealTime.replicaFoe.set(until - t[0], until);
+				else RealTime.replicaFoe.clear();
 			}
 			case Delta.KIND_HP -> health(c, Deltas.readHp(d.payload()));
 			case Delta.KIND_REMOVE -> {

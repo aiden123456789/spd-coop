@@ -14,7 +14,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import spdcoop.api.Balance;
 import spdcoop.realtime.logic.FixedStep;
+import spdcoop.realtime.logic.TurnMeter;
 import spdcoop.realtime.mixin.ActorStatics;
 
 /**
@@ -88,6 +90,8 @@ public final class RealTime {
 	public static Runnable replica;
 	/** Whether the host says that this window's hero is in a fight. Only it knows whom enemies are after. */
 	public static boolean replicaFighting;
+	/** The turn of the enemy this window's hero faces, as the host last told. Never begun if there is none. */
+	public static final TurnMeter replicaFoe = new TurnMeter();
 	/** Seconds this window has shown that floor for. The clock itself stands still here. */
 	public static float replicaTime;
 
@@ -101,6 +105,18 @@ public final class RealTime {
 
 	/** The time that {@link RtHero#spdcoop$turn} is measured in, wherever the rules run. */
 	public static float shownTime() { return replica != null ? replicaTime : real(); }
+
+	/** How far along the player's own turn is in a fight, from 0 to 1. The beat goes on while they stand still. */
+	public static float heroBeat() {
+		return ((RtHero) Dungeon.hero).spdcoop$turn().beat(shownTime(), Balance.get().combatTurn());
+	}
+
+	/** How far along the turn of the enemy they face is, from 0 to 1, or -1 if none is awake. */
+	public static float foeBeat() {
+		if (replica != null) return replicaFoe.until() > 0 ? replicaFoe.progress(replicaTime) : -1;
+		Mob m = Pace.foe(Dungeon.hero);
+		return m == null ? -1 : ((RtMob) m).spdcoop$turn().progress(world());
+	}
 
 	/** Whether this creature has done its step and now waits for a while, rather than running on. */
 	public static boolean standsStill(Char c) {
@@ -140,7 +156,12 @@ public final class RealTime {
 		clock.world = Actor.now();
 		clock.real = clock.world;
 		clock.lastNow = clock.world;
-		for (Hero h : clock.heroes.get()) ((RtHero) h).spdcoop$resetClocks();
+		resetClocks(clock.heroes.get());
+	}
+
+	private static void resetClocks(List<Hero> all) {
+		for (Hero h : all) ((RtHero) h).spdcoop$resetClocks();
+		for (Actor a : ActorStatics.spdcoop$rtAll()) if (a instanceof RtMob m) m.spdcoop$turn().clear();
 	}
 
 	/** Called every frame with the seconds since the last one. */
@@ -159,7 +180,7 @@ public final class RealTime {
 		// The game moves "now" itself when a floor loads; follow it.
 		if (Actor.now() != c.lastNow) {
 			c.world = Actor.now();
-			for (Hero h : all) ((RtHero) h).spdcoop$resetClocks();
+			resetClocks(all);
 		}
 		c.real += DT;
 		boolean frozen = all.stream().anyMatch(RealTime::freezesTime);
@@ -228,11 +249,20 @@ public final class RealTime {
 		acting = a;
 		r.spdcoop$nextCalled(false);
 		boolean keepGoing = a instanceof Mob m ? TurnCounters.act(m, r.spdcoop$rtTime(), r::spdcoop$rtAct) : r.spdcoop$rtAct();
+		if (a instanceof Mob m) turnOf(m);
 		if (!keepGoing && !r.spdcoop$nextCalled()) {
 			r.spdcoop$parked(true);
 			r.spdcoop$parkedAt(clock.real);
 		}
 		acting = null;
+	}
+
+	/** Notes how long this enemy's turn lasts now. Waiting for the next attack is one turn, however often it looks around. */
+	private static void turnOf(Mob m) {
+		RtMob r = (RtMob) m;
+		float now = clock.world;
+		boolean waits = r.spdcoop$gate().engaged() && !r.spdcoop$gate().ready(now);
+		r.spdcoop$turn().begin(now, (waits ? r.spdcoop$gate().readyAt() : ((RtActor) m).spdcoop$rtTime()) - now);
 	}
 
 	public static boolean freezesTime(Hero h) {
