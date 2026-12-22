@@ -48,6 +48,7 @@ public final class HeadlessMain {
 		Stage.boot();
 		GamesInProgress.selectedClass = HeroClass.WARRIOR;
 		floors();
+		ReviveCheck.run(HeadlessMain::check, depth -> room(4100 + depth, depth, 2, 60), HeadlessMain::step);
 		turns(Integer.getInteger("spdcoop.runs", 100));
 		realTime(Integer.getInteger("spdcoop.rooms", 20));
 		serverRooms(2);

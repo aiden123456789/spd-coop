@@ -10,6 +10,7 @@ do. The game's files are only read.
 | Folder | What it is |
 |---|---|
 | `loader/` | Finds and checks the game, and teaches Fabric Loader how to start it |
+| `revive/` | A downed teammate can be helped back up |
 | `api/` | Interfaces and balance numbers shared by the mods. Must stay browser-safe |
 | `base/` | Keeps modded saves apart from the original's |
 | `testkit/` | Plays the real rules with no window. Not shipped to players |

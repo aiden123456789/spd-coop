@@ -95,6 +95,7 @@ disappear.
 | `api/` | Interfaces shared by the mods, incl. `HeroControl`; browser-safe | Done; grows with parts 3–4 |
 | `base/` | Keeps modded saves apart from the original's | Done (phase 0) |
 | `realtime/` | The 40-steps-a-second clock, walking, attack modes | Done (phases 1–2) |
+| `revive/` | A hero who dies beside a living teammate is downed, and can be helped up once the room is clear and any boss fight is over. Checked headless in `ReviveCheck` | Rules done, no window needed. Looks only at teammates on the same floor; not in saves or the protocol yet |
 | `controller/` | Pad-only menus and windows, stick math, target cycling | Done (phase 3) |
 | `net/` | Protocol, message records, wire codec, WebSocket frame layer and handshake, delta payloads; browser-safe. 45 tests | Part 3 done; client reuse comes in part 4 of the plan |
 | `server/` | Room runtime, WebSocket transport (`ws/`), `Session`, `Lobby`. 34 tests | Phase 4 in progress; `GameServer` and the host entrypoint missing |

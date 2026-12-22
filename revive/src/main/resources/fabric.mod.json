@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "spdcoop-revive",
+  "version": "${version}",
+  "name": "spd-coop revive",
+  "description": "A hero who dies beside a living teammate is downed, and can be helped back up.",
+  "license": "GPL-3.0-or-later",
+  "mixins": ["spdcoop-revive.mixins.json"],
+  "depends": { "shatteredpd": "4.0.4", "spdcoop-base": "*" }
+}

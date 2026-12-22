@@ -34,6 +34,7 @@ dependencies {
     launch project(':loader')
     toolbox project(':tools')
     mods project(path: ':api', configuration: 'archives0')
+    mods project(path: ':revive', configuration: 'archives0')
     mods project(path: ':net', configuration: 'archives0')
     mods project(path: ':base', configuration: 'archives0')
     mods project(path: ':realtime', configuration: 'archives0')
@@ -46,6 +47,10 @@ configure([project(':api'), project(':net'), project(':base'), project(':realtim
     artifacts { archives0 jar }
 }
 
+configure(project(':revive')) {
+    configurations { archives0 { canBeConsumed = true; canBeResolved = false } }
+    artifacts { archives0 jar }
+}
 def stage = tasks.register('stage', Sync) {
     into 'run/game'
     from(configurations.launch) { into 'lib' }

@@ -9,6 +9,7 @@
     "spdcoop-testkit.mixins.json"
   ],
   "depends": {
+    "spdcoop-revive": "*",
     "shatteredpd": "4.0.4",
     "spdcoop-api": "*",
     "spdcoop-base": "*",
