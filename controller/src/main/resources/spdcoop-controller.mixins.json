@@ -15,6 +15,7 @@
     "TextColourAccess",
     "WheelAccess",
     "WheelKeysMixin",
+    "ToolbarWheelMixin",
     "SettingsInputMixin",
     "StickMixin",
     "WindowNavMixin",

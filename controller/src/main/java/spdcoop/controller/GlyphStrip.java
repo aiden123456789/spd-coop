@@ -120,7 +120,10 @@ public final class GlyphStrip extends Group {
 		Char foe = Foes.best();
 		HeroControl control = HeroControls.get();
 		Boolean auto = control != null && control.realTime() ? control.attackMode() == AttackMode.AUTO : null;
-		return PadTips.list(place(), foe != null, foe != null && Dungeon.hero.canAttack(foe), auto);
+		List<PadTips.Tip> tips = PadTips.list(place(), foe != null, foe != null && Dungeon.hero.canAttack(foe), auto);
+		if (!PadSettings.wheel()) return tips;
+		// Then there is no row of slots to go along.
+		return tips.stream().map(t -> t.buttons().contains(PadAction.SLOT_LEFT) ? new PadTips.Tip("Hold: items", List.of(PadAction.INVENTORY)) : t).toList();
 	}
 
 	private static PadTips.Place place() {

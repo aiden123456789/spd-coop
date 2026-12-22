@@ -511,4 +511,16 @@ Not checked: two computers, the firewall prompt.
 - The watcher sees and remembers what the friend sees; the host is not involved. `WatchList` is
   unit-tested, the rest was tried in two windows.
 
+## A wheel for the quickslots. Done 2026-12-22
+
+- "Item wheel, no bar" in the Input settings, off by default, replaces the row of quickslots with one button that
+  shows the six items in a small ring. A click on it or T opens the wheel. Holding T, pointing with the mouse and
+  letting go uses the item; right click puts another one in its place. It also names the charges
+  and how many are left, which the bar is no longer there to show.
+- The slots are still there below the screen, so 1 to 6, aiming and a press while the hero is busy
+  work as before. On a controller the wheel opens the way it did.
+- Tried in two windows with the keyboard standing in for a controller: aiming and throwing a knife, filling an empty
+  slot, and the settings page, whose rows "Button hints" and "Turns as a circle" are now seen as well.
+  Pointing with a real mouse is not tried: the script cannot move one inside the wheel.
+
 ## Next: the rest of Phase 5

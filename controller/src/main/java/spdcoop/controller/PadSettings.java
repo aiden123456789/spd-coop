@@ -7,6 +7,7 @@ public final class PadSettings {
 	private static final String DEAD_ZONE = "spdcoop_pad_dead_zone";
 	private static final String VIBRATION = "spdcoop_pad_vibration";
 	private static final String GLYPHS = "spdcoop_pad_glyphs";
+	private static final String WHEEL = "spdcoop_wheel";
 
 	private PadSettings() {}
 
@@ -20,4 +21,8 @@ public final class PadSettings {
 	/** The row of buttons along the bottom of the dungeon. */
 	public static boolean glyphs() { return GameSettings.getBoolean(GLYPHS, true); }
 	public static void glyphs(boolean on) { GameSettings.put(GLYPHS, on); }
+
+	/** One button for a wheel of the quick items, and not the row of six. */
+	public static boolean wheel() { return GameSettings.getBoolean(WHEEL, false); }
+	public static void wheel(boolean on) { GameSettings.put(WHEEL, on); }
 }

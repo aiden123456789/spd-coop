@@ -3,6 +3,7 @@ package spdcoop.controller;
 import com.shatteredpixel.shatteredpixeldungeon.ui.CheckBox;
 import com.shatteredpixel.shatteredpixeldungeon.ui.OptionSlider;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RedButton;
+import com.shatteredpixel.shatteredpixeldungeon.ui.Toolbar;
 import com.watabou.noosa.ColorBlock;
 import com.watabou.noosa.Game;
 import spdcoop.api.Difficulty;
@@ -23,6 +24,7 @@ public final class PadSettingsUi {
 	private static OptionSlider deadZone;
 	private static CheckBox vibration;
 	private static CheckBox glyphs;
+	private static CheckBox wheel;
 	private static CheckBox realTime;
 	private static OptionSlider difficulty;
 	private static CheckBox circle;
@@ -66,6 +68,16 @@ public final class PadSettingsUi {
 		};
 		glyphs.checked(PadSettings.glyphs());
 		t.add(glyphs);
+		wheel = new CheckBox("Item wheel, no bar") {
+			@Override
+			protected void onClick() {
+				super.onClick();
+				PadSettings.wheel(checked());
+				Toolbar.updateLayout();
+			}
+		};
+		wheel.checked(PadSettings.wheel());
+		t.add(wheel);
 		// only when the real-time mod is installed; turn-based stays the untouched original
 		if (RealTimeToggles.get() != null) {
 			realTime = new CheckBox("Real time") {
@@ -113,7 +125,7 @@ public final class PadSettingsUi {
 		sep.x = 0;
 		sep.y = top;
 		float y = top + 2;
-		List<Component> rows = new ArrayList<>(List.of(deadZone, vibration, glyphs));
+		List<Component> rows = new ArrayList<>(List.of(deadZone, vibration, glyphs, wheel));
 		if (realTime != null) rows.addAll(List.of(realTime, difficulty, circle));
 		setHeight(t, place(rows, w, y));
 	}
