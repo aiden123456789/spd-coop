@@ -9,9 +9,11 @@ import spdcoop.api.Difficulty;
 import spdcoop.api.RealTimeToggles;
 import com.watabou.noosa.ui.Component;
 import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
- * The button list, dead zone and vibration rows added under the settings Input tab's own rows.
+ * The button list, dead zone, vibration and hint rows added under the settings Input tab's own rows.
  * Built once per tab in createChildren, placed in layout; the tab takes the new
  * height through reflection because the field is protected.
  */
@@ -20,6 +22,7 @@ public final class PadSettingsUi {
 	private static ColorBlock sep;
 	private static OptionSlider deadZone;
 	private static CheckBox vibration;
+	private static CheckBox glyphs;
 	private static CheckBox realTime;
 	private static OptionSlider difficulty;
 	private static Field heightField;
@@ -53,6 +56,15 @@ public final class PadSettingsUi {
 		};
 		vibration.checked(PadSettings.vibration());
 		t.add(vibration);
+		glyphs = new CheckBox("Button hints") {
+			@Override
+			protected void onClick() {
+				super.onClick();
+				PadSettings.glyphs(checked());
+			}
+		};
+		glyphs.checked(PadSettings.glyphs());
+		t.add(glyphs);
 		// only when the real-time mod is installed; turn-based stays the untouched original
 		if (RealTimeToggles.get() != null) {
 			realTime = new CheckBox("Real time") {
@@ -91,26 +103,22 @@ public final class PadSettingsUi {
 		sep.x = 0;
 		sep.y = top;
 		float y = top + 2;
-		float h;
-		if (w > 200) {
-			deadZone.setRect(0, y, w / 2 - 1, 21);
-			vibration.setRect(w / 2 + 1, y, w / 2 - 1, 16);
-			if (realTime != null) {
-				realTime.setRect(0, y + 23, w / 2 - 1, 16);
-				difficulty.setRect(w / 2 + 1, y + 23, w / 2 - 1, 21);
-			}
-			h = Math.max(deadZone.bottom(), vibration.bottom());
-			if (realTime != null) h = Math.max(h, difficulty.bottom());
-		} else {
-			deadZone.setRect(0, y, w, 21);
-			vibration.setRect(0, y + 22, w, 16);
-			if (realTime != null) {
-				realTime.setRect(0, y + 44, w, 16);
-				difficulty.setRect(0, y + 61, w, 21);
-			}
-			h = realTime != null ? difficulty.bottom() : vibration.bottom();
+		List<Component> rows = new ArrayList<>(List.of(deadZone, vibration, glyphs));
+		if (realTime != null) rows.addAll(List.of(realTime, difficulty));
+		setHeight(t, place(rows, w, y));
+	}
+
+	/** One below the other, or in two columns where there is room. Returns the bottom of the last one. */
+	private static float place(List<Component> rows, float w, float y) {
+		boolean wide = w > 200;
+		float[] at = {y, y};
+		for (Component c : rows) {
+			int column = wide && at[1] < at[0] ? 1 : 0;
+			float h = c instanceof OptionSlider ? 21 : 16;
+			c.setRect(column * (w / 2 + 1), at[column], wide ? w / 2 - 1 : w, h);
+			at[column] += h + 1;
 		}
-		setHeight(t, h);
+		return Math.max(at[0], wide ? at[1] : 0) - 1;
 	}
 
 	private static void setHeight(Component t, float h) {

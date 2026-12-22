@@ -426,4 +426,18 @@ Not checked: two computers, the firewall prompt.
   only keys and mouse, and the driver and hints do nothing without an active gamepad, so a window
   run would prove only that keyboard and mouse play is untouched.
 
+## A row of controller buttons along the bottom. Done 2026-12-22
+
+- `GlyphStrip` shows the controller's buttons and what they do right now, in a row of its own at the
+  bottom of the dungeon: "Interact", "Approach" or "Attack" for Select, by what it would do; other rows
+  while aiming, in the inventory, in a window and on the wheel. What does not fit is left out from the end.
+- On by default, from the first use of a controller; "Button hints" in Settings, Input tab, turns it off.
+  With only a keyboard and mouse nothing changes. Touching the mouse later does not take the row away.
+- The toolbar, the inventory and the status pane at the bottom move up by the height of the row. The
+  pane's level number stayed behind at first: the game only places it when the level changes, so
+  the pane is made to write it again.
+- What each place shows is in `PadTips` and unit-tested, also that no button is ever listed twice.
+- Seen in a window with `SPDCOOP_KEYS_AS_PAD=1`, which turns keys into a controller. The earlier
+  note that the two-window script cannot show controller features was wrong. No real controller yet.
+
 ## Next: the rest of Phase 5

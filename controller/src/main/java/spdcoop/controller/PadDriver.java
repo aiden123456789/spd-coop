@@ -78,6 +78,9 @@ final class PadDriver {
 	private float searchFor;
 	private static final float HOLD = 0.35f, SEARCH_WAITS = 1;
 
+	/** The cursor goes through the open inventory. */
+	boolean inPane() { return inPane; }
+
 	/** Lets go of everything. */
 	void rest() {
 		ControllerHandler.leftStickPosition.set(0, 0);
@@ -451,7 +454,7 @@ final class PadDriver {
 	}
 
 	/** An item or ability waits for a cell (the usual listener asks for nothing). */
-	private static boolean aiming() {
+	static boolean aiming() {
 		CellSelector s = GameSceneAccess.spdcoop$cellSelector();
 		return s != null && s.listener != null && s.listener.prompt() != null;
 	}

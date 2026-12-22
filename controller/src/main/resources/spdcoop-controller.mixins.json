@@ -30,6 +30,7 @@
     "QuickSlotAccess",
     "PadKeysMixin",
     "GroupAccess",
+    "StatusPaneAccess",
     "GameSceneAccess"
   ],
   "injectors": {
