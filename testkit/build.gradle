@@ -1,6 +1,7 @@
 dependencies {
     compileOnly files(rootProject.gameJar)
     compileOnly project(':api')
+    compileOnly project(':dropamount')
     compileOnly project(':realtime')
     compileOnly project(':controller')
     compileOnly project(':server')

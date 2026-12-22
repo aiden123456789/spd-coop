@@ -52,6 +52,7 @@ public final class HeadlessMain {
 		turns(Integer.getInteger("spdcoop.runs", 100));
 		realTime(Integer.getInteger("spdcoop.rooms", 20));
 		serverRooms(2);
+		DropCheck.run(HeadlessMain::check, () -> room(77, 2, 1, 1000).get(0));
 		weapons();
 		QolCheck.run(HeadlessMain::check, depth -> room(6100 + depth, depth, 1, 500).get(0));
 		engine();

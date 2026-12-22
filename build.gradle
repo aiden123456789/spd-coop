@@ -36,6 +36,7 @@ dependencies {
     mods project(path: ':api', configuration: 'archives0')
     mods project(path: ':net', configuration: 'archives0')
     mods project(path: ':base', configuration: 'archives0')
+    mods project(path: ':dropamount', configuration: 'archives0')
     mods project(path: ':realtime', configuration: 'archives0')
     mods project(path: ':controller', configuration: 'archives0')
     mods project(path: ':shopkeeper', configuration: 'archives0')
@@ -59,6 +60,10 @@ def stageTest = tasks.register('stageTest', Sync) {
     from(configurations.mods) { into 'mods' }
     from(configurations.testmods) { into 'mods' }
     preserve { include 'saves/**' }
+}
+configure(project(':dropamount')) {
+    configurations { archives0 { canBeConsumed = true; canBeResolved = false } }
+    artifacts { archives0 jar }
 }
 def launcher17 = { project(':loader').extensions.getByType(JavaToolchainService).launcherFor { languageVersion = JavaLanguageVersion.of(17) } }
 
