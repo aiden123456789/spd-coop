@@ -11,6 +11,7 @@ public final class Settings {
 	private static final String ATTACK_MODE = "spdcoop_attack_mode";
 	private static final String DIFFICULTY = "spdcoop_difficulty";
 	private static final String PAUSE_IN_MENUS = "spdcoop_pause_in_menus";
+	private static final String TURN_CIRCLE = "spdcoop_turn_circle";
 
 	private Settings() {}
 
@@ -65,4 +66,8 @@ public final class Settings {
 	/** Solo only: stop the clock while a window such as the bag is open. */
 	public static boolean pauseInMenus() { return GameSettings.getBoolean(PAUSE_IN_MENUS, true); }
 	public static void pauseInMenus(boolean on) { GameSettings.put(PAUSE_IN_MENUS, on); }
+
+	/** The turns of a fight fill a circle over the hero, and not a bar. */
+	public static boolean turnCircle() { return GameSettings.getBoolean(TURN_CIRCLE, false); }
+	public static void turnCircle(boolean on) { GameSettings.put(TURN_CIRCLE, on); }
 }

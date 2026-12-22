@@ -440,4 +440,13 @@ Not checked: two computers, the firewall prompt.
 - Seen in a window with `SPDCOOP_KEYS_AS_PAD=1`, which turns keys into a controller. The earlier
   note that the two-window script cannot show controller features was wrong. No real controller yet.
 
+## Cooldowns look like the experience bar. Done 2026-12-22
+
+- `PaneBar` draws a small bar from the picture of the game's status pane, frame and all. The weapon
+  cooldown now hangs under the attack-mode button as one, and the turns of a fight fill one over the
+  hero's head. "Turns as a circle" in Settings, Input tab, brings the old circle back.
+- The button with its bar is 17 high instead of 12, and the enemy count under it moves down with it.
+- Watched in two windows with rats put next to the heroes by a throw-away mod outside the repo. The
+  enemy count below the button, never caught in a picture before, is there and overlaps nothing.
+
 ## Next: the rest of Phase 5

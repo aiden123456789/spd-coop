@@ -25,6 +25,7 @@ public final class PadSettingsUi {
 	private static CheckBox glyphs;
 	private static CheckBox realTime;
 	private static OptionSlider difficulty;
+	private static CheckBox circle;
 	private static Field heightField;
 
 	private PadSettingsUi() {}
@@ -84,6 +85,15 @@ public final class PadSettingsUi {
 			};
 			difficulty.setSelectedValue(RealTimeToggles.get().difficulty().ordinal());
 			t.add(difficulty);
+			circle = new CheckBox("Turns as a circle") {
+				@Override
+				protected void onClick() {
+					super.onClick();
+					RealTimeToggles.get().setTurnCircle(checked());
+				}
+			};
+			circle.checked(RealTimeToggles.get().turnCircle());
+			t.add(circle);
 		}
 	}
 
@@ -104,7 +114,7 @@ public final class PadSettingsUi {
 		sep.y = top;
 		float y = top + 2;
 		List<Component> rows = new ArrayList<>(List.of(deadZone, vibration, glyphs));
-		if (realTime != null) rows.addAll(List.of(realTime, difficulty));
+		if (realTime != null) rows.addAll(List.of(realTime, difficulty, circle));
 		setHeight(t, place(rows, w, y));
 	}
 

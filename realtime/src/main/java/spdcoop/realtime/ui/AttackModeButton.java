@@ -3,7 +3,6 @@ package spdcoop.realtime.ui;
 import com.shatteredpixel.shatteredpixeldungeon.Chrome;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.ui.StyledButton;
-import com.watabou.noosa.ColorBlock;
 import spdcoop.api.AttackMode;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.RtHero;
@@ -11,8 +10,10 @@ import spdcoop.realtime.Settings;
 
 /** Shows the attack mode, cycles it on click, and draws the weapon cooldown under it. */
 public final class AttackModeButton extends StyledButton {
-	public static final float WIDTH = 31, HEIGHT = 12;
-	private ColorBlock barBack, bar;
+	public static final float WIDTH = 31, HEIGHT = 17;
+	/** The button itself; the bar hangs from its lower edge. */
+	private static final float BUTTON = HEIGHT + 1 - PaneBar.HEIGHT;
+	private PaneBar bar;
 	private String shown;
 
 	public AttackModeButton() {
@@ -23,18 +24,17 @@ public final class AttackModeButton extends StyledButton {
 	@Override
 	protected void createChildren() {
 		super.createChildren();
-		barBack = new ColorBlock(1, 1, 0xFF222222);
-		add(barBack);
-		bar = new ColorBlock(1, 1, 0xFFFFCC33);
+		bar = PaneBar.exp();
 		add(bar);
 	}
 
 	@Override
 	protected void layout() {
+		float all = height;
+		height = BUTTON;
 		super.layout();
-		barBack.x = x + 2; barBack.y = y + height - 3;
-		barBack.size(width - 4, 2);
-		bar.x = barBack.x; bar.y = barBack.y;
+		height = all;
+		bar.setRect(x, y + BUTTON - 1, width, PaneBar.HEIGHT);
 	}
 
 	@Override
@@ -60,8 +60,8 @@ public final class AttackModeButton extends StyledButton {
 			float left = h.spdcoop$weapon().readyAt() - RealTime.world();
 			fill = left <= 0 ? 1f : Math.max(0f, 1f - left / 1.5f);
 		}
-		bar.size((width - 4) * fill, 2);
-		bar.visible = barBack.visible = RealTime.active();
+		bar.level(fill);
+		bar.visible = RealTime.active();
 	}
 
 	static String label(AttackMode mode) {
