@@ -5,8 +5,10 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.HeroSprite;
 import com.shatteredpixel.shatteredpixeldungeon.tiles.DungeonTilemap;
+import com.shatteredpixel.shatteredpixeldungeon.ui.Button;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Icons;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
+import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.watabou.noosa.Camera;
 import com.watabou.noosa.ColorBlock;
 import com.watabou.noosa.Image;
@@ -18,7 +20,7 @@ import spdcoop.net.Messages;
 import spdcoop.realtime.ui.PaneBar;
 
 /**
- * The other players, one below the other: their face, health and experience. A compass round the face
+ * The other players, one below the other, each a button to watch them: their face, health and experience. A compass round the face
  * points to them, or to the stairs that lead to their floor. Whoever has fallen is a skull.
  */
 final class PartyPortraits extends Component {
@@ -53,6 +55,7 @@ final class PartyPortraits extends Component {
 
 		private ColorBlock frame, inside;
 		private Image face, compass;
+		private Button press;
 		private RenderedTextBlock name;
 		private PaneBar health, exp;
 		private String look = "";
@@ -70,12 +73,20 @@ final class PartyPortraits extends Component {
 			compass.color(0xFFDD66);
 			compass.visible = false;
 			add(compass);
+			add(press = new Button() {
+				@Override protected void onClick() {
+					if (who.depth() != Dungeon.depth) GLog.i("%s is on another floor.", who.name());
+					else if (who.alive()) NetGame.watch(who.heroId());
+				}
+				@Override protected String hoverText() { return who == null || !who.alive() ? null : "Watch " + who.name(); }
+			});
 		}
 
 		@Override
 		protected void layout() {
 			frame.x = x;
 			frame.y = y;
+			press.setRect(x, y, width, height);
 			inside.x = x + 1;
 			inside.y = y + 1;
 			float left = x + FACE_W + 3;

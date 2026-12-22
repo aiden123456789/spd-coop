@@ -58,7 +58,6 @@ hero gets up again, players who leave get their hero back, and the run is saved.
 
 Not yet, all phase 5:
 - Alchemy, and the end of the game: taking the amulet's ending or leaving to the surface with it.
-- A fallen player cannot look around or follow somebody else's view.
 - A name is all that a hero is kept under, so anyone with the password can take an absent player's.
 
 ## After phase 4

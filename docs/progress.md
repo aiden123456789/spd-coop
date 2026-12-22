@@ -497,4 +497,18 @@ Not checked: two computers, the firewall prompt.
   covers every floor, which experience in `KIND_CHANGED`, as planned at first, would not have.
 - Net part: one more check, friends hear of each other's health and experience, 26 there now.
 
+## Watching a friend. Done 2026-12-22
+
+- A fallen player is shown a friend on the same floor after a second and a half, through that friend's
+  eyes and with the camera on them. This was the last thing missing for the fallen. The bar above the
+  middle says whose view it is; its arrows go to the next friend, and so do left and right on the
+  keyboard or controller while the hero is down. The cross goes back.
+- Standing players can watch too, by clicking a portrait. Walking, or clicking the floor, comes back first and
+  moves the hero only the next time. A question that opens also ends it. The hero stands still
+  meanwhile, and the game goes on around them.
+- When the friend falls, leaves or takes the stairs, the next one is shown. A friend on another
+  floor cannot be watched: a window only has the floor its own hero is on.
+- The watcher sees and remembers what the friend sees; the host is not involved. `WatchList` is
+  unit-tested, the rest was tried in two windows.
+
 ## Next: the rest of Phase 5

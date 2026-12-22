@@ -277,6 +277,11 @@ final class PadDriver {
 			walk(pad);
 		}
 
+		if (!Dungeon.hero.isAlive()) { // nowhere to walk: with friends about, this goes from one to the next
+			int dx = pad.step(PadAction.MOVE_LEFT, PadAction.MOVE_RIGHT);
+			if (dx != 0) GameKeys.tap(dx > 0 ? SPDAction.E : SPDAction.W);
+		}
+
 		int slots = pressed(pad, PadAction.SLOT_LEFT, PadAction.SLOT_RIGHT);
 		if (slots != 0) alongTools(slots);
 		inventoryButton(pad, pane);

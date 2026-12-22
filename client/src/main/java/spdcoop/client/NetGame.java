@@ -33,6 +33,7 @@ import com.shatteredpixel.shatteredpixeldungeon.ui.StatusPane;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndBag;
+import com.watabou.noosa.Camera;
 import com.watabou.noosa.Game;
 import com.watabou.noosa.audio.Sample;
 import com.watabou.utils.Callback;
@@ -79,6 +80,8 @@ public final class NetGame {
 	private static final int MOST_FAILURES = 20;
 	/** A creature that has not taken a step for this long stands. Longer than any gap within a walk. */
 	private static final float STANDS_AFTER = 0.25f;
+	/** Seconds a fallen player looks at their own hero before they are shown a friend. */
+	private static final float OFFER_AFTER = 1.5f;
 	private static NetGame current;
 	/** Why the last game ended, for the title screen to show once. */
 	private static String notice;
@@ -108,6 +111,13 @@ public final class NetGame {
 	/** Everyone playing, as the host last told. */
 	private List<Messages.Party.Member> members = List.of();
 	private final int playerId;
+	/** The friend whose view is on the screen, as the number of their hero, or -1. */
+	private int watched = -1;
+	/** What the player's own hero saw when that began. A fallen hero could not see it again. */
+	private boolean[] ownView;
+	/** How long this hero has lain there, in seconds, or -1 once a friend's view has been offered. */
+	private float fallenFor;
+	private WatchBar watchBar;
 	/** When the host gets this fallen hero up, in milliseconds since the epoch, or 0 for not by itself. */
 	private long riseAt;
 	/** What a fallen player reads in the middle of the screen, or null. */
@@ -170,6 +180,8 @@ public final class NetGame {
 		Hero h = Dungeon.hero;
 		creatures.clear();
 		walking.clear();
+		watched = -1;
+		ownView = null;
 		creatures.put(h.id(), h);
 		for (Mob m : Dungeon.level.mobs) creatures.put(m.id(), m);
 		h.fieldOfView = Dungeon.level.heroFOV;
@@ -257,6 +269,7 @@ public final class NetGame {
 	public static void act(int cell) {
 		if (current == null || Dungeon.level == null || cell < 0 || cell >= Dungeon.level.length()) return;
 		int w = Dungeon.level.width();
+		if (current.lookedAway()) return;
 		current.send(new Messages.Act(cell % w, cell / w));
 		current.steps.asked(RealTime.replicaTime);
 	}
@@ -343,7 +356,10 @@ public final class NetGame {
 		Hero h = Dungeon.hero;
 		// The host decides when the hero may act, so the controls here are never held back.
 		h.ready = h.isAlive();
-		if (changed && h.isAlive()) {
+		Hero friend = watch(h);
+		if (changed && friend != null) {
+			see(friend);
+		} else if (changed && h.isAlive()) {
 			Dungeon.observe();
 			h.checkVisibleMobs();
 			AttackIndicator.updateState();
@@ -373,6 +389,93 @@ public final class NetGame {
 			if (c.sprite != null && c.isAlive() && !c.flying && c.sprite.looping()) c.sprite.idle();
 			return true;
 		});
+	}
+
+	// ---- watching a friend ----
+
+	/** The hero of that number, if they can be watched: a friend on this floor who is up. */
+	private Hero friend(int id) {
+		return creatures.get(id) instanceof Hero h && h != Dungeon.hero && h.isAlive() && h.sprite != null ? h : null;
+	}
+
+	/** The camera and the eyes are a friend's from now on. The player's own hero stays where they are. */
+	static void watch(int heroId) {
+		NetGame g = current;
+		if (g == null || g.friend(heroId) == null) return;
+		if (g.watched < 0) g.ownView = Dungeon.level.heroFOV.clone();
+		g.watched = heroId;
+		see(g.friend(heroId));
+		GameScene.updateFog();
+	}
+
+	static void watchNext(int dir) {
+		if (current == null) return;
+		List<Integer> ids = current.members.stream().map(Messages.Party.Member::heroId).filter(id -> current.friend(id) != null).toList();
+		watch(WatchList.next(ids, current.watched, dir));
+	}
+
+	static void stopWatching() {
+		NetGame g = current;
+		if (g == null || g.watched < 0) return;
+		g.watched = -1;
+		Hero h = Dungeon.hero;
+		if (h.isAlive()) Dungeon.observe();
+		else if (g.ownView != null && g.ownView.length == Dungeon.level.length()) System.arraycopy(g.ownView, 0, Dungeon.level.heroFOV, 0, g.ownView.length);
+		g.ownView = null;
+		GameScene.updateFog();
+		g.showSeen();
+		if (h.sprite != null) Camera.main.panFollow(h.sprite, 5f);
+	}
+
+	/** Whether the camera belongs to a friend's hero. */
+	static boolean watching() { return current != null && current.watched >= 0; }
+
+	/** Doing something with one's own hero ends watching first. True if that is all it did. */
+	private boolean lookedAway() {
+		if (watched < 0) return false;
+		if (Dungeon.hero.isAlive()) stopWatching();
+		steps.asked(RealTime.replicaTime); // the same press must not make them walk as well
+		return true;
+	}
+
+	/** Looks at the floor through this hero's eyes. */
+	private static void see(Hero friend) {
+		Hero own = Dungeon.hero;
+		friend.viewDistance = Dungeon.level.viewDistance;
+		Dungeon.hero = friend;
+		try {
+			Dungeon.observe();
+		} finally {
+			Dungeon.hero = own;
+		}
+		current.showSeen();
+	}
+
+	private void showSeen() {
+		for (Char c : creatures.values()) if (c != Dungeon.hero && c.sprite != null) c.sprite.visible = Dungeon.level.heroFOV[c.pos];
+	}
+
+	/** Every frame: keeps the camera on the friend who is watched, and returns them, or null. */
+	private Hero watch(Hero h) {
+		if (h.isAlive()) {
+			if (fallenFor != 0) stopWatching(); // back on their feet
+			fallenFor = 0;
+		} else if (fallenFor >= 0 && (fallenFor += Game.elapsed) > OFFER_AFTER) {
+			fallenFor = -1;
+			if (watched < 0) watchNext(1);
+		}
+		Hero friend = watched < 0 ? null : friend(watched);
+		if (watched >= 0 && friend == null) { // left, fell or went to another floor
+			if (!h.isAlive()) watchNext(1);
+			friend = friend(watched);
+			if (friend == null) stopWatching();
+		}
+		if (friend != null) Camera.main.panFollow(friend.sprite, 5f);
+		if (watchBar == null || watchBar.parent != Game.scene()) Game.scene().add(watchBar = new WatchBar());
+		String name = null;
+		if (friend != null) for (Messages.Party.Member m : members) if (m.heroId() == watched) name = m.name();
+		watchBar.show(name == null ? null : "Watching " + name);
+		return friend;
 	}
 
 	private void fallen(Hero h) {
@@ -544,6 +647,7 @@ public final class NetGame {
 	/** Puts a question on the screen. Its answer goes out once, however the screen is left. */
 	private void ask(Messages.Question q) {
 		close();
+		if (Dungeon.hero.isAlive()) stopWatching(); // it may be about a cell near them
 		question = q;
 		if (!GameSceneParts.showing()) return; // sceneReady asks it
 		if (q.kind() == Messages.Question.KIND_CELL) {
@@ -742,7 +846,7 @@ public final class NetGame {
 
 	/** The pad and any other input mod end up here instead of at the local rules. */
 	private final class NetControl implements HeroControl {
-		@Override public void move(int dx, int dy) { send(new Messages.Move(Integer.signum(dx), Integer.signum(dy))); }
+		@Override public void move(int dx, int dy) { if (!lookedAway()) send(new Messages.Move(Integer.signum(dx), Integer.signum(dy))); }
 		@Override public void attack(boolean pressed) { Combat.held = pressed; }
 		@Override public void target(int actorId) {
 			if (creatures.get(actorId) instanceof Mob m) AttackIndicator.target(m);
