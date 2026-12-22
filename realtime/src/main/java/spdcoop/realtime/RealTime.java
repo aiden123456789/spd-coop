@@ -191,8 +191,13 @@ public final class RealTime {
 		}
 		c.real += DT;
 		boolean frozen = frozen();
-		c.turnSeconds = (float) all.stream().filter(Hero::isAlive).mapToDouble(Pace::turnSeconds).min().orElse(1);
+		List<Hero> living = all.stream().filter(Hero::isAlive).toList();
+		List<Hero> waiting = living.stream().filter(Pace::waits).toList();
+		boolean allWait = waiting.size() == living.size();
+		c.turnSeconds = allWait ? Pace.WAITING : (float) living.stream().mapToDouble(Pace::turnSeconds).min().orElse(1);
+		int turn = (int) c.world;
 		if (!frozen) c.world += DT / c.turnSeconds;
+		if (!allWait && (int) c.world > turn) waiting.forEach(Pace::hurry);
 
 		for (Hero h : all) {
 			c.hero(h);

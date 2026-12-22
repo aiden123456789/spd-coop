@@ -31,6 +31,8 @@ public final class Stands {
 		/** {@code who} shows an animation or mood that goes by this name in the game. */
 		default void pose(Char who, String name, int[] args) {}
 		default void sound(String name, float volume, float pitch) {}
+		/** {@code cell} lights up blue, as when somebody searches at {@code source}. */
+		default void checked(int cell, int source) {}
 		/** Something hits {@code cell} in {@code delay} turns. */
 		default void warning(int cell, float delay) {}
 	}

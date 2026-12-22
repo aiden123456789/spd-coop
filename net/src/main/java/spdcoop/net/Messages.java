@@ -270,6 +270,8 @@ public final class Messages {
 
 	/** A creature shows one of its own animations or moods, by the name the game gives it. */
 	public record Pose(int actorId, String name, List<Integer> args) implements GameEvent {
+		/** Not a pose: the creature looked at cells, which light up blue. The first is where they spread from. */
+		public static final String CHECKED = "checked cells";
 		public static final int SUBTYPE = 7;
 		@Override public int subtype() { return SUBTYPE; }
 	}

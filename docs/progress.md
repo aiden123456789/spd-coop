@@ -298,4 +298,26 @@ Not checked: two computers, the firewall prompt.
 - Checked in two real windows. Not checked: the feel on a real controller. Typing a name, password or address
   still needs a keyboard.
 
+## Fixes from the second evening of play. Done 2026-12-22
+
+- Searching lights the cells blue in every window. The host gathers one search into a single message, and a
+  window shows a friend's search only as far as its own hero sees (`Pose` "checked cells", `NetCheck`).
+- A cloak that runs out fades for good in a network game. A hero who arrives hidden stays faded, and one whose
+  cloak ends is shown again (`Carried.seen`); before, the invisibility stayed on past the cloak.
+- The inventory and hotbar keep their colour while walking. In a network game the hero's `ready` flips every
+  turn and both panes greyed every slot on each flip (`SteadyBarMixin`). A probe on `ItemSlot.enable` counted
+  the greys: walking used to grey 82 slots, now 28, the same as standing still.
+- The attack-mode button sits below the menu row and the enemy count, at the right end where the menu pane is.
+  It used to cover what was under the top-right menu. Checked at full and small interface sizes.
+- Paralysis out of a fight is quick: while every hero on the floor can only wait, the clock runs a quarter of a
+  second a turn, and with friends about who can act, what holds a hero hurries (`Pace`). Ten turns take about
+  2.5 s alone or beside a friend, 7.5 s with an enemy in sight (`PaceCheck`, `FallCheck`). Not a multiplayer
+  bug: out of a fight the host's clock is a second a turn, as in solo. Two host bugs were behind the rest: an
+  effect put back after a fall kept its old clock and slept twice as long (`CharMixin`), and the clock's own
+  handler crashed when the game removed an effect that was not there.
+- Gear worn again brings its effects back, so a wand charges again after a fall or a pick-up without a manual
+  re-equip (`Carried`).
+- Checks: the nine headless parts, unit tests and repo rules; two real windows for the search marks, the cloak,
+  the button and the flicker probe. Not checked: how the steady bar feels by hand.
+
 ## Next: the rest of Phase 5

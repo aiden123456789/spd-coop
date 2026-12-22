@@ -484,6 +484,13 @@ public final class NetGame {
 
 	/** Runs the sprite method the host's copy of the game called, by name and packed arguments. */
 	private void pose(Messages.Pose p) {
+		if (p.name().equals(Messages.Pose.CHECKED)) {
+			boolean mine = p.actorId() == Dungeon.hero.id();
+			List<Integer> cells = p.args();
+			// What others search shows only as far as this hero sees.
+			for (int i = 1; i < cells.size(); i++) if (inside(cells.get(i)) && (mine || sees(cells.get(i)))) GameScene.checkedCell(cells.get(i), cells.get(0));
+			return;
+		}
 		Char c = creatures.get(p.actorId());
 		if (c == null || c.sprite == null) return;
 		walking.remove(c); // it does something else now, and that must not be cut short
@@ -704,6 +711,7 @@ public final class NetGame {
 		GameSceneParts.addMobSprite(s);
 		s.place(h.pos);
 		s.visible = Dungeon.level.heroFOV[h.pos];
+		if (h.invisible > 0) s.add(CharSprite.State.INVISIBLE); // a cloak is no effect a save would hold
 		if (!h.isAlive()) s.die();
 	}
 

@@ -1,6 +1,7 @@
 package spdcoop.realtime.mixin;
 
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import org.spongepowered.asm.mixin.Mixin;
@@ -10,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import spdcoop.realtime.Pace;
 import spdcoop.realtime.RealTime;
+import spdcoop.realtime.RtActor;
 import spdcoop.realtime.RtChar;
 import spdcoop.realtime.RtMob;
 
@@ -19,6 +21,16 @@ public abstract class CharMixin implements RtChar {
 	@Shadow public abstract float speed();
 
 	@Override public void spdcoop$spend(float t) { spend(t); }
+
+	/**
+	 * Joining the queue adds the clock to an effect's own time, so one that is put back must not keep
+	 * its old time: it would sleep for as long again as the floor has run. Solo play resets the clock
+	 * when a hero dies, which hides this; see {@link ActorMixin#spdcoop$keepTime}.
+	 */
+	@Inject(method = "remove(Lcom/shatteredpixel/shatteredpixeldungeon/actors/buffs/Buff;)Z", at = @At("RETURN"))
+	private void spdcoop$offTheClock(Buff buff, CallbackInfoReturnable<Boolean> cir) {
+		if (buff != null && RealTime.inRoom()) ((RtActor) buff).spdcoop$rtTime(0); // the game also removes effects that are not there
+	}
 
 	/** One strike uses up the chance to surprise. */
 	@Inject(method = "attack(Lcom/shatteredpixel/shatteredpixeldungeon/actors/Char;FFF)Z", at = @At("RETURN"))

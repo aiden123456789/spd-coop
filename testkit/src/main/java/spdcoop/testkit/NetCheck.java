@@ -18,12 +18,14 @@ import com.shatteredpixel.shatteredpixeldungeon.items.armor.LeatherArmor;
 import com.shatteredpixel.shatteredpixeldungeon.items.food.Food;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHealing;
+import com.shatteredpixel.shatteredpixeldungeon.items.wands.Wand;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MagesStaff;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.ThrowingStone;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.watabou.utils.Bundle;
 import com.watabou.utils.PathFinder;
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.net.InetAddress;
 import java.util.ArrayList;
 import java.util.List;
@@ -52,6 +54,17 @@ final class NetCheck {
 	interface Check { void check(String name, boolean ok, String detail); }
 
 	/** A player's end: only what the messages said, never a look at the server's state. */
+	/** The wand in a staff, which the game keeps to itself. */
+	static Wand inside(MagesStaff staff) {
+		try {
+			Field f = MagesStaff.class.getDeclaredField("wand");
+			f.setAccessible(true);
+			return (Wand) f.get(staff);
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
 	static final class Client {
 		final WsConnection conn;
 		Messages.Welcome welcome;
@@ -77,6 +90,8 @@ final class NetCheck {
 		boolean fighting;
 		int foeTurns;
 		float foeTurn;
+		/** The cells the last search was shown on. */
+		List<Integer> searched = List.of();
 		/** Another hero's arrival changed this player's quickslots. */
 		boolean slotsTaken;
 		/** Actor id to {x, y, hp}, built from the snapshot and the deltas alone. */
@@ -102,6 +117,7 @@ final class NetCheck {
 				else if (m instanceof Messages.Refuse x) refused = x.reason();
 				else if (m instanceof Messages.Snapshot x) snapshot(x);
 				else if (m instanceof Messages.Event x && x.event() instanceof Messages.Swing) swings++;
+				else if (m instanceof Messages.Event x && x.event() instanceof Messages.Pose p && p.name().equals(Messages.Pose.CHECKED)) searched = p.args();
 				else if (m instanceof Messages.Event x && x.event() instanceof Messages.Sound s) sounds.add(s.name());
 				else if (m instanceof Messages.Event x && x.event() instanceof Messages.Text t) lines.add(t.text());
 				else if (m instanceof Messages.ChatMessage x) chat.add(x.text());
@@ -511,6 +527,8 @@ final class NetCheck {
 		a.send(new Messages.Order(Messages.Order.SEARCH, ""));
 		boolean busy = until(400, () -> ha.buff(Hunger.class).hunger() > hunger);
 		boolean done = until(2000, () -> ha.ready);
+		boolean lit = a.searched.size() > 3 && a.searched.get(0) == ha.pos && !a.searched.subList(1, a.searched.size()).contains(ha.pos) && b.searched.equals(a.searched);
+		check.check("the cells a hero searches light up in every window", lit, a.searched + " and " + b.searched + " around " + ha.pos);
 
 		// Talents: one point per level, and not one more.
 		room.withHero(ha, () -> ha.earnExp(ha.maxExp(), getClass()));

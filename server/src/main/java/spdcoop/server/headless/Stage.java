@@ -288,6 +288,10 @@ public final class Stage {
 		if (sink != null && name instanceof String s) sink.sound(s, volume, pitch);
 	}
 
+	public static void checked(int cell, int source) {
+		if (sink != null) sink.checked(cell, source);
+	}
+
 	public static void warning(int cell, float delay) {
 		if (sink != null) sink.warning(cell, delay);
 	}

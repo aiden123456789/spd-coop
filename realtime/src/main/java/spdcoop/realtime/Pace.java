@@ -2,8 +2,12 @@ package spdcoop.realtime;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Frost;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Paralysis;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
+import java.util.List;
 import spdcoop.api.Balance;
 import spdcoop.api.Difficulty;
 
@@ -33,6 +37,23 @@ public final class Pace {
 	static boolean byTurns(Mob m) {
 		for (Hero h : RealTime.heroes()) if (h.isAlive() && (sees(h, m) || after(m, h)) && fighting(h)) return true;
 		return false;
+	}
+
+	/** Seconds a turn lasts while nobody on the floor can do anything with it. */
+	static final float WAITING = 0.25f;
+
+	/** Whether this hero is paralysed, frozen or asleep with no enemy near, and so only waits for it to end. */
+	static boolean waits(Hero h) { return h.paralysed > 0 && !threatened(h); }
+
+	/**
+	 * With friends about who can still act, the floor's clock has to keep its pace. Then only what
+	 * holds this hero ends sooner. Called once a turn.
+	 */
+	static void hurry(Hero h) {
+		for (Class<? extends Buff> k : List.of(Paralysis.class, Frost.class)) {
+			Buff b = h.buff(k);
+			if (b != null) ((RtActor) b).spdcoop$rtTime(((RtActor) b).spdcoop$rtTime() - (1 / WAITING - 1));
+		}
 	}
 
 	/** Seconds a turn lasts for this hero's sake. */

@@ -19,6 +19,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion;
 import com.shatteredpixel.shatteredpixeldungeon.items.rings.Ring;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.Scroll;
 import com.shatteredpixel.shatteredpixeldungeon.journal.Notes;
+import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
 import com.shatteredpixel.shatteredpixeldungeon.ui.ActionIndicator;
 import com.watabou.utils.Bundle;
 import com.watabou.utils.Reflection;
@@ -178,6 +179,7 @@ public final class Carried {
 		own.ring = (Ring) worn[4];
 		own.secondWep = (KindOfWeapon) worn[5];
 		Belongings.bundleRestoring = true;
+		int hidden = h.invisible; // an active cloak counts itself in again, but Self has the count
 		try {
 			for (Item i : new Item[] {own.weapon(), own.armor(), own.artifact(), own.misc(), own.ring(), own.secondWep()}) {
 				if (i instanceof KindOfWeapon w) w.activate(h);
@@ -185,6 +187,7 @@ public final class Carried {
 			}
 		} finally {
 			Belongings.bundleRestoring = false;
+			h.invisible = hidden;
 		}
 		Dungeon.quickslot.reset();
 		Dungeon.quickslot.restorePlaceholders(b);
@@ -230,6 +233,7 @@ public final class Carried {
 		Globals.now(b.getFloat(NOW));
 		int pos = h.pos, hp = h.HP;
 		int[] s = b.getIntArray(STATE);
+		boolean hidden = h.invisible > 0;
 		// Reading an actor gives it a new id if its own is taken, and here the owner is itself.
 		Globals.apart(() -> {
 			Belongings own = h.belongings;
@@ -247,6 +251,7 @@ public final class Carried {
 		h.rooted = s[1] != 0;
 		h.flying = s[2] != 0;
 		h.invisible = s[3];
+		seen(h, hidden);
 		h.viewDistance = s[4];
 		h.belongings.lostInventory(h.buff(LostInventory.class) != null);
 		settleAction(h);
@@ -270,6 +275,9 @@ public final class Carried {
 		Bundle[] buffs = one.getBundleArray(BUFFS);
 		one.put(BUFFS, new ArrayList<Buff>());
 		int pos = c.pos, hp = c.HP;
+		boolean hidden = c.invisible > 0;
+		// Wearing its items again brings their effects back.
+		if (c instanceof Hero) for (Buff x : new ArrayList<>(c.buffs())) if (inner(x.getClass())) c.remove(x);
 		// A remote hero's items look for a hero to reward and a quickslot to go to; it is not this player's.
 		Hero own = Dungeon.hero;
 		QuickSlot slots = Dungeon.quickslot;
@@ -292,6 +300,7 @@ public final class Carried {
 					c.rooted = f[1] != 0;
 					c.flying = f[2] != 0;
 					c.invisible = f[3];
+					seen(c, hidden);
 					if (f[4] >= 0) c.alignment = Char.Alignment.values()[f[4]];
 				}
 			});
@@ -325,6 +334,16 @@ public final class Carried {
 		}
 		c.invisible = invisible;
 		for (Deque<Buff> gone : before.values()) for (Buff x : gone) drop(c, x);
+	}
+
+	/**
+	 * Fades a creature that has just been hidden, or shows it again. An effect that ends does so by
+	 * itself, but not a cloak: that goes with the bag, before the count of what hides its hero is here.
+	 */
+	private static void seen(Char c, boolean hidden) {
+		if (c.sprite == null || hidden == c.invisible > 0) return;
+		if (hidden) c.sprite.remove(CharSprite.State.INVISIBLE);
+		else c.sprite.add(CharSprite.State.INVISIBLE);
 	}
 
 	/** Takes a buff off without the rules its own way of ending would run. */

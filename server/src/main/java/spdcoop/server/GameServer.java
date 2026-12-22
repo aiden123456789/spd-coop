@@ -178,6 +178,19 @@ public final class GameServer implements AutoCloseable {
 			@Override public void sound(String name, float volume, float pitch) {
 				show(new Messages.Sound(name, (int) (volume * 100), (int) (pitch * 100)));
 			}
+			@Override public void checked(int cell, int source) {
+				int who = Dungeon.hero == null ? 0 : Dungeon.hero.id();
+				// One message for all the cells of a search.
+				if (!events.isEmpty()) {
+					Shown last = events.get(events.size() - 1);
+					if (last.floor() == Dungeon.level && last.event() instanceof Messages.Pose p && p.name().equals(Messages.Pose.CHECKED)
+							&& p.actorId() == who && p.args().get(0) == source) {
+						p.args().add(cell);
+						return;
+					}
+				}
+				show(new Messages.Pose(who, Messages.Pose.CHECKED, new ArrayList<>(List.of(source, cell))));
+			}
 			@Override public void warning(int cell, float delay) {
 				int w = Dungeon.level.width();
 				show(new Messages.Warning(cell % w, cell / w, (int) (delay * RealTime.turnSeconds() * 1000)));

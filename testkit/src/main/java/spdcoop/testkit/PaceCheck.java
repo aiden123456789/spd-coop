@@ -6,6 +6,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Light;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MindVision;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Paralysis;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM100;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
@@ -48,6 +49,7 @@ final class PaceCheck {
 		c.hero();
 		c.mobs(Difficulty.NORMAL, 0.75f);
 		Settings.difficulty(Difficulty.NORMAL);
+		c.helpless();
 		c.doors();
 		c.border();
 		c.hitAndRun();
@@ -92,6 +94,24 @@ final class PaceCheck {
 		rat.state = rat.PASSIVE;
 		boolean statue = !Pace.fighting(hero);
 		r.check("mind vision, allies and things that only stand there don't count as in sight", felt && back && ally && statue, felt + " " + back + " " + ally + " " + statue);
+	}
+
+	/** The original skips over turns the hero cannot use. Here they go by quickly, unless an enemy is near. */
+	private void helpless() {
+		int row = open(1);
+		float alone = stiff();
+		Rat rat = rat(row + 1 - level.width());
+		rat.paralysed = 1;
+		Dungeon.observe();
+		float watched = stiff();
+		r.check("paralysis goes by quickly unless an enemy is near", alone > 2 && alone < 3.6f && watched > 7, String.format("alone %.2f s, enemy in sight %.2f s", alone, watched));
+	}
+
+	private float stiff() {
+		Buff.affect(hero, Paralysis.class, Paralysis.DURATION);
+		float start = RealTime.real();
+		for (int i = 0; i < 1200 && hero.paralysed > 0; i++) RealTime.tick();
+		return RealTime.real() - start;
 	}
 
 	/** Makes it hunt the hero. */

@@ -2,6 +2,7 @@ package spdcoop.server.headless.mixin;
 
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
+import com.shatteredpixel.shatteredpixeldungeon.effects.CheckedCell;
 import com.shatteredpixel.shatteredpixeldungeon.effects.TargetedCell;
 import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.CellSelector;
@@ -38,6 +39,11 @@ abstract class GameSceneMixin {
 	/** @author spd-coop @reason the players' windows show it */
 	@Overwrite public static TargetedCell targetedCell(int pos, float delay) {
 		Stage.warning(pos, delay);
+		return null;
+	}
+	/** @author spd-coop @reason the players' windows show it */
+	@Overwrite public static CheckedCell checkedCell(int pos, int source) {
+		Stage.checked(pos, source);
 		return null;
 	}
 	/** @author spd-coop @reason no window */

@@ -9,6 +9,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Hunger;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Invulnerability;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.LostInventory;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Paralysis;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.PhysicalEmpower;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Poison;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Regeneration;
@@ -20,6 +21,9 @@ import com.shatteredpixel.shatteredpixeldungeon.items.Gold;
 import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.items.LostBackpack;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHealing;
+import com.shatteredpixel.shatteredpixeldungeon.items.wands.Wand;
+import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfFrost;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MagesStaff;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.InterlevelScene;
 import com.watabou.noosa.Game;
@@ -63,12 +67,14 @@ final class FallCheck {
 		return new GameServer(0, InetAddress.getLoopbackAddress(), "", 4242, SAVE, resume);
 	}
 
-	static void run(NetCheck.Check check) {
+	interface Story { void play(FallCheck f) throws Exception; }
+
+	static void run(NetCheck.Check check, Story story) {
 		Difficulty before = Settings.difficulty();
 		try {
 			FallCheck f = new FallCheck(check);
 			try {
-				f.play();
+				story.play(f);
 			} finally {
 				for (NetCheck.Client c : f.clients) c.conn.close(1000, "");
 				f.server.close();
@@ -119,7 +125,55 @@ final class FallCheck {
 		return null;
 	}
 
-	private void play() throws Exception {
+	/** Wands go on charging after a fall, and paralysis is short while nobody is near. */
+	void mage() throws Exception {
+		Settings.difficulty(Difficulty.NORMAL);
+		NetCheck.Client m = join("mia", "MAGE");
+		Hero h = hero(m);
+		Room room = room(h.id());
+		StairsCheck.calm(room);
+		WandOfFrost loose = new WandOfFrost();
+		room.withHero(h, () -> loose.identify().collect());
+		Wand staff = h.belongings.weapon() instanceof MagesStaff s ? NetCheck.inside(s) : null;
+
+		until(1200, () -> false); // the floor's clock has to have run for a while
+		int fell = h.pos, floors = m.floors;
+		room.withHero(h, () -> h.damage(5000, new Gold()));
+		boolean up = until(700, () -> m.floors > floors);
+		until(20, () -> false);
+		boolean kept = charges(staff);
+		boolean waits = !charges(loose);
+		room.withHero(h, () -> h.pos = fell);
+		until(20, () -> false);
+		if (room.level().heaps.get(fell) != null) m.send(new Messages.Act(fell % room.level().width(), fell / room.level().width()));
+		boolean got = until(400, () -> h.buff(LostInventory.class) == null);
+		boolean staffOn = charges(staff), looseOn = charges(loose);
+		check.check("staff and wands charge again after a fall", up && kept && waits && got && staffOn && looseOn,
+				"up " + up + ", staff at the stairs " + kept + ", wand left behind " + !waits + ", picked up " + got + ", then staff " + staffOn + ", wand " + looseOn);
+
+		float alone = stiff(room, h);
+		join("ned", "WARRIOR");
+		float beside = stiff(room, h);
+		check.check("ten turns of paralysis take about three seconds with no enemy near, alone or not", alone < 3.6f && alone > 2 && beside < 4 && beside > 2,
+				String.format("alone %.2f s, beside a friend %.2f s", alone, beside));
+	}
+
+	private boolean charges(Wand w) throws Exception {
+		w.curCharges = 0;
+		w.partialCharge = 0;
+		until(100, () -> false);
+		return w.curCharges > 0 || w.partialCharge > 0;
+	}
+
+	/** Seconds that ten turns of paralysis hold a hero. */
+	private float stiff(Room room, Hero h) throws Exception {
+		room.withHero(h, () -> Buff.affect(h, Paralysis.class, Paralysis.DURATION));
+		int[] beats = {0};
+		until(1200, () -> ++beats[0] > 0 && h.paralysed == 0);
+		return beats[0] / 40f;
+	}
+
+	void play() throws Exception {
 		Settings.difficulty(Difficulty.NORMAL);
 		NetCheck.Client a = join("ann", "WARRIOR"), b = join("bob", "MAGE");
 		Hero ha = hero(a), hb = hero(b);
