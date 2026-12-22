@@ -33,6 +33,10 @@ public abstract class GameSceneMixin extends PixelScene {
 	/** In real time the clock runs on the render thread; the original actor thread is never started. */
 	@Redirect(method = "update", at = @At(value = "INVOKE", target = "Lcom/shatteredpixel/shatteredpixeldungeon/actors/Actor;processing()Z"))
 	private boolean spdcoop$drive() {
+		if (RealTime.replica != null) {
+			RealTime.replica.run();
+			return true;
+		}
 		if (!RealTime.active()) return Actor.processing();
 		if (!(Settings.pauseInMenus() && GameScene.showingWindow())) RealTime.frame(Game.elapsed);
 		return true;
@@ -40,7 +44,7 @@ public abstract class GameSceneMixin extends PixelScene {
 
 	@Inject(method = "create", at = @At("TAIL"))
 	private void spdcoop$start(CallbackInfo ci) {
-		boolean on = Settings.realTime();
+		boolean on = Settings.realTime() || RealTime.replica != null;
 		if (on && actorThread != null && actorThread.isAlive()) GameScene.endActorThread();
 		RealTime.start(on);
 

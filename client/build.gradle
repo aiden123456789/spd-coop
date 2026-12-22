@@ -1,0 +1,11 @@
+// The joining side of multiplayer: the screens, the connection, and the picture of the host's floor.
+dependencies {
+    compileOnly files(rootProject.gameJar)
+    compileOnly project(':api')
+    compileOnly project(':net')
+    compileOnly project(':realtime')
+    compileOnly project(':server')
+    compileOnly "net.fabricmc:fabric-loader:$fabric_loader"
+    compileOnly "net.fabricmc:sponge-mixin:$mixin"
+    compileOnly "io.github.llamalad7:mixinextras-fabric:0.5.5"
+}

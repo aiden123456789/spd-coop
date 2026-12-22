@@ -1,6 +1,7 @@
 package spdcoop.server;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.QuickSlot;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
@@ -57,26 +58,37 @@ public final class Saves {
 		Potion.restore(b);
 		Ring.restore(b);
 		Actor.clear();
-		// Items restore their quickslot only while there is no hero yet.
-		Dungeon.hero = null;
-		Dungeon.level = null;
-		Dungeon.quickslot.reset();
-		Hero own = (Hero) readActor(hero);
-		Level level = (Level) b.get(LEVEL);
-		if (own == null || level == null) throw new IOException("the save holds no hero or no floor");
-		Dungeon.hero = own;
-		Stands.enter(level);
-		Actor.init();
+		// Before anything is read: an effect that is not in the save gets a new id, which must not be
+		// one that the saved creatures already use for each other.
 		Bundle ids = new Bundle();
 		Actor.storeNextID(ids);
 		String key = ids.getKeys().get(0);
 		ids.put(key, LOCAL_IDS);
 		Actor.restoreNextID(ids);
+		Dungeon.hero = null;
+		Dungeon.level = null;
+		Dungeon.quickslot.reset();
+		// A hero's items put themselves in the quickslots they were saved in, which is right for this one.
+		Hero own = (Hero) read(hero).get(ACTOR);
+		Level level = (Level) b.get(LEVEL);
+		if (own == null || level == null) throw new IOException("the save holds no hero or no floor");
+		Dungeon.hero = own;
+		Stands.enter(level);
+		Actor.init();
 	}
 
-	/** Reads one actor. The caller puts it on the floor. */
+	/**
+	 * Reads one actor. The caller puts it on the floor. Another player's hero arrives this way, and
+	 * its items must not end up in this player's quickslots.
+	 */
 	public static Char readActor(byte[] data) throws IOException {
-		return (Char) read(data).get(ACTOR);
+		QuickSlot own = Dungeon.quickslot;
+		Dungeon.quickslot = new QuickSlot();
+		try {
+			return (Char) read(data).get(ACTOR);
+		} finally {
+			Dungeon.quickslot = own;
+		}
 	}
 
 	private static byte[] bytes(Bundle b) {

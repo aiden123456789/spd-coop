@@ -1,0 +1,21 @@
+{
+  "required": true,
+  "minVersion": "0.8.7",
+  "package": "spdcoop.client.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "client": [
+    "ActionIndicatorMixin",
+    "DungeonMixin",
+    "GameSceneMixin",
+    "HeroMixin",
+    "IntroMixin",
+    "ItemActionsMixin",
+    "ItemMixin",
+    "LeaveMixin",
+    "ProgressMixin",
+    "TitleSceneMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

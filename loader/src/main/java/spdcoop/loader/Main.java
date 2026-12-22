@@ -30,6 +30,8 @@ public final class Main {
 			if (!headless) GameLocator.showError(e.getMessage());
 			System.exit(2);
 		}
+		// "Host game" starts a second process on the same jar.
+		System.setProperty("spdcoop.game", SpdGameProvider.game.jar().toAbsolutePath().toString());
 		// There is no separate "server" build of this game, so everything runs as the client side.
 		Knot.launch(rest.toArray(String[]::new), EnvType.CLIENT);
 	}

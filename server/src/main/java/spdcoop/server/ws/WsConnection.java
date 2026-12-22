@@ -94,6 +94,9 @@ public final class WsConnection {
 		return n;
 	}
 
+	/** The next message, or null when none has arrived. */
+	public byte[] poll() { return inbox.poll(); }
+
 	public void send(String text) throws IOException {
 		if (text == null) throw new IOException("text is null");
 		write(WsFrame.encode(WsFrame.OP_TEXT, text.getBytes(StandardCharsets.UTF_8), client));

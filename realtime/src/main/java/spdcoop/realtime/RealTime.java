@@ -77,6 +77,12 @@ public final class RealTime {
 	private static Actor acting;
 	private static final FixedStep STEPS = new FixedStep(DT, 5);
 
+	/**
+	 * Set while the window shows a floor another computer runs. It is called every frame in place
+	 * of the clock, and no creature here takes a turn.
+	 */
+	public static Runnable replica;
+
 	private RealTime() {}
 
 	/** Makes {@code c} the current clock and returns the one it replaces, to put back afterwards. */

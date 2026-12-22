@@ -61,6 +61,7 @@ public final class HeadlessMain {
 		realTime(Integer.getInteger("spdcoop.rooms", 20));
 		serverRooms(2);
 		roomInput();
+		joinCrowded();
 		NetCheck.run(HeadlessMain::check);
 		weapons();
 		engine();
@@ -244,6 +245,20 @@ public final class HeadlessMain {
 				off[0] == 0 && off[1] == 0 && held[0] == 0 && held[1] >= 9 && auto[0] >= 9 && auto[1] <= 1,
 				"swings in 10 s: Off/Manual " + off[0] + "/" + off[1] + ", second holds attack " + held[0] + "/" + held[1]
 						+ ", first on Auto " + auto[0] + "/" + auto[1]);
+	}
+
+	/** Players join one who has no free cell beside them: each must still get a cell of their own. */
+	private static void joinCrowded() {
+		Server server = new Server();
+		server.start(4242);
+		Room room = server.open(1, 0, HeroClass.WARRIOR, new Stands.Recording());
+		int around = 0;
+		for (int o : PathFinder.NEIGHBOURS8) if (room.level().passable[room.hero().pos + o]) around++;
+		for (int i = 0; i < around + 3; i++) room.addHero(HeroClass.MAGE);
+		long cells = room.heroes().stream().mapToInt(h -> h.pos).distinct().count();
+		boolean open = room.heroes().stream().allMatch(h -> room.level().passable[h.pos]);
+		check("players joining a crowded spot get cells of their own", cells == around + 4 && open,
+				(around + 4) + " heroes on " + cells + " cells");
 	}
 
 	/** Runs ten seconds and returns how often each hero swung in them. */

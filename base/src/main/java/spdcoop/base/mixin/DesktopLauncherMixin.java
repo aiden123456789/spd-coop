@@ -14,7 +14,9 @@ abstract class DesktopLauncherMixin {
 	@Redirect(method = "main", require = 2,
 			at = @At(value = "INVOKE", target = "Ljava/lang/Package;getSpecificationTitle()Ljava/lang/String;"))
 	private static String spdcoop$title(Package p) {
-		return "spd-coop";
+		// A named profile keeps its own saves and settings, so two windows can run on one computer.
+		String profile = System.getProperty("spdcoop.profile", "");
+		return profile.matches("[A-Za-z0-9_-]{1,20}") ? "spd-coop-" + profile : "spd-coop";
 	}
 
 	@Redirect(method = "main",

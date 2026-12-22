@@ -8,6 +8,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat;
+import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.watabou.utils.Bundle;
 import com.watabou.utils.PathFinder;
 import java.io.IOException;
@@ -44,12 +45,14 @@ final class NetCheck {
 		String refused;
 		int swings, party;
 		boolean orphan;
+		/** Another hero's arrival changed this player's quickslots. */
+		boolean slotsTaken;
 		/** Actor id to {x, y, hp}, built from the snapshot and the deltas alone. */
 		final Map<Integer, int[]> world = new TreeMap<>();
 
-		Client(int port, String name, String password, int proto) throws IOException {
+		Client(int port, String name, String password, int proto, String cls) throws IOException {
 			conn = WsConnection.connect("127.0.0.1", port, 5000);
-			send(new Messages.Hello(proto, "4.0.4", name, password, "WARRIOR"));
+			send(new Messages.Hello(proto, "4.0.4", name, password, cls));
 		}
 
 		void send(Message m) throws IOException { conn.send(Codec.encode(m)); }
@@ -98,7 +101,10 @@ final class NetCheck {
 				case Delta.KIND_REMOVE -> world.remove(c.entityId());
 				case Delta.KIND_ADD -> {
 					try {
+						QuickSlot mine = Dungeon.quickslot;
+						Item first = mine.getItem(0), second = mine.getItem(1);
 						Char ch = Saves.readActor(c.payload());
+						slotsTaken |= Dungeon.quickslot != mine || mine.getItem(0) != first || mine.getItem(1) != second;
 						world.put(c.entityId(), new int[] {ch.pos % width(), ch.pos / width(), ch.HP});
 					} catch (IOException e) {
 						throw new IllegalStateException(e);
@@ -158,14 +164,28 @@ final class NetCheck {
 	}
 
 	private Client join(String name, String password, int proto) throws IOException, InterruptedException {
-		Client c = new Client(server.port(), name, password, proto);
+		Client c = new Client(server.port(), name, password, proto, name.equals("bob") ? "MAGE" : "WARRIOR");
 		clients.add(c);
 		until(2000, () -> c.refused != null || c.party > 0);
 		return c;
 	}
 
-	/** Whether this client's picture is exactly the server's floor. */
-	private String differs(Client c) {
+	/**
+	 * How this client's picture differs from the server's floor, or null. What the last beat sent may
+	 * still be on its way, so this reads for up to a second - without beating the server, so that a
+	 * change it failed to send stays missing.
+	 */
+	private String differs(Client c) throws InterruptedException {
+		String d = compare(c);
+		for (int i = 0; d != null && i < 200; i++) {
+			Thread.sleep(5);
+			c.read();
+			d = compare(c);
+		}
+		return d;
+	}
+
+	private String compare(Client c) {
 		Room room = server.lobby().rooms().get(0);
 		String[] out = {null};
 		room.withGlobals(() -> {
@@ -188,10 +208,13 @@ final class NetCheck {
 		clients.clear();
 
 		Client a = join("ann", "sesame", Protocol.VERSION);
+		// Long enough for the floor to be hunting ann, which bob's copy then has to cope with.
+		until(200, () -> false);
 		Client b = join("bob", "sesame", Protocol.VERSION);
 		check.check("two players join one floor", server.lobby().rooms().size() == 1 && server.lobby().playerCount() == 2
 				&& a.world.containsKey(b.welcome.heroId()) && b.world.containsKey(a.welcome.heroId()),
 				"snapshot " + (a.snapshot.floor().length + a.snapshot.hero().length) + " bytes");
+		check.check("another hero's arrival leaves a player's quickslots alone", !a.slotsTaken && !b.slotsTaken, "");
 
 		Lobby.Slot slot = server.lobby().slots().get(0);
 		Room room = slot.room();

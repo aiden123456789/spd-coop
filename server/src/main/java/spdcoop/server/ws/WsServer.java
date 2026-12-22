@@ -78,7 +78,7 @@ public final class WsServer {
 			live.clear();
 		}
 		for (WsConnection conn : doomed) {
-			conn.close(WsFrame.CLOSE_GOING_AWAY, "server closing");
+			conn.close(WsFrame.CLOSE_GOING_AWAY, "The host closed the game");
 		}
 		try {
 			server.close();

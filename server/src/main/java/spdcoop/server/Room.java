@@ -210,16 +210,20 @@ public final class Room {
 		return best;
 	}
 
-	/** A cell beside the first hero for a joining player, or the hero's own cell if there is none. */
+	/**
+	 * The free cell the fewest steps from the first hero, for a joining player. The cells right
+	 * beside that hero are often all taken: the start of a fight in a corner is a likely time to
+	 * be joined. Traps and pits are not free cells.
+	 */
 	private int joinCell() {
-		Hero hero = heroes.get(0);
-		for (int o : PathFinder.NEIGHBOURS8) {
-			int cell = hero.pos + o;
-			if (cell >= 0 && cell < level.length() && level.passable[cell] && Actor.findChar(cell) == null) {
-				return cell;
-			}
+		int at = heroes.get(0).pos, best = -1;
+		PathFinder.buildDistanceMap(at, level.passable);
+		for (int cell = 0; cell < level.length(); cell++) {
+			if (PathFinder.distance[cell] == Integer.MAX_VALUE || !level.passable[cell] || level.avoid[cell]) continue;
+			if (cell == at || Actor.findChar(cell) != null) continue;
+			if (best < 0 || PathFinder.distance[cell] < PathFinder.distance[best]) best = cell;
 		}
-		return hero.pos;
+		return best < 0 ? at : best;
 	}
 
 	public int depth() { return depth; }

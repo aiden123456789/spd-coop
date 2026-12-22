@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "spdcoop-client",
+  "version": "${version}",
+  "name": "spd-coop multiplayer",
+  "description": "Host or join a cooperative game from the title screen.",
+  "license": "GPL-3.0-or-later",
+  "mixins": [
+    "spdcoop-client.mixins.json"
+  ],
+  "depends": {
+    "shatteredpd": "4.0.4",
+    "spdcoop-api": "*",
+    "spdcoop-net": "*",
+    "spdcoop-realtime": "*",
+    "spdcoop-server": "*"
+  }
+}
