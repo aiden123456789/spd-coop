@@ -149,7 +149,25 @@ final class FallCheck {
 		boolean got = until(400, () -> h.buff(LostInventory.class) == null);
 		boolean staffOn = charges(staff), looseOn = charges(loose);
 		check.check("staff and wands charge again after a fall", up && kept && waits && got && staffOn && looseOn,
-				"up " + up + ", staff at the stairs " + kept + ", wand left behind " + !waits + ", picked up " + got + ", then staff " + staffOn + ", wand " + looseOn);
+				"up " + up + ", staff at the stairs " + kept + ", wand left behind " + waits + ", picked up " + got + ", then staff " + staffOn + ", wand " + looseOn);
+
+		// Helped up by a friend, the kept gear charges on the way up too.
+		StairsCheck.calm(room);
+		NetCheck.Client f = join("finn", "WARRIOR");
+		Hero helper = hero(f);
+		int down = h.pos;
+		room.withHero(h, () -> h.damage(5000, new Gold()));
+		until(20, () -> false);
+		int was = m.floors;
+		stepOnto(room, f, helper, down);
+		boolean arose = until(400, () -> m.floors > was);
+		until(20, () -> false);
+		boolean onStaff = charges(staff), onLoose = charges(loose);
+		boolean handed = h.buff(LostInventory.class) == null;
+		String wrong = differs();
+		check.check("a friend's help charges kept wands on the way up", arose && onStaff && onLoose && handed && wrong == null,
+				"up " + arose + ", staff " + onStaff + ", wand " + onLoose + ", all in hand " + handed + (wrong == null ? "" : ", " + wrong));
+		leave(f);
 
 		float alone = stiff(room, h);
 		join("ned", "WARRIOR");

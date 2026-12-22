@@ -6,7 +6,6 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Button;
-import com.shatteredpixel.shatteredpixeldungeon.ui.DangerIndicator;
 import com.shatteredpixel.shatteredpixeldungeon.ui.MenuPane;
 import com.shatteredpixel.shatteredpixeldungeon.ui.QuickSlotButton;
 import com.badlogic.gdx.Input;
@@ -78,8 +77,8 @@ public abstract class GameSceneMixin extends PixelScene {
 
 		spdcoop$modeButton = new AttackModeButton();
 		spdcoop$modeButton.camera = uiCamera;
-		// Below the menu, 21 high, and the count of enemies in sight under it. The menu itself reports no size.
-		spdcoop$modeButton.setRect(menu.left(), menu.top() + 22 + DangerIndicator.HEIGHT + 1, AttackModeButton.WIDTH, AttackModeButton.HEIGHT);
+		// Below the menu, 21 high; the enemy count that used to sit here now goes under this button (MenuPaneMixin).
+		spdcoop$modeButton.setRect(menu.left(), menu.top() + 22, AttackModeButton.WIDTH, AttackModeButton.HEIGHT);
 		spdcoop$modeButton.visible = spdcoop$modeButton.active = on;
 		add(spdcoop$modeButton);
 

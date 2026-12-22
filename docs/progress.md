@@ -320,4 +320,17 @@ Not checked: two computers, the firewall prompt.
 - Checks: the nine headless parts, unit tests and repo rules; two real windows for the search marks, the cloak,
   the button and the flicker probe. Not checked: how the steady bar feels by hand.
 
+## The enemy count below the button, and gear after a friend's help. Done 2026-12-22
+
+- The switch-enemy count now sits below the attack-mode button instead of on top of it. `MenuPaneMixin`
+  redirects the `setPos` the game makes in `MenuPane.layout`, dropping the tag by the button's height. The
+  stack is menu row, then the button, then the count. The tag only draws while an enemy is in the hero's
+  sight, and four window runs never caught one in sight, so the new spot is proven from the layout
+  constants and the clean window logs, not by eye.
+- Server-side re-equip audited along every path that gives gear back: stairs, ankh, easy, a friend's help,
+  picking the pack up, rejoining, travel, save and resume. `FallCheck` gains a phase for a friend's help:
+  after being raised, the kept staff charges its wand, a loose wand charges, everything is back in hand,
+  and the client's picture of the floor agrees. No defect found; the audit also ruled out two suspected
+  edges (an orphan pack husk across floors, and easy mode keeping the lost-inventory effect by design).
+
 ## Next: the rest of Phase 5

@@ -22,6 +22,7 @@
   "client": [
     "HeroSelectMixin",
     "GameSceneMixin",
+    "MenuPaneMixin",
     "AttackIndicatorMixin",
     "KeyBindingsMixin",
     "MagicMissileMixin",
