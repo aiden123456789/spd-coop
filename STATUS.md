@@ -96,9 +96,10 @@ From `docs/progress.md`, still open:
   scripted window runs. Live combat has not been watched in the window either.
 - Bosses are checked for errors and stuck turns, not tuned or played by hand.
 - Real-time difficulty (picked beside Start on the hero screen and kept with each saved game; also
-  in Settings, Input tab): Normal, the default, has enemies attack one for one
-  with the hero; Easy gives the hero three swings to each enemy attack, about the pace before
-  this change. The button has not been seen in a window.
+  in Settings, Input tab): Normal, the default, has everyone take turns one for one. Its fights
+  either slow down to 0.75 s a turn, or with slow combat off run at 0.15 s a turn. Easy is always
+  quick, has slower enemies and gives the hero three swings to each enemy attack. The slow combat
+  button shows on Normal only. None of this has been watched in a window.
 - Enemy item use: off by default per the plan, and not built. The original's enemies do not use
   items, so "off" is the current behaviour.
 - Phase 3: the gamepad tab in Settings shows, but its rows were not exercised by hand; option
