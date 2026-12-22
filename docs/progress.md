@@ -152,6 +152,23 @@ Not done or not checked:
   The original ignores them. None of these four has been seen in a window. Rules: `TurnCheck`.
 - Checks: `QolCheck`. The hero screen's arrow and the first-run menus are not covered headless.
 
+## Controllers through SDL 3
+
+- `SdlPads` reads every controller with SDL 3 (`Sdl3`, through JNA) each frame. Known gamepads report by the
+  place of a button, any other joystick by number. The one used last counts. The build takes SDL from
+  LWJGL's published packages and puts it in the controller mod; nothing of it is in the repo. Where SDL
+  cannot start (macOS for now) the game's own library feeds the same button map.
+- `PadMap` holds up to two inputs for each `PadAction`. The player changes it in Settings, Input,
+  "Controller buttons" (`WndPadButtons`). Taking a button that is in use trades places. It is saved with
+  the game's settings at once, one map for gamepads and one for each other model.
+- `PadDriver` decides what an action does: the quickslot buttons put the cursor on a slot, Select uses it, and
+  a second Select fires at the picked, last or nearest enemy. The triggers change bags, and go from enemy
+  to enemy in the dungeon. In menus and windows moving goes from button to button.
+- This replaces the fixed layout of phase 3, with its hotbar chord on the left bumper.
+- Dev keys changed: see `PadKeysMixin`.
+- Checked without a window: the SDL layer against a stand-in library with four devices, and the driver on
+  the game's own quickslots, bag, inventory and windows. Not checked: a real controller, real SDL.
+
 ## Phase 4: first connection. Done 2026-12-22
 
 - One player hosts from the title screen's Multiplayer button, another joins by address, and both

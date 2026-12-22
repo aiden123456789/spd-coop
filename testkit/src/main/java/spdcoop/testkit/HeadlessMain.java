@@ -527,7 +527,7 @@ public final class HeadlessMain {
 			Actor.add(r);
 		}
 		run(0.5f);
-		List<spdcoop.controller.logic.TargetCycle.Foe> foes = spdcoop.controller.GamePad.foes();
+		List<spdcoop.controller.logic.TargetCycle.Foe> foes = spdcoop.controller.Foes.all();
 		int id = spdcoop.controller.logic.TargetCycle.step(foes, -1, 1);
 		control.target(id);
 		int next = spdcoop.controller.logic.TargetCycle.step(foes, id, 1);
