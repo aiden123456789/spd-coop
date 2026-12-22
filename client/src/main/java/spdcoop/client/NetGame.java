@@ -125,6 +125,7 @@ public final class NetGame {
 		h.viewDistance = Dungeon.level.viewDistance;
 		InterlevelScene.mode = InterlevelScene.Mode.NONE;
 		RealTime.replica = this::frame;
+		RealTime.replicaFighting = false;
 		HeroControls.set(new NetControl());
 		Thread t = new Thread(this::ping, "net-ping");
 		t.setDaemon(true);
@@ -377,6 +378,9 @@ public final class NetGame {
 				int to = xy[0] + xy[1] * Dungeon.level.width();
 				if (xy[0] < 0 || xy[0] >= Dungeon.level.width() || !inside(to)) throw new IOException("bad move");
 				move(c, to);
+			}
+			case Delta.KIND_STATE -> {
+				if (c == Dungeon.hero) RealTime.replicaFighting = (d.payload()[0] & Delta.STATE_FIGHTING) != 0;
 			}
 			case Delta.KIND_HP -> health(c, Deltas.readHp(d.payload()));
 			case Delta.KIND_REMOVE -> {

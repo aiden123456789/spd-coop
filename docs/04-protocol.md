@@ -97,7 +97,7 @@ on the kind:
 |---|---|---|
 | `1` | moved | zigzag x then zigzag y, and nothing else |
 | `2` | hit points | zigzag hp, and nothing else |
-| `3` | status | one u8, exactly one byte |
+| `3` | status | one u8, exactly one byte. On a hero, bit `1` means that an enemy is in their line of sight or after them |
 | `4` | removed | empty, exactly zero bytes |
 | `5` | added | the actor as a gzip-compressed Bundle, at least one byte |
 

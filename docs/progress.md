@@ -130,8 +130,10 @@ Not done or not checked:
 - A sneak attack stays possible until the hero or the enemy moves, or the hero strikes (`Ambush`).
 - Hunger counts the turns the hero's actions would take, not seconds. Standing still is free, so
   healing by waiting is free too.
-- With an enemy in the hero's room or hallway a step takes as long as an attack, for hero and enemies
-  alike, and waits for the last swing. A turn then lasts 0.75 s (`hero.combatTurn`), effects included. Otherwise everyone walks at the quick pace (`Pace`, `PaceCheck`).
+- In a fight a step takes as long as an attack, for the hero and everything they see or are chased by, and waits for the
+  last swing. A turn then lasts 0.75 s (`hero.combatTurn`), effects included. A fight means that an enemy
+  is in the hero's line of sight, asleep or not, or after them from anywhere (`Pace`, `PaceCheck`). A red border blinks twice as it begins (`CombatBorder`); in a network game the
+  host tells each window through the status byte. The border has not been seen in a window.
 - Checks: `QolCheck`. The hero screen's arrow and the first-run menus are not covered headless.
 
 ## Phase 4: first connection. Done 2026-12-22

@@ -12,33 +12,36 @@ import java.util.List;
 import java.util.Map;
 import spdcoop.net.Deltas;
 import spdcoop.net.Messages.Delta;
+import spdcoop.realtime.Pace;
 
 /**
  * Finds what changed on one floor since the last look, by comparing every creature with what the
  * players were last told. Call it with the room's globals installed.
  */
 final class Broadcaster {
-	private record Seen(int pos, int hp) {}
+	private record Seen(int pos, int hp, int state) {}
 
 	private Map<Integer, Seen> last = new HashMap<>();
 	/** Cell to what tells one heap from another, cheap enough to look at on every beat. */
 	private Map<Integer, List<Object>> heaps = new HashMap<>();
 
-	/** Everything that moved, was hurt or healed, arrived or left, in that order per creature. */
+	/** Everything that moved, was hurt or healed, began or ended a fight, arrived or left, in that order per creature. */
 	List<Delta.Change> changes(Room room) {
 		int w = room.level().width();
 		Map<Integer, Seen> now = new HashMap<>();
 		List<Delta.Change> out = new ArrayList<>();
 		for (Char c : creatures(room)) {
 			int id = c.id();
-			Seen is = new Seen(c.pos, c.HP), was = last.get(id);
+			Seen is = new Seen(c.pos, c.HP, state(c)), was = last.get(id);
 			now.put(id, is);
 			if (was == null) {
 				out.add(add(c));
+				now.put(id, new Seen(c.pos, c.HP, 0)); // an arrival says nothing about its status; the next look does
 				continue;
 			}
 			if (was.pos != is.pos) out.add(new Delta.Change(id, Delta.KIND_MOVE, Deltas.move(c.pos % w, c.pos / w)));
 			if (was.hp != is.hp) out.add(new Delta.Change(id, Delta.KIND_HP, Deltas.hp(c.HP)));
+			if (was.state != is.state) out.add(new Delta.Change(id, Delta.KIND_STATE, new byte[] {(byte) is.state}));
 		}
 		for (Integer id : last.keySet()) {
 			if (!now.containsKey(id)) out.add(new Delta.Change(id, Delta.KIND_REMOVE, new byte[0]));
@@ -65,6 +68,10 @@ final class Broadcaster {
 			if (!now.containsKey(cell)) out.add(new Delta.Change(cell, Delta.KIND_HEAP, new byte[0]));
 		}
 		heaps = now;
+	}
+
+	private static int state(Char c) {
+		return c instanceof Hero h && h.isAlive() && Pace.fighting(h) ? Delta.STATE_FIGHTING : 0;
 	}
 
 	/** The heroes a snapshot leaves out: everyone's but the receiver's own. */
