@@ -268,7 +268,8 @@ final class PadDriver {
 
 	private void dungeon(PadReader pad) {
 		InventoryPane pane = InventoryPaneAccess.spdcoop$instance();
-		if (pane == null || !pane.isVisible()) inPane = false;
+		// Whoever plays with the mouse keeps it.
+		if (pane == null || !pane.isVisible() || !ControllerHandler.controllerActive) inPane = false;
 		else if (pane.isSelecting() && !inPane) enterPane(pane); // it waits for an item
 		if (inPane) {
 			still();

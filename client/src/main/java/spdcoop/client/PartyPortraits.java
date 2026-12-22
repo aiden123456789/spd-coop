@@ -48,7 +48,7 @@ final class PartyPortraits extends Component {
 		for (int i = 0; i < now.size(); i++) rows.get(i).show(now.get(i));
 	}
 
-	private static final class Portrait extends Component {
+	static final class Portrait extends Component {
 		static final float WIDTH = 70;
 		private static final float FACE_W = 18, FACE_H = 20, BARS = 44;
 		private static final int FRAME = 0xFFA3A695, INSIDE = 0xFF31332B, DEAD = 0x999999;
@@ -124,7 +124,7 @@ final class PartyPortraits extends Component {
 			layout();
 		}
 
-		private static Image face(Messages.Party.Member m) {
+		static Image face(Messages.Party.Member m) {
 			if (m.alive()) {
 				try {
 					return HeroSprite.avatar(HeroClass.valueOf(m.heroClass()), Math.max(0, Math.min(6, m.armorTier())));

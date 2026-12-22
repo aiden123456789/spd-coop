@@ -155,6 +155,11 @@ public final class Codec {
         } else if (m instanceof Messages.Respawn x) {
             w.u8(Messages.Respawn.TYPE);
             w.varint(x.timerMs());
+        } else if (m instanceof Messages.Ended x) {
+            w.u8(Messages.Ended.TYPE);
+            w.string(x.name());
+            w.bool(x.surface());
+            w.varint(x.nextMs());
         } else if (m instanceof Messages.Pong x) {
             w.u8(Messages.Pong.TYPE);
             w.varint(x.serverTime());
@@ -215,6 +220,7 @@ public final class Codec {
             case 0x8C -> new Messages.Bag(r.bytes());
             case 0x8D -> new Messages.Self(r.bytes());
             case 0x8E -> new Messages.Floor(r.bytes());
+            case 0x8F -> new Messages.Ended(r.string(), r.bool(), r.varint());
             default -> throw new ProtocolException("rule 2: unknown type 0x" + Integer.toHexString(type));
         };
         if (r.i != data.length) {

@@ -5,7 +5,7 @@ import java.util.List;
 
 /**
  * Every message on the wire, as a record. Client-to-server types are 0x01 to 0x0C;
- * server-to-client types are 0x81 to 0x8D, so the high bit of the type byte says the
+ * server-to-client types are 0x81 to 0x8F, so the high bit of the type byte says the
  * direction and one {@code decode} serves both ends. The byte-level layout of each payload
  * is in {@code docs/04-protocol.md}; the codec must match it exactly.
  *
@@ -199,6 +199,14 @@ public final class Messages {
 	/** Respawn countdown in milliseconds; 0 means the timer is off. */
 	public record Respawn(long timerMs) implements Message {
 		public static final int TYPE = 0x89;
+	}
+
+	/**
+	 * The run is won, for everyone: {@code name} took the Amulet's ending, or carried it to the surface.
+	 * The dungeon stands still, and the next run starts after {@code nextMs}.
+	 */
+	public record Ended(String name, boolean surface, long nextMs) implements Message {
+		public static final int TYPE = 0x8F;
 	}
 
 	/** Server time and the echoed {@link Ping#clientTime()}, for latency. */

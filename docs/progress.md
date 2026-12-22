@@ -523,4 +523,20 @@ Not checked: two computers, the firewall prompt.
   slot, and the settings page, whose rows "Button hints" and "Turns as a circle" are now seen as well.
   Pointing with a real mouse is not tried: the script cannot move one inside the wheel.
 
+## Brewing, and winning together. Done 2026-12-22
+
+- The alchemy pot and the Alchemist's Toolkit work in multiplayer. The original opens a screen of its own, which would
+  take the player out of a dungeon that goes on without them; here it is a window at the host, like the
+  others: put things in, see what can be made and what it costs, turn things into energy. Nothing
+  leaves the pack before the brewing, so walking off loses nothing. Choosing a trinket works as well.
+- Picking up the Amulet asks what the original asks, and says that ending the game there ends it for
+  everyone. So does carrying it out of the first floor. Everybody then sees who won, with whom,
+  the dungeon stands still for 30 seconds and the next run starts (`Ended`, 0x8F). The saved run is
+  deleted, as after a defeat. Rankings and badges are a player's own and stay as they were.
+- A player on a new floor is told whether the Amulet has been taken, as the way is up from then on.
+- Found on the way: with the inventory at the bottom of the screen, a request for an item pulled the mouse pointer over
+  to it, even with no controller in use. It leaves the mouse alone now.
+- Checks: `end`, a new part with ten of them. The pot, the Amulet's question and the victory were seen in two windows.
+  The way up through a whole dungeon with the Amulet is not played.
+
 ## Next: the rest of Phase 5

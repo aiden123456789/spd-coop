@@ -16,6 +16,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Imp;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.RatKing;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Shopkeeper;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Wandmaker;
+import com.shatteredpixel.shatteredpixeldungeon.items.Amulet;
 import com.shatteredpixel.shatteredpixeldungeon.items.Ankh;
 import com.shatteredpixel.shatteredpixeldungeon.items.quest.CorpseDust;
 import com.shatteredpixel.shatteredpixeldungeon.items.quest.Embers;
@@ -468,6 +469,7 @@ final class ChoiceCheck {
 						if (!i.collect(h.belongings.backpack)) return;
 						List<String> can = i.actions(h);
 						if (turn >= can.size()) return;
+						if (i instanceof Amulet) return; // ends the run; EndCheck is about that
 						action[0] = can.get(turn);
 						made[0] = i;
 					} catch (ReflectiveOperationException e) {

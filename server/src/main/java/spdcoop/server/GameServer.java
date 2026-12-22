@@ -9,8 +9,14 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroAction;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
+import com.shatteredpixel.shatteredpixeldungeon.items.Amulet;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.AlchemyScene;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.AmuletScene;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.InterlevelScene;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.SurfaceScene;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndOptions;
 import com.watabou.noosa.Game;
 import com.watabou.utils.Bundle;
 import com.watabou.utils.Signal;
@@ -73,6 +79,8 @@ public final class GameServer implements AutoCloseable {
 	static final long RESPAWN_MS = 10_000;
 	/** How long after the last hero fell the next run starts. */
 	static final long OVER_MS = 10_000;
+	/** How long everyone looks at the end of a run that was won before the next one starts. */
+	static final long WON_MS = 30_000;
 	static final long SAVE_MS = 60_000;
 	/** Least time between two looks at how everyone is. */
 	private static final long PARTY_MS = 200;
@@ -144,6 +152,8 @@ public final class GameServer implements AutoCloseable {
 	private long time, savedAt;
 	/** When the next run starts because everyone has fallen, or 0. */
 	private long overAt;
+	/** Somebody has taken the Amulet's ending. The dungeon stands still until {@link #overAt}. */
+	private boolean won;
 	private boolean saveDue, saveFailed;
 	private int beats, failures;
 	private volatile boolean stopped;
@@ -281,6 +291,7 @@ public final class GameServer implements AutoCloseable {
 		dropLost(now);
 		for (Player p : new ArrayList<>(players.values())) listen(p, now);
 		for (Lobby.Slot slot : lobby.slots()) {
+			if (won) break; // on whichever floor it happened
 			if (slot.size() == 0) continue; // a floor without players waits for the next one
 			Room room = slot.room();
 			try {
@@ -305,8 +316,10 @@ public final class GameServer implements AutoCloseable {
 			}
 		}
 		events.clear();
-		travel(now);
-		rise(now);
+		if (!won) {
+			travel(now);
+			rise(now);
+		}
 		party(false);
 		broadcasters.keySet().retainAll(lobby.rooms());
 		greet(now);
@@ -425,10 +438,37 @@ public final class GameServer implements AutoCloseable {
 			trips.put(h, t);
 			return;
 		}
-		tell(h, new Messages.Event(new Messages.Text(GLog.WARNING + NOT_YET)));
+		if (scene == AlchemyScene.class) Kettle.open();
+		else if (scene == AmuletScene.class) amulet(h);
+		else if (scene == SurfaceScene.class) win(h, true);
+		else tell(h, new Messages.Event(new Messages.Text(GLog.WARNING + NOT_YET)));
 		// The rules think the hero is on that screen by now. They are not, and can do something else.
 		h.curAction = null;
 		if (!h.ready) h.next();
+	}
+
+	/** What the original's Amulet screen says and offers. */
+	private void amulet(Hero h) {
+		String words = AmuletScene.noText ? "" : com.shatteredpixel.shatteredpixeldungeon.messages.Messages.get(AmuletScene.class, "text") + "\n\n";
+		GameScene.show(new WndOptions(com.shatteredpixel.shatteredpixeldungeon.messages.Messages.titleCase(com.shatteredpixel.shatteredpixeldungeon.messages.Messages.get(Amulet.class, "name")),
+				words + "Ending the game here ends it for everyone.",
+				com.shatteredpixel.shatteredpixeldungeon.messages.Messages.get(AmuletScene.class, "exit"),
+				com.shatteredpixel.shatteredpixeldungeon.messages.Messages.get(AmuletScene.class, "stay")) {
+			@Override protected void onSelect(int i) { if (i == 0 && h.isAlive() && h.belongings.getItem(Amulet.class) != null) win(h, false); }
+		});
+	}
+
+	/** One hero with the Amulet wins the run for everyone. */
+	private void win(Hero h, boolean surface) {
+		Player by = player(h);
+		if (won || by == null) return;
+		won = true;
+		overAt = time + WON_MS;
+		forgetSave();
+		for (Player p : players.values()) {
+			questions.close(p.hero);
+			send(p.session, new Messages.Ended(by.seat.name, surface, WON_MS));
+		}
 	}
 
 	/** Moves everyone who took a way off their floor. Floors are between steps now, so they can be swapped. */
@@ -590,9 +630,11 @@ public final class GameServer implements AutoCloseable {
 
 	/** When nobody is left who could go on or help, the run is lost and the next one starts. */
 	private void over(long now) {
-		boolean lost = !players.isEmpty();
-		for (Player p : players.values()) lost &= p.down && !p.dying && p.riseAt == 0;
-		for (Seat s : away.values()) lost &= !s.hero.isAlive();
+		boolean lost = won || !players.isEmpty();
+		if (!won) {
+			for (Player p : players.values()) lost &= p.down && !p.dying && p.riseAt == 0;
+			for (Seat s : away.values()) lost &= !s.hero.isAlive();
+		}
 		if (!lost) {
 			overAt = 0;
 			return;
@@ -603,6 +645,9 @@ public final class GameServer implements AutoCloseable {
 			forgetSave();
 		} else if (now >= overAt) {
 			overAt = 0;
+			won = false;
+			trips.clear();
+			risen.clear();
 			lobby.restart();
 			broadcasters.clear();
 			away.clear();
@@ -820,12 +865,6 @@ public final class GameServer implements AutoCloseable {
 			return;
 		}
 		if (!h.handle(cell)) return;
-		if (h.curAction instanceof HeroAction.Alchemy) {
-			// This opens another scene, which a server has none of.
-			h.curAction = null;
-			send(p.session, new Messages.Event(new Messages.Text(GLog.WARNING + NOT_YET)));
-			return;
-		}
 		h.next();
 	}
 

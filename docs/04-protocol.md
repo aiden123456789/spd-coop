@@ -89,6 +89,7 @@ class ability whose action button is of class `name`, `5` this window now shows 
 | `0x8C` | `Bag` | bytes save |
 | `0x8D` | `Self` | bytes save |
 | `0x8E` | `Floor` | bytes save |
+| `0x8F` | `Ended` | string name of who won the run · bool surface (else the Amulet's own ending) · varint nextMs until the next run |
 
 **Snapshot**: `floor` and `hero` are gzip-compressed saves in the game's own Bundle
 format (about 2.6 KB and 0.7 KB). Only the ends that hold the game classes parse them;
@@ -204,7 +205,7 @@ joiner                                    host
 Hello(proto, ver, name, password, class) -->
                        Welcome | Refuse  <--
 Snapshot(depth, time, floor, hero) <--          (right after Welcome, and on every new floor)
-... Bag / Self / Delta / Event / Question / Result / Party / Respawn / ChatMessage / Pong ...
+... Bag / Self / Delta / Event / Question / Result / Party / Respawn / Ended / ChatMessage / Pong ...
 Act / Move / Attack / Target / Mode / UseItem / Order / Slot / Choose / Chat / Ping -->
 ```
 

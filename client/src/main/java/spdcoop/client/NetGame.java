@@ -35,6 +35,7 @@ import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndBag;
 import com.watabou.noosa.Camera;
 import com.watabou.noosa.Game;
+import com.watabou.noosa.audio.Music;
 import com.watabou.noosa.audio.Sample;
 import com.watabou.utils.Callback;
 import java.io.IOException;
@@ -547,7 +548,11 @@ public final class NetGame {
 		} else if (m instanceof Messages.Event e) event(e.event());
 		else if (m instanceof Messages.ChatMessage c) GLog.i("%s: %s", c.name(), c.text());
 		else if (m instanceof Messages.Respawn r) riseAt = r.timerMs() == 0 ? 0 : System.currentTimeMillis() + r.timerMs();
-		else if (m instanceof Messages.Party p) {
+		else if (m instanceof Messages.Ended x) {
+			close();
+			Music.INSTANCE.play(Assets.Music.THEME_FINALE, true); // until the next dungeon brings its own
+			GameScene.show(new WndEnded(x, members));
+		} else if (m instanceof Messages.Party p) {
 			members = p.members();
 			String line = p.members().stream().map(x -> x.name() + " (floor " + x.depth() + (x.alive() ? ")" : ", fallen)")).collect(Collectors.joining(", "));
 			if (!line.equals(party)) GLog.i("Playing: %s", party = line);

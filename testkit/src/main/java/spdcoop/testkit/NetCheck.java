@@ -74,6 +74,7 @@ final class NetCheck {
 		int swings, party, floors;
 		/** The last countdown the host sent, or -1. */
 		long respawn = -1;
+		Messages.Ended ended;
 		/** Everyone's name and floor. */
 		String where = "";
 		final List<String> sounds = new ArrayList<>();
@@ -130,6 +131,7 @@ final class NetCheck {
 				else if (m instanceof Messages.Self x) mine(() -> Carried.readSelf(own, x.save()));
 				else if (m instanceof Messages.Floor x) { if (watchFloor) floor(() -> FloorNews.read(x.save(), level)); }
 				else if (m instanceof Messages.Respawn x) respawn = x.timerMs();
+				else if (m instanceof Messages.Ended x) ended = x;
 				else if (m instanceof Messages.Party x) {
 					party = x.members().size();
 					members = x.members();

@@ -226,7 +226,12 @@ public final class Stage {
 	/** Finishes effects at once, and hands out stubbed sprite objects (see HeadlessSprites). */
 	private static final class StageScene extends com.watabou.noosa.Scene {
 		@Override public Gizmo add(Gizmo g) { Effects.finish(g); return g; }
-		@Override public Gizmo addToFront(Gizmo g) { return add(g); }
+		@Override public Gizmo addToFront(Gizmo g) {
+			// The windows for choosing a trinket come this way.
+			if (!(g instanceof Window w)) return add(g);
+			if (asker != null) asker.window(w);
+			return g;
+		}
 		@Override public Gizmo addToBack(Gizmo g) { return add(g); }
 		@Override public Gizmo recycle(Class<? extends Gizmo> c) {
 			return c.getName().startsWith("com.shatteredpixel.shatteredpixeldungeon.sprites.") ? (Gizmo) blank(c) : Reflection.newInstance(c);
