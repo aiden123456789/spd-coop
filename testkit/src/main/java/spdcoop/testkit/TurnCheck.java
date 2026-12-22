@@ -109,13 +109,15 @@ final class TurnCheck {
 
 	/** Whatever moment the player picks, what they do and what every enemy does happens on the same beat. */
 	private void together() {
-		int hits = 0, bites = 0, steps = 0, worstWait = 0;
+		int hits = 0, bites = 0, steps = 0, chases = 0, worstWait = 0;
 		StringBuilder off = new StringBuilder();
 		for (int n = 0; n < 24; n++) {
 			int row = open();
 			hero.belongings.weapon = new Dagger();
 			hero.belongings.weapon.identify();
-			Rat[] rats = {rat(row + 1), rat(row + 2)};
+			hero.pos = row + 3;
+			Dungeon.observe();
+			Rat[] rats = {rat(row + 4), rat(row + 5)};
 			for (int i = 0; i < 2; i++) {
 				rats[i].aggro(hero);
 				rats[i].state = rats[i].HUNTING;
@@ -133,9 +135,7 @@ final class TurnCheck {
 			for (int i = 0; i < 3; i++) at[i] = (i == 0 ? hero : rats[i - 1]).pos;
 			for (int i = 0; i < 3; i++) was[i] = Stage.attacks(i == 0 ? hero : rats[i - 1]);
 			for (int t = 0; t < 400; t++) {
-				if (t == 200 + n) { // walk away: they follow, step for step
-					if (hero.handle(row + (hero.pos == row ? level.width() : 0))) hero.next();
-				}
+				if (t == 200 + n && hero.handle(row)) hero.next(); // walk away: they follow, step for step
 				RealTime.tick();
 				float phase = Beat.phase(RealTime.world());
 				for (int i = 0; i < 3; i++) {
@@ -145,15 +145,16 @@ final class TurnCheck {
 					was[i] = Stage.attacks(c);
 					at[i] = c.pos;
 					if (step) steps++;
+					if (step && i > 0) chases++;
 					else if (i == 0) hits++;
 					else bites++;
 					// The clock moves a thirtieth of a turn at a time.
-					if (phase > (i == 0 ? 0.3f : 0.07f)) off.append(String.format(" %d:%s%s %.2f", n, i == 0 ? "hero" : "rat", step ? " step" : "", phase));
+					if (phase > (i == 0 && step ? 0.3f : 0.07f)) off.append(String.format(" %d:%s%s %.2f", n, i == 0 ? "hero" : "rat", step ? " step" : "", phase));
 				}
 			}
 		}
-		r.check("the hero's and the enemies' turns happen together", off.length() == 0 && hits > 100 && bites > 200 && steps > 24,
-				hits + " hits, " + bites + " bites, " + steps + " steps" + (off.length() > 300 ? off.substring(0, 300) : off));
+		r.check("the hero's and the enemies' turns happen together", off.length() == 0 && hits > 100 && bites > 200 && chases >= 40,
+				hits + " hits, " + bites + " bites, " + steps + " steps, " + chases + " of them chasing" + (off.length() > 300 ? off.substring(0, 300) : off));
 		r.check("a click waits no longer than for the next beat", worstWait <= 31, String.format("%.2f s", worstWait * RealTime.DT));
 	}
 
