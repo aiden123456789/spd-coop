@@ -360,10 +360,12 @@ final class PaceCheck {
 		if (hero.handle(cell)) hero.next();
 	}
 
-	/** Seconds it took to get there and be ready again. */
+	/** Seconds it took to get there and be ready again, from the first step on. */
 	private float walk(int cell) {
-		float start = RealTime.real();
+		int from = hero.pos;
 		click(cell);
+		for (int i = 0; i < 40 && hero.pos == from; i++) RealTime.tick(); // the first step waits for the beat
+		float start = RealTime.real();
 		for (int i = 0; i < 400 && !(hero.pos == cell && hero.ready); i++) RealTime.tick();
 		return RealTime.real() - start;
 	}

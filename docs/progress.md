@@ -141,6 +141,10 @@ Not done or not checked:
   face, who acts when it is full. In a network game the host tells each window when that enemy's turn
   begins. The counter and spinner in the corner are hidden in real time. The walking animation ends
   with the step, not the turn.
+- In a fight everyone on a floor shares one beat (`Beat`, `Beats`): turns begin and end together, and a
+  click between two beats waits for the next, at most 0.75 s. Up to a quarter of a turn late still counts
+  as on the beat. Quick creatures act on halves of it, and odd speeds,
+  such as a weapon that is too heavy, skip a beat now and then to keep their average. Items work at once, and their turn ends on a beat.
 - Easy has no combat pace: it is quick all the time, and the hero outruns enemies. Normal always has it.
 - Quickslot keys pressed while the hero is busy are used as soon as the hero is free (`QuickKeys`).
   The original ignores them. None of these four has been seen in a window. Rules: `TurnCheck`.

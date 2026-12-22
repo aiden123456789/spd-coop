@@ -26,10 +26,13 @@ public final class Pace {
 	 * whatever is after them, keeps to turns.
 	 */
 	public static float mobStep(Mob m) {
-		for (Hero h : RealTime.heroes()) {
-			if (h.isAlive() && (sees(h, m) || after(m, h)) && fighting(h)) return Balance.get().heroAttack();
-		}
-		return Balance.get().enemyStep();
+		return byTurns(m) ? Balance.get().heroAttack() : Balance.get().enemyStep();
+	}
+
+	/** Whether this creature takes part in a hero's fight. */
+	static boolean byTurns(Mob m) {
+		for (Hero h : RealTime.heroes()) if (h.isAlive() && (sees(h, m) || after(m, h)) && fighting(h)) return true;
+		return false;
 	}
 
 	/** Seconds a turn lasts for this hero's sake. */
