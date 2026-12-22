@@ -473,6 +473,10 @@ public final class Codec {
                 if (p.length != 0) {
                     throw new ProtocolException("rule 8: bad remove payload");
                 }
+            } else if (kind == Messages.Delta.KIND_FOE_TURN) {
+                if (p.length != 2 || (p[1] & 0xFF) > (p[0] & 0xFF)) {
+                    throw new ProtocolException("rule 8: bad foe turn payload");
+                }
             } else if (kind == Messages.Delta.KIND_ADD) {
                 if (p.length == 0) {
                     throw new ProtocolException("rule 8: empty add payload");

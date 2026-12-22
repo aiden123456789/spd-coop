@@ -10,7 +10,6 @@ public final class Settings {
 	private static final String REAL_TIME = "spdcoop_real_time";
 	private static final String ATTACK_MODE = "spdcoop_attack_mode";
 	private static final String DIFFICULTY = "spdcoop_difficulty";
-	private static final String SLOW_COMBAT = "spdcoop_slow_combat";
 	private static final String PAUSE_IN_MENUS = "spdcoop_pause_in_menus";
 
 	private Settings() {}
@@ -50,22 +49,9 @@ public final class Settings {
 	public static Difficulty chosenDifficulty() { return read(DIFFICULTY, Difficulty.NORMAL); }
 	public static void chooseDifficulty(Difficulty d) { GameSettings.put(DIFFICULTY, d.name()); }
 
-	/** Whether this saved game slows down to turns in a fight. Easy never does: it is quick all the time. */
-	public static boolean slowCombat() { return difficulty() == Difficulty.NORMAL && pickedSlowCombat(); }
-
-	/** Whether a turn is as short as one of the hero's quick steps, for everyone and everything: Normal without slow combat. */
-	public static boolean stepForStep() { return difficulty() == Difficulty.NORMAL && !pickedSlowCombat(); }
-
-	private static boolean pickedSlowCombat() { return GameSettings.getBoolean(SLOW_COMBAT + "_" + GamesInProgress.curSlot, chosenSlowCombat()); }
-
-	/** What the next new game on Normal starts with. On by default. */
-	public static boolean chosenSlowCombat() { return GameSettings.getBoolean(SLOW_COMBAT, true); }
-	public static void chooseSlowCombat(boolean on) { GameSettings.put(SLOW_COMBAT, on); }
-
 	/** A new game begins in the current slot: it keeps what was picked for it. */
 	public static void newGame() {
 		GameSettings.put(DIFFICULTY + "_" + GamesInProgress.curSlot, chosenDifficulty().name());
-		GameSettings.put(SLOW_COMBAT + "_" + GamesInProgress.curSlot, chosenSlowCombat());
 	}
 
 	private static Difficulty read(String key, Difficulty otherwise) {

@@ -7,9 +7,9 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat;
-import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Dagger;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
+import com.watabou.utils.GameSettings;
 import java.util.ArrayList;
 import java.util.List;
 import spdcoop.api.Difficulty;
@@ -21,7 +21,7 @@ import spdcoop.realtime.Settings;
 import spdcoop.realtime.logic.TurnMeter;
 import spdcoop.server.headless.Stage;
 
-/** What the turn circle shows, the walk's end, the switch for the combat pace, and quickslot keys. */
+/** What the turn circle shows, the walk's end, both paces, and quickslot keys. */
 final class TurnCheck {
 	interface Report { void check(String name, boolean ok, String detail); }
 	/** A fresh floor with one hero on it. */
@@ -40,9 +40,8 @@ final class TurnCheck {
 	static void run(Report r, Floors floors) {
 		TurnCheck c = new TurnCheck(r, floors);
 		c.circle();
-		c.switchedOff();
+		c.rhythm();
 		c.steps();
-		c.perGame();
 		c.keys();
 		RealTime.start(false);
 	}
@@ -66,62 +65,63 @@ final class TurnCheck {
 		r.check("the walk's animation ends with the step in a fight, and runs on when it is quiet", stands && runsOn, stands + " " + runsOn);
 	}
 
-	private void switchedOff() {
-		Settings.chooseSlowCombat(false);
+	/** Standing still, the hero's beat goes on, and the ring keeps time with what the enemy really does. */
+	private void rhythm() {
 		int row = open();
-		Rat rat = after(rat(row + 5));
-		rat.paralysed = 1;
-		run(0.3f);
-		float start = RealTime.real();
-		if (hero.handle(row + 3)) hero.next();
-		for (int i = 0; i < 400 && !(hero.pos == row + 3 && hero.ready); i++) RealTime.tick();
-		float each = (RealTime.real() - start) / 3;
-		boolean off = !Pace.fighting(hero) && !RealTime.showsFight() && Math.abs(RealTime.turnSeconds() - 0.15f) < 1e-3f;
-		Settings.chooseSlowCombat(true);
-		open();
-		after(rat(hero.pos + 5));
-		run(0.1f);
-		boolean on = Pace.fighting(hero) && RealTime.turnSeconds() < 1;
-		r.check("a game started without slow combat stays quick next to an enemy", off && on && Math.abs(each - 0.15f) < 0.05f, String.format("%.2f s a tile, off %s, on %s", each, off, on));
-	}
-
-	/** The three ways to play, by how long the hero's and a chasing rat's steps take. */
-	private void steps() {
-		float[][] want = {{0.15f, 0.3f}, {0.75f, 0.75f}, {0.15f, 0.15f}};
-		String[] names = {"Easy", "Normal with slow combat", "Normal without"};
-		StringBuilder seen = new StringBuilder();
-		boolean ok = true;
-		for (int i = 0; i < 3; i++) {
-			Settings.chooseDifficulty(i == 0 ? Difficulty.EASY : Difficulty.NORMAL);
-			Settings.chooseSlowCombat(i < 2); // on Easy it must not matter
-			int row = open();
-			float hero = stride(this.hero, () -> { if (this.hero.handle(row + 4)) this.hero.next(); });
-			open();
-			Rat rat = after(rat(this.hero.pos + 5));
-			float mob = stride(rat, () -> rat.paralysed = 0);
-			boolean fight = i == 1;
-			ok &= Math.abs(mob - want[i][1]) < 0.04f && Pace.fighting(this.hero) == fight;
-			// The hero of the first walk was alone, so ask for the step in sight of the rat.
-			ok &= Math.abs(hero - 0.15f) < 0.04f && Math.abs(Pace.heroStep(this.hero) * RealTime.turnSeconds() - want[i][0]) < 0.01f;
-			seen.append(seen.length() == 0 ? "" : ", ").append(names[i]).append(String.format(": rat %.2f s", mob));
-		}
-		// Without slow combat, a swing and a bite each take as long as a step.
-		int row = open();
-		hero.belongings.weapon = new Dagger();
-		hero.belongings.weapon.identify();
 		Rat rat = after(rat(row + 1));
 		rat.paralysed = 0;
-		rat.HP = rat.HT = 1_000_000;
-		if (hero.handle(rat.pos)) hero.next();
 		run(1);
-		int mine = Stage.attacks(hero), its = Stage.attacks(rat);
-		run(15);
-		float swing = 15f / (Stage.attacks(hero) - mine), bite = 15f / (Stage.attacks(rat) - its);
+		int beats = 0, stuck = 0, bites = Stage.attacks(rat), at = 0;
+		float mine = RealTime.heroBeat(), late = 0;
+		StringBuilder off = new StringBuilder();
+		for (int i = 0; i < 600; i++) {
+			float before = RealTime.foeBeat();
+			RealTime.tick();
+			float now = RealTime.heroBeat();
+			if (now < mine) beats++;
+			stuck = now == mine ? stuck + 1 : 0;
+			late = Math.max(late, stuck);
+			mine = now;
+			if (Stage.attacks(rat) == bites) continue;
+			bites = Stage.attacks(rat);
+			at++;
+			// Full just before the bite, and empty again right after it.
+			if (before < 0.9f || RealTime.foeBeat() > 0.1f) off.append(String.format(" %.2f>%.2f", before, RealTime.foeBeat()));
+		}
+		r.check("standing still in a fight the turn circle keeps the beat", late == 0 && beats >= 19 && beats <= 21, beats + " beats in 15 s, still for " + (int) late);
+		r.check("the red ring is full when the enemy bites", at >= 19 && off.length() == 0, at + " bites" + off);
+
+		row = open();
+		Rat asleep = rat(row + 5);
+		asleep.paralysed = 0;
+		asleep.state = asleep.SLEEPING; // and looked at right away, before it can wake up
+		boolean none = Pace.fighting(hero) && Pace.foe(hero) == null;
+		Rat far = after(rat(row + 4)), near = after(rat(row + 2));
+		RealTime.tick();
+		boolean closest = Pace.foe(hero) == near;
+		((RtHero) hero).spdcoop$current(far.id());
+		boolean chosen = Pace.foe(hero) == far;
+		r.check("the red ring is for the enemy the hero fights, else the closest that is after them", none && closest && chosen, none + " " + closest + " " + chosen);
+	}
+
+	/** How long a chasing rat's steps take, and the hero's in its sight. A choice stored by an older version changes nothing. */
+	private void steps() {
+		StringBuilder seen = new StringBuilder();
+		boolean ok = true;
+		for (Difficulty d : Difficulty.values()) {
+			Settings.chooseDifficulty(d);
+			boolean fight = d == Difficulty.NORMAL;
+			open();
+			GameSettings.put("spdcoop_slow_combat", false);
+			GameSettings.put("spdcoop_slow_combat_" + GamesInProgress.curSlot, false);
+			Rat rat = after(rat(hero.pos + 5));
+			float mob = stride(rat, () -> rat.paralysed = 0);
+			float mine = Pace.heroStep(hero) * RealTime.turnSeconds();
+			ok &= Pace.fighting(hero) == fight && Math.abs(mob - (fight ? 0.75f : 0.3f)) < 0.04f && Math.abs(mine - (fight ? 0.75f : 0.15f)) < 0.01f;
+			seen.append(d).append(String.format(": hero %.2f s, rat %.2f s; ", mine, mob));
+		}
 		Settings.chooseDifficulty(Difficulty.NORMAL);
-		Settings.chooseSlowCombat(true);
-		r.check("on Normal without slow combat everyone attacks as fast as they walk", Math.abs(swing - 0.15f) < 0.03f && Math.abs(bite - 0.15f) < 0.03f,
-				String.format("a swing every %.2f s, a bite every %.2f s", swing, bite));
-		r.check("Easy outruns enemies, Normal goes by turns or step for step", ok, seen.toString());
+		r.check("Normal always goes by turns in a fight, and Easy never does", ok, seen.toString());
 	}
 
 	/** Seconds between two steps of {@code c}, the first pause left out. */
@@ -137,22 +137,6 @@ final class TurnCheck {
 			if (steps++ == 0) first = now;
 		}
 		return steps < 2 ? -1 : (now - first) / (steps - 1);
-	}
-
-	private void perGame() {
-		int slot = GamesInProgress.curSlot;
-		GamesInProgress.curSlot = 1;
-		Settings.chooseSlowCombat(false);
-		Dungeon.init();
-		GamesInProgress.curSlot = 2;
-		Settings.chooseSlowCombat(true);
-		Dungeon.init();
-		boolean second = Settings.slowCombat();
-		GamesInProgress.curSlot = 1;
-		boolean first = Settings.slowCombat();
-		Settings.newGame();
-		GamesInProgress.curSlot = slot;
-		r.check("each saved game keeps its own slow combat", !first && second, first + " " + second);
 	}
 
 	private void keys() {

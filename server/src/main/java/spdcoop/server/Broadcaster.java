@@ -11,13 +11,20 @@ import java.util.Map;
 import spdcoop.net.Deltas;
 import spdcoop.net.Messages.Delta;
 import spdcoop.realtime.Pace;
+import spdcoop.realtime.RealTime;
+import spdcoop.realtime.RtMob;
+import spdcoop.realtime.logic.TurnMeter;
 
 /**
  * Finds what changed on one floor since the last look, by comparing every creature with what the
  * players were last told. Call it with the room's globals installed.
  */
 final class Broadcaster {
-	private record Seen(int pos, int hp, int state) {}
+	/** The enemy a hero faces and when its turn began, or -1. */
+	private record Beat(int foe, float from) {}
+	private record Seen(int pos, int hp, int state, Beat beat) {}
+
+	private static final Beat NONE = new Beat(-1, 0);
 
 	private Map<Integer, Seen> last = new HashMap<>();
 
@@ -28,16 +35,20 @@ final class Broadcaster {
 		List<Delta.Change> out = new ArrayList<>();
 		for (Char c : creatures(room)) {
 			int id = c.id();
-			Seen is = new Seen(c.pos, c.HP, state(c)), was = last.get(id);
+			Mob foe = c instanceof Hero h ? Pace.foe(h) : null;
+			TurnMeter turn = foe == null ? null : ((RtMob) foe).spdcoop$turn();
+			Seen is = new Seen(c.pos, c.HP, state(c), foe == null ? NONE : new Beat(foe.id(), turn.from())), was = last.get(id);
 			now.put(id, is);
 			if (was == null) {
 				out.add(add(c));
-				now.put(id, new Seen(c.pos, c.HP, 0)); // an arrival says nothing about its status; the next look does
+				now.put(id, new Seen(c.pos, c.HP, 0, NONE)); // an arrival says nothing about its status; the next look does
 				continue;
 			}
 			if (was.pos != is.pos) out.add(new Delta.Change(id, Delta.KIND_MOVE, Deltas.move(c.pos % w, c.pos / w)));
 			if (was.hp != is.hp) out.add(new Delta.Change(id, Delta.KIND_HP, Deltas.hp(c.HP)));
 			if (was.state != is.state) out.add(new Delta.Change(id, Delta.KIND_STATE, new byte[] {(byte) is.state}));
+			if (!was.beat.equals(is.beat)) out.add(new Delta.Change(id, Delta.KIND_FOE_TURN, turn == null ? Deltas.foeTurn(0, 0)
+					: Deltas.foeTurn((turn.until() - turn.from()) * RealTime.turnSeconds(), (turn.until() - RealTime.world()) * RealTime.turnSeconds())));
 		}
 		for (Integer id : last.keySet()) {
 			if (!now.containsKey(id)) out.add(new Delta.Change(id, Delta.KIND_REMOVE, new byte[0]));

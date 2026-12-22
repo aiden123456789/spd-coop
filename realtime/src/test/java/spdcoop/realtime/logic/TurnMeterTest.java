@@ -22,4 +22,15 @@ class TurnMeterTest {
 		m.begin(0.75f, 0.75f);
 		assertEquals(0, m.progress(0.75f), 1e-3f);
 	}
+
+	@Test void theBeatGoesOnAfterATurn() {
+		TurnMeter m = new TurnMeter();
+		m.begin(1, 0.75f);
+		assertEquals(0.5f, m.beat(1.375f, 0.75f), 1e-3f);
+		assertEquals(0, m.beat(1.75f, 0.75f), 1e-3f);
+		assertEquals(1 / 3f, m.beat(2, 0.75f), 1e-3f);
+		assertEquals(1 / 3f, m.beat(2.75f, 0.75f), 1e-3f);
+		m.begin(2.75f, 0.5f);
+		assertEquals(0, m.beat(2.75f, 0.75f), 1e-3f);
+	}
 }
