@@ -673,7 +673,10 @@ public final class NetGame {
 
 	private static void remove(Char c) {
 		CharSprite s = c.sprite;
-		if (c instanceof Mob m) Dungeon.level.mobs.remove(m);
+		if (c instanceof Mob m) {
+			Dungeon.level.mobs.remove(m);
+			m.HP = 0; // the host has no more to say about it, and its health bar would stay with the body
+		}
 		Actor.remove(c);
 		if (s == null) return;
 		if (c instanceof Mob) s.die();

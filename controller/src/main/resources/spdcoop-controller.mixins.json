@@ -11,6 +11,8 @@
     "HeroSelectFadeMixin",
     "HeroSelectAccess",
     "SliderAccess",
+    "ButtonTextAccess",
+    "TextColourAccess",
     "WheelAccess",
     "WheelKeysMixin",
     "SettingsInputMixin",

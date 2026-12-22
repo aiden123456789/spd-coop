@@ -292,6 +292,9 @@ Not checked: two computers, the firewall prompt.
 - Menus: one press went two ways, since the game's code for the D-pad also means "next tab". Our codes are now
   our own. Right and left stay in their row, and sliders, lists, key bindings and the wheel can be used.
 - New buttons for searching, talents and quick items. Dead zone 0.35, and a stick that springs back is ignored.
+- A monster that dies in a network game takes its health bar with it.
+- With a controller the inventory stays in use after an item was used. Aiming an item still leaves it. An item's
+  window starts on what the item is for, never on Drop.
 - Checked in two real windows. Not checked: the feel on a real controller. Typing a name, password or address
   still needs a keyboard.
 

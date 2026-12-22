@@ -61,8 +61,6 @@ final class PadDriver {
 	private ToolRow.Tool lastTool, toolBefore;
 	private boolean inWindow;
 	private PointF paneBefore;
-	/** The last thing done in the window was Back. */
-	private boolean backed;
 	/** The full-size inventory at the bottom has the controller. */
 	private boolean inPane;
 	private Scene scene;
@@ -136,11 +134,11 @@ final class PadDriver {
 		if (open) {
 			toolBefore = dungeon ? ToolRow.under() : null;
 			paneBefore = inPane ? ControllerHandler.getControllerPointerPos() : null;
-			backed = false;
 			if (!clicking) PadCursor.hide();
 		} else {
 			if (dungeon && toolBefore != null && toolBefore.button().isVisible()) PadCursor.to(toolBefore.button());
-			if (dungeon && paneBefore != null && backed) { // only looked at an item: back to the inventory
+			// Back to the inventory, whether the item was used or only looked at. Aiming it comes first.
+			if (dungeon && paneBefore != null && Dungeon.hero.isAlive() && !aiming()) {
 				inPane = true;
 				PadCursor.to(paneBefore);
 			}
@@ -214,11 +212,9 @@ final class PadDriver {
 			return;
 		}
 		if (pad.pressed(PadAction.SELECT)) {
-			backed = false;
 			selectInMenu();
 		} else if (pad.pressed(PadAction.BACK) || pad.pressed(PadAction.PAUSE)) {
 			if (WindowNav.letGo(w)) return;
-			backed = true;
 			GameKeys.tap(SPDAction.BACK);
 		}
 		if (pad.pressed(PadAction.HERO) && w instanceof WndHero) GameKeys.tap(SPDAction.HERO_INFO); // and closes this
@@ -546,13 +542,29 @@ final class PadDriver {
 		int at = -1;
 		for (int i = 0; i < all.size(); i++) if (PadCursor.over(all.get(i))) at = i;
 		if (at < 0 && (!PadCursor.shown() || dx != 0 || dy != 0)) {
-			PadCursor.to(all.get(HighlightNav.nearestTopLeft(WindowNav.boxes(all))));
+			PadCursor.to(nearest(all)); // the item that was there may be used up
 			return false;
 		}
 		if (dx == 0 && dy == 0) return false;
 		int to = HighlightNav.next(WindowNav.boxes(all), at, dy != 0 ? 0 : dx, dy);
 		if (to >= 0) PadCursor.to(all.get(to));
 		return false;
+	}
+
+	/** The one nearest to the cursor, or the first if there is no cursor. */
+	private static Button nearest(List<Button> all) {
+		if (!PadCursor.shown()) return all.get(HighlightNav.nearestTopLeft(WindowNav.boxes(all)));
+		Button best = null;
+		float least = Float.MAX_VALUE;
+		PointF at = ControllerHandler.getControllerPointerPos();
+		for (Button b : all) {
+			PointF p = b.camera().screenToCamera((int) at.x, (int) at.y);
+			float d = Math.abs(b.centerX() - p.x) + Math.abs(b.centerY() - p.y);
+			if (d >= least) continue;
+			least = d;
+			best = b;
+		}
+		return best;
 	}
 
 	private static void changeBag(InventoryPane pane, int dir) {

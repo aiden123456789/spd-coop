@@ -1,7 +1,9 @@
 package spdcoop.controller;
 
 import com.shatteredpixel.shatteredpixeldungeon.ui.Button;
+import com.shatteredpixel.shatteredpixeldungeon.ui.RedButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndUseItem;
 import com.watabou.input.ControllerHandler;
 import com.watabou.input.KeyEvent;
 import com.watabou.noosa.Game;
@@ -12,6 +14,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 import spdcoop.controller.logic.HighlightNav;
+import spdcoop.controller.mixin.ButtonTextAccess;
+import spdcoop.controller.mixin.TextColourAccess;
 
 /**
  * Highlight movement in a window: the D-pad moves a frame between what can be used in it and A
@@ -33,8 +37,21 @@ public final class WindowNav implements Signal.Listener<KeyEvent> {
 
 	public WindowNav(Window window) {
 		this.window = window;
-		focus = new Focus(window, all -> all, all -> all);
+		focus = new Focus(window, all -> all, window instanceof WndUseItem ? WindowNav::mainAction : all -> all);
 		ALL.put(window, this);
+	}
+
+	/** What an item is mostly for has its name in yellow. The note about it, further up, is not that. */
+	private static List<Spot> mainAction(List<Spot> all) {
+		List<Spot> out = new ArrayList<>(), actions = new ArrayList<>();
+		for (Spot s : all) {
+			if (!(s.item() instanceof RedButton b)) continue;
+			actions.add(s);
+			if (((TextColourAccess) ((ButtonTextAccess) b).spdcoop$text()).spdcoop$colour() == Window.TITLE_COLOR) out.add(s);
+		}
+		if (!out.isEmpty() || actions.isEmpty()) return out;
+		// Some have none, like armour. Drop and Throw always come first, and nobody should drop it by accident.
+		return List.of(actions.get(Math.min(2, actions.size() - 1)));
 	}
 
 	static void startOn(int button) { start = button; }
