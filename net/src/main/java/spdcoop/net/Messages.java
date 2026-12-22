@@ -219,8 +219,11 @@ public final class Messages {
 		@Override public int subtype() { return SUBTYPE; }
 	}
 
-	/** A ranged effect travelling between two cells. */
-	public record Bolt(int fromX, int fromY, int toX, int toY) implements GameEvent {
+	/**
+	 * A ranged effect travelling between two cells. {@code look} is one of the game's own bolt types,
+	 * or, when negative, the picture of a thrown item: -1 minus its place on the item sheet.
+	 */
+	public record Bolt(int look, int fromX, int fromY, int toX, int toY) implements GameEvent {
 		public static final int SUBTYPE = 3;
 		@Override public int subtype() { return SUBTYPE; }
 	}

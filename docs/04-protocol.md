@@ -143,7 +143,7 @@ every hero alike. Both are gzip-compressed Bundles, written and read by `spdcoop
 |---|---|---|
 | `1` | `Swing` | zigzag actorId · zigzag x · zigzag y |
 | `2` | `Hit` | zigzag targetId · zigzag sourceId · zigzag dmg |
-| `3` | `Bolt` | zigzag fromX · zigzag fromY · zigzag toX · zigzag toY |
+| `3` | `Bolt` | zigzag look (a bolt type of the game, or −1 minus the picture of a thrown item) · zigzag fromX · zigzag fromY · zigzag toX · zigzag toY |
 | `4` | `Sound` | string name |
 | `5` | `Text` | string text |
 

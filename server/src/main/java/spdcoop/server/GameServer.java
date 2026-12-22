@@ -65,6 +65,8 @@ public final class GameServer implements AutoCloseable {
 		long heard;
 		/** What the player was last told they carry and are. */
 		String bag = "", self = "";
+		/** Whether the last news could not be made. Said once, not on every beat. */
+		boolean stale;
 
 		Player(Session session, Hero hero, long now) {
 			this.session = session;
@@ -101,6 +103,10 @@ public final class GameServer implements AutoCloseable {
 			@Override public void swing(Char who, int cell) {
 				int w = Dungeon.level.width();
 				events.add(new Messages.Swing(who.id(), cell % w, cell / w));
+			}
+			@Override public void bolt(int type, Char who, int cell) {
+				int w = Dungeon.level.width();
+				events.add(new Messages.Bolt(type, who.pos % w, who.pos / w, cell % w, cell / w));
 			}
 		});
 		socket = new WsServer(port, address);
@@ -359,9 +365,8 @@ public final class GameServer implements AutoCloseable {
 		Messages.Act at = (Messages.Act) wish;
 		int cell = cell(Dungeon.level, at.x(), at.y());
 		if (cell < 0 || !h.handle(cell)) return;
-		if (h.curAction instanceof HeroAction.LvlTransition || h.curAction instanceof HeroAction.Alchemy
-				|| h.curAction instanceof HeroAction.Buy) {
-			// These open another scene or a window, which a server has none of.
+		if (h.curAction instanceof HeroAction.LvlTransition || h.curAction instanceof HeroAction.Alchemy) {
+			// These open another scene, which a server has none of.
 			h.curAction = null;
 			send(p.session, new Messages.Event(new Messages.Text(GLog.WARNING + "That does not work in multiplayer yet.")));
 			return;
@@ -376,7 +381,19 @@ public final class GameServer implements AutoCloseable {
 		for (Session s : slot.players()) {
 			for (Messages.GameEvent e : events) send(s, new Messages.Event(e));
 			if (!news.isEmpty()) send(s, new Messages.Delta(news));
-			if (beats % NEWS_BEATS == 0) room.withHero(slot.heroOf(s), () -> own(players.get(s)));
+			if (beats % NEWS_BEATS == 0) room.withHero(slot.heroOf(s), () -> news(players.get(s)));
+		}
+	}
+
+	/** Something that cannot be saved spoils one player's news, not the game of everyone on the floor. */
+	private void news(Player p) {
+		try {
+			own(p);
+			p.stale = false;
+		} catch (RuntimeException e) {
+			if (p.stale) return;
+			p.stale = true;
+			attempt(p, () -> { throw e; });
 		}
 	}
 

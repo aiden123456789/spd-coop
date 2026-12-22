@@ -1,5 +1,6 @@
 package spdcoop.server.headless.mixin;
 
+import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.effects.SpellSprite;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.ui.ActionIndicator;
@@ -15,5 +16,5 @@ import org.spongepowered.asm.mixin.Mixin;
 /** Names the screen and effect classes whose static methods {@code HeadlessPlugin} empties. */
 @Mixin({PixelScene.class, ActionIndicator.class, AttackIndicator.class, BossHealthBar.class, BuffIndicator.class,
 		QuickSlotButton.class, StatusPane.class, TargetHealthIndicator.class, Game.class,
-		SpellSprite.class})
+		SpellSprite.class, Badges.class})
 abstract class BlankedClasses {}

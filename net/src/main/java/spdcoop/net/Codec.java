@@ -229,6 +229,7 @@ public final class Codec {
             w.zig(x.dmg());
         } else if (e instanceof Messages.Bolt x) {
             w.u8(Messages.Bolt.SUBTYPE);
+            w.zig(x.look());
             w.zig(x.fromX());
             w.zig(x.fromY());
             w.zig(x.toX());
@@ -487,7 +488,7 @@ public final class Codec {
                 return new Messages.Hit(zig(), zig(), zig());
             }
             if (sub == Messages.Bolt.SUBTYPE) {
-                return new Messages.Bolt(zig(), zig(), zig(), zig());
+                return new Messages.Bolt(zig(), zig(), zig(), zig(), zig());
             }
             if (sub == Messages.Sound.SUBTYPE) {
                 return new Messages.Sound(string());

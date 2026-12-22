@@ -111,7 +111,7 @@ public final class CodecTest {
         f.add(threeChanges());
         f.add(new Messages.Event(new Messages.Swing(3, 4, 5)));
         f.add(new Messages.Event(new Messages.Hit(4, 3, 9)));
-        f.add(new Messages.Event(new Messages.Bolt(0, 0, 5, 5)));
+        f.add(new Messages.Event(new Messages.Bolt(-7, 0, 0, 5, 5)));
         f.add(new Messages.Event(new Messages.Sound("sword1")));
         f.add(new Messages.Event(new Messages.Text("The rat misses.")));
         f.add(new Messages.Question(4, Messages.Question.KIND_BUTTON, "Hit what?", List.of("rat", "snake"), List.of(0, 1), 5000L));
@@ -437,6 +437,7 @@ public final class CodecTest {
             assertEquals(m.dmg(), a.dmg());
         } else if (expected instanceof Messages.Bolt m) {
             Messages.Bolt a = (Messages.Bolt) actual;
+            assertEquals(m.look(), a.look());
             assertEquals(m.fromX(), a.fromX());
             assertEquals(m.fromY(), a.fromY());
             assertEquals(m.toX(), a.toX());

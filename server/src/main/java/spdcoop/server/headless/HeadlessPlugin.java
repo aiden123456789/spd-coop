@@ -16,6 +16,8 @@ public final class HeadlessPlugin implements IMixinConfigPlugin {
 	/** Classes where only these methods are emptied; every other listed class loses all of them. */
 	private static final Map<String, Set<String>> ONLY = Map.of(
 			"com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene", Set.of("shake", "showBadge"),
+			// Badges belong to a player's own profile, and a network game leaves those alone.
+			"com.shatteredpixel.shatteredpixeldungeon.Badges", Set.of("displayBadge"),
 			"com.watabou.noosa.Game", Set.of("switchScene", "resetScene"));
 
 	@Override

@@ -49,7 +49,7 @@ final class NetCheck {
 	interface Check { void check(String name, boolean ok, String detail); }
 
 	/** A player's end: only what the messages said, never a look at the server's state. */
-	private static final class Client {
+	static final class Client {
 		final WsConnection conn;
 		Messages.Welcome welcome;
 		Messages.Snapshot snapshot;
@@ -59,7 +59,7 @@ final class NetCheck {
 		Hero own;
 		final QuickSlot slots = new QuickSlot();
 		final Carried.Known known = new Carried.Known();
-		int gold;
+		int gold, bags;
 		Messages.Question question;
 		final List<String> lines = new ArrayList<>();
 		/** Cell to how many items lie there, from the changes alone. */
@@ -89,7 +89,7 @@ final class NetCheck {
 				else if (m instanceof Messages.Event x && x.event() instanceof Messages.Text t) lines.add(t.text());
 				else if (m instanceof Messages.Question x) question = x;
 				else if (m instanceof Messages.Result x) { if (question != null && question.questionId() == x.questionId()) question = null; }
-				else if (m instanceof Messages.Bag x) mine(() -> { Carried.readBag(own, x.save(), known); gold = Dungeon.gold; });
+				else if (m instanceof Messages.Bag x) mine(() -> { Carried.readBag(own, x.save(), known); gold = Dungeon.gold; bags++; });
 				else if (m instanceof Messages.Self x) mine(() -> Carried.readSelf(own, x.save()));
 				else if (m instanceof Messages.Party x) party = x.members().size();
 				else if (m instanceof Delta x) for (Delta.Change c : x.changes()) change(c);
@@ -389,8 +389,9 @@ final class NetCheck {
 		boolean seal = until(4000, () -> a.question != null);
 		Messages.Question q = a.question;
 		if (seal) a.answer(0);
-		boolean worn = until(4000, () -> a.own.belongings.armor == armor && ha.belongings.armor instanceof LeatherArmor);
-		check.check("a player puts on armour", seal && b.question == null && worn && sameBag(room, ha, a) && armor.checkSeal() != null, q + ", " + "armour " + a.own.belongings.armor + " on the host " + ha.belongings.armor);
+		// The armour goes on before the question, so the seal is what arrives last.
+		boolean worn = until(4000, () -> a.own.belongings.armor == armor && armor.checkSeal() != null && ha.belongings.armor instanceof LeatherArmor);
+		check.check("a player puts on armour", seal && b.question == null && worn && sameBag(room, ha, a), "asked " + seal + ", worn " + worn + ", armour " + a.own.belongings.armor + " on the host " + ha.belongings.armor);
 
 		// A quickslot is the player's own choice, and the host remembers it.
 		a.send(new Messages.Slot(3, a.known.id(a.item(PotionOfHealing.class))));
@@ -465,7 +466,7 @@ final class NetCheck {
 		return all;
 	}
 
-	private static Rat rat(Room room, Hero h) {
+	static Rat rat(Room room, Hero h) {
 		Rat rat = new Rat();
 		rat.HP = rat.HT = 100_000;
 		room.withGlobals(() -> {

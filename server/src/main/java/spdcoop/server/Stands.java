@@ -34,6 +34,8 @@ public final class Stands {
 		void record(String what);
 		/** {@code who} swung at {@code cell}. */
 		default void swing(Char who, int cell) {}
+		/** {@code who} sent a bolt of one of the {@code MagicMissile} types to {@code cell}. */
+		default void bolt(int type, Char who, int cell) {}
 	}
 
 	/** A {@link Sink} that collects event names in order. */

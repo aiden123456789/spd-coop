@@ -85,6 +85,9 @@ public final class Stage {
 		// The rules build their windows even here; see WindowText.
 		com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene.uiCamera = new com.watabou.noosa.Camera(0, 0, 256, 256, 1f);
 		com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene.defaultZoom = 1;
+		com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene.pixelFont = com.watabou.noosa.BitmapText.Font.colorMarked(
+				com.watabou.gltextures.TextureCache.get(com.shatteredpixel.shatteredpixeldungeon.Assets.Fonts.PIXELFONT), 0x00000000,
+				com.watabou.noosa.BitmapText.Font.LATIN_FULL);
 		Game.platform = new NoScreen();
 	}
 
@@ -222,6 +225,11 @@ public final class Stage {
 
 	/** Told about each swing by a creature dressed here. A room points it at its own sink. */
 	public static spdcoop.server.Stands.Sink sink;
+
+	/** A bolt of the game's own {@code type} leaves this sprite for a cell. */
+	public static void bolt(int type, Object from, int to) {
+		if (sink != null && from instanceof CharSprite s && s.ch != null) sink.bolt(type, s.ch, to);
+	}
 
 	/** Called by every patched sprite method that would animate and then report back. */
 	public static void spriteAction(Object sprite, String name, int cell, Callback done) {

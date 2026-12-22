@@ -57,6 +57,11 @@ public final class HeadlessMain {
 			System.out.println(failures == 0 ? "NET CHECK PASSED" : "NET CHECK FAILED: " + failures);
 			System.exit(failures == 0 ? 0 : 1);
 		}
+		if ("choices".equals(System.getProperty("spdcoop.only"))) {
+			ChoiceCheck.run(HeadlessMain::check);
+			System.out.println(failures == 0 ? "CHOICE CHECK PASSED" : "CHOICE CHECK FAILED: " + failures);
+			System.exit(failures == 0 ? 0 : 1);
+		}
 		floors();
 		turns(Integer.getInteger("spdcoop.runs", 100));
 		realTime(Integer.getInteger("spdcoop.rooms", 20));
@@ -66,6 +71,7 @@ public final class HeadlessMain {
 		quietStart();
 		ownEyes();
 		NetCheck.run(HeadlessMain::check);
+		ChoiceCheck.run(HeadlessMain::check);
 		DropCheck.run(HeadlessMain::check, () -> room(77, 2, 1, 1000).get(0));
 		weapons();
 		PaceCheck.run(HeadlessMain::check, depth -> room(6100 + depth, depth, 1, 500).get(0));
