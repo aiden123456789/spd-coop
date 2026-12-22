@@ -18,6 +18,7 @@
     "EyeHuntingMixin",
     "WanderingRollMixin",
     "FleeingRollMixin",
+    "ChasmMixin",
     "WaterskinAccess",
     "DefaultKeysMixin",
     "KeyListMixin"

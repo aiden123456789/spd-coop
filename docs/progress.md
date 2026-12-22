@@ -465,4 +465,13 @@ Not checked: two computers, the firewall prompt.
   the player has already changed and saved stay as they are.
 - Solo part of the headless checks: 6 more, 65 there now. The key was tried in a network game window.
 
+## A chasm only asks when the player means it. Done 2026-12-22
+
+- Walking into a chasm used to open "Do you really want to jump?" at the first step. Now the hero just
+  stops at the edge. The question comes when the player keeps walking at it for half a second, or tries
+  three times. After an answer it takes the same again. Turn-based play is as it was.
+- `EdgeGate` counts the tries, for each hero, on the host's clock. Steps less than a quarter of a second
+  apart are one try, so a tap never counts double.
+- Stairs part: two more checks, one step asks nothing and holding on asks after about half a second.
+
 ## Next: the rest of Phase 5
