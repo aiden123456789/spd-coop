@@ -63,8 +63,15 @@ public final class GameServer implements AutoCloseable {
 	static final long SILENT_MS = 15_000;
 	/** Connections that may wait to say hello at one time. */
 	static final int MAX_WAITING = 16;
-	/** Messages one player may send in one beat. */
-	static final int MAX_PER_BEAT = 64;
+	/** More messages than this in one beat end the connection. A network that stuttered can bring many at once. */
+	static final int MAX_PER_BEAT = 500;
+	/** What one player may send over a longer time. A window sends far less; the rest is dropped. */
+	private static final int ORDERS_AT_ONCE = 200, ORDERS_A_SECOND = 60;
+	private static final int LINES_AT_ONCE = 5;
+	private static final float LINES_A_SECOND = 0.5f;
+	/** Wrong passwords from one address before it has to wait. */
+	private static final int GUESSES = 5;
+	private static final long GUESS_MS = 60_000;
 	/** Beats between looks at what each player carries: about seven looks a second. */
 	static final int NEWS_BEATS = 6;
 
@@ -114,12 +121,15 @@ public final class GameServer implements AutoCloseable {
 		boolean stale;
 		/** Whether the window may still show the floor the hero just left, so that a click in it means nothing. */
 		boolean away;
+		private final Allowance orders, lines;
 
 		Player(Session session, Seat seat, long now) {
 			this.session = session;
 			this.seat = seat;
 			hero = seat.hero;
 			heard = now;
+			orders = new Allowance(ORDERS_AT_ONCE, ORDERS_A_SECOND, now);
+			lines = new Allowance(LINES_AT_ONCE, LINES_A_SECOND, now);
 		}
 	}
 
@@ -133,6 +143,10 @@ public final class GameServer implements AutoCloseable {
 	private final Lobby lobby;
 	private final ConcurrentLinkedQueue<WsConnection> arrivals = new ConcurrentLinkedQueue<>();
 	private final List<Waiting> waiting = new ArrayList<>();
+
+	private record Guesses(int wrong, long since) {}
+	/** Who has lately tried wrong passwords, by address. */
+	private final Map<String, Guesses> guesses = new HashMap<>();
 	private final Map<Session, Player> players = new HashMap<>();
 	private final Map<Room, Broadcaster> broadcasters = new HashMap<>();
 	private final Questions questions = new Questions(this::tell);
@@ -361,7 +375,8 @@ public final class GameServer implements AutoCloseable {
 		String no = null;
 		if (hello.proto() != Protocol.VERSION) no = "This server uses a different version of the mod";
 		else if (!hello.gameVer().equals(Game.version)) no = "This server runs game version " + Game.version;
-		else if (!same(hello.password(), password)) no = "Wrong password";
+		else if (guessing(conn, now)) no = "Too many wrong passwords. Try again in a minute";
+		else if (!same(hello.password(), password)) no = wrong(conn, now);
 		else if (name.isEmpty() || name.length() > Protocol.NAME_MAX || name.chars().anyMatch(Character::isISOControl))
 			no = "Choose a name of 1 to " + Protocol.NAME_MAX + " characters";
 		else if (cls == null) no = "Unknown hero class";
@@ -404,6 +419,18 @@ public final class GameServer implements AutoCloseable {
 		// They left while they lay there, so they fall again, ankh and all.
 		if (!p.hero.isAlive()) slot.room().withHero(p.hero, () -> attempt(p, () -> p.hero.die(null)));
 		party();
+	}
+
+	/** Whether this address has to wait before it may try another password. */
+	private boolean guessing(WsConnection conn, long now) {
+		guesses.values().removeIf(g -> now - g.since > GUESS_MS);
+		Guesses g = guesses.get(conn.address());
+		return g != null && g.wrong >= GUESSES;
+	}
+
+	private String wrong(WsConnection conn, long now) {
+		guesses.merge(conn.address(), new Guesses(1, now), (a, b) -> new Guesses(a.wrong + 1, a.since));
+		return "Wrong password";
 	}
 
 	private Player playing(String name) {
@@ -775,8 +802,9 @@ public final class GameServer implements AutoCloseable {
 		Lobby.Slot slot = lobby.slotOf(p.session);
 		Room room = slot.room();
 		for (Message m : in) {
+			if (!p.orders.take(now)) continue;
 			if (m instanceof Messages.Ping x) send(p.session, new Messages.Pong(now, x.clientTime()));
-			else if (m instanceof Messages.Chat x) chat(p.session, x.text());
+			else if (m instanceof Messages.Chat x) chat(p, x.text());
 			else room.withHero(p.hero, () -> attempt(p, () -> input(p, room.level(), m)));
 		}
 	}
@@ -932,9 +960,14 @@ public final class GameServer implements AutoCloseable {
 		for (Player p : players.values()) if (p.hero == h) send(p.session, m);
 	}
 
-	private void chat(Session from, String text) {
-		String line = text.strip();
+	private void chat(Player p, String text) {
+		Session from = p.session;
+		String line = text.replaceAll("\\p{Cntrl}+", " ").strip();
 		if (line.isEmpty() || line.length() > Protocol.CHAT_MAX) return;
+		if (!p.lines.take(time)) {
+			say(p, GLog.WARNING + "You are writing too fast. That line was not sent.");
+			return;
+		}
 		for (Session s : lobby.players()) send(s, new Messages.ChatMessage(from.id(), from.name(), line));
 	}
 

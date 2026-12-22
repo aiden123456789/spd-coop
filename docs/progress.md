@@ -549,4 +549,15 @@ Not checked: two computers, the firewall prompt.
 - A player who loses their settings, or moves to another computer, has lost the name in runs that are under way.
 - Checks: `fall` +2.
 
+## No more than a player could mean. Done 2026-12-22
+
+- Reach, timing and ownership were already checked where an order is carried out. What was missing is how much one
+  player may ask for: orders above 60 a second (200 at once) and chat above a line every two seconds
+  (five at once) are dropped, and the writer is told. Only 500 messages between two steps end the
+  connection. That limit was 64, which a network that stutters could reach by itself.
+- Five wrong passwords from one address have to wait a minute. A connection that says nothing no longer keeps the
+  next one waiting, and one message from a player may have 8 KB.
+- Checks: `net` +5 (a flood of orders and of chat, a silent connection, a message too long, guessing), `Allowance` is
+  unit-tested.
+
 ## Next: the rest of Phase 5

@@ -27,6 +27,7 @@ import com.watabou.utils.PathFinder;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.net.InetAddress;
+import java.net.Socket;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -402,6 +403,7 @@ final class NetCheck {
 		until(80, () -> false);
 		check.check("nonsense from a player is ignored", ha.pos == before && !a.conn.closed(), "");
 
+		tooMuch(room, ha, hb, a, b);
 		items(room, ha, hb, a, b);
 
 		boolean calm = !a.fighting && !b.fighting;
@@ -466,6 +468,73 @@ final class NetCheck {
 		float stopped = room.clock();
 		until(80, () -> false);
 		check.check("a silent player is dropped, and the floor waits", dropped && server.lobby().playerCount() == 0 && room.heroes().isEmpty() && room.clock() == stopped, b.conn.closeReason());
+		strangers();
+	}
+
+	/** Orders that reach too far, name what is not theirs, or come too often. */
+	private void tooMuch(Room room, Hero ha, Hero hb, Client a, Client b) throws IOException, InterruptedException {
+		int w = room.level().width();
+		Item staff = hb.belongings.weapon;
+		a.send(new Messages.UseItem(Carried.id(staff), "UNEQUIP", 0));
+		a.send(new Messages.UseItem(Carried.id(staff), "DROP", 0));
+		until(80, () -> false);
+		check.check("nobody can use what another player carries", hb.belongings.weapon == staff && ha.belongings.weapon != staff, "");
+
+		Rat rat = rat(room, ha);
+		int away = far(room, ha);
+		room.withGlobals(() -> { rat.pos = away; rat.HP = rat.HT = 500; });
+		until(4, () -> false);
+		a.send(new Messages.Mode(AttackMode.MANUAL));
+		a.send(new Messages.Target(rat.id()));
+		a.send(new Messages.Attack(true));
+		until(16, () -> false);
+		a.send(new Messages.Attack(false));
+		int apart = room.level().distance(ha.pos, rat.pos), hp = rat.HP;
+		room.withGlobals(() -> { Actor.remove(rat); room.level().mobs.remove(rat); });
+		until(20, () -> false);
+		check.check("nobody can hit an enemy out of reach", apart > 2 && hp == 500, "at " + apart + " steps, HP " + hp);
+
+		int heard = b.chat.size();
+		for (int i = 0; i < 40; i++) a.send(new Messages.Chat("line " + i + "\nof many"));
+		until(40, () -> b.chat.size() > heard + 5);
+		boolean few = b.chat.size() == heard + 5 && b.chat.get(heard).equals("line 0 of many") && a.lines.stream().anyMatch(l -> l.contains("too fast"));
+		check.check("a flood of chat stops after a few lines", few, (b.chat.size() - heard) + " lines came through");
+
+		// Fifty orders in every beat for a second, none of them a crime by itself.
+		int from = ha.pos, at = far(room, ha);
+		for (int k = 0; k < 40; k++) {
+			for (int i = 0; i < 50; i++) a.send(new Messages.Act((i % 2 == 0 ? at : from) % w, (i % 2 == 0 ? at : from) / w));
+			until(1, () -> false);
+		}
+		until(20, () -> false);
+		int bob = hb.pos, dir = step(room, hb);
+		b.send(new Messages.Move((bob + dir) % w - bob % w, (bob + dir) / w - bob / w));
+		boolean plays = until(200, () -> hb.pos == bob + dir);
+		until(400, () -> false);
+		a.send(new Messages.Act(from % w, from / w));
+		boolean again = until(4000, () -> ha.pos == from && ha.ready);
+		check.check("a flood of orders neither stops the others nor ends the game", plays && again && !a.conn.closed() && server.failures() == 0, "bob plays " + plays + ", ann again " + again + " " + a.conn.closeReason());
+	}
+
+	/** People at the door who are not playing. */
+	private void strangers() throws IOException, InterruptedException {
+		try (Socket silent = new Socket("127.0.0.1", server.port())) {
+			long t = System.nanoTime();
+			Client c = join("cat", "sesame", Protocol.VERSION);
+			long ms = (System.nanoTime() - t) / 1_000_000;
+			check.check("someone who connects and says nothing keeps nobody waiting", silent.isConnected() && c.welcome != null && ms < 5000, ms + " ms");
+			c.send(new Messages.Chat("x".repeat(9000)));
+			check.check("a message far too long ends the connection", until(400, c.conn::closed) && c.conn.closeReason().equals("message too long"), c.conn.closeReason());
+			clients.remove(c);
+			until(40, () -> false);
+		}
+		String last = "";
+		for (int i = 0; i < 6; i++) last = join("eve", "guess " + i, Protocol.VERSION).refused;
+		String right = join("eve", "sesame", Protocol.VERSION).refused;
+		clients.clear();
+		now += 61_000;
+		Client later = join("eve", "sesame", Protocol.VERSION);
+		check.check("guessing the password has to wait", last != null && last.startsWith("Too many") && right != null && right.startsWith("Too many") && later.welcome != null, last + " / " + right + " / " + later.refused);
 	}
 
 	/** Both players loot, wear, drop, throw and drink their own things, and nobody else's. */
