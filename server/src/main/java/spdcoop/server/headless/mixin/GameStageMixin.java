@@ -2,6 +2,7 @@ package spdcoop.server.headless.mixin;
 
 import com.watabou.noosa.Game;
 import com.watabou.noosa.Scene;
+import com.watabou.utils.Callback;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import spdcoop.server.headless.Stage;
@@ -12,4 +13,8 @@ abstract class GameStageMixin {
 	/** @author spd-coop test kit */
 	@Overwrite
 	public static Scene scene() { return Stage.scene(); }
+
+	/** @author spd-coop @reason there is no drawing thread to hand it to */
+	@Overwrite
+	public static void runOnRenderThread(Callback c) { Stage.later(c); }
 }

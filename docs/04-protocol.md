@@ -1,4 +1,4 @@
-# Protocol 2
+# Protocol 3
 
 The wire format for multiplayer. Compact binary, one message per WebSocket **binary**
 frame. WebSocket is the transport from the start because browsers can use it later;
@@ -33,9 +33,9 @@ no endianness beyond the varint rules.
 ```
 
 The type byte's high bit gives the direction: clear for client-to-server (types
-`0x01`–`0x0A`), set for server-to-client (types `0x81`–`0x8B`). One `decode` call
+`0x01`–`0x0C`), set for server-to-client (types `0x81`–`0x8D`). One `decode` call
 serves both ends; anything else is an unknown type and invalid. Type `0x00`, the gaps
-(`0x0B`–`0x7F`, `0x80`, `0x8C` and above) and any byte not listed below are invalid.
+(`0x0D`–`0x7F`, `0x80`, `0x8E` and above) and any byte not listed below are invalid.
 
 ## 3. Client to server
 
@@ -46,11 +46,13 @@ serves both ends; anything else is an unknown type and invalid. Type `0x00`, the
 | `0x03` | `Attack` | bool pressed |
 | `0x04` | `Target` | zigzag actorId (`-1` clears) |
 | `0x05` | `Mode` | u8 mode: `0` AUTO, `1` MANUAL, `2` OFF |
-| `0x06` | `UseItem` | zigzag slot · zigzag x · zigzag y |
-| `0x07` | `Choose` | zigzag questionId · zigzag choice (`-1` none) |
+| `0x06` | `UseItem` | zigzag itemId · string action · zigzag amount |
+| `0x07` | `Choose` | zigzag questionId · zigzag choice (`-1` none or cancelled) |
 | `0x08` | `Chat` | string text |
 | `0x09` | `Ping` | varint clientTime (ms since the epoch) |
 | `0x0A` | `Act` | zigzag x · zigzag y |
+| `0x0B` | `Order` | u8 what · string name |
+| `0x0C` | `Slot` | zigzag slot · zigzag itemId (`0` empties it) |
 
 `Hello` is always the first message a joiner sends. `proto` is `Protocol.VERSION`.
 The codec stays dumb about limits (`Protocol.NAME_MAX`, `CHAT_MAX`): the server checks them.
@@ -58,6 +60,13 @@ The codec stays dumb about limits (`Protocol.NAME_MAX`, `CHAT_MAX`): the server 
 
 `Act` means "act on this cell", as a click on it would. The server decides whether that is
 walking, attacking or opening a door.
+
+`UseItem` names an item by the number `Bag` gave it, and an action by the game's own name for it
+(`THROW`, `DRINK`). `amount` is how many of a stack to drop; it is `0` for everything else. The
+server does it only if that hero carries the item and the item offers the action right now.
+
+`Order.what`: `1` search, `2` wait a turn, `3` put a point in the talent called `name`, `4` use the
+class ability whose action button is of class `name`. Any other value is invalid.
 
 ## 4. Server to client
 
@@ -68,12 +77,14 @@ walking, attacking or opening a door.
 | `0x83` | `Snapshot` | zigzag depth · varint timeMs · bytes floor · bytes hero |
 | `0x84` | `Delta` | varint count · count × change |
 | `0x85` | `Event` | u8 subtype · payload (section 5) |
-| `0x86` | `Question` | zigzag questionId · string prompt · varint choiceCount · choiceCount × string · varint timeoutMs |
+| `0x86` | `Question` | zigzag questionId · u8 kind · string prompt · varint choiceCount · choiceCount × string · varint usableCount · usableCount × zigzag · varint timeoutMs |
 | `0x87` | `Result` | zigzag questionId · zigzag choice |
 | `0x88` | `Party` | varint count · count × member |
 | `0x89` | `Respawn` | varint timerMs (`0` off) |
 | `0x8A` | `Pong` | varint serverTime · varint echo |
 | `0x8B` | `ChatMessage` | zigzag playerId · string name · string text |
+| `0x8C` | `Bag` | bytes save |
+| `0x8D` | `Self` | bytes save |
 
 **Snapshot**: `floor` and `hero` are gzip-compressed saves in the game's own Bundle
 format (about 2.6 KB and 0.7 KB). Only the ends that hold the game classes parse them;
@@ -90,6 +101,8 @@ on the kind:
 | `4` | removed | empty, exactly zero bytes |
 | `5` | added | the actor as a gzip-compressed Bundle, at least one byte |
 
+| `6` | items on a cell | the heap as a gzip-compressed Bundle, or empty when nothing lies there. `entityId` is the cell, x + y × width |
+
 For kinds 1 and 2 the payload is not a fixed length: it is *exactly* the canonical
 varint encoding of those values, so validating means parsing the payload as varints in
 its own right and requiring the whole payload to be consumed with none left over. A
@@ -101,8 +114,26 @@ A snapshot holds the floor and the receiver's own hero. Every other hero follows
 change, and so does any creature that appears later. As with a snapshot, the codec treats the
 save as opaque bytes.
 
-**Question**: `choiceCount` may be `0`. `timeoutMs` is how long the asker has to answer;
-`0` means no timeout.
+**Question**: goes only to the player who has to answer. `timeoutMs` is how long they have; `0` means
+no limit. The kind says what `Choose.choice` means:
+
+| Kind | Asks for | `choice` | `choices` | `usable` |
+|---|---|---|---|---|
+| `1` | a cell | x + y × width | empty | empty |
+| `2` | an item | an item number | empty | the items that qualify |
+| `3` | a button | an index in `choices` | the button labels | the buttons that can be pressed |
+
+Kind 3 is one of the game's own windows, which the server has open without drawing it: `prompt` is
+its text, with a blank line between paragraphs. `choiceCount` may be `0` for a window that only
+says something. A player has one open question at a time, and a new one replaces it. `Result` (always
+choice `-1`) closes a question the player did not answer, because time ran out or the rules moved on.
+A `Choose` for a question that is no longer open is ignored.
+
+**Bag** and **Self** describe the receiver's own hero and go to nobody else, whenever they change. `Bag`
+holds the items, quickslots, gold, energy, keys and what the party has identified. Each item in it
+carries a number that stays the same for as long as the item exists. `Self` holds everything else:
+level, strength, talents, buffs. Position and hit points are not in it; they come as `Delta`, for
+every hero alike. Both are gzip-compressed Bundles, written and read by `spdcoop.server.Carried`.
 
 **Party member** — `[zigzag playerId][string name][zigzag hp][zigzag hpMax][zigzag depth][bool alive]`.
 
@@ -132,7 +163,7 @@ else with `ProtocolException`:
 4. Trailing bytes after the last field of the one message.
 5. A bool byte other than `0` or `1`.
 6. A varint that overflows: more than ten bytes, or a tenth byte of `0x02` or more.
-7. A mode byte above `2`; a delta kind outside `1`–`5`; an event subtype outside `1`–`5`;
+7. A mode byte above `2`; a delta kind outside `1`–`6`; an order outside `1`–`4`; a question kind outside `1`–`3`; an event subtype outside `1`–`5`;
    a `proto` field whose varint does not fit in an `int`, so that `4294967297` cannot
    arrive looking like protocol `1`.
 8. A delta payload that does not match its kind exactly (section 4).
@@ -148,13 +179,12 @@ joiner                                    host
 Hello(proto, ver, name, password, class) -->
                        Welcome | Refuse  <--
 Snapshot(depth, time, floor, hero) <--          (right after Welcome)
-... Delta / Event / Question / Party / Respawn / ChatMessage / Pong ...
-Act / Move / Attack / Target / Mode / UseItem / Choose / Chat / Ping -->
+... Bag / Self / Delta / Event / Question / Result / Party / Respawn / ChatMessage / Pong ...
+Act / Move / Attack / Target / Mode / UseItem / Order / Slot / Choose / Chat / Ping -->
 ```
 
 The server decides everything; the client predicts only its own walking. `Pong.echo`
-is the `Ping.clientTime` just received. Questions get an answer through `Choose`, and
-the outcome is broadcast as `Result` so everyone sees the same thing.
+is the `Ping.clientTime` just received. Questions get an answer through `Choose`.
 
 Phases beyond the first connection may add messages; they take new type bytes at the
 end of each range and never change the meaning of existing ones. `Protocol.VERSION`

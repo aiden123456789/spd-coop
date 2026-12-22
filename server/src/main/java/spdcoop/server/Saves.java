@@ -5,6 +5,7 @@ import com.shatteredpixel.shatteredpixeldungeon.QuickSlot;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion;
 import com.shatteredpixel.shatteredpixeldungeon.items.rings.Ring;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.Scroll;
@@ -22,7 +23,7 @@ import java.io.IOException;
  * start from an empty actor list; {@link #load} sees to that.
  */
 public final class Saves {
-	private static final String SEED = "seed", LEVEL = "level", ACTOR = "actor";
+	private static final String SEED = "seed", LEVEL = "level", ACTOR = "actor", HEAP = "heap";
 	/** Ids the reader hands to actors of its own, far above any the server will reach. */
 	private static final int LOCAL_IDS = 1_000_000_000;
 
@@ -91,13 +92,25 @@ public final class Saves {
 		}
 	}
 
-	private static byte[] bytes(Bundle b) {
+	/** The items lying on one cell. */
+	static byte[] heap(Heap heap) {
+		Bundle b = new Bundle();
+		b.put(HEAP, heap);
+		return bytes(b);
+	}
+
+	public static Heap readHeap(byte[] data) throws IOException {
+		if (!(read(data).get(HEAP) instanceof Heap heap)) throw new IOException("the save holds no items");
+		return heap;
+	}
+
+	static byte[] bytes(Bundle b) {
 		ByteArrayOutputStream out = new ByteArrayOutputStream();
 		if (!Bundle.write(b, out)) throw new IllegalStateException("the game could not write a save");
 		return out.toByteArray();
 	}
 
-	private static Bundle read(byte[] data) throws IOException {
+	static Bundle read(byte[] data) throws IOException {
 		return Bundle.read(new ByteArrayInputStream(data));
 	}
 }

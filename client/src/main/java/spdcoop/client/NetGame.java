@@ -4,6 +4,7 @@ import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.GamesInProgress;
+import com.shatteredpixel.shatteredpixeldungeon.QuickSlot;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
@@ -11,16 +12,25 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.effects.FloatingText;
+import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
+import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.items.bags.Bag;
 import com.shatteredpixel.shatteredpixeldungeon.journal.Journal;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.shatteredpixel.shatteredpixeldungeon.levels.features.Door;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.CellSelector;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.InterlevelScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.TitleScene;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
+import com.shatteredpixel.shatteredpixeldungeon.sprites.HeroSprite;
 import com.shatteredpixel.shatteredpixeldungeon.ui.AttackIndicator;
+import com.shatteredpixel.shatteredpixeldungeon.ui.BuffIndicator;
+import com.shatteredpixel.shatteredpixeldungeon.ui.StatusPane;
+import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndBag;
 import com.watabou.noosa.audio.Sample;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -31,6 +41,7 @@ import java.util.stream.Collectors;
 import spdcoop.api.AttackMode;
 import spdcoop.api.HeroControl;
 import spdcoop.api.HeroControls;
+import spdcoop.dropamount.DropAmount;
 import spdcoop.net.Codec;
 import spdcoop.net.Deltas;
 import spdcoop.net.Message;
@@ -40,6 +51,7 @@ import spdcoop.net.ProtocolException;
 import spdcoop.realtime.Combat;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.Settings;
+import spdcoop.server.Carried;
 import spdcoop.server.Saves;
 import spdcoop.server.ws.WsConnection;
 
@@ -63,6 +75,13 @@ public final class NetGame {
 	private AttackMode sentMode;
 	private boolean sentHeld;
 	private boolean ended;
+	private final Carried.Known known = new Carried.Known();
+	/** The quickslots as the host knows them. */
+	private final Item[] slots = new Item[QuickSlot.SIZE];
+	/** The question on the screen, or null. */
+	private Messages.Question question;
+	/** The window it is in, or null when it is about a cell or in the side panel. */
+	private Window asking;
 
 	/** Whether this window is showing a network game. */
 	public static boolean active() { return current != null; }
@@ -162,8 +181,30 @@ public final class NetGame {
 		current.send(new Messages.Act(cell % w, cell / w));
 	}
 
-	/** Says that something is not possible yet, for the controls that would need the rules here. */
-	public static void notYet() { GLog.w("That does not work in multiplayer yet."); }
+	/**
+	 * Asks the host to do something with an item. False for what this window can do by itself, which
+	 * is to look into a bag.
+	 */
+	public static boolean use(Item item, String action) {
+		if (current == null || item instanceof Bag && Bag.AC_OPEN.equals(action)) return false;
+		// A stack asks how many first, and that window comes back through drop().
+		if (action != null && !(Item.AC_DROP.equals(action) && DropAmount.ask(Dungeon.hero, item))) current.use(item, action, 0);
+		return true;
+	}
+
+	public static void drop(Item item, int amount) {
+		if (current != null) current.use(item, Item.AC_DROP, amount);
+	}
+
+	private void use(Item item, String action, int amount) {
+		int id = known.id(item);
+		if (id != 0) send(new Messages.UseItem(id, action, amount));
+	}
+
+	/** One of the orders in {@link Messages.Order}. */
+	public static void order(int what, String name) {
+		if (current != null) current.send(new Messages.Order(what, name));
+	}
 
 	// ---- every frame ----
 
@@ -193,6 +234,13 @@ public final class NetGame {
 		}
 		if (changed) for (Char c : creatures.values()) if (c != h && c.sprite != null) c.sprite.visible = Dungeon.level.heroFOV[c.pos];
 		AttackMode mode = Settings.attackMode();
+		for (int i = 0; i < slots.length; i++) {
+			Item now = Dungeon.quickslot.getItem(i);
+			if (now == slots[i]) continue;
+			slots[i] = now;
+			int id = now == null ? 0 : known.id(now);
+			if (now == null || id != 0) send(new Messages.Slot(i, id));
+		}
 		if (mode != sentMode) send(new Messages.Mode(sentMode = mode));
 		if (Combat.held != sentHeld) send(new Messages.Attack(sentHeld = Combat.held));
 	}
@@ -211,7 +259,28 @@ public final class NetGame {
 			for (Delta.Change c : d.changes()) change(c);
 			return true;
 		}
-		if (m instanceof Messages.Event e) event(e.event());
+		if (m instanceof Messages.Bag b) {
+			Carried.readBag(Dungeon.hero, b.save(), known);
+			for (int i = 0; i < slots.length; i++) slots[i] = Dungeon.quickslot.getItem(i);
+			if (Dungeon.hero.sprite instanceof HeroSprite s) s.updateArmor();
+			Item.updateQuickslot();
+			GameScene.updateKeyDisplay();
+			return false;
+		}
+		if (m instanceof Messages.Self s) {
+			int level = Dungeon.hero.lvl;
+			Carried.readSelf(Dungeon.hero, s.save());
+			if (Dungeon.hero.lvl > level && level > 0) {
+				Sample.INSTANCE.play(Assets.Sounds.LEVELUP);
+				StatusPane.talentBlink = 10f;
+			}
+			BuffIndicator.refreshHero();
+			return true; // what the hero can see may depend on it
+		}
+		if (m instanceof Messages.Question q) ask(q);
+		else if (m instanceof Messages.Result r) {
+			if (question != null && question.questionId() == r.questionId()) close();
+		} else if (m instanceof Messages.Event e) event(e.event());
 		else if (m instanceof Messages.ChatMessage c) GLog.i("%s: %s", c.name(), c.text());
 		else if (m instanceof Messages.Party p)
 			GLog.i("Playing: %s", p.members().stream().map(Messages.Party.Member::name).collect(Collectors.joining(", ")));
@@ -219,7 +288,7 @@ public final class NetGame {
 	}
 
 	private void event(Messages.GameEvent e) {
-		if (e instanceof Messages.Text t) GLog.w("%s", t.text());
+		if (e instanceof Messages.Text t) GLog.i("%s", t.text());
 		if (!(e instanceof Messages.Swing s)) return;
 		Char c = creatures.get(s.actorId());
 		if (c != null && c.sprite != null && c.isAlive()) {
@@ -229,7 +298,64 @@ public final class NetGame {
 		}
 	}
 
+	/** Puts a question on the screen. Its answer goes out once, however the screen is left. */
+	private void ask(Messages.Question q) {
+		close();
+		question = q;
+		if (!GameSceneParts.showing()) return; // sceneReady asks it
+		if (q.kind() == Messages.Question.KIND_CELL) {
+			GameScene.selectCell(new CellSelector.Listener() {
+				@Override public void onSelect(Integer cell) { answer(q, cell == null ? -1 : cell); }
+				@Override public String prompt() { return q.prompt(); }
+			});
+		} else if (q.kind() == Messages.Question.KIND_ITEM) {
+			asking = GameScene.selectItem(new WndBag.ItemSelector() {
+				@Override public String textPrompt() { return q.prompt(); }
+				@Override public boolean itemSelectable(Item item) { return q.usable().contains(known.id(item)); }
+				@Override public void onSelect(Item item) { answer(q, item == null ? -1 : known.id(item)); }
+			});
+		} else {
+			asking = new WndQuestion(q.prompt(), q.choices(), q.usable(), choice -> answer(q, choice));
+			GameScene.show(asking);
+		}
+	}
+
+	/** Takes the question off the screen without answering it. */
+	private void close() {
+		Messages.Question q = question;
+		question = null;
+		Window w = asking;
+		asking = null;
+		if (w != null && w.parent != null) w.hide();
+		else if (q != null && q.kind() != Messages.Question.KIND_BUTTON) GameScene.cancelCellSelector();
+	}
+
+	private void answer(Messages.Question q, int choice) {
+		if (question != q) return;
+		question = null;
+		send(new Messages.Choose(q.questionId(), choice));
+	}
+
+	private void heap(int cell, byte[] save) throws IOException {
+		if (!inside(cell)) throw new IOException("bad heap");
+		Heap old = Dungeon.level.heaps.get(cell);
+		if (old != null) old.destroy();
+		if (save.length == 0) return;
+		Heap heap = Saves.readHeap(save);
+		heap.pos = cell;
+		heap.seen = old != null && old.seen;
+		if (heap.isEmpty()) return;
+		Dungeon.level.heaps.put(cell, heap);
+		if (!GameSceneParts.showing()) return;
+		GameScene.add(heap);
+		if (old == null) heap.sprite.drop();
+	}
+
 	private void change(Delta.Change d) throws IOException {
+		if (d.kind() == Delta.KIND_HEAP) {
+			heap(d.entityId(), d.payload());
+			return;
+		}
 		Char c = creatures.get(d.entityId());
 		if (d.kind() == Delta.KIND_ADD) {
 			if (c != null) remove(c);
@@ -321,6 +447,7 @@ public final class NetGame {
 	public static void sceneReady() {
 		if (current == null) return;
 		for (Char c : current.creatures.values()) if (c instanceof Hero h && h != Dungeon.hero) show(h);
+		if (current.question != null) current.ask(current.question);
 	}
 
 	private static void show(Hero h) {

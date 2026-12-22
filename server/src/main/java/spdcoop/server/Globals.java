@@ -102,6 +102,20 @@ public final class Globals {
 		writeFloat(NOW, null, 0f);
 	}
 
+	/** Sets the current floor's clock. For a window that shows a floor it does not run. */
+	static void now(float now) { writeFloat(NOW, null, now); }
+
+	/** Runs {@code what} as if no actor had an id yet, and then forgets the ids it gave out. */
+	static void apart(Runnable what) {
+		Object own = read(IDS, null);
+		write(IDS, null, new SparseArray<Actor>());
+		try {
+			what.run();
+		} finally {
+			write(IDS, null, own);
+		}
+	}
+
 	private static Field handle(Class<?> owner, String name) {
 		try {
 			Field f = owner.getDeclaredField(name);

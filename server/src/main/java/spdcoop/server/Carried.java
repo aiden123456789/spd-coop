@@ -1,0 +1,307 @@
+package spdcoop.server;
+
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.QuickSlot;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.LostInventory;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Belongings;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.items.EquipableItem;
+import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.items.KindOfWeapon;
+import com.shatteredpixel.shatteredpixeldungeon.items.KindofMisc;
+import com.shatteredpixel.shatteredpixeldungeon.items.armor.Armor;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.Artifact;
+import com.shatteredpixel.shatteredpixeldungeon.items.bags.Bag;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion;
+import com.shatteredpixel.shatteredpixeldungeon.items.rings.Ring;
+import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.Scroll;
+import com.shatteredpixel.shatteredpixeldungeon.journal.Notes;
+import com.shatteredpixel.shatteredpixeldungeon.ui.ActionIndicator;
+import com.watabou.utils.Bundle;
+import com.watabou.utils.Reflection;
+import java.io.IOException;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
+
+/**
+ * A player's own hero on the wire: what they carry ({@code Messages.Bag}) and what they are
+ * ({@code Messages.Self}). The host writes both; the player's window reads them into the hero it
+ * already has.
+ *
+ * <p>Reading keeps the item and buff objects the window already holds and only changes what is in
+ * them, so an open bag, a quickslot or a buff icon never points at something that is gone. Items
+ * are told apart by a number the host gives each one, buffs by their class.
+ */
+public final class Carried {
+	private static final String ID = "spdcoop_id", SLOTS = "spdcoop_slots", KNOWN = "spdcoop_known", NOTES = "spdcoop_notes";
+	private static final String GOLD = "spdcoop_gold", ENERGY = "spdcoop_energy", NOW = "spdcoop_now", STATE = "spdcoop_state";
+	/** The game's own keys. */
+	private static final String ITEMS = "inventory", BUFFS = "buffs", CLASS = "__className";
+	private static final String[] WORN = {"weapon", "armor", "artifact", "misc", "ring", "second_wep"};
+
+	private static final Map<Item, Integer> IDS = new WeakHashMap<>();
+	private static int nextId = 1;
+
+	private Carried() {}
+
+	// ---- the host's side ----
+
+	/** The number this item goes by for as long as it exists. */
+	public static int id(Item item) { return IDS.computeIfAbsent(item, i -> nextId++); }
+
+	/** The item {@code hero} carries under that number, or null. */
+	public static Item find(Hero hero, int id) {
+		for (Item i : hero.belongings) if (i != null && id(i) == id) return i;
+		return null;
+	}
+
+	/** Everything the current hero carries. Call it with that hero's quickslots and gold in place. */
+	static Bundle bag(Hero h) {
+		Bundle b = new Bundle();
+		h.belongings.storeInBundle(b);
+		Item[] worn = worn(h.belongings);
+		for (int i = 0; i < WORN.length; i++) if (worn[i] != null) b.getBundle(WORN[i]).put(ID, id(worn[i]));
+		number(b, h.belongings.backpack);
+		int[] slots = new int[QuickSlot.SIZE];
+		for (int i = 0; i < slots.length; i++) if (Dungeon.quickslot.isNonePlaceholder(i)) slots[i] = id(Dungeon.quickslot.getItem(i));
+		b.put(SLOTS, slots);
+		Dungeon.quickslot.storePlaceholders(b);
+		b.put(GOLD, Dungeon.gold);
+		b.put(ENERGY, Dungeon.energy);
+		Bundle known = new Bundle();
+		Scroll.save(known);
+		Potion.save(known);
+		Ring.save(known);
+		b.put(KNOWN, known);
+		Bundle notes = new Bundle();
+		Notes.storeInBundle(notes);
+		b.put(NOTES, notes);
+		return b;
+	}
+
+	private static void number(Bundle saved, Bag bag) {
+		Bundle[] kids = saved.getBundleArray(ITEMS);
+		for (int i = 0; i < kids.length; i++) {
+			Item item = bag.items.get(i);
+			kids[i].put(ID, id(item));
+			if (item instanceof Bag inner) number(kids[i], inner);
+		}
+	}
+
+	private static Item[] worn(Belongings b) { return new Item[] {b.weapon, b.armor, b.artifact, b.misc, b.ring, b.secondWep}; }
+
+	/** The hero without their belongings, place and hit points, which all travel by themselves. */
+	static Bundle self(Hero h) {
+		Bundle b = new Bundle();
+		Belongings own = h.belongings;
+		h.belongings = new Belongings(h);
+		try {
+			h.storeInBundle(b);
+		} finally {
+			h.belongings = own;
+		}
+		for (String key : new String[] {"pos", "prev_pos", "HP", "time"}) b.remove(key);
+		b.put(STATE, new int[] {h.paralysed, h.rooted ? 1 : 0, h.flying ? 1 : 0, h.invisible, h.viewDistance});
+		return b;
+	}
+
+	/** Buff timers count from the floor's clock. It is added last, as it alone is no news. */
+	static byte[] stamped(Bundle self) {
+		self.put(NOW, Actor.now());
+		return Saves.bytes(self);
+	}
+
+	// ---- the player's side ----
+
+	/** The items a window knows, by the host's numbers. */
+	public static final class Known {
+		private Map<Integer, Item> items = new HashMap<>();
+		private String labels = "";
+
+		public Item item(int id) { return items.get(id); }
+
+		/** The host's number for an item, or 0 for one it never mentioned. */
+		public int id(Item item) {
+			for (Map.Entry<Integer, Item> e : items.entrySet()) if (e.getValue() == item) return e.getKey();
+			return 0;
+		}
+	}
+
+	/** Makes the current hero {@code h} carry what the host says. */
+	public static void readBag(Hero h, byte[] data, Known known) throws IOException {
+		Bundle b = Saves.read(data);
+		Hero current = Dungeon.hero;
+		QuickSlot slots = Dungeon.quickslot;
+		Map<Integer, Item> now = new HashMap<>();
+		Item[] worn = new Item[WORN.length];
+		List<Item> loose;
+		// An item that arrives in a bag looks for a hero to reward and a quickslot to go to.
+		Dungeon.hero = null;
+		Dungeon.quickslot = new QuickSlot();
+		try {
+			Bundle labels = b.getBundle(KNOWN);
+			if (!labels.toString().equals(known.labels)) {
+				Scroll.restore(labels);
+				Potion.restore(labels);
+				Ring.restore(labels);
+				known.labels = labels.toString();
+			}
+			for (int i = 0; i < WORN.length; i++) {
+				if (b.contains(WORN[i])) worn[i] = item(b.getBundle(WORN[i]), h, known, now);
+			}
+			loose = items(b, h, known, now);
+		} finally {
+			Dungeon.hero = current;
+			Dungeon.quickslot = slots;
+		}
+		known.items = now;
+
+		// The effects of worn items belong to the item objects, which put them back when worn again.
+		for (Buff x : new ArrayList<>(h.buffs())) if (inner(x.getClass())) drop(h, x);
+		Belongings own = h.belongings;
+		own.backpack.items.clear();
+		own.backpack.items.addAll(loose);
+		own.weapon = (KindOfWeapon) worn[0];
+		own.armor = (Armor) worn[1];
+		own.artifact = (Artifact) worn[2];
+		own.misc = (KindofMisc) worn[3];
+		own.ring = (Ring) worn[4];
+		own.secondWep = (KindOfWeapon) worn[5];
+		Belongings.bundleRestoring = true;
+		try {
+			for (Item i : new Item[] {own.weapon(), own.armor(), own.artifact(), own.misc(), own.ring(), own.secondWep()}) {
+				if (i instanceof KindOfWeapon w) w.activate(h);
+				else if (i instanceof EquipableItem e) e.activate(h);
+			}
+		} finally {
+			Belongings.bundleRestoring = false;
+		}
+		Dungeon.quickslot.reset();
+		Dungeon.quickslot.restorePlaceholders(b);
+		int[] at = b.getIntArray(SLOTS);
+		for (int i = 0; i < at.length && i < QuickSlot.SIZE; i++) if (now.get(at[i]) != null) Dungeon.quickslot.setSlot(i, now.get(at[i]));
+		Dungeon.gold = b.getInt(GOLD);
+		Dungeon.energy = b.getInt(ENERGY);
+		Notes.restoreFromBundle(b.getBundle(NOTES));
+		settleAction(h);
+	}
+
+	private static List<Item> items(Bundle in, Hero h, Known known, Map<Integer, Item> now) throws IOException {
+		List<Item> out = new ArrayList<>();
+		for (Bundle b : in.getBundleArray(ITEMS)) out.add(item(b, h, known, now));
+		return out;
+	}
+
+	private static Item item(Bundle b, Hero h, Known known, Map<Integer, Item> now) throws IOException {
+		int id = b.getInt(ID);
+		List<Item> kids = null;
+		if (b.contains(ITEMS)) {
+			kids = items(b, h, known, now);
+			b.put(ITEMS, new ArrayList<Item>());
+		}
+		if (!(object(b) instanceof Item fresh)) throw new IOException("the bag holds something unknown");
+		Item item = known.items.get(id);
+		if (item != null && item.getClass() == fresh.getClass()) copy(fresh, item);
+		else item = fresh;
+		if (item instanceof Bag bag && kids != null) {
+			bag.owner = h;
+			bag.items.clear();
+			bag.items.addAll(kids);
+		}
+		now.put(id, item);
+		return item;
+	}
+
+	/** Makes the current hero {@code h} what the host says: level, strength, talents, buffs. */
+	public static void readSelf(Hero h, byte[] data) throws IOException {
+		Bundle b = Saves.read(data);
+		Bundle[] buffs = b.getBundleArray(BUFFS);
+		b.put(BUFFS, new ArrayList<Buff>());
+		Globals.now(b.getFloat(NOW));
+		int pos = h.pos, hp = h.HP;
+		// Reading an actor gives it a new id if its own is taken, and here the owner is itself.
+		Globals.apart(() -> {
+			Belongings own = h.belongings;
+			h.belongings = new Belongings(h);
+			try {
+				h.restoreFromBundle(b);
+			} finally {
+				h.belongings = own;
+			}
+			h.pos = pos;
+			h.HP = hp;
+			Map<String, Deque<Buff>> before = new HashMap<>();
+			for (Buff x : h.buffs()) {
+				if (!inner(x.getClass())) before.computeIfAbsent(x.getClass().getName(), k -> new ArrayDeque<>()).add(x);
+			}
+			for (Bundle one : buffs) {
+				Deque<Buff> same = before.get(one.getString(CLASS));
+				if (!(object(one) instanceof Buff fresh)) continue; // a worn item's own effect
+				if (same == null || same.isEmpty()) {
+					fresh.attachTo(h);
+				} else {
+					Buff x = same.poll();
+					copy(fresh, x);
+					x.target = h;
+				}
+			}
+			for (Deque<Buff> gone : before.values()) for (Buff x : gone) drop(h, x);
+		});
+		int[] s = b.getIntArray(STATE);
+		h.paralysed = s[0];
+		h.rooted = s[1] != 0;
+		h.flying = s[2] != 0;
+		h.invisible = s[3];
+		h.viewDistance = s[4];
+		h.belongings.lostInventory(h.buff(LostInventory.class) != null);
+		settleAction(h);
+	}
+
+	/** Takes a buff off without the rules its own way of ending would run. */
+	private static void drop(Hero h, Buff x) {
+		h.remove(x);
+		if (h.sprite != null) x.fx(false);
+	}
+
+	/** The action button may have been given a buff that was only read to be copied from. */
+	private static void settleAction(Hero h) {
+		if (!(ActionIndicator.action instanceof Buff shown) || h.buffs().contains(shown)) return;
+		ActionIndicator.Action same = null;
+		for (Buff x : h.buffs()) if (x.getClass() == shown.getClass()) same = (ActionIndicator.Action) x;
+		if (same == null) ActionIndicator.clearAction();
+		else ActionIndicator.setAction(same);
+	}
+
+	private static Object object(Bundle b) {
+		Bundle box = new Bundle();
+		box.put("it", b);
+		return box.get("it");
+	}
+
+	/** Buffs that live inside an item object. A save leaves them out; wearing the item makes them. */
+	private static boolean inner(Class<?> c) { return Reflection.isMemberClass(c) && !Reflection.isStatic(c); }
+
+	private static void copy(Object from, Object to) {
+		try {
+			for (Class<?> k = from.getClass(); k != Object.class; k = k.getSuperclass()) {
+				for (Field f : k.getDeclaredFields()) {
+					if (Modifier.isStatic(f.getModifiers()) || f.isSynthetic()) continue;
+					f.setAccessible(true);
+					f.set(to, f.get(from));
+				}
+			}
+		} catch (IllegalAccessException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+}

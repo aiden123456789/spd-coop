@@ -4,6 +4,8 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
+import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
+import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -19,6 +21,8 @@ final class Broadcaster {
 	private record Seen(int pos, int hp) {}
 
 	private Map<Integer, Seen> last = new HashMap<>();
+	/** Cell to what tells one heap from another, cheap enough to look at on every beat. */
+	private Map<Integer, List<Object>> heaps = new HashMap<>();
 
 	/** Everything that moved, was hurt or healed, arrived or left, in that order per creature. */
 	List<Delta.Change> changes(Room room) {
@@ -40,7 +44,27 @@ final class Broadcaster {
 			if (!now.containsKey(id)) out.add(new Delta.Change(id, Delta.KIND_REMOVE, new byte[0]));
 		}
 		last = now;
+		heaps(room, out);
 		return out;
+	}
+
+	private void heaps(Room room, List<Delta.Change> out) {
+		Map<Integer, List<Object>> now = new HashMap<>();
+		for (Heap h : room.level().heaps.valueList()) {
+			if (h == null || h.isEmpty()) continue;
+			List<Object> is = new ArrayList<>(List.of(h.type, h.hidden, h.haunted));
+			for (Item i : h.items) {
+				is.add(System.identityHashCode(i));
+				is.add(i.quantity());
+				is.add(i.isIdentified());
+			}
+			now.put(h.pos, is);
+			if (!is.equals(heaps.get(h.pos))) out.add(new Delta.Change(h.pos, Delta.KIND_HEAP, Saves.heap(h)));
+		}
+		for (Integer cell : heaps.keySet()) {
+			if (!now.containsKey(cell)) out.add(new Delta.Change(cell, Delta.KIND_HEAP, new byte[0]));
+		}
+		heaps = now;
 	}
 
 	/** The heroes a snapshot leaves out: everyone's but the receiver's own. */

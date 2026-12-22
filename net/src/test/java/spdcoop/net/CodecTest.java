@@ -23,7 +23,7 @@ public final class CodecTest {
         add("rule 2", new byte[] {0x0B, 0x00});
         add("rule 2", new byte[] {0x7F, 0x00});
         add("rule 2", new byte[] {(byte) 0x80, 0x00});
-        add("rule 2", new byte[] {(byte) 0x8C, 0x00});
+        add("rule 2", new byte[] {(byte) 0x8E, 0x00});
         add("rule 2", new byte[] {(byte) 0xFF, 0x00});
         add("rule 5", new byte[] {0x03, 0x02});
         add("rule 5", new byte[] {0x03, (byte) 0xFF});
@@ -33,9 +33,13 @@ public final class CodecTest {
         add("rule 3", new byte[] {0x08, 0x64, 'h', 'i'});
         add("rule 3", new byte[] {(byte) 0x83, 0x00, 0x00, 0x64});
         add("rule 7", new byte[] {(byte) 0x84, 0x01, 0x05, 0x00, 0x00});
-        add("rule 7", new byte[] {(byte) 0x84, 0x01, 0x05, 0x06, 0x00});
+        add("rule 7", new byte[] {(byte) 0x84, 0x01, 0x05, 0x7F, 0x00});
         add("rule 8", new byte[] {(byte) 0x84, 0x01, 0x05, 0x05, 0x00});
         add("rule 3", new byte[] {0x0A, 0x00});
+        add("rule 7", new byte[] {0x0B, 0x00, 0x00});
+        add("rule 7", new byte[] {0x0B, 0x05, 0x00});
+        add("rule 7", new byte[] {(byte) 0x86, 0x02, 0x04, 0x00, 0x00, 0x00, 0x00});
+        add("rule 3", new byte[] {(byte) 0x86, 0x02, 0x01, 0x00, 0x00, 0x64, 0x00});
         add("rule 8", new byte[] {(byte) 0x84, 0x01, 0x05, 0x01, 0x01, 0x02});
         add("rule 8", new byte[] {(byte) 0x84, 0x01, 0x05, 0x01, 0x03, 0x02, 0x02, 0x04});
         add("rule 8", new byte[] {(byte) 0x84, 0x01, 0x05, 0x02, 0x00});
@@ -78,7 +82,13 @@ public final class CodecTest {
         f.add(new Messages.Mode(AttackMode.AUTO));
         f.add(new Messages.Mode(AttackMode.MANUAL));
         f.add(new Messages.Mode(AttackMode.OFF));
-        f.add(new Messages.UseItem(3, -5, 7));
+        f.add(new Messages.UseItem(3, "THROW", 0));
+        f.add(new Messages.UseItem(-1, "", 7));
+        f.add(new Messages.Order(Messages.Order.SEARCH, ""));
+        f.add(new Messages.Order(Messages.Order.ABILITY, "Combo"));
+        f.add(new Messages.Slot(5, 0));
+        f.add(new Messages.Bag(new byte[] {1, 2}));
+        f.add(new Messages.Self(new byte[0]));
         f.add(new Messages.Choose(9, -1));
         f.add(new Messages.Choose(9, 2));
         f.add(new Messages.Chat("hello"));
@@ -97,14 +107,15 @@ public final class CodecTest {
         f.add(new Messages.Delta(List.of(new Messages.Delta.Change(8, Messages.Delta.KIND_STATE, new byte[] {(byte) 0xFF}))));
         f.add(new Messages.Delta(List.of(new Messages.Delta.Change(9, Messages.Delta.KIND_REMOVE, new byte[0]))));
         f.add(new Messages.Delta(List.of(new Messages.Delta.Change(10, Messages.Delta.KIND_ADD, new byte[] {0x1F, (byte) 0x8B, 0}))));
+        f.add(new Messages.Delta(List.of(new Messages.Delta.Change(11, Messages.Delta.KIND_HEAP, new byte[0]))));
         f.add(threeChanges());
         f.add(new Messages.Event(new Messages.Swing(3, 4, 5)));
         f.add(new Messages.Event(new Messages.Hit(4, 3, 9)));
         f.add(new Messages.Event(new Messages.Bolt(0, 0, 5, 5)));
         f.add(new Messages.Event(new Messages.Sound("sword1")));
         f.add(new Messages.Event(new Messages.Text("The rat misses.")));
-        f.add(new Messages.Question(4, "Hit what?", List.of("rat", "snake"), 5000L));
-        f.add(new Messages.Question(5, "Where?", List.of(), 0L));
+        f.add(new Messages.Question(4, Messages.Question.KIND_BUTTON, "Hit what?", List.of("rat", "snake"), List.of(0, 1), 5000L));
+        f.add(new Messages.Question(5, Messages.Question.KIND_CELL, "Where?", List.of(), List.of(), 0L));
         f.add(new Messages.Result(4, 0));
         f.add(new Messages.Result(4, -1));
         f.add(new Messages.Party(List.of()));
@@ -280,7 +291,7 @@ public final class CodecTest {
         List<Messages.Party.Member> members = List.of(new Messages.Party.Member(1, "Ada", 10, 20, -1, false));
         assertArrayEquals(Codec.encode(new Messages.Party(members)), Codec.encode(new Messages.Party(new ArrayList<>(members))));
         List<String> choices = List.of("a", "bb");
-        assertArrayEquals(Codec.encode(new Messages.Question(1, "p", choices, 5L)), Codec.encode(new Messages.Question(1, "p", new ArrayList<>(choices), 5L)));
+        assertArrayEquals(Codec.encode(new Messages.Question(1, 3, "p", choices, List.of(), 5L)), Codec.encode(new Messages.Question(1, 3, "p", new ArrayList<>(choices), List.of(), 5L)));
     }
     @Test
     void everyProperPrefixIsRejected() {
@@ -288,7 +299,7 @@ public final class CodecTest {
         encodings.add(Codec.encode(new Messages.Hello(1, "4.0.4", "Ada", "secret", "MAGE")));
         encodings.add(Codec.encode(new Messages.Snapshot(-2, 1703123456789L, new byte[] {1, 2, 3}, new byte[] {4, 5})));
         encodings.add(Codec.encode(threeChanges()));
-        encodings.add(Codec.encode(new Messages.Question(4, "Hit what?", List.of("rat", "snake"), 5000L)));
+        encodings.add(Codec.encode(new Messages.Question(4, Messages.Question.KIND_BUTTON, "Hit what?", List.of("rat", "snake"), List.of(0, 1), 5000L)));
         encodings.add(Codec.encode(twoMembers()));
         for (byte[] full : encodings) {
             for (int i = 1; i < full.length; i++) {
@@ -308,8 +319,8 @@ public final class CodecTest {
         assertThrows(ProtocolException.class, () -> Codec.encode(new Messages.Refuse(null)));
         assertThrows(ProtocolException.class, () -> Codec.encode(new Messages.ChatMessage(1, null, "x")));
         assertThrows(ProtocolException.class, () -> Codec.encode(new Messages.ChatMessage(1, "n", null)));
-        assertThrows(ProtocolException.class, () -> Codec.encode(new Messages.Question(1, null, List.of("a"), 1L)));
-        assertThrows(ProtocolException.class, () -> Codec.encode(new Messages.Question(1, "p", null, 1L)));
+        assertThrows(ProtocolException.class, () -> Codec.encode(new Messages.Question(1, 3, null, List.of("a"), List.of(), 1L)));
+        assertThrows(ProtocolException.class, () -> Codec.encode(new Messages.Question(1, 3, "p", null, List.of(), 1L)));
         assertThrows(ProtocolException.class, () -> Codec.encode(new Messages.Snapshot(0, 0L, null, new byte[0])));
         assertThrows(ProtocolException.class, () -> Codec.encode(new Messages.Snapshot(0, 0L, new byte[0], null)));
         assertThrows(ProtocolException.class, () -> Codec.encode(new Messages.Delta(null)));
@@ -345,9 +356,13 @@ public final class CodecTest {
             assertEquals(m.mode(), ((Messages.Mode) actual).mode());
         } else if (expected instanceof Messages.UseItem m) {
             Messages.UseItem a = (Messages.UseItem) actual;
-            assertEquals(m.slot(), a.slot());
-            assertEquals(m.x(), a.x());
-            assertEquals(m.y(), a.y());
+            assertEquals(m, a);
+        } else if (expected instanceof Messages.Order || expected instanceof Messages.Slot) {
+            assertEquals(expected, actual);
+        } else if (expected instanceof Messages.Bag m) {
+            assertTrue(Arrays.equals(m.save(), ((Messages.Bag) actual).save()), "bag bytes differ");
+        } else if (expected instanceof Messages.Self m) {
+            assertTrue(Arrays.equals(m.save(), ((Messages.Self) actual).save()), "self bytes differ");
         } else if (expected instanceof Messages.Choose m) {
             assertEquals(m.questionId(), ((Messages.Choose) actual).questionId());
             assertEquals(m.choice(), ((Messages.Choose) actual).choice());
@@ -382,10 +397,7 @@ public final class CodecTest {
             assertEventEquals(m.event(), ((Messages.Event) actual).event());
         } else if (expected instanceof Messages.Question m) {
             Messages.Question a = (Messages.Question) actual;
-            assertEquals(m.questionId(), a.questionId());
-            assertEquals(m.prompt(), a.prompt());
-            assertEquals(m.choices(), a.choices());
-            assertEquals(m.timeoutMs(), a.timeoutMs());
+            assertEquals(m, a);
         } else if (expected instanceof Messages.Result m) {
             assertEquals(m.questionId(), ((Messages.Result) actual).questionId());
             assertEquals(m.choice(), ((Messages.Result) actual).choice());

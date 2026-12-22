@@ -57,9 +57,9 @@ public final class Codec {
             w.u8(mode(x.mode()));
         } else if (m instanceof Messages.UseItem x) {
             w.u8(Messages.UseItem.TYPE);
-            w.zig(x.slot());
-            w.zig(x.x());
-            w.zig(x.y());
+            w.zig(x.itemId());
+            w.string(x.action());
+            w.zig(x.amount());
         } else if (m instanceof Messages.Choose x) {
             w.u8(Messages.Choose.TYPE);
             w.zig(x.questionId());
@@ -74,6 +74,14 @@ public final class Codec {
             w.u8(Messages.Act.TYPE);
             w.zig(x.x());
             w.zig(x.y());
+        } else if (m instanceof Messages.Order x) {
+            w.u8(Messages.Order.TYPE);
+            w.u8(order(x.what()));
+            w.string(x.name());
+        } else if (m instanceof Messages.Slot x) {
+            w.u8(Messages.Slot.TYPE);
+            w.zig(x.slot());
+            w.zig(x.itemId());
         } else if (m instanceof Messages.Welcome x) {
             w.u8(Messages.Welcome.TYPE);
             w.zig(x.playerId());
@@ -106,11 +114,17 @@ public final class Codec {
         } else if (m instanceof Messages.Question x) {
             w.u8(Messages.Question.TYPE);
             w.zig(x.questionId());
+            w.u8(question(x.kind()));
             w.string(x.prompt());
             List<String> ch = list(x.choices());
             w.varint(ch.size());
             for (String s : ch) {
                 w.string(s);
+            }
+            List<Integer> us = list(x.usable());
+            w.varint(us.size());
+            for (int u : us) {
+                w.zig(u);
             }
             w.varint(x.timeoutMs());
         } else if (m instanceof Messages.Result x) {
@@ -144,6 +158,12 @@ public final class Codec {
             w.zig(x.playerId());
             w.string(x.name());
             w.string(x.text());
+        } else if (m instanceof Messages.Bag x) {
+            w.u8(Messages.Bag.TYPE);
+            w.bytes(x.save());
+        } else if (m instanceof Messages.Self x) {
+            w.u8(Messages.Self.TYPE);
+            w.bytes(x.save());
         } else {
             throw new ProtocolException("unsupported message");
         }
@@ -165,11 +185,13 @@ public final class Codec {
             case 0x03 -> new Messages.Attack(r.bool());
             case 0x04 -> new Messages.Target(r.zig());
             case 0x05 -> new Messages.Mode(mode(r.u8()));
-            case 0x06 -> new Messages.UseItem(r.zig(), r.zig(), r.zig());
+            case 0x06 -> new Messages.UseItem(r.zig(), r.string(), r.zig());
             case 0x07 -> new Messages.Choose(r.zig(), r.zig());
             case 0x08 -> new Messages.Chat(r.string());
             case 0x09 -> new Messages.Ping(r.varint());
             case 0x0A -> new Messages.Act(r.zig(), r.zig());
+            case 0x0B -> new Messages.Order(order(r.u8()), r.string());
+            case 0x0C -> new Messages.Slot(r.zig(), r.zig());
             case 0x81 -> new Messages.Welcome(r.zig(), r.proto(), r.zig());
             case 0x82 -> new Messages.Refuse(r.string());
             case 0x83 -> new Messages.Snapshot(r.zig(), r.varint(), r.bytes(), r.bytes());
@@ -181,6 +203,8 @@ public final class Codec {
             case 0x89 -> new Messages.Respawn(r.varint());
             case 0x8A -> new Messages.Pong(r.varint(), r.varint());
             case 0x8B -> new Messages.ChatMessage(r.zig(), r.string(), r.string());
+            case 0x8C -> new Messages.Bag(r.bytes());
+            case 0x8D -> new Messages.Self(r.bytes());
             default -> throw new ProtocolException("rule 2: unknown type 0x" + Integer.toHexString(type));
         };
         if (r.i != data.length) {
@@ -232,6 +256,20 @@ public final class Codec {
             throw new ProtocolException("rule 7: mode above 2");
         }
         return v == 0 ? AttackMode.AUTO : (v == 1 ? AttackMode.MANUAL : AttackMode.OFF);
+    }
+
+    private static int order(int v) {
+        if (v < Messages.Order.SEARCH || v > Messages.Order.ABILITY) {
+            throw new ProtocolException("rule 7: bad order");
+        }
+        return v;
+    }
+
+    private static int question(int v) {
+        if (v < Messages.Question.KIND_CELL || v > Messages.Question.KIND_BUTTON) {
+            throw new ProtocolException("rule 7: bad question kind");
+        }
+        return v;
     }
 
     private static <T> List<T> list(List<T> in) {
@@ -407,6 +445,7 @@ public final class Codec {
 
         Messages.Question question() {
             int qid = zig();
+            int kind = Codec.question(u8());
             String prompt = string();
             long n = varint();
             if (n < 0L || n > d.length - i) {
@@ -416,7 +455,15 @@ public final class Codec {
             for (long k = 0; k < n; k++) {
                 out.add(string());
             }
-            return new Messages.Question(qid, prompt, out, varint());
+            long k = varint();
+            if (k < 0L || k > d.length - i) {
+                throw new ProtocolException("rule 3: truncated usable list");
+            }
+            List<Integer> usable = new ArrayList<>((int) k);
+            for (long j = 0; j < k; j++) {
+                usable.add(zig());
+            }
+            return new Messages.Question(qid, kind, prompt, out, usable, varint());
         }
 
         Messages.Party party() {
@@ -477,7 +524,7 @@ public final class Codec {
                 if (p.length == 0) {
                     throw new ProtocolException("rule 8: empty add payload");
                 }
-            } else {
+            } else if (kind != Messages.Delta.KIND_HEAP) {
                 throw new ProtocolException("rule 7: bad delta kind");
             }
         }

@@ -33,8 +33,15 @@ import spdcoop.server.headless.Stage;
  */
 public final class Room {
 
-	/** Each hero's own quickslots, which the game keeps in one static. */
-	private static final Map<Hero, QuickSlot> QUICKSLOTS = new WeakHashMap<>();
+	/** What the game keeps in statics because it knows only one hero. */
+	private static final class Purse {
+		final QuickSlot slots = new QuickSlot();
+		int gold, energy;
+	}
+
+	private static final Map<Hero, Purse> PURSES = new WeakHashMap<>();
+	/** Whose purse is in the statics right now. */
+	private static Purse out;
 
 	private final int depth;
 	private final int branch;
@@ -105,8 +112,9 @@ public final class Room {
 		Hero before = Dungeon.hero;
 		QuickSlot slots = Dungeon.quickslot;
 		Hero h = new Hero();
-		Dungeon.quickslot = new QuickSlot();
-		QUICKSLOTS.put(h, Dungeon.quickslot);
+		Purse purse = new Purse();
+		PURSES.put(h, purse);
+		Dungeon.quickslot = purse.slots;
 		// initHero dresses whatever the game thinks is the hero, so it has to be this one.
 		Dungeon.hero = h;
 		h.live();
@@ -161,12 +169,25 @@ public final class Room {
 
 	private Hero about(Hero h) {
 		Dungeon.hero = h;
-		QuickSlot q = QUICKSLOTS.get(h);
-		if (q != null) Dungeon.quickslot = q;
+		putAway();
+		out = PURSES.get(h);
+		if (out != null) {
+			Dungeon.quickslot = out.slots;
+			Dungeon.gold = out.gold;
+			Dungeon.energy = out.energy;
+		}
 		// The floor keeps one array for what "the hero" sees, and a hero adopts it on every turn. Each
 		// must find their own there, or whoever looked last decides what everyone sees.
 		if (h.fieldOfView != null) level.heroFOV = h.fieldOfView;
 		return h;
+	}
+
+	/** Whatever the rules did to the gold and energy in play goes back to the hero it belongs to. */
+	private static void putAway() {
+		if (out == null) return;
+		out.gold = Dungeon.gold;
+		out.energy = Dungeon.energy;
+		out = null;
 	}
 
 	/** Advances this room by one step of {@link RealTime#DT} and runs everything that comes due. */
@@ -188,8 +209,10 @@ public final class Room {
 		RealTime.Clock before = RealTime.use(clock);
 		Stage.sink = sink;
 		try {
+			about(heroes.get(0));
 			what.run();
 		} finally {
+			putAway();
 			Stage.sink = null;
 			RealTime.use(before);
 			globals.harvest();

@@ -16,7 +16,7 @@ public final class HeadlessPlugin implements IMixinConfigPlugin {
 	/** Classes where only these methods are emptied; every other listed class loses all of them. */
 	private static final Map<String, Set<String>> ONLY = Map.of(
 			"com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene", Set.of("shake", "showBadge"),
-			"com.watabou.noosa.Game", Set.of("runOnRenderThread", "switchScene", "resetScene"));
+			"com.watabou.noosa.Game", Set.of("switchScene", "resetScene"));
 
 	@Override
 	public void preApply(String target, ClassNode node, String mixin, IMixinInfo info) {

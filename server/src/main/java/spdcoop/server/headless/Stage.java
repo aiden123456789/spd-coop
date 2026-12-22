@@ -3,6 +3,7 @@ package spdcoop.server.headless;
 import com.badlogic.gdx.Application;
 import com.badlogic.gdx.Files;
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Graphics;
 import com.badlogic.gdx.Preferences;
 import com.badlogic.gdx.files.FileHandle;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
@@ -14,8 +15,11 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.effects.BlobEmitter;
 import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.CellSelector;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSprite;
+import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndBag;
 import com.watabou.noosa.Game;
 import com.watabou.noosa.Gizmo;
 import com.watabou.noosa.Group;
@@ -43,9 +47,29 @@ import com.shatteredpixel.shatteredpixeldungeon.sprites.RatSprite;
 public final class Stage {
 	private Stage() {}
 
+	/** Puts the choices the rules ask for to a player. */
+	public interface Asker {
+		void cell(CellSelector.Listener listener);
+		void item(WndBag.ItemSelector selector);
+		void window(Window window);
+	}
+
+	/** Who answers for the current hero, or null when nobody does: then nothing is chosen. */
+	public static Asker asker;
+
+	/** Work meant for the drawing thread is mostly a window to open. With nobody to see it, it is left out. */
+	public static void later(Callback what) {
+		if (asker != null && what != null) what.call();
+	}
+
 	/** Brings the game up with no window: fake app, files, settings and camera. Idempotent enough for one test run. */
 	public static void boot() {
 		Gdx.app = proxy(Application.class);
+		// A screen of one pixel, for the text that measures itself against it.
+		Gdx.graphics = (Graphics) Proxy.newProxyInstance(Stage.class.getClassLoader(), new Class<?>[] {Graphics.class}, (p, m, a) -> {
+			Class<?> r = m.getReturnType();
+			return r == int.class ? (Object) 1 : r == float.class ? (Object) 1f : r == boolean.class ? (Object) false : r == long.class ? (Object) 0L : null;
+		});
 		Gdx.files = (Files) Proxy.newProxyInstance(Stage.class.getClassLoader(), new Class<?>[] {Files.class}, (p, m, a) -> {
 			if (m.getName().equals("absolute")) return new FileHandle(new File((String) a[0]));
 			if (m.getReturnType() == FileHandle.class) return new JarFile((String) a[0]);
@@ -58,6 +82,10 @@ public final class Stage {
 		Game.version = "4.0.4";
 		// Teleports and pulls move the main camera to follow the hero.
 		com.watabou.noosa.Camera.main = new com.watabou.noosa.Camera(0, 0, 256, 256, 1f);
+		// The rules build their windows even here; see WindowText.
+		com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene.uiCamera = new com.watabou.noosa.Camera(0, 0, 256, 256, 1f);
+		com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene.defaultZoom = 1;
+		Game.platform = new NoScreen();
 	}
 
 	public static void enter(Level level) {

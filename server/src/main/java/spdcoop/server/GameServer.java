@@ -1,5 +1,6 @@
 package spdcoop.server;
 
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.GamesInProgress;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
@@ -8,7 +9,10 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroAction;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
+import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.watabou.noosa.Game;
+import com.watabou.utils.Bundle;
+import com.watabou.utils.Signal;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
@@ -27,6 +31,7 @@ import spdcoop.net.WsFrame;
 import spdcoop.realtime.HeroInput;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.RtHero;
+import spdcoop.server.headless.Stage;
 import spdcoop.server.ws.WsConnection;
 import spdcoop.server.ws.WsServer;
 
@@ -47,15 +52,19 @@ public final class GameServer implements AutoCloseable {
 	static final int MAX_WAITING = 16;
 	/** Messages one player may send in one beat. */
 	static final int MAX_PER_BEAT = 64;
+	/** Beats between looks at what each player carries: about seven looks a second. */
+	static final int NEWS_BEATS = 6;
 
 	private record Waiting(WsConnection conn, long since) {}
 
 	private static final class Player {
 		final Session session;
 		final Hero hero;
-		/** The cell the player last asked to act on, or -1. Carried out once the hero is free. */
-		int wish = -1;
+		/** What the player last asked for, or null. Carried out once the hero is free. */
+		Message wish;
 		long heard;
+		/** What the player was last told they carry and are. */
+		String bag = "", self = "";
 
 		Player(Session session, Hero hero, long now) {
 			this.session = session;
@@ -73,6 +82,13 @@ public final class GameServer implements AutoCloseable {
 	private final List<Waiting> waiting = new ArrayList<>();
 	private final Map<Session, Player> players = new HashMap<>();
 	private final Map<Room, Broadcaster> broadcasters = new HashMap<>();
+	private final Questions questions = new Questions(this::tell);
+	/** The rules' own lines go to the player whose hero they are about. */
+	private final Signal.Listener<String> log = line -> {
+		if (Dungeon.hero != null && !line.equals(GLog.NEW_LINE)) tell(Dungeon.hero, new Messages.Event(new Messages.Text(line)));
+		return false;
+	};
+	private int beats, failures;
 	private volatile boolean stopped;
 
 	/** Listens on {@code address}, or on every network interface when it is null. */
@@ -83,12 +99,14 @@ public final class GameServer implements AutoCloseable {
 		lobby = new Lobby(server, new Stands.Sink() {
 			@Override public void record(String what) {}
 			@Override public void swing(Char who, int cell) {
-				int w = com.shatteredpixel.shatteredpixeldungeon.Dungeon.level.width();
+				int w = Dungeon.level.width();
 				events.add(new Messages.Swing(who.id(), cell % w, cell / w));
 			}
 		});
 		socket = new WsServer(port, address);
 		socket.start(arrivals::add);
+		GLog.update.add(log);
+		Stage.asker = questions;
 	}
 
 	public int port() { return socket.port(); }
@@ -117,10 +135,16 @@ public final class GameServer implements AutoCloseable {
 	/** Asks {@link #run} to end. Safe from any thread. */
 	public void stop() { stopped = true; }
 
-	@Override public void close() { socket.close(); }
+	@Override public void close() {
+		socket.close();
+		GLog.update.remove(log);
+		if (Stage.asker == questions) Stage.asker = null;
+	}
 
 	/** One step of everything: listen, act, advance, report, then let newcomers in. */
 	public void beat(long now) {
+		beats++;
+		questions.time(now);
 		dropLost(now);
 		for (Player p : new ArrayList<>(players.values())) listen(p, now);
 		for (Lobby.Slot slot : lobby.slots()) {
@@ -129,7 +153,10 @@ public final class GameServer implements AutoCloseable {
 			try {
 				for (Session s : slot.players()) {
 					Player p = players.get(s);
-					room.withHero(p.hero, () -> act(p));
+					room.withHero(p.hero, () -> attempt(p, () -> {
+						if (questions.late(p.hero)) questions.cancel(p.hero);
+						act(p);
+					}));
 				}
 				room.step();
 				report(slot);
@@ -217,8 +244,10 @@ public final class GameServer implements AutoCloseable {
 	}
 
 	private void leave(Session s, int code, String reason) {
-		if (players.remove(s) == null) return;
+		Player gone = players.remove(s);
+		if (gone == null) return;
 		s.close(code, reason);
+		questions.forget(gone.hero);
 		Lobby.Slot slot = lobby.slotOf(s);
 		lobby.drop(s);
 		if (slot == null) return;
@@ -250,19 +279,43 @@ public final class GameServer implements AutoCloseable {
 		for (Message m : in) {
 			if (m instanceof Messages.Ping x) send(p.session, new Messages.Pong(now, x.clientTime()));
 			else if (m instanceof Messages.Chat x) chat(slot, p.session, x.text());
-			else room.withHero(p.hero, () -> input(p, room.level(), m));
+			else room.withHero(p.hero, () -> attempt(p, () -> input(p, room.level(), m)));
 		}
 	}
 
-	private static void input(Player p, Level level, Message m) {
+	/** Carries out what one player asked for. If a rule breaks over it, only that order is lost. */
+	private void attempt(Player p, Runnable what) {
+		try {
+			what.run();
+		} catch (RuntimeException e) {
+			failures++;
+			Game.reportException(e);
+			e.printStackTrace();
+			questions.forget(p.hero);
+			send(p.session, new Messages.Event(new Messages.Text(GLog.WARNING + "That went wrong on the host's side.")));
+		}
+	}
+
+	/** Orders lost to a broken rule so far. */
+	public int failures() { return failures; }
+
+	private void input(Player p, Level level, Message m) {
 		Hero h = p.hero;
 		RtHero r = (RtHero) h;
 		HeroInput in = r.spdcoop$input();
 		int w = level.width();
 		if (m instanceof Messages.Move x) {
-			p.wish = cell(level, h.pos % w + Integer.signum(x.dx()), h.pos / w + Integer.signum(x.dy()));
+			p.wish = new Messages.Act(h.pos % w + Integer.signum(x.dx()), h.pos / w + Integer.signum(x.dy()));
 		} else if (m instanceof Messages.Act x) {
-			p.wish = cell(level, x.x(), x.y());
+			p.wish = x;
+		} else if (m instanceof Messages.UseItem || m instanceof Messages.Order o && o.what() != Messages.Order.TALENT) {
+			p.wish = m;
+		} else if (m instanceof Messages.Order x) {
+			Orders.talent(h, x.name());
+		} else if (m instanceof Messages.Slot x) {
+			Orders.slot(h, x.slot(), x.itemId());
+		} else if (m instanceof Messages.Choose x) {
+			questions.answer(h, x.questionId(), x.choice());
 		} else if (m instanceof Messages.Attack x) {
 			in.held = x.pressed();
 			if (x.pressed()) r.spdcoop$presses().press(RealTime.world(), r.spdcoop$tapped());
@@ -271,7 +324,7 @@ public final class GameServer implements AutoCloseable {
 		} else if (m instanceof Messages.Mode x) {
 			in.mode = x.mode();
 		}
-		// Everything else - items, questions - is phase 5, and a server-only message is ignored.
+		// Anything else is a message only a server sends, and is ignored.
 	}
 
 	private static int cell(Level level, int x, int y) {
@@ -281,9 +334,9 @@ public final class GameServer implements AutoCloseable {
 	/** Starts what the player asked for, as soon as the hero can do something new. */
 	private void act(Player p) {
 		Hero h = p.hero;
-		if (p.wish < 0) return;
+		if (p.wish == null) return;
 		if (!h.isAlive()) {
-			p.wish = -1;
+			p.wish = null;
 			return;
 		}
 		if (!h.ready) {
@@ -291,14 +344,26 @@ public final class GameServer implements AutoCloseable {
 			if (h.curAction != null) h.interrupt();
 			return;
 		}
-		int cell = p.wish;
-		p.wish = -1;
-		if (!h.handle(cell)) return;
+		Message wish = p.wish;
+		p.wish = null;
+		if (wish instanceof Messages.UseItem x) {
+			questions.cancel(h);
+			Orders.use(h, x);
+			return;
+		}
+		if (wish instanceof Messages.Order x) {
+			questions.cancel(h);
+			Orders.order(h, x);
+			return;
+		}
+		Messages.Act at = (Messages.Act) wish;
+		int cell = cell(Dungeon.level, at.x(), at.y());
+		if (cell < 0 || !h.handle(cell)) return;
 		if (h.curAction instanceof HeroAction.LvlTransition || h.curAction instanceof HeroAction.Alchemy
 				|| h.curAction instanceof HeroAction.Buy) {
 			// These open another scene or a window, which a server has none of.
 			h.curAction = null;
-			send(p.session, new Messages.Event(new Messages.Text("That does not work in multiplayer yet.")));
+			send(p.session, new Messages.Event(new Messages.Text(GLog.WARNING + "That does not work in multiplayer yet.")));
 			return;
 		}
 		h.next();
@@ -311,7 +376,29 @@ public final class GameServer implements AutoCloseable {
 		for (Session s : slot.players()) {
 			for (Messages.GameEvent e : events) send(s, new Messages.Event(e));
 			if (!news.isEmpty()) send(s, new Messages.Delta(news));
+			if (beats % NEWS_BEATS == 0) room.withHero(slot.heroOf(s), () -> own(players.get(s)));
 		}
+	}
+
+	/** Tells a player what changed about their own hero. Call it with that hero current. */
+	private void own(Player p) {
+		Bundle bag = Carried.bag(p.hero);
+		String is = bag.toString();
+		if (!is.equals(p.bag)) {
+			p.bag = is;
+			send(p.session, new Messages.Bag(Saves.bytes(bag)));
+		}
+		Bundle self = Carried.self(p.hero);
+		is = self.toString();
+		if (!is.equals(p.self)) {
+			p.self = is;
+			send(p.session, new Messages.Self(Carried.stamped(self)));
+		}
+	}
+
+	/** To the player of this hero, if it has one. */
+	private void tell(Hero h, Message m) {
+		for (Player p : players.values()) if (p.hero == h) send(p.session, m);
 	}
 
 	private void chat(Lobby.Slot slot, Session from, String text) {
