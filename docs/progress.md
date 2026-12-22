@@ -130,6 +130,8 @@ Not done or not checked:
 - A sneak attack stays possible until the hero or the enemy moves, or the hero strikes (`Ambush`).
 - Hunger counts the turns the hero's actions would take, not seconds. Standing still is free, so
   healing by waiting is free too.
+- With an enemy in the hero's room or hallway a step takes as long as an attack, for hero and enemies
+  alike, and waits for the last swing. Otherwise everyone walks at the quick pace (`Pace`, `PaceCheck`).
 - Checks: `QolCheck`. The hero screen's arrow and the first-run menus are not covered headless.
 
 ## Next: Phase 4, first connection (two players on one floor)
