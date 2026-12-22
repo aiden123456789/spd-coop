@@ -221,8 +221,8 @@ for long presses and a settings test.
 
 Replaced since. The layout now, on an Xbox controller, all of it changeable in the settings: left stick or
 D-pad walks, right stick moves the cursor, A selects, B goes back, X attacks, Y opens the inventory, LB and RB
-go through the quickslots, LT and RT through bags or enemies, Menu pauses, View examines, a click of the left
-stick waits or picks up, and one of the right stick switches Auto and Manual. What follows is the first plan.
+go through the quickslots, search, wait and inventory, LT and RT through bags or enemies, Menu pauses, and a click
+of the right stick switches Auto and Manual. What follows is the first plan.
 
 Based on the original's, changed where real time needs speed. Everything can be rebound.
 
