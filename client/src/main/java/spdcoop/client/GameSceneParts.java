@@ -1,17 +1,28 @@
 package spdcoop.client;
 
+import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blob;
+import com.shatteredpixel.shatteredpixeldungeon.effects.BlobEmitter;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
 import com.watabou.noosa.Group;
 
-/** The dungeon screen's creature layer, handed over by a mixin while the screen exists. */
+/** The dungeon screen's creature and gas layers, handed over by a mixin while the screen exists. */
 public final class GameSceneParts {
-	private static Group mobs;
+	private static Group mobs, gases;
 
 	private GameSceneParts() {}
 
-	public static void mobs(Group layer) { mobs = layer; }
+	public static void layers(Group creatures, Group clouds) {
+		mobs = creatures;
+		gases = clouds;
+	}
 	static boolean showing() { return mobs != null; }
+
+	/** Gives fire and gas that began after the screen was made something to be seen by. */
+	static void showGas(Iterable<Blob> all) {
+		if (gases == null) return;
+		for (Blob b : all) if (b.emitter == null) gases.add(new BlobEmitter(b));
+	}
 
 	static void addMobSprite(CharSprite s) {
 		if (mobs == null) return;

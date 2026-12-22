@@ -15,6 +15,7 @@ import spdcoop.controller.logic.PadAction;
 import spdcoop.controller.logic.PadMap;
 import spdcoop.controller.logic.PadNames;
 import spdcoop.controller.logic.PadReader;
+import spdcoop.controller.logic.StickFilter;
 import spdcoop.controller.sdl.PadDevice;
 import spdcoop.controller.sdl.SdlPads;
 
@@ -33,6 +34,9 @@ public final class Pads {
 
 	private static final Map<String, PadMap> maps = new HashMap<>();
 	private static final PadReader reader = new PadReader();
+	private static final StickFilter[] sticks = {new StickFilter(), new StickFilter()};
+	/** The keyboard stands in for a controller. Such keys also reach a window that is not in front. */
+	public static final boolean DEVELOPER = "1".equals(System.getenv("SPDCOOP_KEYS_AS_PAD"));
 	private static final PadDriver driver = new PadDriver();
 
 	private Pads() {}
@@ -71,7 +75,7 @@ public final class Pads {
 		}
 		PadDevice d = device();
 		// Another window is in front: the controller is not for us.
-		Map<String, Float> inputs = d == null || !focused() ? Map.of() : d.inputs();
+		Map<String, Float> inputs = d == null || !focused() && !(DEVELOPER && d == givenDevice) ? Map.of() : settled(d.inputs());
 		reader.update(inputs, d == null ? map(PadDevice.GAMEPAD, true) : map(d.profile(), d.known()), Game.elapsed);
 		if (inputs.values().stream().anyMatch(v -> v >= PadReader.DOWN)) ControllerHandler.controllerActive = true;
 		if (WndPadButtons.capture(inputs)) {
@@ -79,6 +83,22 @@ public final class Pads {
 			return;
 		}
 		driver.frame(reader);
+	}
+
+	/** What is pushed, without the sticks springing back. */
+	private static Map<String, Float> settled(Map<String, Float> raw) {
+		Map<String, Float> out = new HashMap<>(raw);
+		for (int i = 0; i < sticks.length; i++) {
+			String x = "a" + 2 * i, y = "a" + (2 * i + 1);
+			sticks[i].update(raw.getOrDefault(x + "+", 0f) - raw.getOrDefault(x + "-", 0f),
+					raw.getOrDefault(y + "+", 0f) - raw.getOrDefault(y + "-", 0f), Game.elapsed);
+			if (sticks[i].x() != 0 || sticks[i].y() != 0) continue;
+			for (String end : new String[] {"+", "-"}) {
+				out.remove(x + end);
+				out.remove(y + end);
+			}
+		}
+		return out;
 	}
 
 	private static boolean focused() {
@@ -139,7 +159,9 @@ public final class Pads {
 	/** A code for the button that does this, or 0. */
 	public static int keyFor(GameAction action) {
 		PadAction a = action == SPDAction.INVENTORY ? PadAction.INVENTORY
-				: action == SPDAction.TAG_ATTACK ? PadAction.ATTACK
+				: action == SPDAction.QUICKSLOT_SELECTOR ? PadAction.QUICK
+				: action == SPDAction.HERO_INFO ? PadAction.HERO
+				: action == SPDAction.TAG_ATTACK || action == SPDAction.RIGHT_CLICK ? PadAction.ATTACK
 				: action == SPDAction.TAG_ACTION ? PadAction.ABILITY
 				: action == SPDAction.JOURNAL ? PadAction.JOURNAL
 				: action == SPDAction.ZOOM_IN ? PadAction.ZOOM_IN

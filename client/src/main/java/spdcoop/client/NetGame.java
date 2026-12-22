@@ -73,6 +73,10 @@ import spdcoop.server.ws.WsConnection;
  */
 public final class NetGame {
 	private static final long PING_MS = 2000;
+	/** Messages in a row that may fail before the game is given up. */
+	private static final int MOST_FAILURES = 20;
+	/** A creature that has not taken a step for this long stands. Longer than any gap within a walk. */
+	private static final float STANDS_AFTER = 0.25f;
 	private static NetGame current;
 	/** Why the last game ended, for the title screen to show once. */
 	private static String notice;
@@ -86,6 +90,10 @@ public final class NetGame {
 	private AttackMode sentMode;
 	private boolean sentHeld;
 	private boolean ended;
+	private int failures;
+	private final StepHold steps = new StepHold();
+	/** The creatures seen walking, and when their last step was still going on. */
+	private final Map<Char, Float> walking = new HashMap<>();
 	private Carried.Known known = new Carried.Known();
 	/** What the host said that this window has not acted on yet. */
 	private final Deque<byte[]> inbox = new ArrayDeque<>();
@@ -155,6 +163,7 @@ public final class NetGame {
 	private void loaded() {
 		Hero h = Dungeon.hero;
 		creatures.clear();
+		walking.clear();
 		creatures.put(h.id(), h);
 		for (Mob m : Dungeon.level.mobs) creatures.put(m.id(), m);
 		h.fieldOfView = Dungeon.level.heroFOV;
@@ -243,7 +252,11 @@ public final class NetGame {
 		if (current == null || Dungeon.level == null || cell < 0 || cell >= Dungeon.level.length()) return;
 		int w = Dungeon.level.width();
 		current.send(new Messages.Act(cell % w, cell / w));
+		current.steps.asked(RealTime.replicaTime);
 	}
+
+	/** Whether the hero's last step is still going on, so that a held key must not ask for another yet. */
+	public static boolean stepping() { return current != null && current.steps.waiting(RealTime.replicaTime); }
 
 	/**
 	 * Asks the host to do something with an item. False for what this window can do by itself, which
@@ -283,7 +296,17 @@ public final class NetGame {
 		boolean changed = false;
 		try {
 			// What comes after a new floor is about that floor, and waits until it is there.
-			while (next == null && !inbox.isEmpty()) changed |= apply(Codec.decode(inbox.poll()));
+			while (next == null && !inbox.isEmpty()) {
+				Message m = Codec.decode(inbox.poll());
+				try {
+					changed |= apply(m);
+					failures = 0;
+				} catch (RuntimeException e) {
+					// One thing shown wrongly is better than a closed window; the next message may put it right.
+					Game.reportException(e);
+					if (++failures >= MOST_FAILURES) throw new IOException(e);
+				}
+			}
 		} catch (ProtocolException | IOException e) {
 			end("The host sent something this version does not understand");
 			return;
@@ -307,6 +330,7 @@ public final class NetGame {
 			AttackIndicator.updateState();
 		}
 		if (changed) for (Char c : creatures.values()) if (c != h && c.sprite != null) c.sprite.visible = Dungeon.level.heroFOV[c.pos];
+		stand();
 		fallen(h);
 		AttackMode mode = Settings.attackMode();
 		for (int i = 0; i < slots.length; i++) {
@@ -318,6 +342,18 @@ public final class NetGame {
 		}
 		if (mode != sentMode) send(new Messages.Mode(sentMode = mode));
 		if (Combat.held != sentHeld) send(new Messages.Attack(sentHeld = Combat.held));
+	}
+
+	/** Nobody's turn runs out in this window, which is what ends the walking animation elsewhere. */
+	private void stand() {
+		float now = RealTime.replicaTime;
+		for (Char c : creatures.values()) if (c.sprite != null && c.sprite.isMoving) walking.put(c, now);
+		walking.entrySet().removeIf(e -> {
+			if (now - e.getValue() < STANDS_AFTER) return false;
+			Char c = e.getKey();
+			if (c.sprite != null && c.isAlive() && !c.flying && c.sprite.looping()) c.sprite.idle();
+			return true;
+		});
 	}
 
 	private void fallen(Hero h) {
@@ -382,7 +418,8 @@ public final class NetGame {
 			BuffIndicator.refreshHero();
 			return true; // what the hero can see may depend on it
 		}
-		if (m instanceof Messages.Question q) ask(q);
+		if (m instanceof Messages.Pong p) steps.trip((System.currentTimeMillis() - p.echo()) / 1000f);
+		else if (m instanceof Messages.Question q) ask(q);
 		else if (m instanceof Messages.Result r) {
 			if (question != null && question.questionId() == r.questionId()) close();
 		} else if (m instanceof Messages.Event e) event(e.event());
@@ -449,6 +486,7 @@ public final class NetGame {
 	private void pose(Messages.Pose p) {
 		Char c = creatures.get(p.actorId());
 		if (c == null || c.sprite == null) return;
+		walking.remove(c); // it does something else now, and that must not be cut short
 		List<Integer> args = p.args();
 		for (Method m : c.sprite.getClass().getMethods()) {
 			// The headless game names a sprite method and packs its int-shaped arguments; find it again.
@@ -533,6 +571,7 @@ public final class NetGame {
 	private void floor(byte[] save) throws IOException {
 		FloorNews.Changes ch = FloorNews.read(save, Dungeon.level);
 		if (!GameSceneParts.showing()) return;
+		GameSceneParts.showGas(Dungeon.level.blobs.values());
 		// A quarter of the floor or more changed: redraw everything; otherwise just the cells.
 		if (ch.cells().size() * 4 > Dungeon.level.length()) GameScene.resetMap();
 		else for (int cell : ch.cells()) GameScene.updateMap(cell);
@@ -589,6 +628,7 @@ public final class NetGame {
 			}
 			case Delta.KIND_REMOVE -> {
 				creatures.remove(d.entityId());
+				walking.remove(c);
 				remove(c);
 			}
 			default -> { }
@@ -602,12 +642,16 @@ public final class NetGame {
 
 	private static boolean inside(int cell) { return cell >= 0 && cell < Dungeon.level.length(); }
 
-	private static void move(Char c, int to) {
+	private void move(Char c, int to) {
 		int from = c.pos;
 		boolean step = Dungeon.level.adjacent(from, to);
 		// What walking changes on the floor - doors, tall grass - arrives in Floor messages, not here.
 		c.pos = to;
-		if (c == Dungeon.hero && step) turn(1 / c.speed());
+		if (c == Dungeon.hero && step) {
+			turn(1 / c.speed());
+			Balance b = Balance.get();
+			steps.stepped(RealTime.replicaTime, (RealTime.replicaFighting ? b.heroAttack() * b.combatTurn() : b.heroStep()) / c.speed());
+		}
 		if (c.sprite == null) return;
 		c.sprite.interruptMotion();
 		if (step) c.sprite.move(from, to);

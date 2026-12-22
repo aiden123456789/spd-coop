@@ -1,18 +1,20 @@
 package spdcoop.controller;
 
-import com.badlogic.gdx.Input;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.SPDAction;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.CellSelector;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Button;
 import com.shatteredpixel.shatteredpixeldungeon.ui.InventoryPane;
 import com.shatteredpixel.shatteredpixeldungeon.ui.QuickSlotButton;
+import com.shatteredpixel.shatteredpixeldungeon.ui.RadialMenu;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndGame;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndHero;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndTabbed;
 import com.watabou.input.ControllerHandler;
 import com.watabou.input.GameAction;
@@ -32,11 +34,13 @@ import spdcoop.controller.logic.HighlightNav;
 import spdcoop.controller.logic.PadAction;
 import spdcoop.controller.logic.PadReader;
 import spdcoop.controller.logic.SlotWalk;
+import spdcoop.controller.logic.StickFilter;
 import spdcoop.controller.logic.StickMath;
 import spdcoop.controller.mixin.ButtonAccess;
 import spdcoop.controller.mixin.GameSceneAccess;
 import spdcoop.controller.mixin.GroupAccess;
 import spdcoop.controller.mixin.InventoryPaneAccess;
+import spdcoop.controller.mixin.WheelAccess;
 import spdcoop.controller.mixin.WndTabbedAccess;
 
 /**
@@ -63,6 +67,17 @@ final class PadDriver {
 	private boolean inPane;
 	private Scene scene;
 
+	/** The button that opened the wheel, while it is still down, and for how long. */
+	private PadAction wheelBy;
+	private float wheelFor;
+	/** The stick was used on the wheel, and does nothing else until it is let go. */
+	private boolean stickSpent;
+	/** How long Inventory has been down, or -1. A tap opens the inventory, holding it the wheel. */
+	private float inventoryFor = -1;
+	/** How much longer the hero may take to finish what they do before a search is forgotten, in seconds. */
+	private float searchFor;
+	private static final float HOLD = 0.35f, SEARCH_WAITS = 1;
+
 	/** Lets go of everything. */
 	void rest() {
 		ControllerHandler.leftStickPosition.set(0, 0);
@@ -79,19 +94,39 @@ final class PadDriver {
 			sent.clear();
 			inPane = inWindow = false;
 			toolBefore = lastTool = null;
+			wheelBy = null;
+			inventoryFor = -1;
+			searchFor = 0;
 		}
 		releaseHeld(pad);
 		if (KeyBindings.bindingKey) { // the game is waiting for a key of its own
 			rest();
+			keyQuestion(pad, topWindow(s));
 			return;
 		}
+		if (stickSpent && Math.abs(pad.axis(PadAction.MOVE_LEFT, PadAction.MOVE_RIGHT)) < 0.3f && Math.abs(pad.axis(PadAction.MOVE_UP, PadAction.MOVE_DOWN)) < 0.3f
+				&& Math.abs(pad.axis(PadAction.CURSOR_LEFT, PadAction.CURSOR_RIGHT)) < 0.3f && Math.abs(pad.axis(PadAction.CURSOR_UP, PadAction.CURSOR_DOWN)) < 0.3f) stickSpent = false;
 		boolean dungeon = s instanceof GameScene && Dungeon.hero != null && Dungeon.level != null;
 		Window window = topWindow(s);
 		windows(window != null, dungeon);
+		if (window instanceof RadialMenu wheel) {
+			wheel(pad, wheel);
+			return;
+		}
+		wheelBy = window == null ? wheelBy : null; // it opens at the end of the frame
 		cursor(pad, dungeon && window == null);
 		if (window != null) window(pad, window);
 		else if (dungeon) dungeon(pad);
 		else menu(pad);
+	}
+
+	/** The game waits for a key to bind. A controller cannot give one, but it can press the window's buttons. */
+	private static void keyQuestion(PadReader pad, Window w) {
+		if (w == null || !ControllerHandler.controllerActive) return;
+		WindowNav.focus(w);
+		steps(pad);
+		if (pad.pressed(PadAction.SELECT)) GameKeys.tapCode(WindowNav.PRESS);
+		else if (pad.pressed(PadAction.BACK)) w.onBackPressed();
 	}
 
 	/** A window gets the frame, not the cursor. Afterwards the cursor is back on the quickslot it was on. */
@@ -130,7 +165,7 @@ final class PadDriver {
 
 	private void cursor(PadReader pad, boolean dungeon) {
 		float x = pad.axis(PadAction.CURSOR_LEFT, PadAction.CURSOR_RIGHT), y = pad.axis(PadAction.CURSOR_UP, PadAction.CURSOR_DOWN);
-		float far = StickMath.magnitude(x, y, PadSettings.deadZone()), length = (float) Math.sqrt(x * x + y * y);
+		float far = spent(StickMath.magnitude(x, y, PadSettings.deadZone())), length = (float) Math.sqrt(x * x + y * y);
 		if (far <= 0) {
 			ControllerHandler.rightStickPosition.set(0, 0);
 			return;
@@ -143,6 +178,9 @@ final class PadDriver {
 		float speed = 0.3f + 0.7f * far;
 		ControllerHandler.rightStickPosition.set(x / length * speed, y / length * speed);
 	}
+
+	/** Nothing, as long as the stick is still where it was when the wheel closed. */
+	private float spent(float far) { return stickSpent ? 0 : far; }
 
 	private void clickUnderCursor() {
 		PadCursor.click(true);
@@ -160,7 +198,8 @@ final class PadDriver {
 		still();
 		steps(pad);
 		if (pad.pressed(PadAction.SELECT)) selectInMenu();
-		if (pad.pressed(PadAction.BACK)) GameKeys.tap(SPDAction.BACK);
+		MenuNav.refresh();
+		if (pad.pressed(PadAction.BACK) && !MenuNav.letGo()) GameKeys.tap(SPDAction.BACK);
 	}
 
 	private void window(PadReader pad, Window w) {
@@ -178,14 +217,21 @@ final class PadDriver {
 			backed = false;
 			selectInMenu();
 		} else if (pad.pressed(PadAction.BACK) || pad.pressed(PadAction.PAUSE)) {
+			if (WindowNav.letGo(w)) return;
 			backed = true;
 			GameKeys.tap(SPDAction.BACK);
 		}
+		if (pad.pressed(PadAction.HERO) && w instanceof WndHero) GameKeys.tap(SPDAction.HERO_INFO); // and closes this
 		if (pad.pressed(PadAction.INVENTORY)) GameKeys.tap(SPDAction.INVENTORY); // closes the bag again
 	}
 
 	private static void steps(PadReader pad) {
 		int dx = pad.step(PadAction.MOVE_LEFT, PadAction.MOVE_RIGHT), dy = pad.step(PadAction.MOVE_UP, PadAction.MOVE_DOWN);
+		if (dx == 0 && dy == 0) return;
+		float x = pad.axis(PadAction.MOVE_LEFT, PadAction.MOVE_RIGHT), y = pad.axis(PadAction.MOVE_UP, PadAction.MOVE_DOWN);
+		// A slanted push is one step, not two.
+		if (StickFilter.sideways(x, y)) dy = 0;
+		else if (StickFilter.sideways(y, x)) dx = 0;
 		if (dx == 0 && dy == 0) return;
 		PadCursor.hide();
 		if (dy != 0) GameKeys.tapCode(dy > 0 ? WindowNav.DOWN : WindowNav.UP);
@@ -194,13 +240,14 @@ final class PadDriver {
 
 	private void selectInMenu() {
 		if (PadCursor.shown()) clickUnderCursor();
-		else GameKeys.tapCode(Input.Keys.BUTTON_A);
+		else GameKeys.tapCode(WindowNav.PRESS);
 	}
 
 	/** The next bag, or the next tab of any other window that has them. */
 	private static void changeTab(WndTabbed w, int dir) {
 		List<?> tabs = ((WndTabbedAccess) w).spdcoop$tabs();
 		if (tabs.size() < 2) return;
+		WindowNav.startOver(w);
 		int at = tabs.indexOf(selected(w));
 		((ButtonAccess) tabs.get(Math.floorMod(Math.max(0, at) + dir, tabs.size()))).spdcoop$click();
 	}
@@ -231,11 +278,14 @@ final class PadDriver {
 
 		int slots = pressed(pad, PadAction.SLOT_LEFT, PadAction.SLOT_RIGHT);
 		if (slots != 0) alongTools(slots);
-		if (pad.pressed(PadAction.INVENTORY)) inventory(pane);
+		inventoryButton(pad, pane);
 		if (pad.pressed(PadAction.PAUSE)) GameScene.show(new WndGame());
 		else if (pad.pressed(PadAction.BACK)) back();
 		else if (pad.pressed(PadAction.SELECT)) select();
 		if (inPane) return;
+		if (pad.pressed(PadAction.QUICK)) openWheel(PadAction.QUICK);
+		if (pad.pressed(PadAction.HERO)) hero();
+		search(pad.pressed(PadAction.SEARCH));
 
 		int foe = pressed(pad, PadAction.TARGET_LEFT, PadAction.TARGET_RIGHT);
 		if (foe != 0) {
@@ -248,6 +298,70 @@ final class PadDriver {
 		HeroControl control = HeroControls.get();
 		if (pad.pressed(PadAction.MODE) && control != null && control.realTime())
 			control.attackMode(control.attackMode() == AttackMode.AUTO ? AttackMode.MANUAL : AttackMode.AUTO);
+	}
+
+	private void hero() {
+		// With points to give out, that is what the window is wanted for.
+		for (int tier = 1; tier <= Talent.MAX_TALENT_TIERS; tier++) if (Dungeon.hero.talentPointsAvailable(tier) > 0) WndHero.lastIdx = 1;
+		GameKeys.tap(SPDAction.HERO_INFO);
+	}
+
+	/** Searches at once, or as soon as the hero has finished their step. */
+	private void search(boolean asked) {
+		if (asked) searchFor = SEARCH_WAITS;
+		if (searchFor <= 0) return;
+		searchFor -= Game.elapsed;
+		if (!Dungeon.hero.ready || !Dungeon.hero.isAlive()) return;
+		searchFor = 0;
+		if (aiming()) GameScene.cancel();
+		Dungeon.hero.search(true);
+	}
+
+	// ---- the wheel of quick items
+
+	private void openWheel(PadAction by) {
+		if (aiming()) GameScene.cancel();
+		wheelBy = by;
+		wheelFor = 0;
+		GameKeys.tap(SPDAction.QUICKSLOT_SELECTOR);
+	}
+
+	/**
+	 * A stick or the D-pad points at an item, Select uses it and Attack puts another one in its place. The
+	 * button that opened the wheel can also be held meanwhile; letting it go uses the item.
+	 */
+	private void wheel(PadReader pad, RadialMenu w) {
+		still();
+		PadCursor.hide();
+		float x = pad.axis(PadAction.CURSOR_LEFT, PadAction.CURSOR_RIGHT), y = pad.axis(PadAction.CURSOR_UP, PadAction.CURSOR_DOWN);
+		if (x * x + y * y < 0.25f) {
+			x = pad.axis(PadAction.MOVE_LEFT, PadAction.MOVE_RIGHT);
+			y = pad.axis(PadAction.MOVE_UP, PadAction.MOVE_DOWN);
+		}
+		float length = (float) Math.sqrt(x * x + y * y);
+		if (length < 0.5f) ControllerHandler.rightStickPosition.set(0, 0);
+		else ControllerHandler.rightStickPosition.set(x / length, y / length);
+
+		wheelFor += Game.elapsed;
+		boolean letGo = wheelBy != null && !pad.held(wheelBy);
+		if (letGo) wheelBy = null;
+		if (pad.pressed(PadAction.BACK) || pad.pressed(PadAction.PAUSE)) {
+			rest();
+			w.onBackPressed();
+		} else if (pad.pressed(PadAction.ATTACK)) {
+			choose(w, true);
+		} else if (pad.pressed(PadAction.SELECT) || letGo && wheelFor > HOLD) {
+			choose(w, false);
+		}
+	}
+
+	private void choose(RadialMenu w, boolean other) {
+		int at = ((WheelAccess) w).spdcoop$selected();
+		if (at < 0) return;
+		rest();
+		stickSpent = true;
+		w.hide();
+		w.onSelect(at, other);
 	}
 
 	/** The key goes down now and comes up when the button does, so that holding works too. */
@@ -269,6 +383,10 @@ final class PadDriver {
 
 	private void walk(PadReader pad) {
 		float x = pad.axis(PadAction.MOVE_LEFT, PadAction.MOVE_RIGHT), y = pad.axis(PadAction.MOVE_UP, PadAction.MOVE_DOWN);
+		if (stickSpent) {
+			still();
+			return;
+		}
 		ControllerHandler.leftStickPosition.set(x, y);
 		// The hero walks off: a cursor left behind in the dungeon means nothing. One on the toolbar stays.
 		if (StickMath.magnitude(x, y, PadSettings.deadZone()) > 0 && PadCursor.shown() && ToolRow.under() == null
@@ -367,6 +485,19 @@ final class PadDriver {
 
 	// ---- the inventory
 
+	private void inventoryButton(PadReader pad, InventoryPane pane) {
+		if (pad.pressed(PadAction.INVENTORY)) {
+			if (inPane) inventory(pane);
+			else inventoryFor = 0;
+		} else if (inventoryFor >= 0 && !pad.held(PadAction.INVENTORY)) {
+			inventoryFor = -1;
+			inventory(pane);
+		} else if (inventoryFor >= 0 && (inventoryFor += Game.elapsed) >= HOLD) {
+			inventoryFor = -1;
+			openWheel(PadAction.INVENTORY);
+		}
+	}
+
 	private void inventory(InventoryPane pane) {
 		if (SPDSettings.interfaceSize() < 2 || pane == null) {
 			GameKeys.tap(SPDAction.INVENTORY); // the bag is a window
@@ -437,7 +568,7 @@ final class PadDriver {
 		return (pad.pressed(more) ? 1 : 0) - (pad.pressed(less) ? 1 : 0);
 	}
 
-	private static Window topWindow(Scene s) {
+	static Window topWindow(Scene s) {
 		ArrayList<Gizmo> members = ((GroupAccess) s).spdcoop$members();
 		for (int i = members.size() - 1; i >= 0; i--) if (members.get(i) instanceof Window w) return w;
 		return null;

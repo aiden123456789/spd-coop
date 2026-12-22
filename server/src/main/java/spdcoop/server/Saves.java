@@ -49,6 +49,9 @@ public final class Saves {
 		return bytes(b);
 	}
 
+	/** Everything about a creature, as {@link Carried#merge} reads it. */
+	public static byte[] whole(Char c) { return actor(c, Carried.fields(c)); }
+
 	/** The same, plus fields the actor bundle itself leaves out. */
 	static byte[] actor(Char c, int[] fields) {
 		Bundle b = new Bundle();

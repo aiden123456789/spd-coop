@@ -25,6 +25,9 @@ public enum PadAction {
 	INVENTORY("Inventory", Page.BUTTONS, "b3", "b3"),
 	BAG_LEFT("Previous bag", Page.BUTTONS, "a4+", "b6"),
 	BAG_RIGHT("Next bag", Page.BUTTONS, "a5+", "b7"),
+	QUICK("Quick items", Page.BUTTONS, "b17", ""),
+	HERO("Hero & talents", Page.BUTTONS, "b4,b19", "b8"),
+	SEARCH("Search", Page.BUTTONS, "b7,b16", "b10"),
 
 	ATTACK("Attack", Page.MORE, "b2", "b2"),
 	TARGET_LEFT("Previous enemy", Page.MORE, "a4+", "b6"),

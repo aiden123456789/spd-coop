@@ -105,4 +105,48 @@ class HighlightNavTest {
         assertEquals(0, HighlightNav.next(boxes, 1, 1, 0));  // B right -> wrap A
         assertEquals(2, HighlightNav.next(boxes, 0, 0, -1)); // A up    -> wrap C
     }
+
+    /** The game's settings: a wide row, two half rows, and tabs along the bottom. */
+    private static List<Box> settings() {
+        return List.of(
+            new Box(0, 0, 220, 16),    // 0 full screen
+            new Box(0, 18, 109, 21),   // 1 left slider
+            new Box(111, 18, 109, 21), // 2 right slider
+            new Box(0, 45, 44, 20),    // 3 tabs, the first one taller
+            new Box(44, 45, 44, 16),
+            new Box(88, 45, 44, 16),
+            new Box(132, 45, 44, 16),
+            new Box(176, 45, 44, 16)
+        );
+    }
+
+    @Test
+    void rightFromAWideRowDoesNotJumpToATab() {
+        assertEquals(0, HighlightNav.next(settings(), 0, 1, 0));
+        assertEquals(0, HighlightNav.next(settings(), 0, -1, 0));
+    }
+
+    @Test
+    void downFromAWideRowIsTheNextRow() {
+        assertEquals(1, HighlightNav.next(settings(), 0, 0, 1));
+        assertEquals(0, HighlightNav.next(settings(), 2, 0, -1));
+    }
+
+    @Test
+    void rightStaysInItsRow() {
+        assertEquals(2, HighlightNav.next(settings(), 1, 1, 0));
+        assertEquals(1, HighlightNav.next(settings(), 2, 1, 0)); // and round
+        assertEquals(5, HighlightNav.next(settings(), 4, 1, 0));
+    }
+
+    @Test
+    void downFromATabIsNotTheTallerTabBesideIt() {
+        assertEquals(-1, HighlightNav.direct(settings(), 4, 0, 1));
+    }
+
+    @Test
+    void whatIsFarToTheSideCanStillBeReachedFromBelow() {
+        List<Box> boxes = List.of(new Box(0, 50, 20, 10), new Box(200, 0, 20, 10));
+        assertEquals(1, HighlightNav.next(boxes, 0, 0, -1));
+    }
 }

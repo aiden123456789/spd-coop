@@ -66,6 +66,15 @@ class PadMapTest {
 		}
 	}
 
+	@Test void aNewActionDoesNotTakeAButtonThePlayerHasUsed() {
+		String old = new PadMap(true).write().replaceAll(";(QUICK|HERO|SEARCH)=[^;]*", "").replace("ABILITY=", "ABILITY=b7");
+		PadMap m = PadMap.read(old, true);
+		sound(m, "an older map");
+		assertEquals(List.of("b7"), m.inputs(PadAction.ABILITY));
+		assertEquals(List.of("b16"), m.inputs(PadAction.SEARCH));
+		assertEquals(List.of("b4", "b19"), m.inputs(PadAction.HERO));
+	}
+
 	@Test void badTextFallsBackToTheDefaults() {
 		String fresh = new PadMap(true).write();
 		for (String s : new String[] {null, "", "junk", "WAIT=b7;EXAMINE=b4", "SELECT=", "SELECT=zz", "NOPE=b1;=;;", "SELECT=b999999"}) assertEquals(fresh, PadMap.read(s, true).write(), "" + s);

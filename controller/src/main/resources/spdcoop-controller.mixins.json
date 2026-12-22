@@ -8,6 +8,11 @@
   ],
   "client": [
     "MenuNavMixin",
+    "HeroSelectFadeMixin",
+    "HeroSelectAccess",
+    "SliderAccess",
+    "WheelAccess",
+    "WheelKeysMixin",
     "SettingsInputMixin",
     "StickMixin",
     "WindowNavMixin",

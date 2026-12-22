@@ -138,7 +138,7 @@ final class NetCheck {
 		}
 
 		/** Reads news about the floor with this player's own copy of it in place. */
-		private void floor(Read what) {
+		void floor(Read what) {
 			Level was = Dungeon.level;
 			Dungeon.level = level;
 			try {

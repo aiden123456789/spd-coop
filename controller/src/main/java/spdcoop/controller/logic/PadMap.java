@@ -2,8 +2,10 @@ package spdcoop.controller.logic;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /** Which inputs do what on one kind of controller. Can be written as a line of text and read back. */
 public final class PadMap {
@@ -83,6 +85,7 @@ public final class PadMap {
 	/** Reads {@link #write} back. What it doesn't mention, or can't be read, stays at its default. */
 	public static PadMap read(String text, boolean known) {
 		PadMap m = new PadMap(known);
+		Set<PadAction> chosen = EnumSet.noneOf(PadAction.class);
 		for (String part : (text == null ? "" : text).split(";")) {
 			int eq = part.indexOf('=');
 			if (eq < 0) continue;
@@ -94,7 +97,15 @@ public final class PadMap {
 			}
 			List<String> in = new ArrayList<>();
 			for (String i : part.substring(eq + 1).split(",")) if (valid(i) && !in.contains(i) && in.size() < PadAction.INPUTS) in.add(i);
-			if (!in.isEmpty() || !a.essential()) m.inputs.put(a, in);
+			if (!in.isEmpty() || !a.essential()) {
+				m.inputs.put(a, in);
+				chosen.add(a);
+			}
+		}
+		// An action newer than the text gets its usual button only if the player has not given that away.
+		for (PadAction a : PadAction.values()) {
+			if (chosen.contains(a) || a.essential()) continue;
+			for (PadAction o : chosen) if (!a.shares(o)) m.inputs.get(a).removeAll(m.inputs.get(o));
 		}
 		return m;
 	}

@@ -1,30 +1,27 @@
 package spdcoop.controller;
 
-import com.shatteredpixel.shatteredpixeldungeon.ui.Button;
 import com.watabou.noosa.ColorBlock;
 import com.watabou.noosa.Group;
+import spdcoop.controller.logic.HighlightNav;
 
-/** A yellow frame drawn around the button the direction pad frames, four 1 px blocks. */
+/** A frame of four 1 px blocks around where the controller is: yellow, or green while it holds a slider. */
 final class NavFrame {
-	private static final int COLOUR = 0xFFFFDD44;
+	private static final int COLOUR = 0xFFFFDD44, HOLDING = 0xFF44FF66;
 
 	private final Group parent;
 	private final ColorBlock[] blocks = new ColorBlock[4];
 	private Group layer;
+	private boolean held;
 
 	NavFrame(Group parent) {
 		this.parent = parent;
-	}
-
-	Group group() {
-		return parent;
 	}
 
 	void hide() {
 		if (layer != null) layer.visible = false;
 	}
 
-	void show(Button current) {
+	void show(HighlightNav.Box at, boolean holding) {
 		if (layer == null || layer.parent == null) {
 			// one child group, added once: windows opened later are members after it, so they
 			// draw over the frame and a stale menu frame can never sit on top of an open window
@@ -37,8 +34,10 @@ final class NavFrame {
 				blocks[i] = new ColorBlock(1, 1, COLOUR);
 				layer.add(blocks[i]);
 			}
+			if (held != holding) blocks[i].color(holding ? HOLDING : COLOUR);
 		}
-		float x = current.left() - 1, y = current.top() - 1, w = current.width() + 2, h = current.height() + 2;
+		held = holding;
+		float x = at.x() - 1, y = at.y() - 1, w = at.w() + 2, h = at.h() + 2;
 		place(blocks[0], x, y, w, 1);
 		place(blocks[1], x, y + h - 1, w, 1);
 		place(blocks[2], x, y, 1, h);

@@ -34,45 +34,7 @@ public final class HighlightNav {
         }
 
         Box cur = boxes.get(current);
-        int best = -1;
-        float bestScore = Float.MAX_VALUE;
-
-        for (int i = 0; i < boxes.size(); i++) {
-            if (i == current) {
-                continue;
-            }
-            Box b = boxes.get(i);
-            float along;
-            float across;
-            boolean candidate;
-            if (dx != 0) {
-                if (dx > 0) {
-                    candidate = b.cx() > cur.cx() + 0.5f;
-                    along = b.cx() - cur.cx();
-                } else {
-                    candidate = b.cx() < cur.cx() - 0.5f;
-                    along = cur.cx() - b.cx();
-                }
-                across = Math.abs(b.cy() - cur.cy());
-            } else {
-                if (dy > 0) {
-                    candidate = b.cy() > cur.cy() + 0.5f;
-                    along = b.cy() - cur.cy();
-                } else {
-                    candidate = b.cy() < cur.cy() - 0.5f;
-                    along = cur.cy() - b.cy();
-                }
-                across = Math.abs(b.cx() - cur.cx());
-            }
-            if (!candidate) {
-                continue;
-            }
-            float score = along + 2 * across;
-            if (score < bestScore) {
-                bestScore = score;
-                best = i;
-            }
-        }
+        int best = direct(boxes, current, dx, dy);
         if (best >= 0) {
             return best;
         }
@@ -98,6 +60,55 @@ public final class HighlightNav {
             }
         }
         return wrap >= 0 ? wrap : current;
+    }
+
+    /**
+     * The same without going round to the other end: {@code -1} when nothing lies that way.
+     *
+     * <p>To the side, only what is in the same row counts. Up and down, what is over or under comes
+     * first, and then whatever is further up or down at all, so that everything can be reached.
+     */
+    public static int direct(List<Box> boxes, int current, int dx, int dy) {
+        if (current < 0 || current >= boxes.size()) {
+            return -1;
+        }
+        Box cur = boxes.get(current);
+        int best = -1;
+        float bestScore = Float.MAX_VALUE;
+        boolean bestInLine = false;
+        for (int i = 0; i < boxes.size(); i++) {
+            if (i == current) {
+                continue;
+            }
+            Box b = boxes.get(i);
+            boolean row = meet(cur.y(), cur.h(), b.y(), b.h());
+            boolean column = meet(cur.x(), cur.w(), b.x(), b.w());
+            float along = dx != 0 ? (b.cx() - cur.cx()) * dx : (b.cy() - cur.cy()) * dy;
+            float across = dx != 0 ? Math.abs(b.cy() - cur.cy()) : Math.abs(b.cx() - cur.cx());
+            if (along <= 0.5f || (dx != 0 ? !row : row && !column)) {
+                continue;
+            }
+            boolean inLine = dx != 0 || column || along >= across;
+            // Of what is under a wide row the nearest comes first, not what is under its middle.
+            float apart = dx != 0 ? gap(cur.y(), cur.h(), b.y(), b.h()) : gap(cur.x(), cur.w(), b.x(), b.w());
+            float score = along + 2 * apart + across / 10;
+            if (inLine == bestInLine ? score < bestScore : inLine) {
+                bestScore = score;
+                bestInLine = inLine;
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    /** How far apart two stretches are, or 0 if they touch. */
+    private static float gap(float a, float aSize, float b, float bSize) {
+        return Math.max(0, Math.max(a, b) - Math.min(a + aSize, b + bSize));
+    }
+
+    /** Whether two stretches have more in common than an edge. */
+    private static boolean meet(float a, float aSize, float b, float bSize) {
+        return Math.min(a + aSize, b + bSize) - Math.max(a, b) > 1;
     }
 
     /** Index of the box nearest the top-left corner: where a menu's focus starts. */

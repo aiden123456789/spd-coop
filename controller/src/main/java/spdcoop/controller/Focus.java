@@ -1,0 +1,197 @@
+package spdcoop.controller;
+
+import com.shatteredpixel.shatteredpixeldungeon.ui.OptionSlider;
+import com.shatteredpixel.shatteredpixeldungeon.ui.ScrollPane;
+import com.watabou.noosa.Group;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Function;
+import spdcoop.controller.logic.HighlightNav;
+import spdcoop.controller.mixin.SliderAccess;
+
+/**
+ * Where the controller is in one window or menu screen. The frame goes from {@link Spot} to spot. Select
+ * takes hold of a slider; left and right then move it until Select, Back, up or down lets it go. Text
+ * that is longer than its place scrolls when there is nothing else to go to in that direction.
+ */
+final class Focus {
+	/** A slider with more places than this moves by several at a time. */
+	private static final int MANY = 30, STRIDE = 5;
+
+	private final Group root;
+	private final NavFrame frame;
+	/** Which of the spots may be used, and which of those to begin on. */
+	private final Function<List<Spot>, List<Spot>> usable, first;
+	private Spot current;
+	private HighlightNav.Box last;
+	private boolean holding, moved;
+
+	Focus(Group root, Function<List<Spot>, List<Spot>> usable, Function<List<Spot>, List<Spot>> first) {
+		this.root = root;
+		this.usable = usable;
+		this.first = first;
+		frame = new NavFrame(root);
+	}
+
+	Group root() { return root; }
+	Spot current() { return current; }
+	List<Spot> spots() { return usable.apply(Spot.in(root)); }
+	void hide() { frame.hide(); }
+
+	/** Begins anew the next time, as after another tab was opened. */
+	void forget() {
+		letGo();
+		current = null;
+		last = null;
+	}
+
+	/** Puts the frame where it belongs now. {@code start} is the spot to begin on, or -1. */
+	void refresh(int start) {
+		List<Spot> all = spots();
+		if (all.isEmpty()) {
+			current = null;
+			holding = false;
+			frame.hide();
+			return;
+		}
+		if (current == null || !all.contains(current)) {
+			holding = false;
+			current = start >= 0 && start < all.size() ? all.get(start) : last != null ? nearest(all, last) : begin(all);
+		}
+		draw();
+	}
+
+	private Spot begin(List<Spot> all) {
+		List<Spot> from = first.apply(all);
+		if (from.isEmpty()) from = all;
+		List<Spot> seen = inView(from);
+		if (seen.isEmpty()) seen = from;
+		return seen.get(HighlightNav.nearestTopLeft(boxes(seen)));
+	}
+
+	/** A list was made again under the frame: the spot in the same place takes over. */
+	private static Spot nearest(List<Spot> all, HighlightNav.Box to) {
+		Spot best = all.get(0);
+		float least = Float.MAX_VALUE;
+		for (Spot s : all) {
+			HighlightNav.Box b = s.box();
+			float d = Math.abs(b.cx() - to.cx()) + Math.abs(b.cy() - to.cy());
+			if (d >= least) continue;
+			least = d;
+			best = s;
+		}
+		return best;
+	}
+
+	private void draw() {
+		last = current.box();
+		if (current.inView()) frame.show(last, holding);
+		else frame.hide();
+	}
+
+	/** One step in a direction. */
+	void move(int dx, int dy) {
+		List<Spot> all = spots();
+		if (all.isEmpty()) {
+			if (dy != 0) scrollText(all, dy);
+			return;
+		}
+		if (current == null || !all.contains(current)) current = last != null ? nearest(all, last) : begin(all); // the first step goes on from there
+		if (holding && dx != 0) {
+			slide(dx);
+			return;
+		}
+		letGo();
+		ScrollPane in = current.pane();
+		if (dy != 0 && in != null) { // its own list comes first, also what is out of sight
+			List<Spot> same = new ArrayList<>();
+			for (Spot s : all) if (s.pane() == in) same.add(s);
+			int i = HighlightNav.direct(boxes(same), same.indexOf(current), 0, dy);
+			if (i >= 0 && Math.abs(same.get(i).box().cy() - current.box().cy()) <= in.height()) {
+				go(same.get(i));
+				return;
+			}
+			if (scroll(in, dy)) return;
+			if (i >= 0) {
+				go(same.get(i));
+				return;
+			}
+		}
+		List<Spot> near = new ArrayList<>();
+		for (Spot s : all) if (s.equals(current) || s.inView()) near.add(s);
+		int at = near.indexOf(current), to = HighlightNav.direct(boxes(near), at, dx, dy);
+		if (to < 0 && dy != 0 && scrollText(all, dy)) return;
+		go(near.get(to >= 0 ? to : HighlightNav.next(boxes(near), at, dx, dy)));
+	}
+
+	private void go(Spot s) {
+		current = s;
+		s.show();
+		draw();
+	}
+
+	/** What Select does. The first press on a screen without a frame only shows it. */
+	void press() {
+		if (current == null || !spots().contains(current)) {
+			refresh(-1);
+			return;
+		}
+		if (holding) {
+			letGo();
+		} else if (current.slider() != null) {
+			holding = true;
+		} else {
+			current.press();
+			return; // the screen may be another one now
+		}
+		draw();
+	}
+
+	private void slide(int dir) {
+		OptionSlider s = current.slider();
+		SliderAccess a = (SliderAccess) s;
+		int least = a.spdcoop$least(), most = a.spdcoop$most(), by = most - least > MANY ? STRIDE : 1;
+		int to = Math.max(least, Math.min(most, s.getSelectedValue() + dir * by));
+		if (to == s.getSelectedValue()) return;
+		s.setSelectedValue(to);
+		moved = true;
+	}
+
+	/** Lets go of a slider, which is when it takes effect, as with a mouse. False if none was held. */
+	boolean letGo() {
+		if (!holding) return false;
+		holding = false;
+		if (moved && current != null && current.slider() != null) ((SliderAccess) current.slider()).spdcoop$changed();
+		moved = false;
+		return true;
+	}
+
+	/** Scrolls a text that has nothing in it to go to. */
+	private boolean scrollText(List<Spot> all, int dy) {
+		for (ScrollPane p : Spot.panes(root)) {
+			boolean text = true;
+			for (Spot s : all) text &= s.pane() != p;
+			if (text && scroll(p, dy)) return true;
+		}
+		return false;
+	}
+
+	/** False if it is at its end already. */
+	private static boolean scroll(ScrollPane p, int dy) {
+		float before = p.content().camera.scroll.y;
+		p.scrollTo(p.content().camera.scroll.x, before + dy * p.height() / 3);
+		return Math.abs(p.content().camera.scroll.y - before) > 0.5f;
+	}
+
+	private static List<Spot> inView(List<Spot> all) {
+		List<Spot> out = new ArrayList<>();
+		for (Spot s : all) if (s.inView()) out.add(s);
+		return out;
+	}
+
+	private static List<HighlightNav.Box> boxes(List<Spot> spots) {
+		List<HighlightNav.Box> out = new ArrayList<>();
+		for (Spot s : spots) out.add(s.box());
+		return out;
+	}
+}

@@ -13,13 +13,14 @@ import spdcoop.client.NetGame;
 @Mixin(GameScene.class)
 abstract class GameSceneMixin {
 	@Shadow private Group mobs;
+	@Shadow private Group gases;
 
 	@Inject(method = "create", at = @At("TAIL"))
 	private void spdcoop$guests(CallbackInfo ci) {
-		GameSceneParts.mobs(mobs);
+		GameSceneParts.layers(mobs, gases);
 		NetGame.sceneReady();
 	}
 
 	@Inject(method = "destroy", at = @At("HEAD"))
-	private void spdcoop$gone(CallbackInfo ci) { GameSceneParts.mobs(null); }
+	private void spdcoop$gone(CallbackInfo ci) { GameSceneParts.layers(null, null); }
 }

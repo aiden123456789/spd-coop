@@ -279,6 +279,9 @@ public final class Carried {
 			// Reading an actor gives it a new id if its own is taken, and here the owner is already on the floor.
 			Globals.apart(() -> {
 				c.restoreFromBundle(one);
+				// Its effects, though, do look at the player's own hero: some redraw what that hero sees.
+				Dungeon.hero = own;
+				Dungeon.quickslot = slots;
 				c.pos = pos;
 				c.HP = hp;
 				int[] f = b.getIntArray(Saves.FIELDS);

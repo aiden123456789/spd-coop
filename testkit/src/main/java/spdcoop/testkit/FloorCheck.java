@@ -8,6 +8,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.HeroDisguise;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Invisibility;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Paralysis;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Shadows;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM100;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Eye;
@@ -36,8 +37,10 @@ import java.util.TreeMap;
 import java.util.function.BooleanSupplier;
 import spdcoop.net.Messages;
 import spdcoop.net.Protocol;
+import spdcoop.server.Carried;
 import spdcoop.server.GameServer;
 import spdcoop.server.Room;
+import spdcoop.server.Saves;
 import spdcoop.server.headless.Stage;
 
 /**
@@ -226,6 +229,8 @@ final class FloorCheck {
 		bob.sprite = b.own.sprite = null;
 		same("who was invisible is seen again in every window", on && off && Hidden.left.equals(List.of(0, 0, 0)), "hidden " + on + ", over " + off + ", still hidden by " + Hidden.left);
 
+		effects(hb, a);
+
 		Rat rat = NetCheck.rat(room, ha);
 		until(100, () -> a.creatures.containsKey(rat.id()) && b.creatures.containsKey(rat.id()));
 		room.withHero(ha, () -> Buff.affect(rat, Paralysis.class, 3f));
@@ -277,6 +282,50 @@ final class FloorCheck {
 		}
 		check.check("special attacks land without a window to animate them", idle.isEmpty() && room.abandoned().isEmpty(),
 				"never hit: " + idle + ", left waiting: " + room.abandoned());
+	}
+
+	/** Every effect in the game can come and go on another player's hero without a window stumbling over it. */
+	private void effects(Hero of, NetCheck.Client c) throws Exception {
+		List<String> bad = new ArrayList<>();
+		int tried = 0;
+		boolean hides = false;
+		java.net.URL here = Buff.class.getResource("Buff.class");
+		try (java.util.jar.JarFile jar = new java.util.jar.JarFile(new java.io.File(new java.net.URI(here.getPath().substring(0, here.getPath().indexOf('!')))))) {
+			for (java.util.jar.JarEntry e : java.util.Collections.list(jar.entries())) {
+				if (!e.getName().startsWith("com/shatteredpixel/") || !e.getName().endsWith(".class")) continue;
+				Class<?> k;
+				try {
+					k = Class.forName(e.getName().substring(0, e.getName().length() - 6).replace('/', '.'), false, Buff.class.getClassLoader());
+				} catch (Throwable t) {
+					continue; // needs a window
+				}
+				if (!Buff.class.isAssignableFrom(k) || Modifier.isAbstract(k.getModifiers()) || k.isMemberClass() && !Modifier.isStatic(k.getModifiers())) continue;
+				byte[][] saves = new byte[2][];
+				room.withHero(of, () -> {
+					try {
+						saves[0] = Saves.whole(of);
+						Hero with = (Hero) Saves.readActor(saves[0]);
+						if (!((Buff) k.getDeclaredConstructor().newInstance()).attachTo(with)) return;
+						byte[] now = Saves.whole(with);
+						Saves.readActor(now); // the game itself has to be able to load it
+						saves[1] = now;
+					} catch (Throwable t) {
+						// not an effect that a hero can simply be given
+					}
+				});
+				if (saves[1] == null) continue;
+				tried++;
+				hides |= k == Shadows.class;
+				Hero shown = (Hero) c.creatures.get(of.id());
+				try {
+					c.floor(() -> Carried.merge(shown, saves[1]));
+					c.floor(() -> Carried.merge(shown, saves[0]));
+				} catch (RuntimeException t) {
+					bad.add(k.getSimpleName() + " " + t);
+				}
+			}
+		}
+		check.check("no effect on another player's hero stops a window", tried > 100 && hides && bad.isEmpty(), tried + " effects, Shadows " + hides + (bad.isEmpty() ? "" : ", bad: " + bad));
 	}
 
 	/** Notes how many things still hide its creature when it ends. Public, as the game's saves need it. */

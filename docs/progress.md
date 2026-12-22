@@ -282,4 +282,17 @@ Not checked: two computers, the firewall prompt.
   turn circle, leaving it by another floor, "Clear the room first", and being helped up on the stairs.
 - Not in a network game yet: going down at the first step onto the stairs with enemies near (`Stairs`).
 
+## Fixes after the first evening of play. Done 2026-12-22
+
+- The window closed when fire made another hero glow: `Carried.merge` had taken the window's own hero away
+  while that hero's effects were attached. `FloorCheck` now puts every effect of the game on another hero.
+  A message that fails is now reported and skipped; only 20 in a row end the game.
+- Fire and gas that start after the dungeon screen was made now get something that draws them.
+- Heroes and enemies stand still again after a walk, and a held key asks for one step at a time (`StepHold`).
+- Menus: one press went two ways, since the game's code for the D-pad also means "next tab". Our codes are now
+  our own. Right and left stay in their row, and sliders, lists, key bindings and the wheel can be used.
+- New buttons for searching, talents and quick items. Dead zone 0.35, and a stick that springs back is ignored.
+- Checked in two real windows. Not checked: the feel on a real controller. Typing a name, password or address
+  still needs a keyboard.
+
 ## Next: the rest of Phase 5

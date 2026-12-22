@@ -1,19 +1,21 @@
 package spdcoop.controller;
 
-import com.badlogic.gdx.Input;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
-import com.shatteredpixel.shatteredpixeldungeon.ui.Button;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.HeroSelectScene;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.TitleScene;
+import com.shatteredpixel.shatteredpixeldungeon.ui.ExitButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
 import com.watabou.input.ControllerHandler;
 import com.watabou.input.KeyEvent;
+import com.watabou.noosa.Game;
 import com.watabou.noosa.Gizmo;
 import com.watabou.noosa.Group;
 import com.watabou.utils.Signal;
 import java.util.ArrayList;
 import java.util.List;
-import spdcoop.controller.logic.HighlightNav;
-import spdcoop.controller.mixin.ButtonAccess;
+import java.util.function.Predicate;
 import spdcoop.controller.mixin.GroupAccess;
+import spdcoop.controller.mixin.HeroSelectAccess;
 
 /**
  * Highlight movement on every screen but the dungeon: the direction pad moves a frame
@@ -23,9 +25,10 @@ import spdcoop.controller.mixin.GroupAccess;
 public final class MenuNav implements Signal.Listener<KeyEvent> {
 	private static MenuNav instance;
 
-	private Group scene;
-	private Button current;
-	private NavFrame frame;
+	private Focus focus;
+	/** Nothing is framed on a menu screen until the player goes somewhere. */
+	private boolean framed;
+	private boolean used;
 
 	/** Registers the one listener; called when a menu scene is created. */
 	public static void attach() {
@@ -38,7 +41,7 @@ public final class MenuNav implements Signal.Listener<KeyEvent> {
 	@Override
 	public boolean onSignal(KeyEvent e) {
 		if (!ControllerHandler.controllerActive) return false;
-		Group s = com.watabou.noosa.Game.scene();
+		Group s = Game.scene();
 		if (s == null || s instanceof GameScene) return false; // the dungeon has its own controls
 		if (hasWindow(s)) {
 			hideFrame();
@@ -46,56 +49,70 @@ public final class MenuNav implements Signal.Listener<KeyEvent> {
 		}
 		int dx = e.code == WindowNav.RIGHT ? 1 : e.code == WindowNav.LEFT ? -1 : 0;
 		int dy = e.code == WindowNav.DOWN ? 1 : e.code == WindowNav.UP ? -1 : 0;
-		boolean press = e.code == Input.Keys.BUTTON_A;
+		boolean press = e.code == WindowNav.PRESS;
 		if (dx == 0 && dy == 0 && !press) return false;
-		List<Button> buttons = WindowNav.buttonsIn(s);
-		if (buttons.isEmpty()) return false;
 		if (!e.pressed) return true; // the press already did the work
+		used = true;
+		if (focus == null || focus.root() != s) {
+			focus = new Focus(s, s instanceof TitleScene ? MenuNav::wide : s instanceof HeroSelectScene ? MenuNav::heroSelect : all -> all, MenuNav::first);
+			framed = false;
+		}
 		if (press) {
-			if (current == null || frame == null || frame.group() != s || !buttons.contains(current)) { // nothing framed yet: show where the frame is
-				frame = new NavFrame(s);
-				List<Button> menu = menuButtons(buttons);
-				current = menu.get(HighlightNav.nearestTopLeft(WindowNav.boxes(menu)));
-				frame.show(current);
-				return true;
-			}
-			frame.show(current);
-			((ButtonAccess) current).spdcoop$click();
-			if (hasWindow(s)) frame.hide(); // the press opened a window: the frame must not peek over it
-			return true;
+			if (framed) focus.press();
+			else focus.refresh(-1); // show where the frame is
+			if (hasWindow(s)) focus.hide(); // the press opened a window: the frame must not peek over it
+		} else {
+			focus.move(dx, dy);
 		}
-		if (frame == null || frame.group() != s) {
-			frame = new NavFrame(s);
-			current = null;
-		}
-		List<Button> menu = menuButtons(buttons);
-		List<HighlightNav.Box> boxes = WindowNav.boxes(menu);
-		int prev = menu.indexOf(current);
-		if (prev < 0) prev = HighlightNav.nearestTopLeft(boxes); // first press moves from the start button
-		int i = HighlightNav.next(boxes, prev, dx, dy);
-		if (i >= 0) {
-			current = menu.get(i);
-			frame.show(current);
-		}
+		framed = true;
 		return true;
 	}
 
+	/** Keeps the frame on its button while the screen changes. Called every frame. */
+	static void refresh() {
+		if (instance == null || instance.focus == null || !instance.framed) return;
+		Group s = Game.scene();
+		if (instance.focus.root() == s && !hasWindow(s) && !PadCursor.shown()) instance.focus.refresh(-1);
+	}
+
+	/** Whether the controller was used on a menu screen since this was last asked. */
+	public static boolean takeUsed() {
+		boolean was = instance != null && instance.used;
+		if (was) instance.used = false;
+		return was;
+	}
+
+	/** Lets go of a slider. False if none was held. */
+	static boolean letGo() { return instance != null && instance.focus != null && instance.focus.letGo(); }
+
 	/**
-	 * The scene's menu buttons without the icon-only ones (title exit, scroll chevron):
-	 * those are ~20 px wide, menu buttons are 77 px and up, and a frame around an icon
-	 * reads as noise. Mouse and touch can still reach the icons.
+	 * The title's buttons without the icon-only ones (exit, scroll chevron): a frame around an icon
+	 * there reads as noise. Back leaves the game too.
 	 */
-	private static List<Button> menuButtons(List<Button> buttons) {
-		List<Button> menu = new ArrayList<>();
-		for (Button b : buttons) {
-			if (b.width() >= 40) menu.add(b);
-		}
-		return menu.isEmpty() ? buttons : menu;
+	private static List<Spot> wide(List<Spot> all) { return some(all, s -> s.item().width() >= 40); }
+
+	/** Without the arrow that hides everything there is to press. It sits in the way of Start. */
+	private static List<Spot> heroSelect(List<Spot> all) {
+		Object arrow = ((HeroSelectAccess) Game.scene()).spdcoop$hides();
+		return some(all, s -> s.item() != arrow);
+	}
+
+	/** The heroes, where there are some to choose from; the button that leaves the screen never comes first. */
+	private static List<Spot> first(List<Spot> all) {
+		List<Spot> heroes = some(all, s -> s.item().getClass().getName().endsWith("$HeroBtn"));
+		return heroes.size() < all.size() ? heroes : some(all, s -> !(s.item() instanceof ExitButton));
+	}
+
+	/** Those that fit, or all of them if none does. */
+	private static List<Spot> some(List<Spot> all, Predicate<Spot> fits) {
+		List<Spot> out = new ArrayList<>();
+		for (Spot s : all) if (fits.test(s)) out.add(s);
+		return out.isEmpty() ? all : out;
 	}
 
 	/** Hides the menu frame; {@link WindowNav} calls this so a leftover frame never peeks out over an open window. */
 	static void hideFrame() {
-		if (instance != null && instance.frame != null) instance.frame.hide();
+		if (instance != null && instance.focus != null) instance.focus.hide();
 	}
 
 	/** True while a window sits over the scene, so WindowNav gets the pad first. */

@@ -9,8 +9,8 @@ public final class PadSettings {
 
 	private PadSettings() {}
 
-	/** Stick dead zone in hundredths (default 25 = 0.25). */
-	public static float deadZone() { return GameSettings.getInt(DEAD_ZONE, 25, 0, 90) / 100f; }
+	/** Stick dead zone in hundredths (default 35 = 0.35). */
+	public static float deadZone() { return GameSettings.getInt(DEAD_ZONE, 35, 0, 90) / 100f; }
 	public static void deadZone(int hundredths) { GameSettings.put(DEAD_ZONE, hundredths); }
 
 	public static boolean vibration() { return GameSettings.getBoolean(VIBRATION, true); }
