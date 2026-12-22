@@ -8,6 +8,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Dagger;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Greatsword;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.watabou.utils.GameSettings;
@@ -155,6 +156,28 @@ final class TurnCheck {
 		}
 		r.check("the hero's and the enemies' turns happen together", off.length() == 0 && hits > 100 && bites > 200 && chases >= 40,
 				hits + " hits, " + bites + " bites, " + steps + " steps, " + chases + " of them chasing" + (off.length() > 300 ? off.substring(0, 300) : off));
+		int row = open();
+		hero.belongings.weapon = new Greatsword(); // far too heavy
+		hero.belongings.weapon.identify();
+		Rat rat = after(rat(row + 1));
+		rat.paralysed = 0;
+		rat.HP = rat.HT = 1_000_000;
+		float delay = hero.attackDelay();
+		if (hero.handle(rat.pos)) hero.next();
+		for (int i = 0; i < 80 && Stage.attacks(hero) == 0; i++) RealTime.tick();
+		int swings = 0, late = 0, before = Stage.attacks(hero);
+		float began = RealTime.world(), last = began;
+		for (int i = 0; i < 40 * 90; i++) {
+			RealTime.tick();
+			if (Stage.attacks(hero) == before) continue;
+			before = Stage.attacks(hero);
+			swings++;
+			last = RealTime.world();
+			if (Beat.phase(last) > 0.07f) late++;
+		}
+		float each = (last - began) / swings;
+		r.check("a weapon that is too heavy stays on the beat and is as slow as it should be", late == 0 && Math.abs(each / delay - 1) < 0.05f,
+				String.format("%d swings, %d off the beat, %.2f turns each of %.2f", swings, late, each, delay));
 		r.check("a click waits no longer than for the next beat", worstWait <= 31, String.format("%.2f s", worstWait * RealTime.DT));
 	}
 

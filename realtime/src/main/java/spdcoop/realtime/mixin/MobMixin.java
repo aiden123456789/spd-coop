@@ -15,17 +15,20 @@ import spdcoop.realtime.RtMob;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.logic.Ambush;
 import spdcoop.realtime.logic.AttackGate;
+import spdcoop.realtime.logic.Beat;
 import spdcoop.realtime.logic.TurnMeter;
 
 @Mixin(Mob.class)
 public abstract class MobMixin implements RtMob {
 	@Unique private final AttackGate spdcoop$gate = new AttackGate();
+	@Unique private final Beat spdcoop$beat = new Beat();
 	@Unique private final TurnMeter spdcoop$turn = new TurnMeter();
 
 	@Unique private float spdcoop$lastTurn = Float.NaN;
 	@Unique private java.util.Map<String, double[]> spdcoop$carry;
 
 	@Override public AttackGate spdcoop$gate() { return spdcoop$gate; }
+	@Override public Beat spdcoop$beat() { return spdcoop$beat; }
 	@Override public TurnMeter spdcoop$turn() { return spdcoop$turn; }
 	@Unique private float spdcoop$turnSeconds = 1f;
 	@Override public float spdcoop$turnSeconds() { return spdcoop$turnSeconds; }

@@ -1,6 +1,7 @@
 package spdcoop.realtime;
 
 import spdcoop.realtime.logic.AttackGate;
+import spdcoop.realtime.logic.Beat;
 import spdcoop.realtime.logic.PressBuffer;
 import spdcoop.realtime.logic.RestRegen;
 import spdcoop.realtime.logic.TurnMeter;
@@ -13,6 +14,8 @@ public interface RtHero {
 	float spdcoop$bodyUntil();
 	/** Keeps the hero busy until then, or longer if they already were. */
 	void spdcoop$busyUntil(float real);
+	/** Keeps this hero's actions on the beat. */
+	Beat spdcoop$beat();
 	/** The beat an idle hero's next action waits for, in rule time. */
 	float spdcoop$waitsFor();
 	void spdcoop$waitsFor(float world);

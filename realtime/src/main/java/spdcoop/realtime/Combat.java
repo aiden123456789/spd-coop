@@ -20,7 +20,6 @@ import java.util.List;
 import spdcoop.api.AttackMode;
 import spdcoop.api.Balance;
 import spdcoop.realtime.logic.AttackGate;
-import spdcoop.realtime.logic.Beat;
 import spdcoop.realtime.logic.TargetPicker;
 
 /** Hero and enemy attack timing. Rule code only; the screen is updated through the original's own calls. */
@@ -184,7 +183,7 @@ public final class Combat {
 		float world = RealTime.world();
 		boolean beat = Beats.keeps(m);
 		float windup = Balance.get().enemyWindup();
-		gate.engage(world, beat ? Beat.end(world, windup) - world : windup);
+		gate.engage(world, beat ? ((RtMob) m).spdcoop$beat().end(world, windup) - world : windup);
 		if (!gate.ready(world)) {
 			if (beat) { // nobody walks off between two beats
 				((RtActor) m).spdcoop$rtTime(gate.readyAt());
@@ -198,7 +197,7 @@ public final class Combat {
 		}
 		boolean result = attack.getAsBoolean();
 		float cooldown = enemyCooldown(m);
-		gate.attacked(world, beat ? Beat.end(world, cooldown) - world : cooldown);
+		gate.attacked(world, beat ? ((RtMob) m).spdcoop$beat().end(world, cooldown) - world : cooldown);
 		return result;
 	}
 

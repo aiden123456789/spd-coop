@@ -23,6 +23,7 @@ import spdcoop.realtime.RealTime;
 import spdcoop.realtime.RtActor;
 import spdcoop.realtime.RtHero;
 import spdcoop.realtime.logic.AttackGate;
+import spdcoop.realtime.logic.Beat;
 import spdcoop.realtime.logic.PressBuffer;
 import spdcoop.realtime.logic.RestRegen;
 import spdcoop.realtime.logic.TurnMeter;
@@ -49,12 +50,14 @@ public abstract class HeroMixin implements RtHero {
 	@Unique private float spdcoop$heldUntil;
 
 	@Override public AttackGate spdcoop$weapon() { return spdcoop$weapon; }
+	@Unique private final Beat spdcoop$beat = new Beat();
 	@Unique private float spdcoop$waitsFor;
 	@Unique private float spdcoop$freeAt;
 	@Unique private float spdcoop$before;
 
 	@Override public float spdcoop$bodyUntil() { return spdcoop$bodyUntil; }
 	@Override public void spdcoop$busyUntil(float real) { spdcoop$bodyUntil = Math.max(spdcoop$bodyUntil, real); }
+	@Override public Beat spdcoop$beat() { return spdcoop$beat; }
 	@Override public float spdcoop$waitsFor() { return spdcoop$waitsFor; }
 	@Override public void spdcoop$waitsFor(float w) { spdcoop$waitsFor = w; }
 	@Override public float spdcoop$freeAt() { return spdcoop$freeAt; }

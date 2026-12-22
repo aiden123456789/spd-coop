@@ -60,7 +60,7 @@ public final class Beats {
 			x.spdcoop$turn().begin(real, turns * turn);
 			return;
 		}
-		float end = Beat.end(early ? world : before, turns);
+		float end = x.spdcoop$beat().end(early ? world : before, turns);
 		r.spdcoop$rtTime(end);
 		x.spdcoop$freeAt(end);
 		// The floor's clock decides. The body's own must not hold the hero back a moment past the beat.
@@ -81,7 +81,7 @@ public final class Beats {
 		RtHero x = (RtHero) h;
 		float world = RealTime.world(), swing = Combat.heroWeaponDelay(h, delay);
 		if (keeps(h)) {
-			float end = Beat.end(world, swing);
+			float end = x.spdcoop$beat().end(world, swing);
 			x.spdcoop$weapon().attacked(world, end - world);
 			show(x, end, swing);
 		} else {
@@ -99,7 +99,11 @@ public final class Beats {
 	/** This creature's turn is over and its next is set: put that on the beat. */
 	static void ended(Mob m, float before) {
 		RtActor r = (RtActor) m;
+		RtMob x = (RtMob) m;
 		float turns = r.spdcoop$rtTime() - before;
-		if (turns > 0 && keeps(m)) r.spdcoop$rtTime(Beat.end(before, turns));
+		if (turns <= 0 || !keeps(m)) return;
+		// After an attack its next one is already set.
+		boolean attacked = x.spdcoop$gate().engaged() && !x.spdcoop$gate().ready(RealTime.world());
+		r.spdcoop$rtTime(attacked ? x.spdcoop$gate().readyAt() : x.spdcoop$beat().end(before, turns));
 	}
 }

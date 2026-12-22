@@ -2,11 +2,14 @@ package spdcoop.realtime;
 
 import spdcoop.realtime.logic.Ambush;
 import spdcoop.realtime.logic.AttackGate;
+import spdcoop.realtime.logic.Beat;
 import spdcoop.realtime.logic.TurnMeter;
 
 /** Real-time state added to each enemy by a mixin. */
 public interface RtMob {
 	AttackGate spdcoop$gate();
+	/** Keeps this enemy's actions on the beat. */
+	Beat spdcoop$beat();
 	/** How far along this enemy's current turn is, in rule time. */
 	TurnMeter spdcoop$turn();
 	/** This enemy's own time at its previous turn, or NaN. */
