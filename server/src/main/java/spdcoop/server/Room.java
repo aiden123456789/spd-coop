@@ -10,32 +10,24 @@ import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.shatteredpixel.shatteredpixeldungeon.levels.features.LevelTransition;
 import com.watabou.utils.PathFinder;
 import java.util.ArrayList;
-import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.Map;
+import spdcoop.realtime.HeroInput;
+import spdcoop.realtime.RealTime;
+import spdcoop.realtime.RtHero;
 
 /**
  * One floor of one run, running the real game rules with no window and on a clock of its own.
  * A room is stepped by {@link Server}, which swaps the room's globals in before the step and
  * takes them back afterwards - see {@code docs/05-room-runtime.md} for why.
  *
- * <p>The clock is the one the window runs on, 40 times a second, and the rule for draining it
- * is the one {@code spdcoop.testkit.HeadlessMain} and {@code spdcoop.realtime.RealTime} already
- * share: run whichever actor is due, break ties by {@link Actor#actPriority()}, and never let a
- * single actor take more than {@value #LOOP_LIMIT} turns of the same step.
+ * <p>Time is the window's own real-time engine, {@link RealTime}, on a clock that belongs to this
+ * room. A swing, a wind-up and a walked tile therefore take exactly as long here as in solo play.
  *
  * <p>{@code Dungeon.hero} is not one hero per room but one per <em>turn</em>. Rule code reads
  * the static to find out who is acting, so {@link #heroFor} points it at the actor whose turn
  * is running - the actor itself if it is a hero, the hero it is buffing, or the nearest one.
  */
 public final class Room {
-
-	/** Turns one actor may take in a single step before it is assumed to have lost its time. */
-	static final int LOOP_LIMIT = 200;
-	/** Turns one step may take in total, so a rule that never yields cannot hang the server. */
-	static final int STEP_LIMIT = 20_000;
-	/** How far an idle hero's turn is pushed out when it asks for nothing. */
-	static final float IDLE = 0.025f;
 
 	private final int depth;
 	private final int branch;
@@ -44,11 +36,7 @@ public final class Room {
 	private final List<Hero> heroes;
 	private final Globals globals;
 	private final Stands.Sink sink;
-	private final Map<Actor, Integer> turns = new IdentityHashMap<>();
-
-	private float clock;
-	private int actions;
-	private int spins;
+	private final RealTime.Clock clock;
 
 	/**
 	 * Builds a floor and puts {@code hero} on its entrance, with a stand-in for everything on it.
@@ -102,6 +90,7 @@ public final class Room {
 		this.hero = hero;
 		this.sink = sink;
 		heroes = new ArrayList<>(List.of(hero));
+		clock = RealTime.Clock.room(() -> heroes, this::heroFor);
 		// Claimed last, so that it captures the actors Actor.init() has just registered.
 		globals = new Globals(depth, branch, level, hero);
 	}
@@ -115,6 +104,8 @@ public final class Room {
 		h.live();
 		cls.initHero(h);
 		Dungeon.hero = before;
+		// Its player's own button and mode, so that players in one room do not share them.
+		((RtHero) h).spdcoop$input(new HeroInput());
 		return h;
 	}
 
@@ -141,17 +132,13 @@ public final class Room {
 		}
 	}
 
-	/** Advances this room's clock by {@code dt} seconds and runs everything that comes due. */
-	public void step(float dt) {
-		clock += dt;
-		globals.install();
-		try {
+	/** Advances this room by one step of {@link RealTime#DT} and runs everything that comes due. */
+	public void step() {
+		withGlobals(() -> {
 			// A mob spawned or a gas created mid-fight arrives without a stand-in; see Stands.
 			Stands.standIns(level, sink);
-			drain();
-		} finally {
-			globals.harvest();
-		}
+			RealTime.tick();
+		});
 	}
 
 	/**
@@ -161,50 +148,13 @@ public final class Room {
 	 */
 	public void withGlobals(Runnable what) {
 		globals.install();
+		RealTime.Clock before = RealTime.use(clock);
 		try {
 			what.run();
 		} finally {
+			RealTime.use(before);
 			globals.harvest();
 		}
-	}
-
-	private void drain() {
-		turns.clear();
-		for (int guard = 0; guard < STEP_LIMIT; guard++) {
-			Actor next = null;
-			float best = clock;
-			for (Actor a : Globals.actors()) {
-				float t = Globals.time(a);
-				if (t < best || t == best && (next == null || a.actPriority() > next.actPriority())) {
-					best = t;
-					next = a;
-				}
-			}
-			if (next == null) return;
-			float before = Globals.time(next);
-			acting(next);
-			Globals.act(next);
-			actions++;
-			if (Globals.time(next) != before) continue;
-			if (next instanceof Hero) {
-				// It asked for nothing - waiting on a player, or between real-time swings.
-				Globals.spendTo(next, clock + IDLE);
-				continue;
-			}
-			if (turns.merge(next, 1, Integer::sum) > LOOP_LIMIT) {
-				// It never spent its turn. Make it wait a second rather than spin the room.
-				Globals.spendTo(next, clock + 1);
-				spins++;
-			}
-		}
-		throw new IllegalStateException("time stopped moving at " + clock);
-	}
-
-	/** Puts the game's clock, current actor and "the hero" on the actor whose turn is next. */
-	private void acting(Actor a) {
-		Globals.setNow(Globals.time(a));
-		Globals.setCurrent(a);
-		Dungeon.hero = heroFor(a);
 	}
 
 	private Hero heroFor(Actor a) {
@@ -237,9 +187,9 @@ public final class Room {
 	public Level level() { return level; }
 	public Hero hero() { return hero; }
 	public List<Hero> heroes() { return List.copyOf(heroes); }
-	public float clock() { return clock; }
+	public float clock() { return clock.world(); }
 	/** Turns run so far, across every step. */
-	public int actions() { return actions; }
+	public int actions() { return clock.turns(); }
 	/** Actors pushed out for never spending a turn. */
-	public int spins() { return spins; }
+	public int spins() { return clock.loopTrips(); }
 }

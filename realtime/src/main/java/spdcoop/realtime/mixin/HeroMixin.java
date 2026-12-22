@@ -16,9 +16,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import spdcoop.api.AttackMode;
 import spdcoop.api.Balance;
 import spdcoop.realtime.Combat;
+import spdcoop.realtime.HeroInput;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.RtHero;
-import spdcoop.realtime.Settings;
 import spdcoop.realtime.logic.AttackGate;
 import spdcoop.realtime.logic.PressBuffer;
 import spdcoop.realtime.logic.RestRegen;
@@ -31,6 +31,7 @@ public abstract class HeroMixin implements RtHero {
 	@Unique private AttackGate spdcoop$weapon = new AttackGate();
 	@Unique private final PressBuffer spdcoop$presses = new PressBuffer(0.25f);
 	@Unique private RestRegen spdcoop$rest = new RestRegen(2f, 3f);
+	@Unique private HeroInput spdcoop$input;
 	@Unique private float spdcoop$bodyUntil;
 	@Unique private int spdcoop$tapped = -1;
 	@Unique private int spdcoop$current = -1;
@@ -41,6 +42,8 @@ public abstract class HeroMixin implements RtHero {
 	@Override public float spdcoop$bodyUntil() { return spdcoop$bodyUntil; }
 	@Override public PressBuffer spdcoop$presses() { return spdcoop$presses; }
 	@Override public RestRegen spdcoop$rest() { return spdcoop$rest; }
+	@Override public HeroInput spdcoop$input() { return spdcoop$input; }
+	@Override public void spdcoop$input(HeroInput input) { spdcoop$input = input; }
 	@Override public int spdcoop$tapped() { return spdcoop$tapped; }
 	@Override public void spdcoop$tapped(int id) { spdcoop$tapped = id; }
 	@Override public int spdcoop$current() { return spdcoop$current; }
@@ -86,7 +89,7 @@ public abstract class HeroMixin implements RtHero {
 		spdcoop$tapped = target.id();
 		if (!(target.isAlive() && self.canAttack(target) && target.invisible == 0)) return; // walk up to it
 		float now = RealTime.world();
-		if (Settings.attackMode() == AttackMode.OFF) {
+		if (Combat.mode(self) == AttackMode.OFF) {
 			ready();
 			cir.setReturnValue(false);
 		} else if (!spdcoop$weapon.ready(now)) {

@@ -39,6 +39,17 @@ public final class Combat {
 
 	public static boolean swinging() { return swinging; }
 
+	/** This hero's attack mode: its player's in a room, the saved setting in solo play. */
+	public static AttackMode mode(Hero h) {
+		HeroInput in = ((RtHero) h).spdcoop$input();
+		return in == null ? Settings.attackMode() : in.mode;
+	}
+
+	private static boolean held(Hero h) {
+		HeroInput in = ((RtHero) h).spdcoop$input();
+		return in == null ? held : in.held;
+	}
+
 	/** The original swing delay, scaled like any other action, as a cooldown in seconds. */
 	public static float heroWeaponDelay(Hero h, float delay) {
 		return delay * Balance.get().heroAttack() / timeScale(h);
@@ -70,10 +81,10 @@ public final class Combat {
 	}
 
 	private static void autoSwing(Hero h, RtHero x, float world) {
-		AttackMode mode = Settings.attackMode();
+		AttackMode mode = mode(h);
 		if (mode == AttackMode.OFF) return;
 		boolean pressed = x.spdcoop$presses().pending(world);
-		if (mode == AttackMode.MANUAL && !pressed && !held) return;
+		if (mode == AttackMode.MANUAL && !pressed && !held(h)) return;
 		int tapped = pressed && x.spdcoop$presses().target() >= 0 ? x.spdcoop$presses().target() : x.spdcoop$tapped();
 		Mob target = choose(h, mode, tapped, x.spdcoop$current(), true);
 		if (target == null) return;

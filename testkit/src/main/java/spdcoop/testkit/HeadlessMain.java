@@ -25,7 +25,9 @@ import org.spongepowered.asm.mixin.MixinEnvironment;
 import spdcoop.api.AttackMode;
 import spdcoop.api.Balance;
 import spdcoop.realtime.Combat;
+import spdcoop.realtime.HeroInput;
 import spdcoop.realtime.RealTime;
+import spdcoop.realtime.RtHero;
 import spdcoop.realtime.Settings;
 import spdcoop.server.Room;
 import spdcoop.server.Server;
@@ -51,6 +53,7 @@ public final class HeadlessMain {
 		turns(Integer.getInteger("spdcoop.runs", 100));
 		realTime(Integer.getInteger("spdcoop.rooms", 20));
 		serverRooms(2);
+		roomInput();
 		weapons();
 		engine();
 		System.out.println(failures == 0 ? "HEADLESS CHECK PASSED" : "HEADLESS CHECK FAILED: " + failures);
@@ -168,7 +171,7 @@ public final class HeadlessMain {
 							});
 						}
 					}
-					server.step(Server.DT);
+					server.step();
 				}
 				distinct += a.level() != b.level() && a.depth() != b.depth() ? 1 : 0;
 				// What the last run produced, so a failure says which half came up empty.
@@ -187,6 +190,70 @@ public final class HeadlessMain {
 		check("the hero the game switches to follows the room being stepped", followed == runs, followed + "/" + runs);
 		check("no actor in a room was pushed out for spinning", stuck == 0, stuck + " pushed out");
 	}
+
+	/** Two players in one room: each has their own attack mode and held button. */
+	private static void roomInput() {
+		Server server = new Server();
+		server.start(4242);
+		Room room = server.open(1, 0, HeroClass.WARRIOR, new Stands.Recording());
+		room.addHero(HeroClass.WARRIOR);
+		Hero[] h = room.heroes().toArray(new Hero[0]);
+		Rat[] rat = new Rat[2];
+		room.withGlobals(() -> {
+			for (Mob m : new ArrayList<>(room.level().mobs)) Actor.remove(m);
+			room.level().mobs.clear();
+			for (int i = 0; i < 2; i++) {
+				h[i].HP = h[i].HT = 100_000;
+				h[i].STR = 20;
+				h[i].belongings.weapon = new Dagger();
+				for (int o : PathFinder.NEIGHBOURS8) {
+					int cell = h[i].pos + o;
+					if (!room.level().passable[cell] || Actor.findChar(cell) != null) continue;
+					rat[i] = new Rat();
+					rat[i].HP = rat[i].HT = 100_000;
+					rat[i].pos = cell;
+					room.level().mobs.add(rat[i]);
+					Stage.dress(rat[i]);
+					Actor.add(rat[i]);
+					break;
+				}
+			}
+		});
+		if (rat[0] == null || rat[1] == null) {
+			check("each player in a room has their own controls", false, "no room for a rat beside each hero");
+			return;
+		}
+		HeroInput first = ((RtHero) h[0]).spdcoop$input(), second = ((RtHero) h[1]).spdcoop$input();
+		first.mode = AttackMode.OFF;
+		second.mode = AttackMode.MANUAL;
+		int[] off = swings(server, h);
+		second.held = true;
+		int[] held = swings(server, h);
+		second.held = false;
+		first.mode = AttackMode.AUTO;
+		int[] auto = swings(server, h);
+		check("each player in a room has their own controls",
+				off[0] == 0 && off[1] == 0 && held[0] == 0 && held[1] >= 9 && auto[0] >= 9 && auto[1] <= 1,
+				"swings in 10 s: Off/Manual " + off[0] + "/" + off[1] + ", second holds attack " + held[0] + "/" + held[1]
+						+ ", first on Auto " + auto[0] + "/" + auto[1]);
+	}
+
+	/** Runs ten seconds and returns how often each hero swung in them. */
+	private static int[] swings(Server server, Hero[] h) {
+		int[] n = new int[2];
+		float[] last = {cooldown(h[0]), cooldown(h[1])};
+		for (int tick = 0; tick < 400; tick++) {
+			server.step();
+			for (int i = 0; i < 2; i++) {
+				// Every swing restarts the weapon's cooldown.
+				if (cooldown(h[i]) != last[i]) n[i]++;
+				last[i] = cooldown(h[i]);
+			}
+		}
+		return n;
+	}
+
+	private static float cooldown(Hero h) { return ((RtHero) h).spdcoop$weapon().readyAt(); }
 
 	private static void weapons() {
 		for (MeleeWeapon w : new MeleeWeapon[] {new Dagger(), new Scimitar(), new Gauntlet(), new Glaive()}) {

@@ -4,5 +4,11 @@
   "version": "${version}",
   "name": "spd-coop server",
   "description": "Room runtime for cooperative play: several live floors in one JVM. A library mod for now, with no entrypoint.",
-  "license": "GPL-3.0-or-later"
+  "license": "GPL-3.0-or-later",
+  "depends": {
+    "shatteredpd": "4.0.4",
+    "spdcoop-api": "*",
+    "spdcoop-net": "*",
+    "spdcoop-realtime": "*"
+  }
 }

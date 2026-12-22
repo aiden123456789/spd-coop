@@ -70,12 +70,14 @@ The remaining mutable statics, and the decision for each:
 
 ## Step loop
 
-Each room steps at 40 Hz. Within one step the room runs the game's own actor ordering: take
-the actor whose `time` is smallest, breaking ties by `actPriority()`, set `Actor.now` and
-`Actor.current`, and call `act()`. An actor whose `time` did not advance and is not a hero is
-counted as spinning; a hero whose `time` did not advance is nudged to `clock + 0.025f` so a
-hero with nothing to do does not stall the queue. This is the same rule the realtime mod
-uses in the window, reused here so the server and the client agree.
+Each room steps at 40 Hz on the realtime mod's own engine, `RealTime.tick()`, so a swing, an
+enemy's wind-up and a walked tile take exactly as long as in solo play. The engine keeps its
+time in a `RealTime.Clock`. The window has one, and every room has its own, made current
+together with the room's globals. A room's clock also names the hero each actor's turn is
+about, which is what `Dungeon.hero` is set to for that turn.
+
+Each hero in a room carries a `HeroInput`, its player's attack mode and held button. A solo
+hero has none and follows the window's button and the saved setting.
 
 ## Standing
 

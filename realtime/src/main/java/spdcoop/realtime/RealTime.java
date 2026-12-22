@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import spdcoop.realtime.logic.FixedStep;
 import spdcoop.realtime.mixin.ActorStatics;
@@ -29,64 +30,109 @@ public final class RealTime {
 	/** Seconds a creature may wait for an animation before it is released. */
 	static final float STUCK_AFTER = 3f;
 
-	private static boolean active;
-	/** Rule time: what creatures' turn times are compared with. Stops while time is frozen. */
-	private static float world;
-	/** Seconds of play that have passed, frozen time included. */
-	private static float real;
-	private static float lastNow = Float.NaN;
-	private static Actor acting;
-	private static int loopTrips;
-	private static final FixedStep STEPS = new FixedStep(DT, 5);
+	/**
+	 * One floor's time. The window has one; every server room has its own and makes it current
+	 * with {@link RealTime#use} for as long as that room's floor is.
+	 */
+	public static final class Clock {
+		private boolean active;
+		/** Rule time: what creatures' turn times are compared with. Stops while time is frozen. */
+		private float world;
+		/** Seconds of play that have passed, frozen time included. */
+		private float real;
+		private float lastNow = Float.NaN;
+		private int turns;
+		private int loopTrips;
+		private final Supplier<List<Hero>> heroes;
+		private final Function<Actor, Hero> heroFor;
 
-	/** Heroes the clock serves. Solo play has one; a server room supplies its own list. */
-	public static Supplier<List<Hero>> heroes = () -> Dungeon.hero == null ? List.of() : List.of(Dungeon.hero);
+		private Clock(Supplier<List<Hero>> heroes, Function<Actor, Hero> heroFor) {
+			this.heroes = heroes;
+			this.heroFor = heroFor;
+		}
+
+		/**
+		 * A running clock for a room with several heroes. Rule code reads {@code Dungeon.hero} to
+		 * find out whose turn it is, so {@code heroFor} names the hero each actor's turn is about.
+		 */
+		public static Clock room(Supplier<List<Hero>> heroes, Function<Actor, Hero> heroFor) {
+			Clock c = new Clock(heroes, heroFor);
+			c.active = true;
+			return c;
+		}
+
+		public float world() { return world; }
+		/** Turns run so far. */
+		public int turns() { return turns; }
+		/** How often a creature had to be stopped for acting too often. */
+		public int loopTrips() { return loopTrips; }
+
+		private void hero(Hero h) {
+			if (heroFor != null) Dungeon.hero = h;
+		}
+	}
+
+	private static final Clock SOLO = new Clock(() -> Dungeon.hero == null ? List.of() : List.of(Dungeon.hero), null);
+	private static Clock clock = SOLO;
+	private static Actor acting;
+	private static final FixedStep STEPS = new FixedStep(DT, 5);
 
 	private RealTime() {}
 
-	public static boolean active() { return active; }
-	public static float world() { return world; }
-	public static float real() { return real; }
+	/** Makes {@code c} the current clock and returns the one it replaces, to put back afterwards. */
+	public static Clock use(Clock c) {
+		Clock before = clock;
+		clock = c;
+		return before;
+	}
+
+	public static boolean active() { return clock.active; }
+	public static float world() { return clock.world; }
+	public static float real() { return clock.real; }
 	/** The creature whose turn is running, or null. */
 	public static Actor acting() { return acting; }
 	/** How often a creature had to be stopped for acting too often. Tests expect zero. */
-	public static int loopTrips() { return loopTrips; }
+	public static int loopTrips() { return clock.loopTrips; }
 
 	/** Called when a floor is shown. Turns the clock on if the player wants real time. */
 	public static void start(boolean on) {
-		active = on;
-		world = Actor.now();
-		real = world;
-		lastNow = world;
-		for (Hero h : heroes.get()) ((RtHero) h).spdcoop$resetClocks();
+		clock.active = on;
+		clock.world = Actor.now();
+		clock.real = clock.world;
+		clock.lastNow = clock.world;
+		for (Hero h : clock.heroes.get()) ((RtHero) h).spdcoop$resetClocks();
 	}
 
 	/** Called every frame with the seconds since the last one. */
 	public static void frame(float elapsed) {
-		if (!active) return;
+		if (!clock.active) return;
 		int steps = STEPS.advance(elapsed);
 		for (int i = 0; i < steps; i++) tick();
 	}
 
 	public static void tick() {
-		List<Hero> all = heroes.get();
+		Clock c = clock;
+		List<Hero> all = c.heroes.get();
 		if (all.stream().noneMatch(Hero::isAlive)) return;
 		// The game moves "now" itself when a floor loads; follow it.
-		if (Actor.now() != lastNow) {
-			world = Actor.now();
+		if (Actor.now() != c.lastNow) {
+			c.world = Actor.now();
 			for (Hero h : all) ((RtHero) h).spdcoop$resetClocks();
 		}
-		real += DT;
+		c.real += DT;
 		boolean frozen = all.stream().anyMatch(RealTime::freezesTime);
-		if (!frozen) world += DT;
+		if (!frozen) c.world += DT;
 
-		for (Hero h : all) Combat.beforeStep(h, world, real);
+		for (Hero h : all) {
+			c.hero(h);
+			Combat.beforeStep(h, c.world, c.real);
+		}
 		runActors(frozen, all);
 
-		ActorStatics.spdcoop$rtNow(world);
+		ActorStatics.spdcoop$rtNow(c.world);
 		ActorStatics.spdcoop$rtCurrent(null);
 		acting = null;
-		lastNow = Actor.now();
+		c.lastNow = Actor.now();
 	}
 
 	private static void runActors(boolean frozen, List<Hero> all) {
@@ -95,11 +141,13 @@ public final class RealTime {
 			if (Game.instance != null && Game.switchingScene()) return;
 			Actor next = earliest(frozen);
 			if (next == null) return;
+			clock.turns++;
+			if (clock.heroFor != null) Dungeon.hero = clock.heroFor.apply(next);
 			run(next);
 			if (turns.merge(next, 1, Integer::sum) > LOOP_LIMIT) {
 				// A rule that never spends time would hang the game. Make it wait instead.
-				((RtActor) next).spdcoop$rtTime(world + 1);
-				loopTrips++;
+				((RtActor) next).spdcoop$rtTime(clock.world + 1);
+				clock.loopTrips++;
 				Game.reportException(new IllegalStateException(next.getClass().getName() + " acted " + LOOP_LIMIT + " times without time passing"));
 			}
 			if (all.stream().noneMatch(Hero::isAlive)) return;
@@ -107,6 +155,7 @@ public final class RealTime {
 	}
 
 	private static Actor earliest(boolean frozen) {
+		float world = clock.world, real = clock.real;
 		Actor next = null;
 		float best = Float.MAX_VALUE;
 		for (Actor a : new ArrayList<>(ActorStatics.spdcoop$rtAll())) {
@@ -138,7 +187,7 @@ public final class RealTime {
 		boolean keepGoing = a instanceof Mob m ? TurnCounters.act(m, r.spdcoop$rtTime(), r::spdcoop$rtAct) : r.spdcoop$rtAct();
 		if (!keepGoing && !r.spdcoop$nextCalled()) {
 			r.spdcoop$parked(true);
-			r.spdcoop$parkedAt(real);
+			r.spdcoop$parkedAt(clock.real);
 		}
 		acting = null;
 	}

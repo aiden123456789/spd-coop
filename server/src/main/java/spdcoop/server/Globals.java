@@ -10,8 +10,6 @@ import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.watabou.utils.PathFinder;
 import com.watabou.utils.SparseArray;
 import java.lang.reflect.Field;
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.HashSet;
 
@@ -22,10 +20,8 @@ import java.util.HashSet;
  * per room, and the audit behind this list.
  *
  * <p>Every handle into {@link Actor} lives here and nowhere else. {@code all}, {@code chars},
- * {@code ids}, {@code now} and {@code current} are private, {@code time} is private and
- * {@code act()} is protected, so none of them can be reached from another package directly -
- * and a dedicated server has no loader to mixin its way to them either. {@code testkit}'s
- * {@code ActorAccess} mixin covers the same ground for a window that does have one.
+ * {@code ids}, {@code now} and {@code current} are private, so none of them can be reached from
+ * another package directly. Running the turns themselves is {@code spdcoop.realtime.RealTime}'s job.
  */
 public final class Globals {
 
@@ -34,8 +30,6 @@ public final class Globals {
 	private static final Field IDS = handle(Actor.class, "ids");
 	private static final Field NOW = handle(Actor.class, "now");
 	private static final Field CURRENT = handle(Actor.class, "current");
-	private static final Field TIME = handle(Actor.class, "time");
-	private static final Method ACT = method(Actor.class, "act");
 
 	private final int depth;
 	private final int branch;
@@ -105,65 +99,12 @@ public final class Globals {
 		writeFloat(NOW, null, 0f);
 	}
 
-	// ---- the turn queue, as the game holds it right now ----
-
-	@SuppressWarnings("unchecked")
-	public static HashSet<Actor> actors() {
-		return (HashSet<Actor>) read(ALL, null);
-	}
-
-	@SuppressWarnings("unchecked")
-	public static HashSet<Char> chars() {
-		return (HashSet<Char>) read(CHARS, null);
-	}
-
-	public static float time(Actor a) {
-		return readFloat(TIME, a);
-	}
-
-	/** Puts an actor's turn further out, the way {@code Actor.spend} does. */
-	public static void spendTo(Actor a, float t) {
-		writeFloat(TIME, a, t);
-	}
-
-	public static void setNow(float t) {
-		writeFloat(NOW, null, t);
-	}
-
-	public static void setCurrent(Actor a) {
-		write(CURRENT, null, a);
-	}
-
-	/** Runs one actor's turn. A rule that throws is rethrown as itself, not wrapped. */
-	public static void act(Actor a) {
-		try {
-			ACT.invoke(a);
-		} catch (IllegalAccessException e) {
-			throw new IllegalStateException(e);
-		} catch (InvocationTargetException e) {
-			Throwable cause = e.getCause();
-			if (cause instanceof RuntimeException unchecked) throw unchecked;
-			if (cause instanceof Error error) throw error;
-			throw new IllegalStateException(cause);
-		}
-	}
-
 	private static Field handle(Class<?> owner, String name) {
 		try {
 			Field f = owner.getDeclaredField(name);
 			f.setAccessible(true);
 			return f;
 		} catch (NoSuchFieldException e) {
-			throw new ExceptionInInitializerError(e);
-		}
-	}
-
-	private static Method method(Class<?> owner, String name) {
-		try {
-			Method m = owner.getDeclaredMethod(name);
-			m.setAccessible(true);
-			return m;
-		} catch (NoSuchMethodException e) {
 			throw new ExceptionInInitializerError(e);
 		}
 	}

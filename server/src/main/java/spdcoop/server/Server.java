@@ -16,9 +16,6 @@ import java.util.List;
  */
 public final class Server {
 
-	/** How often the clock ticks, matching the real-time step the window runs. */
-	public static final float DT = 1 / 40f;
-
 	private final List<Room> rooms = new ArrayList<>();
 
 	/**
@@ -43,9 +40,9 @@ public final class Server {
 	 * whole step with it: a rule that broke is worth hearing about, and Part 3 can decide whether
 	 * a room is dropped or the server stops.
 	 */
-	public void step(float dt) {
+	public void step() {
 		int n = rooms.size();
-		for (int i = 0; i < n; i++) rooms.get(i).step(dt);
+		for (int i = 0; i < n; i++) rooms.get(i).step();
 	}
 
 	/** Stops stepping a room. Safe to call between steps, not from inside one. */
