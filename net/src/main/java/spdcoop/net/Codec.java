@@ -42,6 +42,7 @@ public final class Codec {
             w.string(x.name());
             w.string(x.password());
             w.string(x.heroClass());
+            w.string(x.token());
         } else if (m instanceof Messages.Move x) {
             w.u8(Messages.Move.TYPE);
             w.zig(x.dx());
@@ -194,7 +195,7 @@ public final class Codec {
         R r = new R(data);
         int type = r.u8();
         Message m = switch (type) {
-            case 0x01 -> new Messages.Hello(r.proto(), r.string(), r.string(), r.string(), r.string());
+            case 0x01 -> new Messages.Hello(r.proto(), r.string(), r.string(), r.string(), r.string(), r.string());
             case 0x02 -> new Messages.Move(r.zig(), r.zig());
             case 0x03 -> new Messages.Attack(r.bool());
             case 0x04 -> new Messages.Target(r.zig());

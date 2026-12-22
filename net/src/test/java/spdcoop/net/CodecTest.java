@@ -66,8 +66,8 @@ public final class CodecTest {
     }
     static List<Message> fixtures() {
         List<Message> f = new ArrayList<>();
-        f.add(new Messages.Hello(1, "4.0.4", "Ada", "secret", "MAGE"));
-        f.add(new Messages.Hello(1, "4.0.4", "", "", ""));
+        f.add(new Messages.Hello(1, "4.0.4", "Ada", "secret", "MAGE", "c0ffee"));
+        f.add(new Messages.Hello(1, "4.0.4", "", "", "", ""));
         f.add(new Messages.Move(0, 0));
         f.add(new Messages.Move(-1, 1));
         f.add(new Messages.Move(1, -1));
@@ -225,7 +225,7 @@ public final class CodecTest {
     }
     @Test
     void pinnedEncodings() {
-        assertArrayEquals(new byte[] {0x01, 0x01, 0x05, 0x34, 0x2E, 0x30, 0x2E, 0x34, 0x00, 0x00, 0x00}, Codec.encode(new Messages.Hello(1, "4.0.4", "", "", "")));
+        assertArrayEquals(new byte[] {0x01, 0x01, 0x05, 0x34, 0x2E, 0x30, 0x2E, 0x34, 0x00, 0x00, 0x00, 0x00}, Codec.encode(new Messages.Hello(1, "4.0.4", "", "", "", "")));
         assertArrayEquals(new byte[] {0x02, 0x00, 0x00}, Codec.encode(new Messages.Move(0, 0)));
         assertArrayEquals(new byte[] {0x02, 0x01, 0x02}, Codec.encode(new Messages.Move(-1, 1)));
         assertArrayEquals(new byte[] {0x0A, 0x04, 0x06}, Codec.encode(new Messages.Act(2, 3)));
@@ -293,7 +293,7 @@ public final class CodecTest {
     }
     @Test
     void listImplementationDoesNotAffectEncoding() {
-        Messages.Hello hello = new Messages.Hello(1, "4.0.4", "Ada", "secret", "MAGE");
+        Messages.Hello hello = new Messages.Hello(1, "4.0.4", "Ada", "secret", "MAGE", "c0ffee");
         assertArrayEquals(Codec.encode(hello), Codec.encode(hello));
         assertArrayEquals(Codec.encode(new Messages.Delta(List.of())), Codec.encode(new Messages.Delta(new ArrayList<>())));
         List<Messages.Delta.Change> one = List.of(new Messages.Delta.Change(1, Messages.Delta.KIND_STATE, new byte[] {7}));
@@ -306,7 +306,7 @@ public final class CodecTest {
     @Test
     void everyProperPrefixIsRejected() {
         List<byte[]> encodings = new ArrayList<>();
-        encodings.add(Codec.encode(new Messages.Hello(1, "4.0.4", "Ada", "secret", "MAGE")));
+        encodings.add(Codec.encode(new Messages.Hello(1, "4.0.4", "Ada", "secret", "MAGE", "c0ffee")));
         encodings.add(Codec.encode(new Messages.Snapshot(-2, 1703123456789L, new byte[] {1, 2, 3}, new byte[] {4, 5})));
         encodings.add(Codec.encode(threeChanges()));
         encodings.add(Codec.encode(new Messages.Question(4, Messages.Question.KIND_BUTTON, "Hit what?", List.of("rat", "snake"), List.of(0, 1), 5000L)));
@@ -322,10 +322,11 @@ public final class CodecTest {
     @Test
     void encodeRejectsNulls() {
         assertThrows(ProtocolException.class, () -> Codec.encode(null));
-        assertThrows(ProtocolException.class, () -> Codec.encode(new Messages.Hello(1, null, "a", "b", "c")));
-        assertThrows(ProtocolException.class, () -> Codec.encode(new Messages.Hello(1, "a", null, "b", "c")));
-        assertThrows(ProtocolException.class, () -> Codec.encode(new Messages.Hello(1, "a", "b", null, "c")));
-        assertThrows(ProtocolException.class, () -> Codec.encode(new Messages.Hello(1, "a", "b", "c", null)));
+        assertThrows(ProtocolException.class, () -> Codec.encode(new Messages.Hello(1, null, "a", "b", "c", "t")));
+        assertThrows(ProtocolException.class, () -> Codec.encode(new Messages.Hello(1, "a", null, "b", "c", "t")));
+        assertThrows(ProtocolException.class, () -> Codec.encode(new Messages.Hello(1, "a", "b", null, "c", "t")));
+        assertThrows(ProtocolException.class, () -> Codec.encode(new Messages.Hello(1, "a", "b", "c", null, "t")));
+        assertThrows(ProtocolException.class, () -> Codec.encode(new Messages.Hello(1, "a", "b", "c", "d", null)));
         assertThrows(ProtocolException.class, () -> Codec.encode(new Messages.Chat(null)));
         assertThrows(ProtocolException.class, () -> Codec.encode(new Messages.Refuse(null)));
         assertThrows(ProtocolException.class, () -> Codec.encode(new Messages.ChatMessage(1, null, "x")));

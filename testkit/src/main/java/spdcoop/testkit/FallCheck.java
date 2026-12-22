@@ -282,8 +282,10 @@ final class FallCheck {
 		boolean gone = until(100, () -> !b.world.containsKey(ha.id()));
 		NetCheck.Client twin = join("BOB", "ROGUE");
 		clients.remove(twin);
+		String thief = stranger("ann");
 		NetCheck.Client a2 = join("Ann", "HUNTRESS");
 		check.check("whoever comes back under a name gets their hero back", gone && a2.welcome.heroId() == ha.id() && hero(a2) == ha && !ha.isAlive() && a2.respawn == 0 && differs() == null, differs());
+		check.check("a hero whose player is away is kept from anyone else", thief != null && thief.contains("belongs to another"), thief);
 		check.check("nobody can play under a name that is taken", twin.refused != null && twin.refused.contains("already playing"), twin.refused);
 		int f2 = a2.floors;
 		stepOnto(room, b, hb, ha.pos);
@@ -603,7 +605,9 @@ final class FallCheck {
 		leave(ann);
 		until(500, () -> false);
 		boolean waits = Files.exists(SAVE) && b.snapshot.depth() == 5 && !hb.isAlive();
+		String thief = stranger("Ann");
 		NetCheck.Client a = join("Ann", "WARRIOR");
+		check.check("a saved run still knows whose hero is whose", thief != null && thief.contains("belongs to another"), thief);
 		check.check("the run waits for a player who left with a living hero", waits && hero(a) == ha && ha.isAlive(), "");
 
 		ra.withHero(ha, () -> ha.damage(5000, new Gold()));
@@ -632,6 +636,16 @@ final class FallCheck {
 	}
 
 	// ---- helpers ----
+
+	/** Someone else, who knows the name but not the secret. Returns why they were turned away. */
+	private String stranger(String name) throws Exception {
+		NetCheck.Client c = new NetCheck.Client(server.port(), name, "", Protocol.VERSION, "ROGUE", "guessed");
+		clients.add(c);
+		until(200, () -> c.refused != null || c.welcome != null);
+		clients.remove(c);
+		c.conn.close(1000, "");
+		return c.refused;
+	}
 
 	private static void send(Room from, Hero h, int depth) {
 		from.withHero(h, () -> {

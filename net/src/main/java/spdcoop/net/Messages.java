@@ -19,9 +19,11 @@ public final class Messages {
 
 	/**
 	 * First message a joiner sends. {@code password} may be empty. {@code heroClass} is the name of
-	 * the game's own hero class constant, "WARRIOR" for example; the server checks it.
+	 * the game's own hero class constant, "WARRIOR" for example; the server checks it. {@code token}
+	 * is a secret of the player's own: whoever first joins under a name is the only one who gets that
+	 * hero back. It may be empty, and then anyone does.
 	 */
-	public record Hello(int proto, String gameVer, String name, String password, String heroClass) implements Message {
+	public record Hello(int proto, String gameVer, String name, String password, String heroClass, String token) implements Message {
 		public static final int TYPE = 0x01;
 	}
 

@@ -365,11 +365,14 @@ public final class GameServer implements AutoCloseable {
 		else if (name.isEmpty() || name.length() > Protocol.NAME_MAX || name.chars().anyMatch(Character::isISOControl))
 			no = "Choose a name of 1 to " + Protocol.NAME_MAX + " characters";
 		else if (cls == null) no = "Unknown hero class";
+		else if (hello.token().length() > Protocol.TOKEN_MAX) no = "This server uses a different version of the mod";
 		else {
 			Player same = playing(name);
+			Seat kept = same != null ? same.seat : away.get(Seat.key(name));
 			// Their old connection may take a while to be missed.
-			if (same != null && now - same.heard > GONE_MS) leave(same.session, WsFrame.CLOSE_NORMAL, "You joined again");
+			if (same != null && now - same.heard > GONE_MS && kept.belongsTo(hello.token())) leave(same.session, WsFrame.CLOSE_NORMAL, "You joined again");
 			else if (same != null) no = "Someone called " + same.session.name() + " is already playing. Choose another name";
+			else if (kept != null && !kept.belongsTo(hello.token())) no = "The hero " + kept.name + " belongs to another player. Choose another name";
 			if (no == null && lobby.playerCount() >= Lobby.MAX_PLAYERS) no = "This game is full";
 		}
 		if (no != null) {
@@ -391,6 +394,7 @@ public final class GameServer implements AutoCloseable {
 			slot = lobby.join(s, cls);
 			seat = new Seat(name, cls, slot.heroOf(s));
 		}
+		if (seat.owner.isEmpty()) seat.owner = Seat.print(hello.token());
 		Player p = new Player(s, seat, now);
 		players.put(s, p);
 		if (saveFailed) say(p, GLog.WARNING + NOT_SAVED);
@@ -654,7 +658,9 @@ public final class GameServer implements AutoCloseable {
 			for (Player p : new ArrayList<>(players.values())) {
 				questions.forget(p.hero);
 				Lobby.Slot slot = lobby.join(p.session, p.seat.cls);
-				Player again = new Player(p.session, new Seat(p.seat.name, p.seat.cls, slot.heroOf(p.session)), now);
+				Seat seat = new Seat(p.seat.name, p.seat.cls, slot.heroOf(p.session));
+				seat.owner = p.seat.owner;
+				Player again = new Player(p.session, seat, now);
 				startOver(again);
 				players.put(p.session, again);
 				show(p.session, slot, now);

@@ -9,5 +9,8 @@ public final class Protocol {
 	public static final int NAME_MAX = 32;
 	public static final int CHAT_MAX = 256;
 
+	/** Longest secret in a Hello. Ours have 32 characters. */
+	public static final int TOKEN_MAX = 64;
+
 	private Protocol() {}
 }

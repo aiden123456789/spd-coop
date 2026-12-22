@@ -55,10 +55,11 @@ final class WndConnecting extends Window {
 		add(cancel);
 		resize(WIDTH, (int) cancel.bottom());
 
+		String token = Identity.token();
 		worker = new Thread(() -> {
 			try {
 				WsConnection c = how.connect();
-				c.send(Codec.encode(new Messages.Hello(Protocol.VERSION, Game.version, name, password, cls.name())));
+				c.send(Codec.encode(new Messages.Hello(Protocol.VERSION, Game.version, name, password, cls.name(), token)));
 				conn = c;
 				if (givenUp) c.close(1000, "cancelled");
 			} catch (IOException e) {

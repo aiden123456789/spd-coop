@@ -41,7 +41,7 @@ serves both ends; anything else is an unknown type and invalid. Type `0x00`, the
 
 | Type | Message | Payload, in order |
 |---|---|---|
-| `0x01` | `Hello` | varint proto · string gameVer · string name · string password · string heroClass |
+| `0x01` | `Hello` | varint proto · string gameVer · string name · string password · string heroClass · string token |
 | `0x02` | `Move` | zigzag dx · zigzag dy |
 | `0x03` | `Attack` | bool pressed |
 | `0x04` | `Target` | zigzag actorId (`-1` clears) |
@@ -55,6 +55,8 @@ serves both ends; anything else is an unknown type and invalid. Type `0x00`, the
 | `0x0C` | `Slot` | zigzag slot · zigzag itemId (`0` empties it) |
 
 `Hello` is always the first message a joiner sends. `proto` is `Protocol.VERSION`.
+`token` is a secret that each installation makes up once (at most 64 characters): the first to join under a name
+owns that hero, and later joins under it need the same token. The host only keeps its SHA-256.
 The codec stays dumb about limits (`Protocol.NAME_MAX`, `CHAT_MAX`): the server checks them.
 `heroClass` is the name of the game's own class constant, such as `WARRIOR`; an unknown one is refused.
 `name` is also what a hero is kept under: whoever joins under the name of a player who left gets that hero,
@@ -202,7 +204,7 @@ varint form, so the same message always encodes to the same bytes. A `null` fiel
 
 ```
 joiner                                    host
-Hello(proto, ver, name, password, class) -->
+Hello(proto, ver, name, password, class, token) -->
                        Welcome | Refuse  <--
 Snapshot(depth, time, floor, hero) <--          (right after Welcome, and on every new floor)
 ... Bag / Self / Delta / Event / Question / Result / Party / Respawn / Ended / ChatMessage / Pong ...

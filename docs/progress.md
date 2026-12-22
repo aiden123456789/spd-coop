@@ -539,4 +539,14 @@ Not checked: two computers, the firewall prompt.
 - Checks: `end`, a new part with ten of them. The pot, the Amulet's question and the victory were seen in two windows.
   The way up through a whole dungeon with the Amulet is not played.
 
+## A hero belongs to a player. Done 2026-12-22
+
+- Each installation makes up a secret once and sends it when joining. The first to join under a name owns that
+  hero; anybody else who tries the name is told that it belongs to another player, also while its
+  player is away and after the run was saved and loaded. A run saved before this belongs to whoever joins first.
+- The host keeps only a fingerprint of the secret (SHA-256). What this does not protect against is in
+  `docs/06-multiplayer.md`.
+- A player who loses their settings, or moves to another computer, has lost the name in runs that are under way.
+- Checks: `fall` +2.
+
 ## Next: the rest of Phase 5

@@ -105,9 +105,14 @@ final class NetCheck {
 		Level level;
 		final Map<Integer, Char> creatures = new TreeMap<>();
 
+		/** Each name is a player of its own, with a secret of its own. */
 		Client(int port, String name, String password, int proto, String cls) throws IOException {
+			this(port, name, password, proto, cls, "secret of " + name.toLowerCase(java.util.Locale.ROOT));
+		}
+
+		Client(int port, String name, String password, int proto, String cls, String token) throws IOException {
 			conn = WsConnection.connect("127.0.0.1", port, 5000);
-			send(new Messages.Hello(proto, "4.0.4", name, password, cls));
+			send(new Messages.Hello(proto, "4.0.4", name, password, cls, token));
 		}
 
 		void send(Message m) throws IOException { conn.send(Codec.encode(m)); }

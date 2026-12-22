@@ -76,7 +76,10 @@ The lobby is small on purpose: everyone plays one run, and a newcomer starts bes
 highest up. Each floor is a room; one with no players on it waits as it was left.
 
 A player who leaves or loses the connection leaves their hero in a `Seat`, under their name. The run
-waits when everyone has left, and joining under the same name goes on with the same hero. While a name is
+waits when everyone has left, and joining under the same name goes on with the same hero. Only the player who
+first took the name can: their installation sends a secret with every `Hello`, and the run keeps its SHA-256.
+The secret goes to the host as it is, over a connection that is not encrypted, so it keeps out someone who knows
+the password and a name, not someone who can listen in or runs a host of their own. While a name is
 in use nobody else gets it, unless its connection has been silent for 5 seconds.
 
 Party screens, chat rooms and password-protected public dungeons are phase 5.
