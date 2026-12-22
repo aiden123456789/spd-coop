@@ -240,22 +240,7 @@ public final class Carried {
 			}
 			h.pos = pos;
 			h.HP = hp;
-			Map<String, Deque<Buff>> before = new HashMap<>();
-			for (Buff x : h.buffs()) {
-				if (!inner(x.getClass())) before.computeIfAbsent(x.getClass().getName(), k -> new ArrayDeque<>()).add(x);
-			}
-			for (Bundle one : buffs) {
-				Deque<Buff> same = before.get(one.getString(CLASS));
-				if (!(object(one) instanceof Buff fresh)) continue; // a worn item's own effect
-				if (same == null || same.isEmpty()) {
-					fresh.attachTo(h);
-				} else {
-					Buff x = same.poll();
-					copy(fresh, x);
-					x.target = h;
-				}
-			}
-			for (Deque<Buff> gone : before.values()) for (Buff x : gone) drop(h, x);
+			mergeBuffs(h, buffs);
 		});
 		int[] s = b.getIntArray(STATE);
 		h.paralysed = s[0];
@@ -267,10 +252,76 @@ public final class Carried {
 		settleAction(h);
 	}
 
+	/** The fields the actor bundle leaves out: paralysed, rooted, flying, invisible, alignment. */
+	static int[] fields(Char c) {
+		return new int[] { c.paralysed, c.rooted ? 1 : 0, c.flying ? 1 : 0, c.invisible,
+				c.alignment == null ? -1 : c.alignment.ordinal() };
+	}
+
+	/**
+	 * Brings one creature that is already on the client's floor up to what the host says it is:
+	 * stats, buffs and the fields the actor bundle leaves out. Its position and health keep what
+	 * the host's move and damage messages have already given it.
+	 */
+	public static void merge(Char c, byte[] data) throws IOException {
+		Bundle b = Saves.read(data);
+		Bundle one = b.getBundle(Saves.ACTOR);
+		if (one == null) throw new IOException("the save holds no creature");
+		Bundle[] buffs = one.getBundleArray(BUFFS);
+		one.put(BUFFS, new ArrayList<Buff>());
+		int pos = c.pos, hp = c.HP;
+		// A remote hero's items look for a hero to reward and a quickslot to go to; it is not this player's.
+		Hero own = Dungeon.hero;
+		QuickSlot slots = Dungeon.quickslot;
+		Dungeon.hero = null;
+		Dungeon.quickslot = new QuickSlot();
+		try {
+			// Reading an actor gives it a new id if its own is taken, and here the owner is already on the floor.
+			Globals.apart(() -> {
+				c.restoreFromBundle(one);
+				c.pos = pos;
+				c.HP = hp;
+				mergeBuffs(c, buffs);
+				// After the buffs: some count themselves in when they attach, and the host's count has them already.
+				int[] f = b.getIntArray(Saves.FIELDS);
+				if (f != null && f.length == 5) {
+					c.paralysed = f[0];
+					c.rooted = f[1] != 0;
+					c.flying = f[2] != 0;
+					c.invisible = f[3];
+					if (f[4] >= 0) c.alignment = Char.Alignment.values()[f[4]];
+				}
+			});
+		} finally {
+			Dungeon.hero = own;
+			Dungeon.quickslot = slots;
+		}
+	}
+
+	/** Brings {@code c}'s buffs to the save's: one of the same class keeps its object, a new one attaches, the rest drop off. */
+	private static void mergeBuffs(Char c, Bundle[] buffs) {
+		Map<String, Deque<Buff>> before = new HashMap<>();
+		for (Buff x : c.buffs()) {
+			if (!inner(x.getClass())) before.computeIfAbsent(x.getClass().getName(), k -> new ArrayDeque<>()).add(x);
+		}
+		for (Bundle one : buffs) {
+			Deque<Buff> same = before.get(one.getString(CLASS));
+			if (!(object(one) instanceof Buff fresh)) continue; // a worn item's own effect
+			if (same == null || same.isEmpty()) {
+				fresh.attachTo(c);
+			} else {
+				Buff x = same.poll();
+				copy(fresh, x);
+				x.target = c;
+			}
+		}
+		for (Deque<Buff> gone : before.values()) for (Buff x : gone) drop(c, x);
+	}
+
 	/** Takes a buff off without the rules its own way of ending would run. */
-	private static void drop(Hero h, Buff x) {
-		h.remove(x);
-		if (h.sprite != null) x.fx(false);
+	private static void drop(Char c, Buff x) {
+		c.remove(x);
+		if (c.sprite != null) x.fx(false);
 	}
 
 	/** The action button may have been given a buff that was only read to be copied from. */

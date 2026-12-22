@@ -38,7 +38,8 @@ import spdcoop.testkit.mixin.ActorAccess;
 
 /** Plays the game's own rules without a window. Exits with an error if any check fails. */
 public final class HeadlessMain {
-	private static int failures;
+	private static final String ONLY = System.getProperty("spdcoop.only");
+	private static int failures, parts;
 
 	private HeadlessMain() {}
 
@@ -51,36 +52,41 @@ public final class HeadlessMain {
 				"hero step " + b.heroStep() + " s, enemy attack " + b.enemyAttack(Difficulty.NORMAL) + " s");
 		Stage.boot();
 		GamesInProgress.selectedClass = HeroClass.WARRIOR;
-		// -Ponly=net: just the part being worked on. The full check always runs everything.
-		if ("net".equals(System.getProperty("spdcoop.only"))) {
-			NetCheck.run(HeadlessMain::check);
-			System.out.println(failures == 0 ? "NET CHECK PASSED" : "NET CHECK FAILED: " + failures);
-			System.exit(failures == 0 ? 0 : 1);
-		}
-		if ("choices".equals(System.getProperty("spdcoop.only"))) {
-			ChoiceCheck.run(HeadlessMain::check);
-			System.out.println(failures == 0 ? "CHOICE CHECK PASSED" : "CHOICE CHECK FAILED: " + failures);
-			System.exit(failures == 0 ? 0 : 1);
-		}
-		floors();
-		turns(Integer.getInteger("spdcoop.runs", 100));
-		realTime(Integer.getInteger("spdcoop.rooms", 20));
-		serverRooms(2);
-		roomInput();
-		joinCrowded();
-		quietStart();
-		ownEyes();
-		NetCheck.run(HeadlessMain::check);
-		ChoiceCheck.run(HeadlessMain::check);
-		DropCheck.run(HeadlessMain::check, () -> room(77, 2, 1, 1000).get(0));
-		weapons();
-		PaceCheck.run(HeadlessMain::check, depth -> room(6100 + depth, depth, 1, 500).get(0));
-		QolCheck.run(HeadlessMain::check, depth -> room(6100 + depth, depth, 1, 500).get(0));
-		engine();
-		ShopkeeperCheck.run(HeadlessMain::check, HeadlessMain::shopFloor, RealTime::tick);
-		RealTime.start(false);
-		System.out.println(failures == 0 ? "HEADLESS CHECK PASSED" : "HEADLESS CHECK FAILED: " + failures);
+		// Each part stands alone: -Ponly=net runs just that one. Without it everything runs, in this order.
+		part("rules", () -> {
+			floors();
+			turns(Integer.getInteger("spdcoop.runs", 100));
+			realTime(Integer.getInteger("spdcoop.rooms", 20));
+			serverRooms(2);
+			roomInput();
+			joinCrowded();
+			quietStart();
+			ownEyes();
+		});
+		part("net", () -> NetCheck.run(HeadlessMain::check));
+		part("floor", () -> FloorCheck.run(HeadlessMain::check));
+		part("choices", () -> ChoiceCheck.run(HeadlessMain::check));
+		part("solo", () -> {
+			DropCheck.run(HeadlessMain::check, () -> room(77, 2, 1, 1000).get(0));
+			weapons();
+			PaceCheck.run(HeadlessMain::check, depth -> room(6100 + depth, depth, 1, 500).get(0));
+			QolCheck.run(HeadlessMain::check, depth -> room(6100 + depth, depth, 1, 500).get(0));
+		});
+		part("engine", () -> {
+			engine();
+			ShopkeeperCheck.run(HeadlessMain::check, HeadlessMain::shopFloor, RealTime::tick);
+			RealTime.start(false);
+		});
+		if (parts == 0) check("there is a part called " + ONLY, false, "");
+		String what = ONLY == null ? "HEADLESS" : ONLY.toUpperCase(java.util.Locale.ROOT);
+		System.out.println(what + (failures == 0 ? " CHECK PASSED" : " CHECK FAILED: " + failures));
 		System.exit(failures == 0 ? 0 : 1);
+	}
+
+	private static void part(String name, Runnable checks) {
+		if (ONLY != null && !ONLY.equals(name)) return;
+		parts++;
+		checks.run();
 	}
 
 	private static void check(String name, boolean ok, String detail) {
@@ -611,6 +617,7 @@ public final class HeadlessMain {
 		GamesInProgress.selectedClass = HeroClass.WARRIOR;
 		check("bots of every class play all 26 floors in real time", finished == seeds * 26, finished + "/" + seeds * 26 + show(errors));
 		check("no creature got stuck on deep floors", RealTime.loopTrips() == trips, (RealTime.loopTrips() - trips) + " loop stops");
+		check("every animation the rules wait for comes to an end", RealTime.abandoned().isEmpty(), "left waiting: " + RealTime.abandoned());
 	}
 
 	/** A reachable cell about {@code steps} steps away. */

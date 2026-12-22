@@ -162,4 +162,25 @@ Not checked: two computers, the firewall prompt.
 - Comparing a client with the server straight after a beat is a race on a busy computer. The check
   reads on for up to a second without stepping the server, so a lost change still fails it.
 
-## Next: Phase 5, full multiplayer
+## Phase 5, step 4: the floor changes for everyone. Done 2026-12-22
+
+- Doors, grass, traps, plants, gas, fire, decoration and boss locks reach every window (`Floor`, written
+  and read by `FloorNews`). So do a creature's effects, armour and mood (`Delta` kind 7), the text above
+  it, its own animations, sounds and warnings.
+- Checks: `FloorCheck` compares each client's whole floor and creatures with the host's after a door, a
+  trap, a plant, a drop, a lock, a fire, a late arrival, a disguise, paralysis and Goo pumping up. In two
+  real windows: a click through a door and back, a throw, a zap.
+- Not seen in a window: traps, plants, fire, bosses, and bolts in flight (the pictures came too late).
+
+### Things learned
+
+- An attack that lands when its animation ends never landed on the host, which animates nothing: Goo's
+  big hit, the Evil Eye's beam, DM-300's rocks; a DM-100 paused 3 s after each bolt. `Stage` now ends them, and
+  `RealTime.abandoned` names any creature left waiting; the soaks expect none.
+- The other way round, a window that shows such an animation must not run the attack too
+  (`AttackEndsMixin` and the ones like it).
+- Clicking the floor did nothing in a network game until the first throw: the game starts listening at
+  the hero's first turn, which a window that runs no turns never has. Earlier window checks used keys.
+- What an answer to a question caused was cleared before it was sent. Events now last until reported.
+
+## Next: the rest of Phase 5

@@ -50,6 +50,8 @@ public final class Room {
 	private final Globals globals;
 	private final Stands.Sink sink;
 	private final RealTime.Clock clock;
+	/** What has changed about the floor since the last beat, for the windows on it. */
+	private final FloorNews news = new FloorNews();
 
 	/**
 	 * Builds a floor and puts {@code hero} on its entrance, with a stand-in for everything on it.
@@ -68,7 +70,7 @@ public final class Room {
 		hero.fieldOfView = new boolean[level.length()];
 		Globals.fresh();
 		Actor.init();
-		Stands.standIns(level, sink);
+		Stands.standIns(level);
 		return new Room(depth, branch, level, hero, sink);
 	}
 
@@ -135,14 +137,7 @@ public final class Room {
 			h.fieldOfView = new boolean[level.length()];
 			Actor.add(h);
 			heroes.add(h);
-			// A hero's stand-in reads Dungeon.hero for its spritesheet, so it is this hero for a moment.
-			Hero first = Dungeon.hero;
-			Dungeon.hero = h;
-			try {
-				Stands.standIn(h, sink);
-			} finally {
-				Dungeon.hero = first;
-			}
+			Stands.standIn(h);
 			return h;
 		} finally {
 			globals.harvest();
@@ -194,7 +189,7 @@ public final class Room {
 	public void step() {
 		withGlobals(() -> {
 			// A mob spawned or a gas created mid-fight arrives without a stand-in; see Stands.
-			Stands.standIns(level, sink);
+			Stands.standIns(level);
 			RealTime.tick();
 		});
 	}
@@ -255,6 +250,9 @@ public final class Room {
 	public int depth() { return depth; }
 	public int branch() { return branch; }
 	public Level level() { return level; }
+	public FloorNews news() { return news; }
+	/** The kinds of creature here that waited for an animation nobody finished. */
+	public java.util.Set<String> abandoned() { return clock.abandoned(); }
 	public Hero hero() { return heroes.get(0); }
 	public List<Hero> heroes() { return List.copyOf(heroes); }
 	public float clock() { return clock.world(); }

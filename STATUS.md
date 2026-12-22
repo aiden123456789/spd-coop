@@ -2,7 +2,8 @@
 
 Where the project stands: **Phase 4 (first connection) is done.** Two Windows players can fight
 on one floor: one hosts from the title screen, the other joins by address. Next is phase 5,
-which turns that one floor into a whole co-op run.
+which turns that one floor into a whole co-op run; its steps 1 to 4 are done (fair start, items,
+choices, floor changes), and stairs, death and rejoining are left.
 
 - Version 0.3.0. Releases so far: 1 (0.2.0, solo real time, Windows), 2 (0.3.0, controller).
 - The plan lives in `docs/03-java-mod-plan.md` §8; the per-phase log of what was checked and
@@ -18,7 +19,7 @@ which turns that one floor into a whole co-op run.
 | 2 | 1 real-time | Real-time complete: per-second enemy counters, bosses, item timing | Bots finish runs with every class | Done 2026-12-20 — **Release 1 (0.2.0)** |
 | 3 | 2 controller | Pad-only menus and windows, stick click as the Auto/Manual switch, highlight nav | A full run needs no mouse in all three modes | Done — **Release 2 (0.3.0)** |
 | 4 | 3 multiplayer | First connection: protocol, codec, transport, rooms, lobby, replica | **Two Windows players fight on one floor** | Done 2026-12-22; not released on its own |
-| 5 | 3 multiplayer | Full multiplayer: many floors, rejoin, saves, command checks, public dungeon, playable monsters, lobby/chat/party screens | Five players split up, drop, rejoin and finish | Not started — **Release 3** planned here (multiplayer + dedicated server, Windows) |
+| 5 | 3 multiplayer | Full multiplayer: many floors, rejoin, saves, command checks, public dungeon, playable monsters, lobby/chat/party screens | Five players split up, drop, rejoin and finish | Under way, steps 1 to 4 of 6 done — **Release 3** planned here (multiplayer + dedicated server, Windows) |
 | 6 | — | macOS and Linux: launch and runtime differences, controller drivers, packaging | All three systems share a room | Not started (no Mac to test on) |
 | 7 | 4 web | TeaVM build, browser graphics and sound, touch layout | A phone, a browser and a desktop finish a floor together | Not started — **Release 4** planned here |
 
@@ -51,11 +52,11 @@ Works: up to five players on floor 1, walking, fighting in each player's own att
 doors and grass, dying, leaving, passwords, and a clear message when the host closes the game.
 Solo saves, the journal and badges are not touched by a network game.
 
+Since then, in phase 5: items, searching, resting, talents, shops and quests, levels, and everything
+that changes about the floor or shows on a creature.
+
 Not yet, all phase 5:
-- Items, searching, resting, abilities and talents. Their buttons say so.
 - Stairs: the game stays on the first floor.
-- Drops, sprung traps, keys and other changes to the floor are not shown to the players.
-- Experience, levels and maximum health are not sent, so those numbers stay still.
 - A dead hero stays dead, and a player who drops out cannot take their hero back.
 
 ## After phase 4
@@ -117,4 +118,5 @@ From `docs/progress.md`, still open:
 | `tools/try-windows.ps1 -Game <folder>` | Starts that download and checks the window |
 | `tools/two-windows.ps1 -Game <jar> -Steps "..."` | Plays host and joiner in two real windows, with pictures |
 
-`./gradlew headlessCheck -Ponly=net` runs only the two-player network check.
+`./gradlew headlessCheck -Ponly=<part>` runs one part: `rules`, `net`, `floor`, `choices`, `solo` or `engine`.
+For a repeatable floor in a window check, set `JAVA_TOOL_OPTIONS=-Dspdcoop.seed=4242` first.

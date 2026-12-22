@@ -11,28 +11,30 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
-import com.shatteredpixel.shatteredpixeldungeon.effects.FloatingText;
+import com.shatteredpixel.shatteredpixeldungeon.effects.MagicMissile;
 import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.items.bags.Bag;
 import com.shatteredpixel.shatteredpixeldungeon.journal.Journal;
-import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
-import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
-import com.shatteredpixel.shatteredpixeldungeon.levels.features.Door;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.CellSelector;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.InterlevelScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.TitleScene;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.HeroSprite;
+import com.shatteredpixel.shatteredpixeldungeon.sprites.MissileSprite;
+import com.shatteredpixel.shatteredpixeldungeon.tiles.CustomTilemap;
 import com.shatteredpixel.shatteredpixeldungeon.ui.AttackIndicator;
 import com.shatteredpixel.shatteredpixeldungeon.ui.BuffIndicator;
 import com.shatteredpixel.shatteredpixeldungeon.ui.StatusPane;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndBag;
+import com.watabou.noosa.Game;
 import com.watabou.noosa.audio.Sample;
+import com.watabou.utils.Callback;
 import java.io.IOException;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -51,7 +53,9 @@ import spdcoop.net.ProtocolException;
 import spdcoop.realtime.Combat;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.Settings;
+import spdcoop.realtime.mixin.ActorStatics;
 import spdcoop.server.Carried;
+import spdcoop.server.FloorNews;
 import spdcoop.server.Saves;
 import spdcoop.server.ws.WsConnection;
 
@@ -210,6 +214,9 @@ public final class NetGame {
 	// ---- every frame ----
 
 	private void frame() {
+		// Nothing ticks actors in this window, but animations and warnings still time against the
+		// clock, so advance it by this frame's share of real time.
+		ActorStatics.spdcoop$rtNow(Actor.now() + Game.elapsed);
 		boolean closed = conn.closed(); // looked at first, so that the last messages still count
 		List<byte[]> in = new ArrayList<>();
 		conn.drain(in);
@@ -260,6 +267,10 @@ public final class NetGame {
 			for (Delta.Change c : d.changes()) change(c);
 			return true;
 		}
+		if (m instanceof Messages.Floor f) {
+			floor(f.save());
+			return true;
+		}
 		if (m instanceof Messages.Bag b) {
 			Carried.readBag(Dungeon.hero, b.save(), known);
 			for (int i = 0; i < slots.length; i++) slots[i] = Dungeon.quickslot.getItem(i);
@@ -290,12 +301,81 @@ public final class NetGame {
 
 	private void event(Messages.GameEvent e) {
 		if (e instanceof Messages.Text t) GLog.i("%s", t.text());
-		if (!(e instanceof Messages.Swing s)) return;
+		else if (e instanceof Messages.Swing s) swing(s);
+		else if (e instanceof Messages.Bolt b) bolt(b);
+		else if (e instanceof Messages.Sound snd) Sample.INSTANCE.play(snd.name(), snd.volume() / 100f, snd.pitch() / 100f);
+		else if (e instanceof Messages.Status st) status(st);
+		else if (e instanceof Messages.Pose p) pose(p);
+		else if (e instanceof Messages.Warning w) {
+			int cell = w.x() + w.y() * Dungeon.level.width();
+			if (sees(cell)) GameScene.targetedCell(cell, w.inMs() / 1000f);
+		}
+	}
+
+	private static boolean sees(int cell) { return cell >= 0 && cell < Dungeon.level.length() && Dungeon.level.heroFOV[cell]; }
+
+	private void swing(Messages.Swing s) {
 		Char c = creatures.get(s.actorId());
 		if (c != null && c.sprite != null && c.isAlive()) {
 			CharSprite sprite = c.sprite;
 			// With a callback the sprite only animates; without one it would run the attack itself.
 			sprite.attack(s.x() + s.y() * Dungeon.level.width(), sprite::idle);
+		}
+	}
+
+	private void bolt(Messages.Bolt b) {
+		int width = Dungeon.level.width();
+		int from = b.fromX() + b.fromY() * width;
+		int to = b.toX() + b.toY() * width;
+		if (!sees(from) && !sees(to)) return;
+		if (b.look() >= 0) {
+			MagicMissile m = (MagicMissile) Game.scene().recycle(MagicMissile.class);
+			m.reset(b.look(), from, to, null);
+		} else {
+			// A thrown item: the host sent its image, so this sprite has something to draw.
+			Item it = new Item();
+			it.image = -1 - b.look();
+			MissileSprite m = (MissileSprite) Game.scene().recycle(MissileSprite.class);
+			m.reset(from, to, it, null);
+		}
+	}
+
+	private void status(Messages.Status st) {
+		Char c = creatures.get(st.actorId());
+		if (c == null || c.sprite == null) return;
+		CharSprite s = c.sprite;
+		if (st.icon() != -1) s.showStatusWithIcon(st.color(), st.text(), st.icon());
+		else s.showStatus(st.color(), st.text());
+	}
+
+	/** Runs the sprite method the host's copy of the game called, by name and packed arguments. */
+	private void pose(Messages.Pose p) {
+		Char c = creatures.get(p.actorId());
+		if (c == null || c.sprite == null) return;
+		List<Integer> args = p.args();
+		for (Method m : c.sprite.getClass().getMethods()) {
+			// The headless game names a sprite method and packs its int-shaped arguments; find it again.
+			if (!m.getName().equals(p.name()) || m.getReturnType() != Void.TYPE) continue;
+			Class<?>[] types = m.getParameterTypes();
+			Object[] call = new Object[types.length];
+			int at = 0;
+			boolean fits = true;
+			for (int i = 0; i < types.length; i++) {
+				Class<?> t = types[i];
+				if (t == Callback.class) call[i] = null; // the host never sends one
+				else if (at >= args.size()) { fits = false; break; }
+				else if (t == int.class) call[i] = args.get(at++);
+				else if (t == boolean.class) call[i] = args.get(at++) != 0;
+				else if (t == float.class) call[i] = Float.intBitsToFloat(args.get(at++));
+				else { fits = false; break; } // a shape the host's report never packs
+			}
+			if (!fits || at != args.size()) continue;
+			try {
+				m.invoke(c.sprite, call);
+				return;
+			} catch (ReflectiveOperationException e) {
+				// A pose this window cannot run is not worth stopping for.
+			}
 		}
 	}
 
@@ -352,6 +432,19 @@ public final class NetGame {
 		if (old == null) heap.sprite.drop();
 	}
 
+	/** The floor itself moved under this one: doors, traps, plants, gas, fire and custom tiles. */
+	private void floor(byte[] save) throws IOException {
+		FloorNews.Changes ch = FloorNews.read(save, Dungeon.level);
+		if (!GameSceneParts.showing()) return;
+		// A quarter of the floor or more changed: redraw everything; otherwise just the cells.
+		if (ch.cells().size() * 4 > Dungeon.level.length()) GameScene.resetMap();
+		else for (int cell : ch.cells()) GameScene.updateMap(cell);
+		for (CustomTilemap t : ch.newTiles()) GameScene.add(t, false);
+		for (CustomTilemap t : ch.newWalls()) GameScene.add(t, true);
+		// Tiles the host no longer has keep drawing here until a whole-map redraw; the level data
+		// itself is already right.
+	}
+
 	private void change(Delta.Change d) throws IOException {
 		if (d.kind() == Delta.KIND_HEAP) {
 			heap(d.entityId(), d.payload());
@@ -383,6 +476,13 @@ public final class NetGame {
 				if (c == Dungeon.hero) RealTime.replicaFighting = (d.payload()[0] & Delta.STATE_FIGHTING) != 0;
 			}
 			case Delta.KIND_HP -> health(c, Deltas.readHp(d.payload()));
+			case Delta.KIND_CHANGED -> {
+				// The local hero's own fields arrive through the Self message instead.
+				if (c != Dungeon.hero) {
+					Carried.merge(c, d.payload());
+					if (c instanceof Hero h && h.sprite instanceof HeroSprite hs) hs.updateArmor();
+				}
+			}
 			case Delta.KIND_REMOVE -> {
 				creatures.remove(d.entityId());
 				remove(c);
@@ -396,17 +496,8 @@ public final class NetGame {
 	private static void move(Char c, int to) {
 		int from = c.pos;
 		boolean step = Dungeon.level.adjacent(from, to);
-		// The host's doors and tall grass change under whoever walks; do the same to this copy.
-		if (Dungeon.level.map[from] == Terrain.OPEN_DOOR) Door.leave(from);
+		// What walking changes on the floor - doors, tall grass - arrives in Floor messages, not here.
 		c.pos = to;
-		if (!c.flying) {
-			int t = Dungeon.level.map[to];
-			if (t == Terrain.DOOR) Door.enter(to);
-			else if (t == Terrain.HIGH_GRASS || t == Terrain.FURROWED_GRASS) {
-				Level.set(to, Terrain.GRASS);
-				GameScene.updateMap(to);
-			}
-		}
 		if (c.sprite == null) return;
 		c.sprite.interruptMotion();
 		if (step) c.sprite.move(from, to);
@@ -420,13 +511,9 @@ public final class NetGame {
 		if (hp > c.HT) c.HT = hp;
 		CharSprite s = c.sprite;
 		if (s == null) return;
-		if (lost > 0) {
-			s.showStatusWithIcon(CharSprite.NEGATIVE, Integer.toString(lost), FloatingText.PHYS_DMG);
-			s.flash();
-			if (s.visible) Sample.INSTANCE.play(Assets.Sounds.HIT);
-		} else if (lost < 0) {
-			s.showStatusWithIcon(CharSprite.POSITIVE, Integer.toString(-lost), FloatingText.HEALING);
-		}
+		// The damage numbers and the hit sound arrive from the host as Status and Sound events; the
+		// flash stays local because the host's own copy of the sprite never reports it.
+		if (lost > 0) s.flash();
 		if (lived && hp <= 0 && c instanceof Hero) {
 			s.die();
 			if (c == Dungeon.hero) GLog.n("You died. Open the menu to leave the game.");
@@ -450,6 +537,8 @@ public final class NetGame {
 	/** The dungeon screen was built, or rebuilt after a resize: put the other players back on it. */
 	public static void sceneReady() {
 		if (current == null) return;
+		// The game listens for clicks on the floor once the hero's first turn comes, and here none ever does.
+		GameScene.ready();
 		for (Char c : current.creatures.values()) if (c instanceof Hero h && h != Dungeon.hero) show(h);
 		if (current.question != null) current.ask(current.question);
 	}

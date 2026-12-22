@@ -164,6 +164,9 @@ public final class Codec {
         } else if (m instanceof Messages.Self x) {
             w.u8(Messages.Self.TYPE);
             w.bytes(x.save());
+        } else if (m instanceof Messages.Floor x) {
+            w.u8(Messages.Floor.TYPE);
+            w.bytes(x.save());
         } else {
             throw new ProtocolException("unsupported message");
         }
@@ -205,6 +208,7 @@ public final class Codec {
             case 0x8B -> new Messages.ChatMessage(r.zig(), r.string(), r.string());
             case 0x8C -> new Messages.Bag(r.bytes());
             case 0x8D -> new Messages.Self(r.bytes());
+            case 0x8E -> new Messages.Floor(r.bytes());
             default -> throw new ProtocolException("rule 2: unknown type 0x" + Integer.toHexString(type));
         };
         if (r.i != data.length) {
@@ -237,9 +241,30 @@ public final class Codec {
         } else if (e instanceof Messages.Sound x) {
             w.u8(Messages.Sound.SUBTYPE);
             w.string(x.name());
+            w.zig(x.volume());
+            w.zig(x.pitch());
         } else if (e instanceof Messages.Text x) {
             w.u8(Messages.Text.SUBTYPE);
             w.string(x.text());
+        } else if (e instanceof Messages.Status x) {
+            w.u8(Messages.Status.SUBTYPE);
+            w.zig(x.actorId());
+            w.zig(x.color());
+            w.string(x.text());
+            w.zig(x.icon());
+        } else if (e instanceof Messages.Pose x) {
+            w.u8(Messages.Pose.SUBTYPE);
+            w.zig(x.actorId());
+            w.string(x.name());
+            w.varint(x.args().size());
+            for (int a : x.args()) {
+                w.zig(a);
+            }
+        } else if (e instanceof Messages.Warning x) {
+            w.u8(Messages.Warning.SUBTYPE);
+            w.zig(x.x());
+            w.zig(x.y());
+            w.zig(x.inMs());
         } else {
             throw new ProtocolException("unsupported event");
         }
@@ -491,10 +516,29 @@ public final class Codec {
                 return new Messages.Bolt(zig(), zig(), zig(), zig(), zig());
             }
             if (sub == Messages.Sound.SUBTYPE) {
-                return new Messages.Sound(string());
+                return new Messages.Sound(string(), zig(), zig());
             }
             if (sub == Messages.Text.SUBTYPE) {
                 return new Messages.Text(string());
+            }
+            if (sub == Messages.Status.SUBTYPE) {
+                return new Messages.Status(zig(), zig(), string(), zig());
+            }
+            if (sub == Messages.Pose.SUBTYPE) {
+                int who = zig();
+                String name = string();
+                long n = varint();
+                if (n < 0L || n > d.length - i) {
+                    throw new ProtocolException("rule 3: truncated pose");
+                }
+                List<Integer> args = new ArrayList<>((int) n);
+                for (long k = 0; k < n; k++) {
+                    args.add(zig());
+                }
+                return new Messages.Pose(who, name, args);
+            }
+            if (sub == Messages.Warning.SUBTYPE) {
+                return new Messages.Warning(zig(), zig(), zig());
             }
             throw new ProtocolException("rule 7: bad event subtype");
         }
@@ -521,9 +565,9 @@ public final class Codec {
                 if (p.length != 0) {
                     throw new ProtocolException("rule 8: bad remove payload");
                 }
-            } else if (kind == Messages.Delta.KIND_ADD) {
+            } else if (kind == Messages.Delta.KIND_ADD || kind == Messages.Delta.KIND_CHANGED) {
                 if (p.length == 0) {
-                    throw new ProtocolException("rule 8: empty add payload");
+                    throw new ProtocolException("rule 8: empty creature payload");
                 }
             } else if (kind != Messages.Delta.KIND_HEAP) {
                 throw new ProtocolException("rule 7: bad delta kind");

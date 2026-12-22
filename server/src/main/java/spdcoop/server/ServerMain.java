@@ -28,7 +28,7 @@ public final class ServerMain {
 		if ("EASY".equals(System.getProperty("spdcoop.difficulty"))) Settings.chooseDifficulty(Difficulty.EASY);
 		try {
 			GameServer server = new GameServer(port, open ? null : InetAddress.getLoopbackAddress(),
-					System.getenv(PASSWORD), DungeonSeed.randomSeed());
+					System.getenv(PASSWORD), Long.getLong("spdcoop.seed", DungeonSeed.randomSeed()));
 			if (Boolean.getBoolean("spdcoop.child")) stopWithParent(server);
 			System.out.println(READY + server.port());
 			server.run();

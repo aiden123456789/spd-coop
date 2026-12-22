@@ -23,7 +23,7 @@ public final class CodecTest {
         add("rule 2", new byte[] {0x0B, 0x00});
         add("rule 2", new byte[] {0x7F, 0x00});
         add("rule 2", new byte[] {(byte) 0x80, 0x00});
-        add("rule 2", new byte[] {(byte) 0x8E, 0x00});
+        add("rule 2", new byte[] {(byte) 0x8F, 0x00});
         add("rule 2", new byte[] {(byte) 0xFF, 0x00});
         add("rule 5", new byte[] {0x03, 0x02});
         add("rule 5", new byte[] {0x03, (byte) 0xFF});
@@ -89,6 +89,7 @@ public final class CodecTest {
         f.add(new Messages.Slot(5, 0));
         f.add(new Messages.Bag(new byte[] {1, 2}));
         f.add(new Messages.Self(new byte[0]));
+        f.add(new Messages.Floor(new byte[] {3}));
         f.add(new Messages.Choose(9, -1));
         f.add(new Messages.Choose(9, 2));
         f.add(new Messages.Chat("hello"));
@@ -107,13 +108,18 @@ public final class CodecTest {
         f.add(new Messages.Delta(List.of(new Messages.Delta.Change(8, Messages.Delta.KIND_STATE, new byte[] {(byte) 0xFF}))));
         f.add(new Messages.Delta(List.of(new Messages.Delta.Change(9, Messages.Delta.KIND_REMOVE, new byte[0]))));
         f.add(new Messages.Delta(List.of(new Messages.Delta.Change(10, Messages.Delta.KIND_ADD, new byte[] {0x1F, (byte) 0x8B, 0}))));
+        f.add(new Messages.Delta(List.of(new Messages.Delta.Change(10, Messages.Delta.KIND_CHANGED, new byte[] {0x1F, (byte) 0x8B, 0}))));
         f.add(new Messages.Delta(List.of(new Messages.Delta.Change(11, Messages.Delta.KIND_HEAP, new byte[0]))));
         f.add(threeChanges());
         f.add(new Messages.Event(new Messages.Swing(3, 4, 5)));
         f.add(new Messages.Event(new Messages.Hit(4, 3, 9)));
         f.add(new Messages.Event(new Messages.Bolt(-7, 0, 0, 5, 5)));
-        f.add(new Messages.Event(new Messages.Sound("sword1")));
+        f.add(new Messages.Event(new Messages.Sound("sword1", 80, 120)));
         f.add(new Messages.Event(new Messages.Text("The rat misses.")));
+        f.add(new Messages.Event(new Messages.Status(4, 0xFF0000, "7", -1)));
+        f.add(new Messages.Event(new Messages.Pose(4, "pumpUp", List.of(-2, 70000))));
+        f.add(new Messages.Event(new Messages.Pose(4, "showAlert", List.of())));
+        f.add(new Messages.Event(new Messages.Warning(4, 5, 1000)));
         f.add(new Messages.Question(4, Messages.Question.KIND_BUTTON, "Hit what?", List.of("rat", "snake"), List.of(0, 1), 5000L));
         f.add(new Messages.Question(5, Messages.Question.KIND_CELL, "Where?", List.of(), List.of(), 0L));
         f.add(new Messages.Result(4, 0));
@@ -301,6 +307,7 @@ public final class CodecTest {
         encodings.add(Codec.encode(threeChanges()));
         encodings.add(Codec.encode(new Messages.Question(4, Messages.Question.KIND_BUTTON, "Hit what?", List.of("rat", "snake"), List.of(0, 1), 5000L)));
         encodings.add(Codec.encode(twoMembers()));
+        encodings.add(Codec.encode(new Messages.Event(new Messages.Pose(4, "pumpUp", List.of(-2, 70000)))));
         for (byte[] full : encodings) {
             for (int i = 1; i < full.length; i++) {
                 byte[] prefix = Arrays.copyOf(full, i);
@@ -363,6 +370,8 @@ public final class CodecTest {
             assertTrue(Arrays.equals(m.save(), ((Messages.Bag) actual).save()), "bag bytes differ");
         } else if (expected instanceof Messages.Self m) {
             assertTrue(Arrays.equals(m.save(), ((Messages.Self) actual).save()), "self bytes differ");
+        } else if (expected instanceof Messages.Floor m) {
+            assertTrue(Arrays.equals(m.save(), ((Messages.Floor) actual).save()), "floor bytes differ");
         } else if (expected instanceof Messages.Choose m) {
             assertEquals(m.questionId(), ((Messages.Choose) actual).questionId());
             assertEquals(m.choice(), ((Messages.Choose) actual).choice());
@@ -443,9 +452,11 @@ public final class CodecTest {
             assertEquals(m.toX(), a.toX());
             assertEquals(m.toY(), a.toY());
         } else if (expected instanceof Messages.Sound m) {
-            assertEquals(m.name(), ((Messages.Sound) actual).name());
+            assertEquals(m, actual);
         } else if (expected instanceof Messages.Text m) {
             assertEquals(m.text(), ((Messages.Text) actual).text());
+        } else if (expected instanceof Messages.Status || expected instanceof Messages.Pose || expected instanceof Messages.Warning) {
+            assertEquals(expected, actual);
         } else {
             throw new AssertionError("unhandled event " + expected);
         }

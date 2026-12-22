@@ -11,10 +11,16 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM100;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM300;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Eye;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Spinner;
 import com.shatteredpixel.shatteredpixeldungeon.effects.BlobEmitter;
 import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
+import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
+import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.CellSelector;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSprite;
@@ -231,11 +237,51 @@ public final class Stage {
 		if (sink != null && from instanceof CharSprite s && s.ch != null) sink.bolt(type, s.ch, to);
 	}
 
+	/** An item flies from one place to another; each is a cell, a creature's sprite, or something not worth telling. */
+	public static void thrown(Object from, Object to, Object item) {
+		if (sink == null || !(item instanceof Item i)) return;
+		int a = cell(from), b = cell(to);
+		if (a >= 0 && b >= 0) sink.thrown(i.image(), a, b);
+	}
+
+	private static int cell(Object place) {
+		return place instanceof Integer i ? i : place instanceof CharSprite s && s.ch != null ? s.ch.pos : -1;
+	}
+
+	/** Text a creature's sprite was asked to show above itself. */
+	public static void status(Object sprite, int color, String text, int icon, Object[] args) {
+		if (sink == null || text == null || !(sprite instanceof CharSprite s) || s.ch == null) return;
+		sink.record("status");
+		sink.status(s.ch, color, args.length > 0 ? Messages.format(text, args) : text, icon);
+	}
+
+	/** Any other thing a creature's sprite was asked to show. */
+	public static void pose(Object sprite, String name, int[] args) {
+		if (!(sprite instanceof CharSprite s) || s.ch == null) return;
+		if (sink != null) sink.pose(s.ch, name, args);
+		// In a window the blow lands when these animations end.
+		if (name.equals("pumpAttack")) s.ch.onAttackComplete();
+		else if (name.equals("slam") && s.ch instanceof DM300 d) d.onSlamComplete();
+	}
+
+	public static void sound(Object name, float volume, float pitch) {
+		if (sink != null && name instanceof String s) sink.sound(s, volume, pitch);
+	}
+
+	public static void warning(int cell, float delay) {
+		if (sink != null) sink.warning(cell, delay);
+	}
+
 	/** Called by every patched sprite method that would animate and then report back. */
 	public static void spriteAction(Object sprite, String name, int cell, Callback done) {
 		if (name.equals("attack") && sprite instanceof CharSprite s) {
 			ATTACKS.merge(s, 1, Integer::sum);
-			if (sink != null && s.ch != null) sink.swing(s.ch, cell);
+			if (sink != null && s.ch != null) {
+				sink.record(name);
+				sink.swing(s.ch, cell);
+			}
+		} else if (cell >= 0) {
+			pose(sprite, name, new int[] {cell});
 		}
 		if (done != null) {
 			done.call();
@@ -258,10 +304,18 @@ public final class Stage {
 
 	/** Each original sprite calls its own creature's method when the bolt lands. */
 	private static void zapLanded(Char ch) {
-		String landed = ch.getClass().getSimpleName().equals("Spinner") ? "shootWeb" : "onZapComplete";
+		if (ch instanceof Spinner s) {
+			s.shootWeb();
+			return;
+		}
+		if (ch instanceof Eye e) e.deathGaze();
+		if (ch instanceof Eye || ch instanceof DM100) {
+			ch.next();
+			return;
+		}
 		for (Class<?> k = ch.getClass(); k != null; k = k.getSuperclass()) {
 			try {
-				Method m = k.getDeclaredMethod(landed);
+				Method m = k.getDeclaredMethod("onZapComplete");
 				m.setAccessible(true);
 				m.invoke(ch);
 				return;

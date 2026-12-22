@@ -23,7 +23,9 @@ import java.io.IOException;
  * start from an empty actor list; {@link #load} sees to that.
  */
 public final class Saves {
-	private static final String SEED = "seed", LEVEL = "level", ACTOR = "actor", HEAP = "heap";
+	private static final String SEED = "seed", LEVEL = "level", HEAP = "heap";
+	/** The creature key, which {@code Carried} reads too, and the fields its bundle leaves out. */
+	static final String ACTOR = "actor", FIELDS = "spdcoop_fields";
 	/** Ids the reader hands to actors of its own, far above any the server will reach. */
 	private static final int LOCAL_IDS = 1_000_000_000;
 
@@ -43,6 +45,14 @@ public final class Saves {
 	public static byte[] actor(Char c) {
 		Bundle b = new Bundle();
 		b.put(ACTOR, c);
+		return bytes(b);
+	}
+
+	/** The same, plus fields the actor bundle itself leaves out. */
+	static byte[] actor(Char c, int[] fields) {
+		Bundle b = new Bundle();
+		b.put(ACTOR, c);
+		b.put(FIELDS, fields);
 		return bytes(b);
 	}
 

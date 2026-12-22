@@ -85,6 +85,7 @@ class ability whose action button is of class `name`. Any other value is invalid
 | `0x8B` | `ChatMessage` | zigzag playerId · string name · string text |
 | `0x8C` | `Bag` | bytes save |
 | `0x8D` | `Self` | bytes save |
+| `0x8E` | `Floor` | bytes save |
 
 **Snapshot**: `floor` and `hero` are gzip-compressed saves in the game's own Bundle
 format (about 2.6 KB and 0.7 KB). Only the ends that hold the game classes parse them;
@@ -100,8 +101,8 @@ on the kind:
 | `3` | status | one u8, exactly one byte. On a hero, bit `1` means that an enemy is in their line of sight or after them |
 | `4` | removed | empty, exactly zero bytes |
 | `5` | added | the actor as a gzip-compressed Bundle, at least one byte |
-
 | `6` | items on a cell | the heap as a gzip-compressed Bundle, or empty when nothing lies there. `entityId` is the cell, x + y × width |
+| `7` | changed | as `5`. Its effects, armour or what it is up to are new; its place and hit points are not in question |
 
 For kinds 1 and 2 the payload is not a fixed length: it is *exactly* the canonical
 varint encoding of those values, so validating means parsing the payload as varints in
@@ -135,6 +136,10 @@ carries a number that stays the same for as long as the item exists. `Self` hold
 level, strength, talents, buffs. Position and hit points are not in it; they come as `Delta`, for
 every hero alike. Both are gzip-compressed Bundles, written and read by `spdcoop.server.Carried`.
 
+**Floor** holds what changed about the floor itself since the last one: terrain, traps, plants, gas and
+fire, decoration, whether a boss has locked it. A gzip-compressed Bundle, written and read by
+`spdcoop.server.FloorNews`. It comes before the `Delta` of the same moment.
+
 **Party member** — `[zigzag playerId][string name][zigzag hp][zigzag hpMax][zigzag depth][bool alive]`.
 
 ## 5. Event payloads
@@ -144,8 +149,17 @@ every hero alike. Both are gzip-compressed Bundles, written and read by `spdcoop
 | `1` | `Swing` | zigzag actorId · zigzag x · zigzag y |
 | `2` | `Hit` | zigzag targetId · zigzag sourceId · zigzag dmg |
 | `3` | `Bolt` | zigzag look (a bolt type of the game, or −1 minus the picture of a thrown item) · zigzag fromX · zigzag fromY · zigzag toX · zigzag toY |
-| `4` | `Sound` | string name |
+| `4` | `Sound` | string name · zigzag volume · zigzag pitch, both in percent |
 | `5` | `Text` | string text |
+| `6` | `Status` | zigzag actorId · zigzag color · string text · zigzag icon (`-1` for none) |
+| `7` | `Pose` | zigzag actorId · string name · varint argCount · argCount × zigzag |
+| `8` | `Warning` | zigzag x · zigzag y · zigzag inMs |
+
+`Status` floats up from a creature: damage, healing, "dodged". `Pose` names a method of the creature's
+sprite in the game, such as `showAlert` or Goo's `pumpUp`; a client plays the ones it knows. A float
+argument travels as the bits of a 32-bit float, a boolean as `0` or `1`. `Warning` marks a cell that
+is about to be hit. A `Sound` goes to the player whose hero it is about and to those who can see
+that hero; the other events go to everyone on the floor, and a client leaves out what its hero cannot see.
 
 Any other subtype byte is invalid. Events are transient visuals and log lines; state
 changes travel as `Delta`. Auto-attack runs on the server, so a laggy client still sees

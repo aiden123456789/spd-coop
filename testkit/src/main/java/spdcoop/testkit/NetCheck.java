@@ -12,6 +12,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
 import com.shatteredpixel.shatteredpixeldungeon.items.EquipableItem;
 import com.shatteredpixel.shatteredpixeldungeon.items.Gold;
+import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.LeatherArmor;
 import com.shatteredpixel.shatteredpixeldungeon.items.food.Food;
@@ -19,6 +20,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHealing;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MagesStaff;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.ThrowingStone;
+import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.watabou.utils.Bundle;
 import com.watabou.utils.PathFinder;
 import java.io.IOException;
@@ -36,6 +38,7 @@ import spdcoop.net.Messages;
 import spdcoop.net.Messages.Delta;
 import spdcoop.net.Protocol;
 import spdcoop.server.Carried;
+import spdcoop.server.FloorNews;
 import spdcoop.server.GameServer;
 import spdcoop.server.Globals;
 import spdcoop.server.Lobby;
@@ -55,6 +58,7 @@ final class NetCheck {
 		Messages.Snapshot snapshot;
 		String refused;
 		int swings, party;
+		final List<String> sounds = new ArrayList<>();
 		/** This player's own hero as their window would show it, kept up to date by Bag and Self. */
 		Hero own;
 		final QuickSlot slots = new QuickSlot();
@@ -71,6 +75,10 @@ final class NetCheck {
 		boolean slotsTaken;
 		/** Actor id to {x, y, hp}, built from the snapshot and the deltas alone. */
 		final Map<Integer, int[]> world = new TreeMap<>();
+		/** Set this before joining to keep a copy of the floor and its creatures as well. */
+		boolean watchFloor;
+		Level level;
+		final Map<Integer, Char> creatures = new TreeMap<>();
 
 		Client(int port, String name, String password, int proto, String cls) throws IOException {
 			conn = WsConnection.connect("127.0.0.1", port, 5000);
@@ -88,11 +96,13 @@ final class NetCheck {
 				else if (m instanceof Messages.Refuse x) refused = x.reason();
 				else if (m instanceof Messages.Snapshot x) snapshot(x);
 				else if (m instanceof Messages.Event x && x.event() instanceof Messages.Swing) swings++;
+				else if (m instanceof Messages.Event x && x.event() instanceof Messages.Sound s) sounds.add(s.name());
 				else if (m instanceof Messages.Event x && x.event() instanceof Messages.Text t) lines.add(t.text());
 				else if (m instanceof Messages.Question x) question = x;
 				else if (m instanceof Messages.Result x) { if (question != null && question.questionId() == x.questionId()) question = null; }
 				else if (m instanceof Messages.Bag x) mine(() -> { Carried.readBag(own, x.save(), known); gold = Dungeon.gold; bags++; });
 				else if (m instanceof Messages.Self x) mine(() -> Carried.readSelf(own, x.save()));
+				else if (m instanceof Messages.Floor x) { if (watchFloor) floor(() -> FloorNews.read(x.save(), level)); }
 				else if (m instanceof Messages.Party x) party = x.members().size();
 				else if (m instanceof Delta x) for (Delta.Change c : x.changes()) change(c);
 			}
@@ -113,6 +123,17 @@ final class NetCheck {
 			} finally {
 				Dungeon.hero = hero;
 				Dungeon.quickslot = q;
+			}
+		}
+
+		/** Reads news about the floor with this player's own copy of it in place. */
+		private void floor(Read what) {
+			Level was = Dungeon.level;
+			Dungeon.level = level;
+			try {
+				mine(what);
+			} finally {
+				Dungeon.level = was;
 			}
 		}
 
@@ -140,6 +161,8 @@ final class NetCheck {
 			}
 			Actor.restoreNextID(ids);
 			own = Dungeon.hero;
+			level = Dungeon.level;
+			for (Mob m : level.mobs) creatures.put(m.id(), m);
 			put(Dungeon.hero);
 			for (Mob m : Dungeon.level.mobs) put(m);
 		}
@@ -147,7 +170,10 @@ final class NetCheck {
 		private void change(Delta.Change c) {
 			if (c.kind() == Delta.KIND_HEAP) {
 				try {
-					heaps.put(c.entityId(), c.payload().length == 0 ? 0 : Saves.readHeap(c.payload()).size());
+					Heap heap = c.payload().length == 0 ? null : Saves.readHeap(c.payload());
+					heaps.put(c.entityId(), heap == null ? 0 : heap.size());
+					if (heap == null) level.heaps.remove(c.entityId());
+					else level.heaps.put(c.entityId(), heap);
 				} catch (IOException e) {
 					throw new IllegalStateException(e);
 				}
@@ -164,13 +190,18 @@ final class NetCheck {
 				case Delta.KIND_STATE -> {
 					if (c.entityId() == welcome.heroId()) fighting = (c.payload()[0] & Delta.STATE_FIGHTING) != 0;
 				}
-				case Delta.KIND_REMOVE -> world.remove(c.entityId());
+				case Delta.KIND_REMOVE -> { world.remove(c.entityId()); creatures.remove(c.entityId()); }
+				case Delta.KIND_CHANGED -> {
+					Char who = creatures.get(c.entityId());
+					if (watchFloor && who != null) floor(() -> Carried.merge(who, c.payload()));
+				}
 				case Delta.KIND_ADD -> {
 					try {
 						QuickSlot mine = Dungeon.quickslot;
 						Item first = mine.getItem(0), second = mine.getItem(1);
 						Char ch = Saves.readActor(c.payload());
 						slotsTaken |= Dungeon.quickslot != mine || mine.getItem(0) != first || mine.getItem(1) != second;
+						creatures.put(c.entityId(), ch);
 						world.put(c.entityId(), new int[] {ch.pos % width(), ch.pos / width(), ch.HP});
 					} catch (IOException e) {
 						throw new IllegalStateException(e);

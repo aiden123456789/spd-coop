@@ -78,7 +78,10 @@ public final class GameServer implements AutoCloseable {
 	private final String password;
 	private final WsServer socket;
 	private final Server server = new Server();
-	private final List<Messages.GameEvent> events = new ArrayList<>();
+	/** Something to show or play, the floor it happened on and the hero whose turn it was about. */
+	private record Shown(Messages.GameEvent event, Level floor, Hero about) {}
+	/** What happened since the last report. Orders and answers cause some of it before a floor's own step. */
+	private final List<Shown> events = new ArrayList<>();
 	private final Lobby lobby;
 	private final ConcurrentLinkedQueue<WsConnection> arrivals = new ConcurrentLinkedQueue<>();
 	private final List<Waiting> waiting = new ArrayList<>();
@@ -102,11 +105,30 @@ public final class GameServer implements AutoCloseable {
 			@Override public void record(String what) {}
 			@Override public void swing(Char who, int cell) {
 				int w = Dungeon.level.width();
-				events.add(new Messages.Swing(who.id(), cell % w, cell / w));
+				show(new Messages.Swing(who.id(), cell % w, cell / w));
 			}
 			@Override public void bolt(int type, Char who, int cell) {
 				int w = Dungeon.level.width();
-				events.add(new Messages.Bolt(type, who.pos % w, who.pos / w, cell % w, cell / w));
+				show(new Messages.Bolt(type, who.pos % w, who.pos / w, cell % w, cell / w));
+			}
+			@Override public void thrown(int image, int from, int to) {
+				int w = Dungeon.level.width();
+				show(new Messages.Bolt(-1 - image, from % w, from / w, to % w, to / w));
+			}
+			@Override public void status(Char who, int color, String text, int icon) {
+				show(new Messages.Status(who.id(), color, text, icon));
+			}
+			@Override public void pose(Char who, String name, int[] args) {
+				List<Integer> boxed = new ArrayList<>();
+				for (int a : args) boxed.add(a);
+				show(new Messages.Pose(who.id(), name, boxed));
+			}
+			@Override public void sound(String name, float volume, float pitch) {
+				show(new Messages.Sound(name, (int) (volume * 100), (int) (pitch * 100)));
+			}
+			@Override public void warning(int cell, float delay) {
+				int w = Dungeon.level.width();
+				show(new Messages.Warning(cell % w, cell / w, (int) (delay * RealTime.turnSeconds() * 1000)));
 			}
 		});
 		socket = new WsServer(port, address);
@@ -155,7 +177,6 @@ public final class GameServer implements AutoCloseable {
 		for (Player p : new ArrayList<>(players.values())) listen(p, now);
 		for (Lobby.Slot slot : lobby.slots()) {
 			Room room = slot.room();
-			events.clear();
 			try {
 				for (Session s : slot.players()) {
 					Player p = players.get(s);
@@ -173,6 +194,7 @@ public final class GameServer implements AutoCloseable {
 				for (Session s : slot.players()) leave(s, WsFrame.CLOSE_GOING_AWAY, "The game on this floor broke");
 			}
 		}
+		events.clear();
 		greet(now);
 	}
 
@@ -235,6 +257,8 @@ public final class GameServer implements AutoCloseable {
 			for (Session other : slot.players()) if (other != s && !news.isEmpty()) send(other, new Messages.Delta(news));
 			send(s, new Messages.Welcome(s.id(), Protocol.VERSION, hero.id()));
 			send(s, new Messages.Snapshot(room.depth(), now, Saves.floor(room.level()), Saves.actor(hero)));
+			// The floor as it is now, over and above whatever the snapshot's save carried.
+			send(s, new Messages.Floor(room.news().full(room.level())));
 			List<Messages.Delta.Change> others = Broadcaster.others(room, hero);
 			if (!others.isEmpty()) send(s, new Messages.Delta(others));
 		});
@@ -377,12 +401,26 @@ public final class GameServer implements AutoCloseable {
 	private void report(Lobby.Slot slot) {
 		Room room = slot.room();
 		List<Messages.Delta.Change> news = new ArrayList<>();
-		room.withGlobals(() -> news.addAll(broadcasters.get(room).changes(room)));
+		byte[][] floor = new byte[1][];
+		room.withGlobals(() -> {
+			news.addAll(broadcasters.get(room).changes(room));
+			floor[0] = room.news().changes(room.level());
+		});
 		for (Session s : slot.players()) {
-			for (Messages.GameEvent e : events) send(s, new Messages.Event(e));
+			for (Shown e : events) {
+				if (e.floor() != room.level() || e.event() instanceof Messages.Sound && !sees(slot.heroOf(s), e.about())) continue;
+				send(s, new Messages.Event(e.event()));
+			}
+			if (floor[0] != null) send(s, new Messages.Floor(floor[0]));
 			if (!news.isEmpty()) send(s, new Messages.Delta(news));
 			if (beats % NEWS_BEATS == 0) room.withHero(slot.heroOf(s), () -> news(players.get(s)));
 		}
+	}
+
+	private void show(Messages.GameEvent e) { events.add(new Shown(e, Dungeon.level, Dungeon.hero)); }
+
+	private static boolean sees(Hero h, Hero about) {
+		return h == about || about == null || h.fieldOfView != null && about.pos < h.fieldOfView.length && h.fieldOfView[about.pos];
 	}
 
 	/** Something that cannot be saved spoils one player's news, not the game of everyone on the floor. */

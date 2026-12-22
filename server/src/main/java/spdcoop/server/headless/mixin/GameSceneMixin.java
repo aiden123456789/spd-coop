@@ -2,6 +2,7 @@ package spdcoop.server.headless.mixin;
 
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
+import com.shatteredpixel.shatteredpixeldungeon.effects.TargetedCell;
 import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.CellSelector;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
@@ -32,6 +33,11 @@ abstract class GameSceneMixin {
 	/** @author spd-coop @reason the choice is a remote player's */
 	@Overwrite public static WndBag selectItem(WndBag.ItemSelector listener) {
 		if (Stage.asker != null) Stage.asker.item(listener);
+		return null;
+	}
+	/** @author spd-coop @reason the players' windows show it */
+	@Overwrite public static TargetedCell targetedCell(int pos, float delay) {
+		Stage.warning(pos, delay);
 		return null;
 	}
 	/** @author spd-coop @reason no window */

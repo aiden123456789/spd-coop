@@ -138,6 +138,11 @@ public final class Messages {
 		 * heap as a gzip-compressed Bundle, or empty when nothing lies there any more.
 		 */
 		public static final int KIND_HEAP = 6;
+		/**
+		 * Something about a creature besides its place and hit points is new: what it is up to, its
+		 * effects, its armour. The payload is the whole creature again, as for {@link #KIND_ADD}.
+		 */
+		public static final int KIND_CHANGED = 7;
 
 		public record Change(int entityId, int kind, byte[] payload) {}
 	}
@@ -202,6 +207,14 @@ public final class Messages {
 		public static final int TYPE = 0x8D;
 	}
 
+	/**
+	 * What changed about the floor itself: doors, grass, traps, plants, gas and fire. A
+	 * gzip-compressed Bundle that holds only the changes.
+	 */
+	public record Floor(byte[] save) implements Message {
+		public static final int TYPE = 0x8E;
+	}
+
 	// ---------------------------------------------------------------- event payloads
 
 	/** The payload of an {@link Event}; each record names its own subtype byte. */
@@ -230,8 +243,8 @@ public final class Messages {
 		@Override public int subtype() { return SUBTYPE; }
 	}
 
-	/** A named game sound, played at the listener. */
-	public record Sound(String name) implements GameEvent {
+	/** A named game sound, played at the listener. Volume and pitch are in percent of the usual. */
+	public record Sound(String name, int volume, int pitch) implements GameEvent {
 		public static final int SUBTYPE = 4;
 		@Override public int subtype() { return SUBTYPE; }
 	}
@@ -239,6 +252,24 @@ public final class Messages {
 	/** A line of game text, such as the combat log. */
 	public record Text(String text) implements GameEvent {
 		public static final int SUBTYPE = 5;
+		@Override public int subtype() { return SUBTYPE; }
+	}
+
+	/** Text that floats up from a creature, such as damage. {@code icon} is the game's own number, -1 for none. */
+	public record Status(int actorId, int color, String text, int icon) implements GameEvent {
+		public static final int SUBTYPE = 6;
+		@Override public int subtype() { return SUBTYPE; }
+	}
+
+	/** A creature shows one of its own animations or moods, by the name the game gives it. */
+	public record Pose(int actorId, String name, List<Integer> args) implements GameEvent {
+		public static final int SUBTYPE = 7;
+		@Override public int subtype() { return SUBTYPE; }
+	}
+
+	/** Something is about to happen to a cell, {@code inMs} from now. */
+	public record Warning(int x, int y, int inMs) implements GameEvent {
+		public static final int SUBTYPE = 8;
 		@Override public int subtype() { return SUBTYPE; }
 	}
 }
