@@ -145,6 +145,9 @@ Not done or not checked:
   as on the beat. Quick creatures act on halves of it, and odd speeds,
   such as a weapon that is too heavy, skip a beat now and then to keep their average. Items work at once, and their turn ends on a beat.
 - Easy has no combat pace: it is quick all the time, and the hero outruns enemies. Normal always has it.
+- Stepping on the stairs down takes the hero down, also with enemies in sight (`Stairs`, `QolCheck`). The original wants a
+  second click then. The stairs up still do.
+- Each quickslot shows its key in the lower left corner. Not seen in a window yet.
 - Quickslot keys pressed while the hero is busy are used as soon as the hero is free (`QuickKeys`).
   The original ignores them. None of these four has been seen in a window. Rules: `TurnCheck`.
 - Checks: `QolCheck`. The hero screen's arrow and the first-run menus are not covered headless.
