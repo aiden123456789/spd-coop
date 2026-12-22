@@ -120,3 +120,13 @@ tasks.register('distWindows', Zip) {
     from(runtime) { into 'runtime' }
     from('packaging/windows')
 }
+// The same without what only a player's window needs.
+tasks.register('distWindowsServer', Zip) {
+    group = 'distribution'
+    destinationDirectory = file('dist'); archiveBaseName = 'spd-coop-server-windows'; archiveVersion = project.version
+    into 'spd-coop-server'
+    from(configurations.launch) { into 'lib' }
+    from(configurations.mods) { into 'mods'; exclude 'client-*.jar', 'controller-*.jar' }
+    from(runtime) { into 'runtime' }
+    from('packaging/windows-server')
+}

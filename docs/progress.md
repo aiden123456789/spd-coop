@@ -581,4 +581,18 @@ Not checked: two computers, the firewall prompt.
 - Writing needs a keyboard. A controller can open the chat and close it, but has nothing to write with.
 - Checks: `net` +3; lobby and chat were seen in two windows, with lines going both ways.
 
+## A server of its own. Done 2026-12-22
+
+- `gradlew distWindowsServer` builds a download that runs games with nobody playing on that computer. `server.txt`,
+  which the first start makes, has the game's place, whether other computers may join, the number of games and the port,
+  and for all or for one of them name, password, difficulty and number of players. Mistakes in it are named.
+- Each game is a process of its own, since the rules can hold only one run at a time, on the next port. `Dedicated` in
+  the loader starts them, passes on what is typed and shows what they say; the rest is in `logs/`.
+- Commands: `list`, `say`, `kick`, `ban`, `unban`, `release` (gives a hero to a player who has lost their secret), `save`,
+  `stop`. A ban knows a player by address or by secret, and holds for all games of the server.
+- Every game saves each minute, and once more when it ends, now also when its process is asked to end.
+- Checks: `console`, a new part with seven of its own; the settings are unit-tested; `tools/try-server.ps1` starts the
+  packaged server with two games and types at it. Not tried: the question for the game's folder on the first
+  start, closing its window instead of typing `stop`, and players from another computer.
+
 ## Next: the rest of Phase 5

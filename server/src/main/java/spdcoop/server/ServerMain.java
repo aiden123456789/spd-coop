@@ -1,17 +1,26 @@
 package spdcoop.server;
 
 import com.shatteredpixel.shatteredpixeldungeon.utils.DungeonSeed;
+import java.io.BufferedReader;
+import java.io.FileDescriptor;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.PrintStream;
 import java.net.InetAddress;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import spdcoop.api.Difficulty;
 import spdcoop.realtime.Settings;
 import spdcoop.server.headless.Stage;
 
 /**
- * Starts a server with no window. The loader runs it through {@code --headless}, which is what
+ * Starts one game with no window. The loader runs it through {@code --headless}, which is what
  * empties the drawing code. The password comes from the environment, so that it never shows in
- * the system's process list.
+ * the system's process list. A dedicated server starts one of these for each of its games.
  */
 public final class ServerMain {
 	/** Printed with the port once players can connect. */
@@ -21,6 +30,10 @@ public final class ServerMain {
 	/** What the game is called in the list of games. Without it the game is private. */
 	public static final String ROOM = "SPDCOOP_ROOM";
 	public static final int DEFAULT_PORT = 25570;
+	/** Before every line that is meant for whoever runs the server, and not for the log. */
+	private static final String SAYS = "SPDCOOP SAYS ";
+	/** How long the last save may take when the computer or the player wants this to end. */
+	private static final int END_SECONDS = 10;
 
 	private ServerMain() {}
 
@@ -35,10 +48,29 @@ public final class ServerMain {
 					System.getenv(PASSWORD), Long.getLong("spdcoop.seed", DungeonSeed.randomSeed()),
 					Path.of(System.getProperty("spdcoop.save", "saves/multiplayer.dat")), !Boolean.getBoolean("spdcoop.new"));
 			String room = System.getenv(ROOM);
-			if (room != null) server.list(room);
-			if (Boolean.getBoolean("spdcoop.child")) stopWithParent(server);
+			server.list(room == null ? "" : room, ports(System.getProperty("spdcoop.beside", "")));
+			server.limit(Integer.getInteger("spdcoop.players", Lobby.MAX_PLAYERS));
+			boolean console = Boolean.getBoolean("spdcoop.console");
+			if (console) {
+				PrintStream out = new PrintStream(new FileOutputStream(FileDescriptor.out), true, StandardCharsets.UTF_8);
+				server.console(Path.of(System.getProperty("spdcoop.bans", "bans.txt")), line -> out.println(SAYS + line));
+			}
+			if (console || Boolean.getBoolean("spdcoop.child")) listen(server, console);
+			CountDownLatch saved = new CountDownLatch(1);
+			Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+				server.stop();
+				try {
+					saved.await(END_SECONDS, TimeUnit.SECONDS);
+				} catch (InterruptedException e) {
+					// then it ends without
+				}
+			}, "last-save"));
 			System.out.println(READY + server.port());
-			server.run();
+			try {
+				server.run();
+			} finally {
+				saved.countDown();
+			}
 			System.exit(0);
 		} catch (IOException e) {
 			boolean save = e.getMessage() != null && e.getMessage().startsWith("The saved game");
@@ -47,11 +79,15 @@ public final class ServerMain {
 		}
 	}
 
-	/** The window that started this process holds its input open; when that ends, so does the game. */
-	private static void stopWithParent(GameServer server) {
+	private static int[] ports(String list) {
+		return Arrays.stream(list.split(",")).filter(s -> !s.isBlank()).mapToInt(s -> Integer.parseInt(s.trim())).toArray();
+	}
+
+	/** Whoever started this process holds its input open; when that ends, so does the game. */
+	private static void listen(GameServer server, boolean console) {
 		Thread t = new Thread(() -> {
-			try {
-				while (System.in.read() >= 0) { }
+			try (BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8))) {
+				for (String line; (line = in.readLine()) != null; ) if (console) server.command(line);
 			} catch (IOException e) {
 				// the same as the end of the input
 			}

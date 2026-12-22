@@ -109,7 +109,7 @@ public final class Stage {
 			return m.getReturnType() == boolean.class ? (Object) true : "";
 		});
 		GameSettings.set(proxy(Preferences.class));
-		FileUtils.setDefaultFileProperties(Files.FileType.Absolute, new File("saves").getAbsolutePath() + "/");
+		FileUtils.setDefaultFileProperties(Files.FileType.Absolute, new File(System.getProperty("spdcoop.saves", "saves")).getAbsolutePath() + "/");
 		com.badlogic.gdx.utils.GdxNativesLoader.load();
 		Game.versionCode = 937;
 		Game.version = "4.0.4";
