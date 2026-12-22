@@ -102,7 +102,7 @@ public final class Messages {
 		public static final int KIND_HP = 2;
 		/** New status byte: payload is one u8. */
 		public static final int KIND_STATE = 3;
-		/** Status bit on a hero: an enemy that is after them is in their line of sight. */
+		/** Status bit on a hero: an enemy is in their line of sight or after them. */
 		public static final int STATE_FIGHTING = 1;
 		/** Gone from the floor: payload is empty. */
 		public static final int KIND_REMOVE = 4;

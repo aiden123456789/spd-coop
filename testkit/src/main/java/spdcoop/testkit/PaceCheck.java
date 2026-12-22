@@ -24,7 +24,7 @@ import spdcoop.realtime.Settings;
 import spdcoop.realtime.ui.CombatBorder;
 import spdcoop.server.headless.Stage;
 
-/** Quick steps when it is quiet, a step per turn with an enemy after the hero and in their line of sight. */
+/** Quick steps when it is quiet, a step per turn with an enemy after the hero or in their line of sight. */
 final class PaceCheck {
 	interface Report { void check(String name, boolean ok, String detail); }
 	/** A fresh floor with one hero on it. */
@@ -72,11 +72,13 @@ final class PaceCheck {
 		float fight = walk(row) / 3;
 		int seen = rat.pos;
 		rat.pos = elsewhere(row);
-		float hidden = walk(row + 3) / 3;
-		r.check("the hero slows down only for an enemy that is both after them and in sight",
-				near(alone, 0.15f) && near(asleep, 0.15f) && near(unaware, 0.15f) && near(hidden, 0.15f) && near(fight, 0.75f),
-				String.format("seconds a tile: alone %.2f, asleep in sight %.2f, wandering in sight %.2f, hunting out of sight %.2f, hunting in sight %.2f",
-						alone, asleep, unaware, hidden, fight));
+		float chased = walk(row + 3) / 3;
+		rat.state = rat.WANDERING;
+		float neither = walk(row) / 3;
+		r.check("the hero slows down for an enemy in sight or after them, and runs with neither",
+				near(alone, 0.15f) && near(neither, 0.15f) && near(asleep, 0.75f) && near(unaware, 0.75f) && near(chased, 0.75f) && near(fight, 0.75f),
+				String.format("seconds a tile: alone %.2f, unaware out of sight %.2f, asleep in sight %.2f, wandering in sight %.2f, hunting out of sight %.2f, hunting in sight %.2f",
+						alone, neither, asleep, unaware, chased, fight));
 
 		Buff.prolong(hero, MindVision.class, 20);
 		Dungeon.observe();
@@ -88,9 +90,9 @@ final class PaceCheck {
 		rat.alignment = Char.Alignment.ALLY;
 		boolean ally = !Pace.fighting(hero);
 		rat.alignment = Char.Alignment.ENEMY;
-		rat.aggro(rat(row + 2 - level.width()));
-		boolean other = !Pace.fighting(hero);
-		r.check("mind vision, allies and enemies after someone else don't count", felt && back && ally && other, felt + " " + back + " " + ally + " " + other);
+		rat.state = rat.PASSIVE;
+		boolean statue = !Pace.fighting(hero);
+		r.check("mind vision, allies and things that only stand there don't count as in sight", felt && back && ally && statue, felt + " " + back + " " + ally + " " + statue);
 	}
 
 	/** Makes it hunt the hero. */
@@ -101,42 +103,42 @@ final class PaceCheck {
 
 	private void mobs(Difficulty d, float want) {
 		Settings.difficulty(d);
-		int near = 0, far = 0;
 		float slow = 0, fast = 0;
+		int hunting = 0, roaming = 0;
 		for (int depth = 1; depth <= 4; depth++) {
-			int row = open(depth);
-			if (find(row) < 0) continue;
-			Rat rat = rat(find(row));
-			rat.state = rat.HUNTING;
-			rat.aggro(hero);
-			rat.beckon(hero.pos);
-			int last = rat.pos;
-			boolean lastNear = false;
-			float since = -1;
-			for (int i = 0; i < 40 * 90 && !level.adjacent(rat.pos, hero.pos); i++) {
-				RealTime.tick();
-				if (rat.pos == last) continue;
-				// The time between two steps belongs to the place the first one ended in.
-				if (since >= 0 && lastNear) { slow += RealTime.real() - since; near++; }
-				else if (since >= 0) { fast += RealTime.real() - since; far++; }
-				since = RealTime.real();
-				last = rat.pos;
-				lastNear = Pace.fighting(hero);
+			for (boolean hunts : new boolean[] {true, false}) {
+				int row = open(depth);
+				int from = find(row);
+				if (from < 0) continue;
+				Rat rat = rat(from);
+				rat.beckon(hero.pos);
+				if (hunts) after(rat);
+				int last = rat.pos;
+				float since = -1;
+				for (int i = 0; i < 40 * 90 && !level.adjacent(rat.pos, hero.pos); i++) {
+					RealTime.tick();
+					if (!hunts && Pace.fighting(hero)) break; // it came into view
+					if (rat.pos == last) continue;
+					if (since >= 0 && hunts) { slow += RealTime.real() - since; hunting++; }
+					else if (since >= 0) { fast += RealTime.real() - since; roaming++; }
+					since = RealTime.real();
+					last = rat.pos;
+				}
 			}
 		}
-		r.check("on " + d + " a hunting rat runs up at 0.3 s a tile and slows to " + want + " s in sight",
-				near >= 3 && far >= 8 && Math.abs(slow / near - want) < 0.1f && Math.abs(fast / far - 0.3f) < 0.1f,
-				String.format("%.2f s over %d steps, %.2f over %d", slow / near, near, fast / far, far));
+		r.check("on " + d + " a rat after the hero steps every " + want + " s from anywhere, and one that isn't runs until it is seen",
+				hunting >= 20 && roaming >= 8 && Math.abs(slow / hunting - want) < 0.1f && Math.abs(fast / roaming - 0.3f) < 0.1f,
+				String.format("%.2f s over %d steps, %.2f over %d", slow / hunting, hunting, fast / roaming, roaming));
 	}
 
-	/** A closed door hides a hunting enemy; the moment it stands in the doorway, the fight is on. */
+	/** A closed door hides an enemy that is after nobody; the moment it stands in the doorway, the fight is on. */
 	private void doors() {
 		int doors = 0, hidden = 0, open = 0;
 		for (int depth : new int[] {1, 2, 3, 6, 8, 11, 13, 16, 18, 21}) {
 			load(depth);
 			hero.fieldOfView = level.heroFOV;
 			Rat rat = rat(hero.pos);
-			after(rat);
+			rat.state = rat.WANDERING;
 			for (int c = 0; c < level.length(); c++) {
 				if (level.map[c] != Terrain.DOOR) continue;
 				for (int o : new int[] {1, level.width()}) {
@@ -155,7 +157,7 @@ final class PaceCheck {
 				}
 			}
 		}
-		r.check("a closed door hides a hunting enemy, and the doorway doesn't", doors > 20 && hidden >= doors * 0.95f && open == doors,
+		r.check("a closed door hides an unaware enemy, and the doorway doesn't", doors > 20 && hidden >= doors * 0.95f && open == doors,
 				hidden + " and " + open + " of " + doors);
 	}
 
