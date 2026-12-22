@@ -20,10 +20,3 @@ processResources {
         }
     }
 }
-// Without them the game still runs, on its own older controller library.
-jar {
-    doLast {
-        def names = zipTree(archiveFile).files*.name
-        ['SDL3.dll', 'libSDL3.so'].each { if (!names.contains(it)) logger.warn("WARNING: $it is missing from the controller mod") }
-    }
-}
