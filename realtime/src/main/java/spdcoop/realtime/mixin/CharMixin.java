@@ -1,6 +1,7 @@
 package spdcoop.realtime.mixin;
 
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -18,6 +19,12 @@ public abstract class CharMixin implements RtChar {
 	@Shadow public abstract float speed();
 
 	@Override public void spdcoop$spend(float t) { spend(t); }
+
+	/** One strike uses up the chance to surprise. */
+	@Inject(method = "attack(Lcom/shatteredpixel/shatteredpixeldungeon/actors/Char;FFF)Z", at = @At("RETURN"))
+	private void spdcoop$struck(Char enemy, float multiplier, float bonus, float accuracy, CallbackInfoReturnable<Boolean> cir) {
+		if (RealTime.active() && (Object) this instanceof Hero h && enemy instanceof RtMob m) m.spdcoop$ambush(h.id()).strike();
+	}
 
 	/**
 	 * Every enemy step spends one turn just before its sprite moves. Give back all but the

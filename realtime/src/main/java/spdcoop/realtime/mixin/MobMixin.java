@@ -1,13 +1,19 @@
 package spdcoop.realtime.mixin;
 
+import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import spdcoop.realtime.Combat;
 import spdcoop.realtime.RtMob;
+import spdcoop.realtime.RealTime;
+import spdcoop.realtime.logic.Ambush;
 import spdcoop.realtime.logic.AttackGate;
 
 @Mixin(Mob.class)
@@ -26,6 +32,20 @@ public abstract class MobMixin implements RtMob {
 	@Override public double[] spdcoop$carry(String field) {
 		if (spdcoop$carry == null) spdcoop$carry = new java.util.HashMap<>();
 		return spdcoop$carry.computeIfAbsent(field, k -> new double[1]);
+	}
+
+	@Unique private java.util.Map<Integer, Ambush> spdcoop$ambushes;
+	@Override public Ambush spdcoop$ambush(int hero) {
+		if (spdcoop$ambushes == null) spdcoop$ambushes = new java.util.HashMap<>();
+		return spdcoop$ambushes.computeIfAbsent(hero, k -> new Ambush());
+	}
+
+	/** A chance to surprise this enemy lasts until someone moves. */
+	@Inject(method = "surprisedBy(Lcom/shatteredpixel/shatteredpixeldungeon/actors/Char;Z)Z", at = @At("RETURN"), cancellable = true)
+	private void spdcoop$stillSurprised(Char enemy, boolean attacking, CallbackInfoReturnable<Boolean> cir) {
+		if (cir.getReturnValueZ() || !RealTime.active() || Combat.watching() || !(enemy instanceof Hero h)) return;
+		if (attacking && !h.canSurpriseAttack()) return;
+		if (spdcoop$ambush(h.id()).open(((Mob) (Object) this).pos, h.pos)) cir.setReturnValue(true);
 	}
 
 	/** Melee hits land at the start of the swing, as in the online version. */

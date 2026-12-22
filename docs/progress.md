@@ -121,4 +121,15 @@ Not done or not checked:
 - The gamepad tab in Settings shows, but its rows were not exercised by hand.
 - Option sliders stay mouse-only, so the dead zone row needs a mouse or a keyboard.
 
+## Quality of life, from play testing
+
+- Every hero is unlocked, and there is no tutorial mode: the first doors of floors 1 and 2 are never
+  hidden and the guidebook is optional. The arrow on the hero screen goes back, like Esc. (`base/`)
+- Walking over items picks them up, and picking up takes no time. A search no longer holds the hero up.
+- Auto only keeps hitting the enemy the player struck first. Moving away ends the fight.
+- A sneak attack stays possible until the hero or the enemy moves, or the hero strikes (`Ambush`).
+- Hunger counts the turns the hero's actions would take, not seconds. Standing still is free, so
+  healing by waiting is free too.
+- Checks: `QolCheck`. The hero screen's arrow and the first-run menus are not covered headless.
+
 ## Next: Phase 4, first connection (two players on one floor)

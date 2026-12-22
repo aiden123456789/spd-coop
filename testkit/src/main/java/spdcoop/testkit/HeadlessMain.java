@@ -52,6 +52,7 @@ public final class HeadlessMain {
 		realTime(Integer.getInteger("spdcoop.rooms", 20));
 		serverRooms(2);
 		weapons();
+		QolCheck.run(HeadlessMain::check, depth -> room(6100 + depth, depth, 1, 500).get(0));
 		engine();
 		System.out.println(failures == 0 ? "HEADLESS CHECK PASSED" : "HEADLESS CHECK FAILED: " + failures);
 		System.exit(failures == 0 ? 0 : 1);
@@ -227,10 +228,12 @@ public final class HeadlessMain {
 		for (MeleeWeapon w : new MeleeWeapon[] {new Dagger(), new Scimitar(), new Gauntlet(), new Glaive()}) {
 			Rat rat = arena(w);
 			Hero hero = Dungeon.hero;
+			run(0.1f);
+			if (hero.handle(rat.pos)) hero.next(); // the first punch is the player's
 			run(30);
 			int swings = Stage.attacks(hero);
 			float want = 30 / Combat.heroWeaponDelay(hero, hero.attackDelay()) + 1;
-			check(w.getClass().getSimpleName() + " swings on its own in Auto", Math.abs(swings - want) <= 1.5f,
+			check(w.getClass().getSimpleName() + " keeps swinging in Auto once the player has struck", Math.abs(swings - want) <= 1.5f,
 					swings + " swings in 30 s, expected about " + Math.round(want));
 			if (w instanceof Dagger) {
 				int bites = Stage.attacks(rat);

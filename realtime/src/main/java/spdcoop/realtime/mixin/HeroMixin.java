@@ -16,6 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import spdcoop.api.AttackMode;
 import spdcoop.api.Balance;
 import spdcoop.realtime.Combat;
+import spdcoop.realtime.PickUp;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.RtHero;
 import spdcoop.realtime.Settings;
@@ -36,6 +37,8 @@ public abstract class HeroMixin implements RtHero {
 	@Unique private int spdcoop$current = -1;
 	@Unique private int spdcoop$lastPos = -1;
 	@Unique private float spdcoop$refreshAt;
+	@Unique private float spdcoop$turns;
+	@Unique private boolean spdcoop$waiting;
 
 	@Override public AttackGate spdcoop$weapon() { return spdcoop$weapon; }
 	@Override public float spdcoop$bodyUntil() { return spdcoop$bodyUntil; }
@@ -49,6 +52,8 @@ public abstract class HeroMixin implements RtHero {
 	@Override public void spdcoop$lastPos(int pos) { spdcoop$lastPos = pos; }
 	@Override public float spdcoop$refreshAt() { return spdcoop$refreshAt; }
 	@Override public void spdcoop$refreshAt(float w) { spdcoop$refreshAt = w; }
+	@Override public float spdcoop$turns() { return spdcoop$turns; }
+	@Override public void spdcoop$turns(float t) { spdcoop$turns = t; }
 	@Override public boolean spdcoop$swing(HeroAction.Attack action) { return actAttack(action); }
 
 	@Override
@@ -58,6 +63,7 @@ public abstract class HeroMixin implements RtHero {
 		spdcoop$presses.clear();
 		spdcoop$bodyUntil = 0;
 		spdcoop$refreshAt = 0;
+		spdcoop$current = -1;
 		spdcoop$lastPos = -1; // the first rest check then counts as a move, so no healing is back-dated
 	}
 
@@ -65,16 +71,56 @@ public abstract class HeroMixin implements RtHero {
 	@Inject(method = "spendConstant", at = @At("HEAD"))
 	private void spdcoop$busy(float time, CallbackInfo ci) {
 		if (RealTime.active() && time > 0) spdcoop$bodyUntil = Math.max(spdcoop$bodyUntil, RealTime.real() + time);
+		spdcoop$count(time);
 	}
+
+	/** Hunger is paid for doing things. Standing still, resting and being paralysed are free. */
+	@Unique
+	private void spdcoop$count(float turns) {
+		Hero self = (Hero) (Object) this;
+		if (!RealTime.active() || turns <= 0 || spdcoop$waiting || self.resting || self.paralysed > 0 || RealTime.freezesTime(self)) return;
+		spdcoop$turns += turns;
+	}
+
+	@Inject(method = "rest", at = @At("HEAD"))
+	private void spdcoop$wait(boolean fully, CallbackInfo ci) { spdcoop$waiting = true; }
+
+	@Inject(method = "rest", at = @At("RETURN"))
+	private void spdcoop$waited(boolean fully, CallbackInfo ci) { spdcoop$waiting = false; }
 
 	@ModifyArg(method = "getCloser", at = @At(value = "INVOKE", target = "Lcom/shatteredpixel/shatteredpixeldungeon/actors/hero/Hero;spend(F)V"))
 	private float spdcoop$walk(float time) {
-		return RealTime.active() ? time * Balance.get().heroStep() : time;
+		return RealTime.active() ? spdcoop$quicker(time) : time;
+	}
+
+	/** A step is quicker here than in the original, but as much work. */
+	@Unique
+	private float spdcoop$quicker(float time) {
+		float quick = time * Balance.get().heroStep();
+		spdcoop$count(time - quick);
+		return quick;
+	}
+
+	/** Every step ends the fight, unless it was a step towards the enemy, and picks up what is there. */
+	@Inject(method = "getCloser", at = @At("RETURN"))
+	private void spdcoop$stepped(int target, CallbackInfoReturnable<Boolean> cir) {
+		if (!RealTime.active() || !cir.getReturnValueZ()) return;
+		spdcoop$current = spdcoop$tapped = -1;
+		spdcoop$presses.clear();
+		PickUp.sweep((Hero) (Object) this);
+	}
+
+	/** The hero can walk on at once after a search. It still makes them as hungry as before. */
+	@ModifyArg(method = "search", at = @At(value = "INVOKE", target = "Lcom/shatteredpixel/shatteredpixeldungeon/actors/hero/Hero;spendAndNext(F)V"))
+	private float spdcoop$search(float time) {
+		if (!RealTime.active()) return time;
+		spdcoop$count(time);
+		return 0;
 	}
 
 	@ModifyArg(method = "actMove", at = @At(value = "INVOKE", target = "Lcom/shatteredpixel/shatteredpixeldungeon/actors/hero/Hero;spendAndNext(F)V"))
 	private float spdcoop$trample(float time) {
-		return RealTime.active() ? time * Balance.get().heroStep() : time;
+		return RealTime.active() ? spdcoop$quicker(time) : time;
 	}
 
 	/** A click on an enemy in reach: honour the attack mode and the weapon's cooldown. */
@@ -85,6 +131,7 @@ public abstract class HeroMixin implements RtHero {
 		Char target = action.target;
 		spdcoop$tapped = target.id();
 		if (!(target.isAlive() && self.canAttack(target) && target.invisible == 0)) return; // walk up to it
+		spdcoop$current = target.id();
 		float now = RealTime.world();
 		if (Settings.attackMode() == AttackMode.OFF) {
 			ready();
@@ -108,6 +155,7 @@ public abstract class HeroMixin implements RtHero {
 			self.spend(delay);
 			return;
 		}
+		spdcoop$count(delay);
 		spdcoop$weapon.attacked(RealTime.world(), Combat.heroWeaponDelay(self, delay));
 	}
 

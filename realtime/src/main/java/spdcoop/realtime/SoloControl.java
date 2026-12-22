@@ -29,7 +29,10 @@ public final class SoloControl implements HeroControl {
 	public void target(int actorId) {
 		Hero h = Dungeon.hero;
 		if (h == null) return;
-		((RtHero) h).spdcoop$tapped(actorId);
+		RtHero x = (RtHero) h;
+		x.spdcoop$tapped(actorId);
+		// Mid-fight this switches enemies. Otherwise it only aims: the player still strikes first.
+		if (x.spdcoop$current() >= 0) x.spdcoop$current(actorId);
 		Actor a = actorId < 0 ? null : Actor.findById(actorId);
 		if (a instanceof Char c) AttackIndicator.target(c);
 	}

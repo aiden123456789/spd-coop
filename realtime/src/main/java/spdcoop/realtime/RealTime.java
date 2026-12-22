@@ -143,7 +143,7 @@ public final class RealTime {
 		acting = null;
 	}
 
-	static boolean freezesTime(Hero h) {
+	public static boolean freezesTime(Hero h) {
 		return h.buff(TimekeepersHourglass.timeFreeze.class) != null || h.buff(Swiftthistle.TimeBubble.class) != null;
 	}
 }
