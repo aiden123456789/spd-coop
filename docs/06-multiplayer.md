@@ -61,7 +61,8 @@ would buy nothing here and cost a great deal of debugging.
 ## Session lifecycle
 
 ```
-connect -> HTTP upgrade -> Hello -> Welcome | Refuse
+connect -> HTTP upgrade -> Hello -> Party (the lobby) | Refuse
+                        -> Order ENTER -> Welcome | Refuse
                                -> Snapshot (again on every new floor)
         -> Delta / Event / Party ... forever
 Move / Act / Attack / Target / UseItem / Choose / Chat / Ping  <- the player
@@ -72,7 +73,7 @@ with a reason it can show rather than desynchronised. `Welcome` answers with the
 and the actor id its hero has on the floor, which is the number every later message and every
 later delta refers to.
 
-The lobby is small on purpose: everyone plays one run, and a newcomer starts beside whoever is
+The lobby is small on purpose: it shows who is there and carries their chat until the player goes down. Everyone plays one run, and a newcomer starts beside whoever is
 highest up. Each floor is a room; one with no players on it waits as it was left.
 
 A player who leaves or loses the connection leaves their hero in a `Seat`, under their name. The run

@@ -109,7 +109,9 @@ public final class NetGame {
 	private int deepest;
 	/** The last list of players on the screen, so that it is only said again when it changes. */
 	private String party = "";
-	/** Everyone playing, as the host last told. */
+	/** Everyone playing and in the lobby, as the host last told. */
+	private List<Messages.Party.Member> all = List.of();
+	/** Everyone playing. */
 	private List<Messages.Party.Member> members = List.of();
 	private final int playerId;
 	/** The friend whose view is on the screen, as the number of their hero, or -1. */
@@ -306,6 +308,13 @@ public final class NetGame {
 	/** Everyone playing but the player at this window. */
 	static List<Messages.Party.Member> friends() {
 		return current == null ? List.of() : current.members.stream().filter(m -> m.playerId() != current.playerId).toList();
+	}
+
+	/** Whether anybody would read what the player writes. */
+	static boolean company() { return current != null && current.all.size() > 1; }
+
+	static void chat(String line) {
+		if (current != null) current.send(new Messages.Chat(line));
 	}
 
 	/** The cell where they are, or the stairs that lead closer to them, or -1. */
@@ -546,15 +555,19 @@ public final class NetGame {
 		else if (m instanceof Messages.Result r) {
 			if (question != null && question.questionId() == r.questionId()) close();
 		} else if (m instanceof Messages.Event e) event(e.event());
-		else if (m instanceof Messages.ChatMessage c) GLog.i("%s: %s", c.name(), c.text());
+		else if (m instanceof Messages.ChatMessage c) {
+			ChatLog.add(c.name(), c.text());
+			GLog.i("%s: %s", c.name(), c.text());
+		}
 		else if (m instanceof Messages.Respawn r) riseAt = r.timerMs() == 0 ? 0 : System.currentTimeMillis() + r.timerMs();
 		else if (m instanceof Messages.Ended x) {
 			close();
 			Music.INSTANCE.play(Assets.Music.THEME_FINALE, true); // until the next dungeon brings its own
 			GameScene.show(new WndEnded(x, members));
 		} else if (m instanceof Messages.Party p) {
-			members = p.members();
-			String line = p.members().stream().map(x -> x.name() + " (floor " + x.depth() + (x.alive() ? ")" : ", fallen)")).collect(Collectors.joining(", "));
+			all = p.members();
+			members = all.stream().filter(x -> x.heroId() != 0).toList();
+			String line = p.members().stream().map(x -> x.name() + (x.heroId() == 0 ? " (in the lobby)" : " (floor " + x.depth() + (x.alive() ? ")" : ", fallen)"))).collect(Collectors.joining(", "));
 			if (!line.equals(party)) GLog.i("Playing: %s", party = line);
 		}
 		return false;

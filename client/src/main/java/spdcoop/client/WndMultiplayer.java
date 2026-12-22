@@ -194,8 +194,8 @@ public final class WndMultiplayer extends Window {
 		return new Address(host, port);
 	}
 
-	private void connect(String message, WndConnecting.Connector how, List<String> greetings) {
+	private void connect(String message, Arrival.Connector how, List<String> greetings) {
 		hide();
-		ShatteredPixelDungeon.scene().addToFront(new WndConnecting(message, how, name(), password, heroClass(), greetings));
+		ShatteredPixelDungeon.scene().addToFront(new WndConnecting(message, new Arrival(how, name(), password, heroClass(), greetings)));
 	}
 }

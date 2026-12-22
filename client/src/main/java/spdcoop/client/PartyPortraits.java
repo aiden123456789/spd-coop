@@ -2,13 +2,16 @@ package spdcoop.client;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.HeroSprite;
 import com.shatteredpixel.shatteredpixeldungeon.tiles.DungeonTilemap;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Button;
+import com.shatteredpixel.shatteredpixeldungeon.ui.IconButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Icons;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
+import com.watabou.input.GameAction;
 import com.watabou.noosa.Camera;
 import com.watabou.noosa.ColorBlock;
 import com.watabou.noosa.Image;
@@ -28,10 +31,27 @@ final class PartyPortraits extends Component {
 	private final List<Portrait> rows = new ArrayList<>();
 	private List<Messages.Party.Member> shown = List.of();
 
+	private IconButton chat;
+
+	@Override
+	protected void createChildren() {
+		chat = new IconButton(Icons.SCROLL_COLOR.get()) {
+			@Override protected void onClick() {
+				if (!GameScene.showingWindow()) GameScene.show(new WndChat());
+			}
+			@Override public GameAction keyAction() { return ChatKey.ACTION; }
+			@Override protected String hoverText() { return "Write to the others"; }
+		};
+		add(chat);
+		chat.visible = chat.active = false;
+	}
+
 	@Override
 	public void update() {
 		super.update();
+		chat.visible = chat.active = NetGame.company();
 		List<Messages.Party.Member> now = NetGame.friends();
+		if (chat.top() == 0) chat.setRect(x, y, 16, 16);
 		if (now.equals(shown)) return;
 		shown = now;
 		while (rows.size() > now.size()) {
@@ -46,6 +66,7 @@ final class PartyPortraits extends Component {
 			rows.add(p);
 		}
 		for (int i = 0; i < now.size(); i++) rows.get(i).show(now.get(i));
+		chat.setRect(x, y + rows.size() * ROW, 16, 16);
 	}
 
 	static final class Portrait extends Component {

@@ -570,4 +570,15 @@ Not checked: two computers, the firewall prompt.
   other fork, whose items and bosses come back, is not built either: it is a rule of its own.
 - Checks: `net` +2; the list and the password question were seen in a window, against two servers on this computer.
 
+## A lobby and a chat. Done 2026-12-22
+
+- Whoever joins a game that somebody is in comes to a lobby first: who plays, as what and on which floor, who
+  else is waiting, and a field to write to all of them. "Enter the dungeon" goes down. With nobody else there the
+  lobby is skipped. A place in the lobby counts as one of the five, and the name is taken from then on
+  (`Order` 6, and a `Party` before `Welcome`).
+- While playing, Y or the scroll below the portraits opens the chat, with what was written since the player
+  joined. Enter sends, Enter in an empty field or Escape closes. The key can be changed in the game's own list.
+- Writing needs a keyboard. A controller can open the chat and close it, but has nothing to write with.
+- Checks: `net` +3; lobby and chat were seen in two windows, with lines going both ways.
+
 ## Next: the rest of Phase 5

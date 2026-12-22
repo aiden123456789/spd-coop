@@ -116,7 +116,11 @@ final class NetCheck {
 		Client(int port, String name, String password, int proto, String cls, String token) throws IOException {
 			conn = WsConnection.connect("127.0.0.1", port, 5000);
 			send(new Messages.Hello(proto, "4.0.4", name, password, cls, token));
+			if (!name.equals("gil") && !name.equals("hal")) enter();
 		}
+
+		/** Everybody goes straight down, but for gil and hal, who wait in the lobby first. */
+		void enter() throws IOException { send(new Messages.Order(Messages.Order.ENTER, "")); }
 
 		void send(Message m) throws IOException { conn.send(Codec.encode(m)); }
 
@@ -538,6 +542,7 @@ final class NetCheck {
 		Client later = join("eve", "sesame", Protocol.VERSION);
 		check.check("guessing the password has to wait", last != null && last.startsWith("Too many") && right != null && right.startsWith("Too many") && later.welcome != null, last + " / " + right + " / " + later.refused);
 		listed();
+		waiting(later);
 	}
 
 	/** A game is only in the list if it wants to be, and one server also names the others beside it. */
@@ -554,6 +559,26 @@ final class NetCheck {
 			check.check("a public game with a password is in the list, and still wants it", two.size() == 2 && two.get(0).locked() && two.get(0).port() == server.port()
 					&& two.get(0).players() == lobbySize() && !two.get(1).locked() && "Wrong password".equals(join("fay", "", Protocol.VERSION).refused), two + "");
 		}
+	}
+
+	/** Whoever joins is in the lobby first: seen, heard, and on no floor. */
+	private void waiting(Client eve) throws IOException, InterruptedException {
+		Client gil = join("gil", "sesame", Protocol.VERSION);
+		boolean in = until(200, () -> gil.members.size() == 2 && eve.members.size() == 2);
+		Messages.Party.Member own = gil.members.stream().filter(m -> m.name().equals("gil")).findFirst().orElse(null);
+		String twin = join("GIL", "sesame", Protocol.VERSION).refused;
+		gil.send(new Messages.Chat("may I come in?"));
+		gil.send(new Messages.Act(5, 5));
+		boolean heard = until(200, () -> eve.chat.contains("may I come in?"));
+		check.check("whoever joins waits in the lobby, seen and heard by the others", in && heard && gil.welcome == null && own != null && own.depth() == 0 && own.heroId() == 0
+				&& lobbySize() == 1 && twin != null && twin.contains("already here"), gil.members + ", " + twin);
+		gil.enter();
+		boolean down = until(200, () -> gil.welcome != null && gil.members.stream().allMatch(m -> m.depth() == 1) && gil.world.size() > 1);
+		check.check("they go down when they want to", down && lobbySize() == 2, "" + gil.members);
+		Client gone = join("hal", "sesame", Protocol.VERSION);
+		until(20, () -> false);
+		gone.conn.close(1000, "");
+		check.check("a place in the lobby is free again when they leave", until(200, () -> eve.members.size() == 2), "" + eve.members);
 	}
 
 	private int lobbySize() { return server.lobby().playerCount(); }

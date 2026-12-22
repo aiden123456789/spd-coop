@@ -38,7 +38,7 @@ final class WndGames extends Window {
 			try {
 				games = Listing.ask(host, port, true, TIMEOUT_MS);
 			} catch (IOException e) {
-				failed = WndConnecting.explain(e);
+				failed = Arrival.explain(e);
 			}
 		}, "net-list");
 		t.setDaemon(true);

@@ -76,7 +76,7 @@ server does it only if that hero carries the item and the item offers the action
 
 `Order.what`: `1` search, `2` wait a turn, `3` put a point in the talent called `name`, `4` use the
 class ability whose action button is of class `name`, `5` this window now shows the floor of the last
-`Snapshot`. Any other value is invalid.
+`Snapshot`, `6` go down into the dungeon. Any other value is invalid.
 
 ## 4. Server to client
 
@@ -197,7 +197,7 @@ else with `ProtocolException`:
 4. Trailing bytes after the last field of the one message.
 5. A bool byte other than `0` or `1`.
 6. A varint that overflows: more than ten bytes, or a tenth byte of `0x02` or more.
-7. A mode byte above `2`; a delta kind outside `1`–`8`; an order outside `1`–`5`; a question kind outside `1`–`3`; an event subtype outside `1`–`8`;
+7. A mode byte above `2`; a delta kind outside `1`–`8`; an order outside `1`–`6`; a question kind outside `1`–`3`; an event subtype outside `1`–`8`;
    a `proto` field whose varint does not fit in an `int`, so that `4294967297` cannot
    arrive looking like protocol `1`.
 8. A delta payload that does not match its kind exactly (section 4).
@@ -211,6 +211,8 @@ varint form, so the same message always encodes to the same bytes. A `null` fiel
 ```
 joiner                                    host
 Hello(proto, ver, name, password, class, token) -->
+                       Party | Refuse    <--    (in the lobby: Chat and Ping work, and who is there is told)
+Order(ENTER) -->
                        Welcome | Refuse  <--
 Snapshot(depth, time, floor, hero) <--          (right after Welcome, and on every new floor)
 ... Bag / Self / Delta / Event / Question / Result / Party / Respawn / Ended / ChatMessage / Pong ...

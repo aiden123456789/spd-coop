@@ -100,6 +100,8 @@ public final class Messages {
 		public static final int ABILITY = 4;
 		/** The window shows the floor of the last {@link Snapshot} now, so what follows is about that one. */
 		public static final int ARRIVED = 5;
+		/** Go down into the dungeon. Until then the player is in the lobby, and can only chat and see who is there. */
+		public static final int ENTER = 6;
 	}
 
 	/** Put an item in a quickslot; item 0 empties the slot. */
@@ -109,7 +111,7 @@ public final class Messages {
 
 	// ---------------------------------------------------------------- server to client
 
-	/** Acceptance: the joiner's id, the protocol in use, and this player's actor id on the floor. */
+	/** The answer to {@link Order#ENTER}: the joiner's id, the protocol in use, and this player's actor id on the floor. */
 	public record Welcome(int playerId, int proto, int heroId) implements Message {
 		public static final int TYPE = 0x81;
 	}
@@ -196,12 +198,12 @@ public final class Messages {
 
 	/**
 	 * Who is in the party right now, on whichever floor. Sent again when anything in it changes, but not
-	 * more than a few times a second.
+	 * more than a few times a second. The first one tells a joiner that they have been let into the lobby.
 	 */
 	public record Party(List<Member> members) implements Message {
 		public static final int TYPE = 0x88;
 
-		/** {@code armorTier} is what their portrait wears. {@code expMax} is what the next level takes. */
+		/** Who is still in the lobby has no hero and depth 0. {@code armorTier} is what their portrait wears. {@code expMax} is what the next level takes. */
 		public record Member(int playerId, int heroId, String name, String heroClass, int armorTier, int hp, int hpMax, int level, int exp, int expMax,
 				int depth, boolean alive) {}
 	}
