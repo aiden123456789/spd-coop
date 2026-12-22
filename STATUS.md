@@ -93,6 +93,7 @@ disappear.
 |---|---|---|
 | `loader/` | Finds and checks the game, teaches Fabric Loader to start it | Done (phase 0) |
 | `api/` | Interfaces shared by the mods, incl. `HeroControl`; browser-safe | Done; grows with parts 3–4 |
+| `dropamount/` | Dropping a stack asks how many. `DropAmount.drop` needs no window, for the server to call. Checked headless in `DropCheck` | Rules done; the window has not been seen on screen, and the protocol has no drop message yet |
 | `base/` | Keeps modded saves apart from the original's | Done (phase 0) |
 | `realtime/` | The 40-steps-a-second clock, walking, attack modes | Done (phases 1–2) |
 | `controller/` | Pad-only menus and windows, stick math, target cycling | Done (phase 3) |

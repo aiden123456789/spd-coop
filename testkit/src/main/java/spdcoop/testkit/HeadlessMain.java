@@ -51,6 +51,7 @@ public final class HeadlessMain {
 		turns(Integer.getInteger("spdcoop.runs", 100));
 		realTime(Integer.getInteger("spdcoop.rooms", 20));
 		serverRooms(2);
+		DropCheck.run(HeadlessMain::check, () -> room(77, 2, 1, 1000).get(0));
 		weapons();
 		engine();
 		System.out.println(failures == 0 ? "HEADLESS CHECK PASSED" : "HEADLESS CHECK FAILED: " + failures);

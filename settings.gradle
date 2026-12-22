@@ -5,5 +5,6 @@ dependencyResolutionManagement {
         maven { name = 'Fabric'; url = 'https://maven.fabricmc.net/' }
     }
 }
+include 'dropamount'
 rootProject.name = 'spd-coop'
 include 'loader', 'api', 'net', 'base', 'realtime', 'controller', 'server', 'testkit', 'tools'
