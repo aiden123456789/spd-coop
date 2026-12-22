@@ -257,6 +257,7 @@ public final class HeadlessMain {
 		check("Off never swings", off == 0, off + " swings");
 		Settings.attackMode(AttackMode.AUTO);
 
+		difficultyPerGame();
 		enemySpeeds(Difficulty.EASY, 3);
 		enemySpeeds(Difficulty.NORMAL, 1);
 		walking();
@@ -296,6 +297,22 @@ public final class HeadlessMain {
 
 	private static void run(float seconds) {
 		for (int i = 0, n = Math.round(seconds / RealTime.DT); i < n; i++) RealTime.tick();
+	}
+
+	/** The choice on the hero screen belongs to the game it starts, not to the others. */
+	private static void difficultyPerGame() {
+		int slot = GamesInProgress.curSlot;
+		GamesInProgress.curSlot = 1;
+		Settings.chooseDifficulty(Difficulty.EASY);
+		Dungeon.init();
+		GamesInProgress.curSlot = 2;
+		Settings.chooseDifficulty(Difficulty.NORMAL);
+		Dungeon.init();
+		Difficulty second = Settings.difficulty();
+		GamesInProgress.curSlot = 1;
+		Difficulty first = Settings.difficulty();
+		GamesInProgress.curSlot = slot;
+		check("each saved game keeps its own difficulty", first == Difficulty.EASY && second == Difficulty.NORMAL, first + " and " + second);
 	}
 
 	/** Seconds per enemy turn on each difficulty; quick enemies keep their edge on both. */

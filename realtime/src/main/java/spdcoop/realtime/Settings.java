@@ -1,5 +1,6 @@
 package spdcoop.realtime;
 
+import com.shatteredpixel.shatteredpixeldungeon.GamesInProgress;
 import com.watabou.utils.GameSettings;
 import spdcoop.api.AttackMode;
 import spdcoop.api.Difficulty;
@@ -33,16 +34,31 @@ public final class Settings {
 		return next;
 	}
 
-	/** Normal by default. */
+	/** This saved game's difficulty. A game from before the choice existed uses the last one picked. */
 	public static Difficulty difficulty() {
-		try {
-			return Difficulty.valueOf(GameSettings.getString(DIFFICULTY, Difficulty.NORMAL.name()));
-		} catch (IllegalArgumentException e) {
-			return Difficulty.NORMAL;
-		}
+		return read(DIFFICULTY + "_" + GamesInProgress.curSlot, chosenDifficulty());
 	}
 
-	public static void difficulty(Difficulty d) { GameSettings.put(DIFFICULTY, d.name()); }
+	/** Changes the current game, and what the next new game starts with. */
+	public static void difficulty(Difficulty d) {
+		chooseDifficulty(d);
+		newGame();
+	}
+
+	/** What the next new game starts with. Normal by default. */
+	public static Difficulty chosenDifficulty() { return read(DIFFICULTY, Difficulty.NORMAL); }
+	public static void chooseDifficulty(Difficulty d) { GameSettings.put(DIFFICULTY, d.name()); }
+
+	/** A new game begins in the current slot: it keeps the difficulty picked for it. */
+	public static void newGame() { GameSettings.put(DIFFICULTY + "_" + GamesInProgress.curSlot, chosenDifficulty().name()); }
+
+	private static Difficulty read(String key, Difficulty otherwise) {
+		try {
+			return Difficulty.valueOf(GameSettings.getString(key, otherwise.name()));
+		} catch (IllegalArgumentException e) {
+			return otherwise;
+		}
+	}
 
 	/** Solo only: stop the clock while a window such as the bag is open. */
 	public static boolean pauseInMenus() { return GameSettings.getBoolean(PAUSE_IN_MENUS, true); }
