@@ -37,6 +37,7 @@ public final class SoloControl implements HeroControl {
 		if (a instanceof Char c) AttackIndicator.target(c);
 	}
 
+	@Override public void heal() { Heal.press(); }
 	@Override public void attackMode(AttackMode mode) { Settings.attackMode(mode); }
 	@Override public AttackMode attackMode() { return Settings.attackMode(); }
 	@Override public boolean realTime() { return RealTime.active(); }

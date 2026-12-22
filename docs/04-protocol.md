@@ -1,4 +1,4 @@
-# Protocol 3
+# Protocol 5
 
 The wire format for multiplayer. Compact binary, one message per WebSocket **binary**
 frame. WebSocket is the transport from the start because browsers can use it later;
@@ -33,15 +33,15 @@ no endianness beyond the varint rules.
 ```
 
 The type byte's high bit gives the direction: clear for client-to-server (types
-`0x01`–`0x0C`), set for server-to-client (types `0x81`–`0x8D`). One `decode` call
+`0x01`–`0x0D`), set for server-to-client (types `0x81`–`0x90`). One `decode` call
 serves both ends; anything else is an unknown type and invalid. Type `0x00`, the gaps
-(`0x0D`–`0x7F`, `0x80`, `0x8E` and above) and any byte not listed below are invalid.
+(`0x0E`–`0x7F`, `0x80`, `0x91` and above) and any byte not listed below are invalid.
 
 ## 3. Client to server
 
 | Type | Message | Payload, in order |
 |---|---|---|
-| `0x01` | `Hello` | varint proto · string gameVer · string name · string password · string heroClass |
+| `0x01` | `Hello` | varint proto · string gameVer · string name · string password · string heroClass · string token |
 | `0x02` | `Move` | zigzag dx · zigzag dy |
 | `0x03` | `Attack` | bool pressed |
 | `0x04` | `Target` | zigzag actorId (`-1` clears) |
@@ -53,8 +53,15 @@ serves both ends; anything else is an unknown type and invalid. Type `0x00`, the
 | `0x0A` | `Act` | zigzag x · zigzag y |
 | `0x0B` | `Order` | u8 what · string name |
 | `0x0C` | `Slot` | zigzag slot · zigzag itemId (`0` empties it) |
+| `0x0D` | `Look` | bool all |
+
+`Look` takes the place of `Hello` when a window only wants to know which games there are. The server answers
+with `Games` and closes the connection. A private game is not in the list; `locked` ones want a password. With
+`all` the server also asks the other games of the same installation, which are on ports of their own.
 
 `Hello` is always the first message a joiner sends. `proto` is `Protocol.VERSION`.
+`token` is a secret that each installation makes up once (at most 64 characters): the first to join under a name
+owns that hero, and later joins under it need the same token. The host only keeps its SHA-256.
 The codec stays dumb about limits (`Protocol.NAME_MAX`, `CHAT_MAX`): the server checks them.
 `heroClass` is the name of the game's own class constant, such as `WARRIOR`; an unknown one is refused.
 `name` is also what a hero is kept under: whoever joins under the name of a player who left gets that hero,
@@ -69,7 +76,7 @@ server does it only if that hero carries the item and the item offers the action
 
 `Order.what`: `1` search, `2` wait a turn, `3` put a point in the talent called `name`, `4` use the
 class ability whose action button is of class `name`, `5` this window now shows the floor of the last
-`Snapshot`. Any other value is invalid.
+`Snapshot`, `6` go down into the dungeon. Any other value is invalid.
 
 ## 4. Server to client
 
@@ -89,6 +96,8 @@ class ability whose action button is of class `name`, `5` this window now shows 
 | `0x8C` | `Bag` | bytes save |
 | `0x8D` | `Self` | bytes save |
 | `0x8E` | `Floor` | bytes save |
+| `0x8F` | `Ended` | string name of who won the run · bool surface (else the Amulet's own ending) · varint nextMs until the next run |
+| `0x90` | `Games` | varint count · count × (string name · zigzag port · zigzag players · zigzag most · bool locked) |
 
 **Snapshot**: `floor` and `hero` are gzip-compressed saves in the game's own Bundle
 format (about 2.6 KB and 0.7 KB). Only the ends that hold the game classes parse them;
@@ -111,6 +120,7 @@ on the kind:
 | `6` | foe's turn | on a hero: the enemy they face began a turn. Exactly two u8 in steps of 20 ms: how long the turn lasts, and how much of it is left, never more than the first. Two zeros: no enemy is awake |
 | `7` | items on a cell | the heap as a gzip-compressed Bundle, or empty when nothing lies there. `entityId` is the cell, x + y × width |
 | `8` | changed | as `5`. Its effects, armour or what it is up to are new; its place and hit points are not in question |
+| `9` | turn | anyone who takes part in a fight began a turn. As `6`, but never zeros |
 
 For kinds 1 and 2 the payload is not a fixed length: it is *exactly* the canonical
 varint encoding of those values, so validating means parsing the payload as varints in
@@ -148,7 +158,9 @@ every hero alike. Both are gzip-compressed Bundles, written and read by `spdcoop
 fire, decoration, whether a boss has locked it. A gzip-compressed Bundle, written and read by
 `spdcoop.server.FloorNews`. It comes before the `Delta` of the same moment.
 
-**Party member** — `[zigzag playerId][string name][zigzag hp][zigzag hpMax][zigzag depth][bool alive]`.
+**Party member** — `[zigzag playerId][zigzag heroId][string name][string heroClass][zigzag armorTier][zigzag hp]
+[zigzag hpMax][zigzag level][zigzag exp][zigzag expMax][zigzag depth][bool alive]`. `heroClass` is the name of
+the game's hero class, as in `Hello`. Everyone hears of everyone, on every floor, at most five times a second.
 
 ## 5. Event payloads
 
@@ -185,7 +197,7 @@ else with `ProtocolException`:
 4. Trailing bytes after the last field of the one message.
 5. A bool byte other than `0` or `1`.
 6. A varint that overflows: more than ten bytes, or a tenth byte of `0x02` or more.
-7. A mode byte above `2`; a delta kind outside `1`–`8`; an order outside `1`–`5`; a question kind outside `1`–`3`; an event subtype outside `1`–`8`;
+7. A mode byte above `2`; a delta kind outside `1`–`8`; an order outside `1`–`6`; a question kind outside `1`–`3`; an event subtype outside `1`–`8`;
    a `proto` field whose varint does not fit in an `int`, so that `4294967297` cannot
    arrive looking like protocol `1`.
 8. A delta payload that does not match its kind exactly (section 4).
@@ -198,10 +210,12 @@ varint form, so the same message always encodes to the same bytes. A `null` fiel
 
 ```
 joiner                                    host
-Hello(proto, ver, name, password, class) -->
+Hello(proto, ver, name, password, class, token) -->
+                       Party | Refuse    <--    (in the lobby: Chat and Ping work, and who is there is told)
+Order(ENTER) -->
                        Welcome | Refuse  <--
 Snapshot(depth, time, floor, hero) <--          (right after Welcome, and on every new floor)
-... Bag / Self / Delta / Event / Question / Result / Party / Respawn / ChatMessage / Pong ...
+... Bag / Self / Delta / Event / Question / Result / Party / Respawn / Ended / ChatMessage / Pong ...
 Act / Move / Attack / Target / Mode / UseItem / Order / Slot / Choose / Chat / Ping -->
 ```
 

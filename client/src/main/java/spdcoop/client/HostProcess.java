@@ -34,8 +34,8 @@ final class HostProcess {
 
 	private HostProcess() {}
 
-	/** Starts the server and returns the port once players can connect. Blocks; not for the drawing thread. */
-	static int start(int port, String password, boolean open, boolean fresh) throws IOException {
+	/** Starts the server and returns the port once players can connect. With a name for {@code room} it is listed. Blocks; not for the drawing thread. */
+	static int start(int port, String password, boolean open, String room, boolean fresh) throws IOException {
 		Process before;
 		synchronized (HostProcess.class) { before = ending; }
 		stop();
@@ -54,6 +54,7 @@ final class HostProcess {
 				"-Dspdcoop.child=true", "-Dspdcoop.new=" + fresh, "-Dspdcoop.save=" + save(), "-Dspdcoop.difficulty=" + Settings.chosenDifficulty().name(), "-cp", classPath, "spdcoop.loader.Main",
 				"--game", game, "--headless", "spdcoop.server.ServerMain");
 		b.environment().put(ServerMain.PASSWORD, password);
+		b.environment().put(ServerMain.ROOM, room);
 		b.redirectErrorStream(true);
 		Process p = b.start();
 		synchronized (HostProcess.class) { process = p; }

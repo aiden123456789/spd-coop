@@ -298,4 +298,307 @@ Not checked: two computers, the firewall prompt.
 - Checked in two real windows. Not checked: the feel on a real controller. Typing a name, password or address
   still needs a keyboard.
 
-## Next: the rest of Phase 5
+## Fixes from the second evening of play. Done 2026-12-22
+
+- Searching lights the cells blue in every window. The host gathers one search into a single message, and a
+  window shows a friend's search only as far as its own hero sees (`Pose` "checked cells", `NetCheck`).
+- A cloak that runs out fades for good in a network game. A hero who arrives hidden stays faded, and one whose
+  cloak ends is shown again (`Carried.seen`); before, the invisibility stayed on past the cloak.
+- The inventory and hotbar keep their colour while walking. In a network game the hero's `ready` flips every
+  turn and both panes greyed every slot on each flip (`SteadyBarMixin`). A probe on `ItemSlot.enable` counted
+  the greys: walking used to grey 82 slots, now 28, the same as standing still.
+- The attack-mode button sits below the menu row and the enemy count, at the right end where the menu pane is.
+  It used to cover what was under the top-right menu. Checked at full and small interface sizes.
+- Paralysis out of a fight is quick: while every hero on the floor can only wait, the clock runs a quarter of a
+  second a turn, and with friends about who can act, what holds a hero hurries (`Pace`). Ten turns take about
+  2.5 s alone or beside a friend, 7.5 s with an enemy in sight (`PaceCheck`, `FallCheck`). Not a multiplayer
+  bug: out of a fight the host's clock is a second a turn, as in solo. Two host bugs were behind the rest: an
+  effect put back after a fall kept its old clock and slept twice as long (`CharMixin`), and the clock's own
+  handler crashed when the game removed an effect that was not there.
+- Gear worn again brings its effects back, so a wand charges again after a fall or a pick-up without a manual
+  re-equip (`Carried`).
+- Checks: the nine headless parts, unit tests and repo rules; two real windows for the search marks, the cloak,
+  the button and the flicker probe. Not checked: how the steady bar feels by hand.
+
+## The enemy count below the button, and gear after a friend's help. Done 2026-12-22
+
+- The switch-enemy count now sits below the attack-mode button instead of on top of it. `MenuPaneMixin`
+  redirects the `setPos` the game makes in `MenuPane.layout`, dropping the tag by the button's height. The
+  stack is menu row, then the button, then the count. The tag only draws while an enemy is in the hero's
+  sight, and four window runs never caught one in sight, so the new spot is proven from the layout
+  constants and the clean window logs, not by eye.
+- Server-side re-equip audited along every path that gives gear back: stairs, ankh, easy, a friend's help,
+  picking the pack up, rejoining, travel, save and resume. `FallCheck` gains a phase for a friend's help:
+  after being raised, the kept staff charges its wand, a loose wand charges, everything is back in hand,
+  and the client's picture of the floor agrees. No defect found; the audit also ruled out two suspected
+  edges (an orphan pack husk across floors, and easy mode keeping the lost-inventory effect by design).
+
+## An ankh on a sealed boss floor. Done 2026-12-22
+
+- A play-test report: an ankh used in the second boss fight broke the fight, with no progression after.
+  The cause: a boss phase rebuilds the floor (walls round the arena, doors changing), and a hero lying there
+  at the time ends up inside a rock cell. The body does not move while the ankh window is open (`rest` is
+  skipped for the dying), so getting up placed the hero where they fell — which was now rock. They could
+  neither move nor go on. `Room.freeCell` never returns an impassable cell now: it takes the nearest free
+  floor, or the straight-line nearest when no way out leads from the rock. All three callers are covered —
+  arriving, getting up, and being helped up.
+- `FallCheck` gains the phase: a hero falls with an ankh on a sealed floor, the floor rebuilds around the
+  body, the window is answered, and the hero must stand up on open floor with the gear and the client's map
+  intact. The phase was confirmed to fail against the old `freeCell` (the hero stands in the rock) and to
+  pass against the new one. The fall part is now 23 checks, 220 across the nine parts.
+- From the same report, the boss room's door was fixed in the next section; the offering-flames reward
+  vanishing in multiplayer is fixed in the section after that.
+
+## The boss door waits for the last hero. Done 2026-12-22
+
+- The report: entering the second boss room, the door locked too fast for another player to enter. The
+  Tengu's floor seals the moment the first hero steps past the door's row, whatever friends are still
+  walking up the hallway behind them. `TenguDoorMixin` now holds that seal: while any other living hero of
+  the floor stands outside the door's row, the fight's start is postponed; the trigger runs on every step,
+  so the seal goes through on the second hero's next step and nobody waits on a move. A hero nobody knows,
+  one already down, or one on another floor never holds it, and a solo fight is untouched -- the hook is
+  null outside a hosted game, so the vanilla behaviour stands.
+- `GameServer` owns the question (`allInside`): every other hero in the same lobby slot, still alive and
+  not down, must be past the door's row. `Stage.allInside` carries it to the mixin alongside the other
+  host hooks, and is nulled again when the server closes.
+- `FallCheck` gains the phase: two heroes walk to the boss floor, the first steps inside and the floor must
+  stay open and unsealed, the second steps inside and only then does it seal and the Tengu arrive; the fight
+  is taken apart again before a beat lets it act, and the heroes go home. The fall part is now 24 checks,
+  221 across the nine parts, and the unit tests and repo rules are green.
+- Not checked in two windows: reaching the second boss by hand takes a full run, and the headless phase
+  covers the exact hold-then-seal behaviour. Two items came out of this floor: a hero standing below the
+  arena when its walls go up ends up inside the rock until the fight is won (pre-existing, unrelated to
+  the door, still open), and the offering-flames reward, fixed in the section below.
+
+## The offering-flames reward in multiplayer. Done 2026-12-22
+
+- The chain itself survived multiplayer: the window, the choices and the bag all synced. The loss was the
+  fork's own design -- one reward per quest, held in global statics (`Quest.type`, the wand pair). The
+  first hero to claim destroyed the Wandmaker and completed the quest, so the second hero's claim found
+  nothing, and only one Embers ever dropped from the elemental.
+- This play-test report supersedes the "keep quest rewards" default of 01-gameplay.md section 3 for the
+  Wandmaker quest: in a hosted run every hero of the party gets their own reward, and solo play is
+  untouched. `MoreEmbersMixin` drops one extra Embers for every hero past the first when an offering
+  elemental falls; friendly elementals share the class and are left alone. `WandmakerRewardMixin` takes
+  the claim over -- each hero's window closes and `QuestRewards.serve` hands that hero their own wand,
+  takes their offering, and sees the Wandmaker off only once both wands are gone or every hero has one.
+  A window left open from before the last hand-out holds a stale wand reference, and pressing it does
+  nothing, so no wand is given away twice. A party of one behaves exactly as the fork had it: the first
+  claim completes the quest.
+- Score and the other quests: the vanilla score handling stands (the elemental's 2000 points and
+  `Quest.complete`'s own). The Ghost and Imp quests share the one-reward-per-party shape and are not
+  touched here; the report was about the offering flames.
+- Claim state lives in memory only: a save taken between two claims and resumed would forget who has
+  claimed, so a hero could take a second wand and the Wandmaker's farewell could play twice. Left as a
+  known gap.
+- `ChoiceCheck` gains the phase: two heroes, one elemental falls and leaves two embers; the Wandmaker
+  waits with two wands; Bob takes the first through his own window while Ann's stays open; Ann's stale
+  press does nothing and keeps her ember; a fresh window offers the last wand, taking it spends her
+  ember and the Wandmaker leaves. The choices part is now 12 checks, 223 across the nine parts, and the
+  unit tests and repo rules are green.
+
+## A button to swap to a quickslot from the inventory. Done 2026-12-22
+
+- The report: alongside easy swap and unequipping, a button to swap to quick access slots in the
+  inventory, with on-screen glyphs in the inventory. The game has half of this already -- a long
+  press on an inventory slot puts its item to a quickslot -- but that gesture is not wired to the
+  controller, and nothing anywhere unequips. The new button is the controller's version of both:
+  one press, doing what the cursor is on.
+- `PadAction.QUICKSWAP` ("Swap to quickslot", buttons page) presses in the open inventory pane: on
+  an equipped item it unequips through the game's own path -- a cursed item gets the game's own
+  warning -- and on anything else in the bag it goes to the first free quickslot, replacing the
+  first when all are full, the game's own `QuickSlotButton.set`, behind the same guard the game's
+  long press uses: an item with no default action stays put. Window-mode inventory (interface size
+  below two) is untouched, as the rest of the pad inventory path leaves it.
+- The default is b18, "R paddle 2" on the Xbox looks and "R5" on the Steam one -- the one free
+  suitable input on a known gamepad: Guide and the system button are unusable, and b16, b17 and b19
+  are taken. An unknown controller starts empty, like Quick items, until the player maps it in
+  "Controller buttons". Being an inventory-page action it shares its input with the enemy-target
+  buttons, so one button can do both -- the bag page and the fight are never up at once.
+- `PadHints` draws the glyph over the slot the cursor is on in the open pane, in the same corner as
+  the toolbar glyph, and hides it when the pane is closed or the cursor is off an item.
+- Multiplayer caveat: `Dungeon.quickslot` is one bar for the whole party, so an assignment overwrites
+  the shared slot a friend may be using. Left as is; a per-hero bar would be a protocol change.
+- `PadMapTest` locks it in: b18 by default on a known pad, empty on an unknown one, sharing with the
+  enemy buttons, and an older map without the action takes b18 only if the player has not given it
+  away. The nine headless parts stay green (223 checks), and the unit tests and repo rules pass.
+- Not checked on a real controller, as with the rest of the pad driving. The two-window script sends
+  only keys and mouse, and the driver and hints do nothing without an active gamepad, so a window
+  run would prove only that keyboard and mouse play is untouched.
+
+## A row of controller buttons along the bottom. Done 2026-12-22
+
+- `GlyphStrip` shows the controller's buttons and what they do right now, in a row of its own at the
+  bottom of the dungeon: "Interact", "Approach" or "Attack" for Select, by what it would do; other rows
+  while aiming, in the inventory, in a window and on the wheel. What does not fit is left out from the end.
+- On by default, from the first use of a controller; "Button hints" in Settings, Input tab, turns it off.
+  With only a keyboard and mouse nothing changes. Touching the mouse later does not take the row away.
+- The toolbar, the inventory and the status pane at the bottom move up by the height of the row. The
+  pane's level number stayed behind at first: the game only places it when the level changes, so
+  the pane is made to write it again.
+- What each place shows is in `PadTips` and unit-tested, also that no button is ever listed twice.
+- Seen in a window with `SPDCOOP_KEYS_AS_PAD=1`, which turns keys into a controller. The earlier
+  note that the two-window script cannot show controller features was wrong. No real controller yet.
+
+## Cooldowns look like the experience bar. Done 2026-12-22
+
+- `PaneBar` draws a small bar from the picture of the game's status pane, frame and all. The weapon
+  cooldown now hangs under the attack-mode button as one, and the turns of a fight fill one over the
+  hero's head. "Turns as a circle" in Settings, Input tab, brings the old circle back.
+- The button with its bar is 17 high instead of 12, and the enemy count under it moves down with it.
+- Watched in two windows with rats put next to the heroes by a throw-away mod outside the repo. The
+  enemy count below the button, never caught in a picture before, is there and overlaps nothing.
+
+## One button to heal. Done 2026-12-22
+
+- V on the keyboard, and the left trigger on a controller, use the item that heals the hero best: the
+  smallest that makes up for everything missing, or else the largest there is. The key is in the game's own
+  list of keys as "Use a healing item" and can be changed there; the button is in "Controller buttons".
+- It counts the waterskin, healing potions, honeyed healing, phantom meat, and the aquatic elixir
+  while standing in water. An unidentified potion is never touched, since choosing it would give it away.
+- Nothing is wasted: only water is used for less than a quarter of the hero's health, a second potion
+  waits while the first still works, and with the challenge that turns healing into poison, potions are left out.
+- Pressed while the hero is busy it waits its turn, like the quickslot keys. In a network game the choice is
+  made in the player's window and sent as an ordinary item use, so the protocol is the same.
+- The left trigger used to pick the previous enemy. No button on a common controller was free; the right
+  trigger still goes round all enemies, and "Previous enemy" now starts on the lower right paddle. Buttons
+  the player has already changed and saved stay as they are.
+- Solo part of the headless checks: 6 more, 65 there now. The key was tried in a network game window.
+
+## A chasm only asks when the player means it. Done 2026-12-22
+
+- Walking into a chasm used to open "Do you really want to jump?" at the first step. Now the hero just
+  stops at the edge. The question comes when the player keeps walking at it for half a second, or tries
+  three times. After an answer it takes the same again. Turn-based play is as it was.
+- `EdgeGate` counts the tries, for each hero, on the host's clock. Steps less than a quarter of a second
+  apart are one try, so a tap never counts double.
+- Stairs part: two more checks, one step asks nothing and holding on asks after about half a second.
+
+## Everyone's turns, side by side. Done 2026-12-22
+
+- In a fight on Normal, `TurnTrack` under the enemy count shows a row for the player, then friends, then the
+  closest enemies in sight, six at most. Turns run from right to left through a line that stands for
+  now: over ones fade out behind it, the ones to come wait, faded, ahead. Quick enemies show short turns.
+- Someone who lets a beat pass is shown with a faint one, so it is plain that enemies go on without them.
+- What comes next is a guess: turns as long as the last one. `TurnLog` keeps the turns and is unit-tested.
+- A window in a network game only knew the turns of the enemy its hero faces. The host now tells of every
+  turn in a fight, two bytes each: `Delta` kind 9, protocol 5. Enemies out of sight are never drawn.
+- Net part: one more check, that both players hear of the same turns, 25 there now. Watched in two
+  windows.
+
+## Portraits of the other players. Done 2026-12-22
+
+- `PartyPortraits`, top left (under the player's own pane where that is at the top): for each friend their
+  face in the armour they wear, a health and an experience bar in the style of the game's pane, and
+  their name, with the floor if it is another one. A gold compass needle goes round the face and points at
+  them, or at the stairs towards their floor once those have been seen. Whoever has fallen is a skull.
+- `Party` now carries class, armour, level and experience, and goes out whenever something in it
+  changes, five times a second at most, instead of only when players come, go, fall or change floors. That
+  covers every floor, which experience in `KIND_CHANGED`, as planned at first, would not have.
+- Net part: one more check, friends hear of each other's health and experience, 26 there now.
+
+## Watching a friend. Done 2026-12-22
+
+- A fallen player is shown a friend on the same floor after a second and a half, through that friend's
+  eyes and with the camera on them. This was the last thing missing for the fallen. The bar above the
+  middle says whose view it is; its arrows go to the next friend, and so do left and right on the
+  keyboard or controller while the hero is down. The cross goes back.
+- Standing players can watch too, by clicking a portrait. Walking, or clicking the floor, comes back first and
+  moves the hero only the next time. A question that opens also ends it. The hero stands still
+  meanwhile, and the game goes on around them.
+- When the friend falls, leaves or takes the stairs, the next one is shown. A friend on another
+  floor cannot be watched: a window only has the floor its own hero is on.
+- The watcher sees and remembers what the friend sees; the host is not involved. `WatchList` is
+  unit-tested, the rest was tried in two windows.
+
+## A wheel for the quickslots. Done 2026-12-22
+
+- "Item wheel, no bar" in the Input settings, off by default, replaces the row of quickslots with one button that
+  shows the six items in a small ring. A click on it or T opens the wheel. Holding T, pointing with the mouse and
+  letting go uses the item; right click puts another one in its place. It also names the charges
+  and how many are left, which the bar is no longer there to show.
+- The slots are still there below the screen, so 1 to 6, aiming and a press while the hero is busy
+  work as before. On a controller the wheel opens the way it did.
+- Tried in two windows with the keyboard standing in for a controller: aiming and throwing a knife, filling an empty
+  slot, and the settings page, whose rows "Button hints" and "Turns as a circle" are now seen as well.
+  Pointing with a real mouse is not tried: the script cannot move one inside the wheel.
+
+## Brewing, and winning together. Done 2026-12-22
+
+- The alchemy pot and the Alchemist's Toolkit work in multiplayer. The original opens a screen of its own, which would
+  take the player out of a dungeon that goes on without them; here it is a window at the host, like the
+  others: put things in, see what can be made and what it costs, turn things into energy. Nothing
+  leaves the pack before the brewing, so walking off loses nothing. Choosing a trinket works as well.
+- Picking up the Amulet asks what the original asks, and says that ending the game there ends it for
+  everyone. So does carrying it out of the first floor. Everybody then sees who won, with whom,
+  the dungeon stands still for 30 seconds and the next run starts (`Ended`, 0x8F). The saved run is
+  deleted, as after a defeat. Rankings and badges are a player's own and stay as they were.
+- A player on a new floor is told whether the Amulet has been taken, as the way is up from then on.
+- Found on the way: with the inventory at the bottom of the screen, a request for an item pulled the mouse pointer over
+  to it, even with no controller in use. It leaves the mouse alone now.
+- Checks: `end`, a new part with ten of them. The pot, the Amulet's question and the victory were seen in two windows.
+  The way up through a whole dungeon with the Amulet is not played.
+
+## A hero belongs to a player. Done 2026-12-22
+
+- Each installation makes up a secret once and sends it when joining. The first to join under a name owns that
+  hero; anybody else who tries the name is told that it belongs to another player, also while its
+  player is away and after the run was saved and loaded. A run saved before this belongs to whoever joins first.
+- The host keeps only a fingerprint of the secret (SHA-256). What this does not protect against is in
+  `docs/06-multiplayer.md`.
+- A player who loses their settings, or moves to another computer, has lost the name in runs that are under way.
+- Checks: `fall` +2.
+
+## No more than a player could mean. Done 2026-12-22
+
+- Reach, timing and ownership were already checked where an order is carried out. What was missing is how much one
+  player may ask for: orders above 60 a second (200 at once) and chat above a line every two seconds
+  (five at once) are dropped, and the writer is told. Only 500 messages between two steps end the
+  connection. That limit was 64, which a network that stutters could reach by itself.
+- Five wrong passwords from one address have to wait a minute. A connection that says nothing no longer keeps the
+  next one waiting, and one message from a player may have 8 KB.
+- Checks: `net` +5 (a flood of orders and of chat, a silent connection, a message too long, guessing), `Allowance` is
+  unit-tested.
+
+## A list of games. Done 2026-12-22
+
+- "List games" in the Multiplayer window asks the address which games may be seen there, shows how many play and
+  which want a password, and joins the one that is clicked. Every game is a server on a port of its own;
+  the one that is asked also asks the others beside it (`Look` 0x0D, `Games` 0x90).
+- A hosted game is private unless "Players" says "any computer, listed". A private one is joined by its address, as before.
+- This lists what runs on one computer. There is no central list, and no matchmaking. The public dungeon of the
+  other fork, whose items and bosses come back, is not built either: it is a rule of its own.
+- Checks: `net` +2; the list and the password question were seen in a window, against two servers on this computer.
+
+## A lobby and a chat. Done 2026-12-22
+
+- Whoever joins a game that somebody is in comes to a lobby first: who plays, as what and on which floor, who
+  else is waiting, and a field to write to all of them. "Enter the dungeon" goes down. With nobody else there the
+  lobby is skipped. A place in the lobby counts as one of the five, and the name is taken from then on
+  (`Order` 6, and a `Party` before `Welcome`).
+- While playing, Y or the scroll below the portraits opens the chat, with what was written since the player
+  joined. Enter sends, Enter in an empty field or Escape closes. The key can be changed in the game's own list.
+- Writing needs a keyboard. A controller can open the chat and close it, but has nothing to write with.
+- Checks: `net` +3; lobby and chat were seen in two windows, with lines going both ways.
+
+## A server of its own. Done 2026-12-22
+
+- `gradlew distWindowsServer` builds a download that runs games with nobody playing on that computer. `server.txt`,
+  which the first start makes, has the game's place, whether other computers may join, the number of games and the port,
+  and for all or for one of them name, password, difficulty and number of players. Mistakes in it are named.
+- Each game is a process of its own, since the rules can hold only one run at a time, on the next port. `Dedicated` in
+  the loader starts them, passes on what is typed and shows what they say; the rest is in `logs/`.
+- Commands: `list`, `say`, `kick`, `ban`, `unban`, `release` (gives a hero to a player who has lost their secret), `save`,
+  `stop`. A ban knows a player by address or by secret, and holds for all games of the server.
+- Every game saves each minute, and once more when it ends, now also when its process is asked to end.
+- Checks: `console`, a new part with seven of its own; the settings are unit-tested; `tools/try-server.ps1` starts the
+  packaged server with two games and types at it. Not tried: the question for the game's folder on the first
+  start, closing its window instead of typing `stop`, and players from another computer.
+
+## What is left
+
+- Phase 5: playable monsters, and five people playing a run to its end. Everything else in the phase is built.
+- Known gaps: going up stairs can need a second click; the Ghost's and the Imp's rewards are one for the party;
+  whether the Wandmaker's reward was taken is forgotten when the host ends; the original's public dungeon, where
+  things come back, is not built. What has not been tried by hand is listed in `STATUS.md`.
+- Phases 6 (macOS and Linux) and 7 (web) are not started.

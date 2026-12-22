@@ -123,6 +123,9 @@ public final class Pads {
 	/** Keeps it for the next time the game starts. */
 	public static void save(String profile, PadMap map) { GameSettings.put(SAVED + profile, map.write()); }
 
+	/** The controller has the inventory at the bottom of the screen. */
+	static boolean inPane() { return driver.inPane(); }
+
 	/** The first input for this action on the controller in use, or "". */
 	static String input(PadAction a) {
 		PadDevice d = device();

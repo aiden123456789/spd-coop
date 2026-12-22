@@ -31,7 +31,7 @@ public final class RunSave {
 	/** A folder for the game's own save code to work in. Only ever holds a file for a moment. */
 	private static final int SCRATCH = 90;
 	private static final int MAX_PART = 64 << 20;
-	private static final String NAME = "name", CLASS = "class", RESPAWNS = "respawns", DEPTH = "depth", BRANCH = "branch";
+	private static final String NAME = "name", CLASS = "class", RESPAWNS = "respawns", DEPTH = "depth", BRANCH = "branch", OWNER = "owner";
 
 	private RunSave() {}
 
@@ -83,6 +83,7 @@ public final class RunSave {
 			b.put(RESPAWNS, s.respawns);
 			b.put(DEPTH, s.depth);
 			b.put(BRANCH, s.branch);
+			b.put(OWNER, s.owner);
 			Room.pack(s.hero, at(rooms, s.hero), b);
 			part(out, Saves.bytes(b));
 		}
@@ -114,6 +115,7 @@ public final class RunSave {
 				s.respawns = b.getInt(RESPAWNS);
 				s.depth = b.getInt(DEPTH);
 				s.branch = b.getInt(BRANCH);
+				if (b.contains(OWNER)) s.owner = b.getString(OWNER); // older saves have none
 				seats.add(s);
 			}
 		} catch (RuntimeException e) {

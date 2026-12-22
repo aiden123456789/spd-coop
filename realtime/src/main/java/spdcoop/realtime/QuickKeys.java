@@ -12,6 +12,8 @@ import java.util.function.IntConsumer;
 public final class QuickKeys {
 	/** Seconds a press is remembered. Longer than any ordinary turn. */
 	static final float REMEMBER = 2;
+	/** Stands for the healing button, which waits its turn like a quickslot. */
+	public static final int HEAL = 100;
 
 	private static int slot = -1;
 	private static float left;

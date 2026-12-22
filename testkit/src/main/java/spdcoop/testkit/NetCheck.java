@@ -18,17 +18,22 @@ import com.shatteredpixel.shatteredpixeldungeon.items.armor.LeatherArmor;
 import com.shatteredpixel.shatteredpixeldungeon.items.food.Food;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHealing;
+import com.shatteredpixel.shatteredpixeldungeon.items.wands.Wand;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MagesStaff;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.ThrowingStone;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.watabou.utils.Bundle;
 import com.watabou.utils.PathFinder;
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.net.InetAddress;
+import java.net.Socket;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.BooleanSupplier;
 import spdcoop.api.AttackMode;
 import spdcoop.net.Codec;
@@ -41,6 +46,7 @@ import spdcoop.server.Carried;
 import spdcoop.server.FloorNews;
 import spdcoop.server.GameServer;
 import spdcoop.server.Globals;
+import spdcoop.server.Listing;
 import spdcoop.server.Lobby;
 import spdcoop.server.Room;
 import spdcoop.server.Saves;
@@ -52,6 +58,17 @@ final class NetCheck {
 	interface Check { void check(String name, boolean ok, String detail); }
 
 	/** A player's end: only what the messages said, never a look at the server's state. */
+	/** The wand in a staff, which the game keeps to itself. */
+	static Wand inside(MagesStaff staff) {
+		try {
+			Field f = MagesStaff.class.getDeclaredField("wand");
+			f.setAccessible(true);
+			return (Wand) f.get(staff);
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
 	static final class Client {
 		final WsConnection conn;
 		Messages.Welcome welcome;
@@ -60,6 +77,7 @@ final class NetCheck {
 		int swings, party, floors;
 		/** The last countdown the host sent, or -1. */
 		long respawn = -1;
+		Messages.Ended ended;
 		/** Everyone's name and floor. */
 		String where = "";
 		final List<String> sounds = new ArrayList<>();
@@ -76,7 +94,11 @@ final class NetCheck {
 		/** The host says this player's hero is in a fight. */
 		boolean fighting;
 		int foeTurns;
+		List<Messages.Party.Member> members = List.of();
+		final Map<Integer, Integer> turns = new HashMap<>();
 		float foeTurn;
+		/** The cells the last search was shown on. */
+		List<Integer> searched = List.of();
 		/** Another hero's arrival changed this player's quickslots. */
 		boolean slotsTaken;
 		/** Actor id to {x, y, hp}, built from the snapshot and the deltas alone. */
@@ -86,10 +108,19 @@ final class NetCheck {
 		Level level;
 		final Map<Integer, Char> creatures = new TreeMap<>();
 
+		/** Each name is a player of its own, with a secret of its own. */
 		Client(int port, String name, String password, int proto, String cls) throws IOException {
-			conn = WsConnection.connect("127.0.0.1", port, 5000);
-			send(new Messages.Hello(proto, "4.0.4", name, password, cls));
+			this(port, name, password, proto, cls, "secret of " + name.toLowerCase(java.util.Locale.ROOT));
 		}
+
+		Client(int port, String name, String password, int proto, String cls, String token) throws IOException {
+			conn = WsConnection.connect("127.0.0.1", port, 5000);
+			send(new Messages.Hello(proto, "4.0.4", name, password, cls, token));
+			if (!name.equals("gil") && !name.equals("hal")) enter();
+		}
+
+		/** Everybody goes straight down, but for gil and hal, who wait in the lobby first. */
+		void enter() throws IOException { send(new Messages.Order(Messages.Order.ENTER, "")); }
 
 		void send(Message m) throws IOException { conn.send(Codec.encode(m)); }
 
@@ -102,6 +133,7 @@ final class NetCheck {
 				else if (m instanceof Messages.Refuse x) refused = x.reason();
 				else if (m instanceof Messages.Snapshot x) snapshot(x);
 				else if (m instanceof Messages.Event x && x.event() instanceof Messages.Swing) swings++;
+				else if (m instanceof Messages.Event x && x.event() instanceof Messages.Pose p && p.name().equals(Messages.Pose.CHECKED)) searched = p.args();
 				else if (m instanceof Messages.Event x && x.event() instanceof Messages.Sound s) sounds.add(s.name());
 				else if (m instanceof Messages.Event x && x.event() instanceof Messages.Text t) lines.add(t.text());
 				else if (m instanceof Messages.ChatMessage x) chat.add(x.text());
@@ -111,8 +143,10 @@ final class NetCheck {
 				else if (m instanceof Messages.Self x) mine(() -> Carried.readSelf(own, x.save()));
 				else if (m instanceof Messages.Floor x) { if (watchFloor) floor(() -> FloorNews.read(x.save(), level)); }
 				else if (m instanceof Messages.Respawn x) respawn = x.timerMs();
+				else if (m instanceof Messages.Ended x) ended = x;
 				else if (m instanceof Messages.Party x) {
 					party = x.members().size();
+					members = x.members();
 					where = x.members().stream().map(p -> p.name() + " " + p.depth()).collect(java.util.stream.Collectors.joining(", "));
 				}
 				else if (m instanceof Delta x) for (Delta.Change c : x.changes()) change(c);
@@ -216,6 +250,7 @@ final class NetCheck {
 				case Delta.KIND_STATE -> {
 					if (c.entityId() == welcome.heroId()) fighting = (c.payload()[0] & Delta.STATE_FIGHTING) != 0;
 				}
+				case Delta.KIND_TURN -> turns.merge(c.entityId(), 1, Integer::sum);
 				case Delta.KIND_FOE_TURN -> {
 					if (c.entityId() == welcome.heroId()) { foeTurns++; foeTurn = Deltas.readFoeTurn(c.payload())[0]; }
 				}
@@ -374,6 +409,7 @@ final class NetCheck {
 		until(80, () -> false);
 		check.check("nonsense from a player is ignored", ha.pos == before && !a.conn.closed(), "");
 
+		tooMuch(room, ha, hb, a, b);
 		items(room, ha, hb, a, b);
 
 		boolean calm = !a.fighting && !b.fighting;
@@ -394,9 +430,17 @@ final class NetCheck {
 		boolean hurt = until(4000, () -> rats[0].HP < rats[0].HT && rats[1].HP < rats[1].HT);
 		b.send(new Messages.Attack(false));
 		until(40, () -> false);
+		hb.exp += 3;
+		boolean known = until(40, () -> a.members.stream().anyMatch(m -> m.heroId() == hb.id() && m.level() == hb.lvl && m.exp() == hb.exp && m.expMax() == hb.maxExp()
+				&& m.hp() == hb.HP && m.heroClass().equals(hb.heroClass.name())));
+		check.check("friends are told of each other's health and experience", known, a.members + "");
 		check.check("both players are told when their hero is in a fight", calm && a.fighting && b.fighting, calm + " " + a.fighting + " " + b.fighting);
 		check.check("each player is told of the turns of the enemy they face", a.foeTurns > quiet + 2 && b.foeTurns > 2 && Math.abs(a.foeTurn - 0.75f) < 0.06f && Math.abs(b.foeTurn - 0.75f) < 0.06f,
 				String.format("%d and %d turns, of %.2f and %.2f s", a.foeTurns - quiet, b.foeTurns, a.foeTurn, b.foeTurn));
+		int[] ids = {ha.id(), hb.id(), rats[0].id(), rats[1].id()};
+		boolean all = true;
+		for (int id : ids) all &= a.turns.getOrDefault(id, 0) > 0 && a.turns.get(id).equals(b.turns.get(id));
+		check.check("each player is told of everyone's turns in the fight", all, a.turns + " and " + b.turns + ", heroes " + ids[0] + " " + ids[1] + ", rats " + ids[2] + " " + ids[3]);
 		da = differs(a);
 		db = differs(b);
 		check.check("two players fight on one floor", hurt && untouched == 0 && a.swings > swings && da == null && db == null,
@@ -430,6 +474,128 @@ final class NetCheck {
 		float stopped = room.clock();
 		until(80, () -> false);
 		check.check("a silent player is dropped, and the floor waits", dropped && server.lobby().playerCount() == 0 && room.heroes().isEmpty() && room.clock() == stopped, b.conn.closeReason());
+		strangers();
+	}
+
+	/** Orders that reach too far, name what is not theirs, or come too often. */
+	private void tooMuch(Room room, Hero ha, Hero hb, Client a, Client b) throws IOException, InterruptedException {
+		int w = room.level().width();
+		Item staff = hb.belongings.weapon;
+		a.send(new Messages.UseItem(Carried.id(staff), "UNEQUIP", 0));
+		a.send(new Messages.UseItem(Carried.id(staff), "DROP", 0));
+		until(80, () -> false);
+		check.check("nobody can use what another player carries", hb.belongings.weapon == staff && ha.belongings.weapon != staff, "");
+
+		Rat rat = rat(room, ha);
+		int away = far(room, ha);
+		room.withGlobals(() -> { rat.pos = away; rat.HP = rat.HT = 500; });
+		until(4, () -> false);
+		a.send(new Messages.Mode(AttackMode.MANUAL));
+		a.send(new Messages.Target(rat.id()));
+		a.send(new Messages.Attack(true));
+		until(16, () -> false);
+		a.send(new Messages.Attack(false));
+		int apart = room.level().distance(ha.pos, rat.pos), hp = rat.HP;
+		room.withGlobals(() -> { Actor.remove(rat); room.level().mobs.remove(rat); });
+		until(20, () -> false);
+		check.check("nobody can hit an enemy out of reach", apart > 2 && hp == 500, "at " + apart + " steps, HP " + hp);
+
+		int heard = b.chat.size();
+		for (int i = 0; i < 40; i++) a.send(new Messages.Chat("line " + i + "\nof many"));
+		until(40, () -> b.chat.size() > heard + 5);
+		boolean few = b.chat.size() == heard + 5 && b.chat.get(heard).equals("line 0 of many") && a.lines.stream().anyMatch(l -> l.contains("too fast"));
+		check.check("a flood of chat stops after a few lines", few, (b.chat.size() - heard) + " lines came through");
+
+		// Fifty orders in every beat for a second, none of them a crime by itself.
+		int from = ha.pos, at = far(room, ha);
+		for (int k = 0; k < 40; k++) {
+			for (int i = 0; i < 50; i++) a.send(new Messages.Act((i % 2 == 0 ? at : from) % w, (i % 2 == 0 ? at : from) / w));
+			until(1, () -> false);
+		}
+		until(20, () -> false);
+		int bob = hb.pos, dir = step(room, hb);
+		b.send(new Messages.Move((bob + dir) % w - bob % w, (bob + dir) / w - bob / w));
+		boolean plays = until(200, () -> hb.pos == bob + dir);
+		until(400, () -> false);
+		a.send(new Messages.Act(from % w, from / w));
+		boolean again = until(4000, () -> ha.pos == from && ha.ready);
+		check.check("a flood of orders neither stops the others nor ends the game", plays && again && !a.conn.closed() && server.failures() == 0, "bob plays " + plays + ", ann again " + again + " " + a.conn.closeReason());
+	}
+
+	/** People at the door who are not playing. */
+	private void strangers() throws IOException, InterruptedException {
+		try (Socket silent = new Socket("127.0.0.1", server.port())) {
+			long t = System.nanoTime();
+			Client c = join("cat", "sesame", Protocol.VERSION);
+			long ms = (System.nanoTime() - t) / 1_000_000;
+			check.check("someone who connects and says nothing keeps nobody waiting", silent.isConnected() && c.welcome != null && ms < 5000, ms + " ms");
+			c.send(new Messages.Chat("x".repeat(9000)));
+			check.check("a message far too long ends the connection", until(400, c.conn::closed) && c.conn.closeReason().equals("message too long"), c.conn.closeReason());
+			clients.remove(c);
+			until(40, () -> false);
+		}
+		String last = "";
+		for (int i = 0; i < 6; i++) last = join("eve", "guess " + i, Protocol.VERSION).refused;
+		String right = join("eve", "sesame", Protocol.VERSION).refused;
+		clients.clear();
+		now += 61_000;
+		Client later = join("eve", "sesame", Protocol.VERSION);
+		check.check("guessing the password has to wait", last != null && last.startsWith("Too many") && right != null && right.startsWith("Too many") && later.welcome != null, last + " / " + right + " / " + later.refused);
+		listed();
+		waiting(later);
+	}
+
+	/** A game is only in the list if it wants to be, and one server also names the others beside it. */
+	private void listed() throws IOException, InterruptedException {
+		try (GameServer other = new GameServer(0, InetAddress.getLoopbackAddress(), "", 99)) {
+			other.list("Open dungeon");
+			List<Messages.Games.Game> none = look(other, false);
+			server.list("", other.port(), 1);
+			List<Messages.Games.Game> one = look(other, true);
+			server.list("Locked dungeon", other.port());
+			List<Messages.Games.Game> two = look(other, true);
+			check.check("a private game is not in the list, the public one beside it is", none.isEmpty()
+					&& one.equals(List.of(new Messages.Games.Game("Open dungeon", other.port(), 0, Lobby.MAX_PLAYERS, false))), none + ", " + one);
+			check.check("a public game with a password is in the list, and still wants it", two.size() == 2 && two.get(0).locked() && two.get(0).port() == server.port()
+					&& two.get(0).players() == lobbySize() && !two.get(1).locked() && "Wrong password".equals(join("fay", "", Protocol.VERSION).refused), two + "");
+		}
+	}
+
+	/** Whoever joins is in the lobby first: seen, heard, and on no floor. */
+	private void waiting(Client eve) throws IOException, InterruptedException {
+		Client gil = join("gil", "sesame", Protocol.VERSION);
+		boolean in = until(200, () -> gil.members.size() == 2 && eve.members.size() == 2);
+		Messages.Party.Member own = gil.members.stream().filter(m -> m.name().equals("gil")).findFirst().orElse(null);
+		String twin = join("GIL", "sesame", Protocol.VERSION).refused;
+		gil.send(new Messages.Chat("may I come in?"));
+		gil.send(new Messages.Act(5, 5));
+		boolean heard = until(200, () -> eve.chat.contains("may I come in?"));
+		check.check("whoever joins waits in the lobby, seen and heard by the others", in && heard && gil.welcome == null && own != null && own.depth() == 0 && own.heroId() == 0
+				&& lobbySize() == 1 && twin != null && twin.contains("already here"), gil.members + ", " + twin);
+		gil.enter();
+		boolean down = until(200, () -> gil.welcome != null && gil.members.stream().allMatch(m -> m.depth() == 1) && gil.world.size() > 1);
+		check.check("they go down when they want to", down && lobbySize() == 2, "" + gil.members);
+		Client gone = join("hal", "sesame", Protocol.VERSION);
+		until(20, () -> false);
+		gone.conn.close(1000, "");
+		check.check("a place in the lobby is free again when they leave", until(200, () -> eve.members.size() == 2), "" + eve.members);
+	}
+
+	private int lobbySize() { return server.lobby().playerCount(); }
+
+	private List<Messages.Games.Game> look(GameServer other, boolean all) throws IOException, InterruptedException {
+		CompletableFuture<List<Messages.Games.Game>> answer = CompletableFuture.supplyAsync(() -> {
+			try {
+				return Listing.ask("127.0.0.1", server.port(), all, 8000);
+			} catch (IOException e) {
+				throw new java.io.UncheckedIOException(e);
+			}
+		});
+		until(4000, () -> {
+			other.beat(now);
+			return answer.isDone();
+		});
+		return answer.join();
 	}
 
 	/** Both players loot, wear, drop, throw and drink their own things, and nobody else's. */
@@ -511,6 +677,8 @@ final class NetCheck {
 		a.send(new Messages.Order(Messages.Order.SEARCH, ""));
 		boolean busy = until(400, () -> ha.buff(Hunger.class).hunger() > hunger);
 		boolean done = until(2000, () -> ha.ready);
+		boolean lit = a.searched.size() > 3 && a.searched.get(0) == ha.pos && !a.searched.subList(1, a.searched.size()).contains(ha.pos) && b.searched.equals(a.searched);
+		check.check("the cells a hero searches light up in every window", lit, a.searched + " and " + b.searched + " around " + ha.pos);
 
 		// Talents: one point per level, and not one more.
 		room.withHero(ha, () -> ha.earnExp(ha.maxExp(), getClass()));

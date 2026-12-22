@@ -8,6 +8,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroSubClass;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Elemental;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Blacksmith;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Ghost;
@@ -15,8 +16,10 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Imp;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.RatKing;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Shopkeeper;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Wandmaker;
+import com.shatteredpixel.shatteredpixeldungeon.items.Amulet;
 import com.shatteredpixel.shatteredpixeldungeon.items.Ankh;
 import com.shatteredpixel.shatteredpixeldungeon.items.quest.CorpseDust;
+import com.shatteredpixel.shatteredpixeldungeon.items.quest.Embers;
 import com.shatteredpixel.shatteredpixeldungeon.items.quest.EscapeCrystal;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndBlacksmith;
@@ -31,7 +34,9 @@ import com.shatteredpixel.shatteredpixeldungeon.items.armor.PlateArmor;
 import com.shatteredpixel.shatteredpixeldungeon.items.bags.Bag;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfIdentify;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfUpgrade;
+import com.shatteredpixel.shatteredpixeldungeon.items.wands.Wand;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfFireblast;
+import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfMagicMissile;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.watabou.utils.PathFinder;
@@ -158,6 +163,7 @@ final class ChoiceCheck {
 		shop(room, ha, a, b);
 		windows(room, ha, a);
 		quests(room, ha, a);
+		flames(room, ha, hb, a, b);
 		unsaved(room, ha, a);
 		everyItem(room, ha, a);
 	}
@@ -310,6 +316,120 @@ final class ChoiceCheck {
 				said + (silent.isEmpty() ? "" : ", silent: " + silent) + ", rewards " + shown[0]);
 	}
 
+	/** The index of the offered button whose words contain want, or -1 when there is none. */
+	private static int offer(NetCheck.Client c, String want) {
+		if (c.question == null) return -1;
+		List<String> choices = c.question.choices();
+		for (int i = 0; i < choices.size(); i++) {
+			if (c.question.usable().contains(i) && choices.get(i).contains(want)) return i;
+		}
+		return -1;
+	}
+
+	/** How many embers lie on the room's floor. */
+	private static int emberCount(Room room) {
+		int[] n = {0};
+		room.withGlobals(() -> {
+			for (Heap heap : room.level().heaps.values()) {
+				for (Item i : heap.items) {
+					if (i instanceof Embers) n[0]++;
+				}
+			}
+		});
+		return n[0];
+	}
+
+	/** Whether the given creature is still standing on the room's floor. */
+	private static boolean onFloor(Room room, Mob npc) {
+		boolean[] here = {false};
+		room.withGlobals(() -> here[0] = room.level().mobs.contains(npc));
+		return here[0];
+	}
+
+	/** The wandmaker's reward in multiplayer: one ember for every hero of the run, one wand for
+	 *  every hero who brings an offering, and a window left over from an earlier hand-out cannot
+	 *  give the same wand away twice. */
+	private void flames(Room room, Hero ha, Hero hb, NetCheck.Client a, NetCheck.Client b) throws Exception {
+		int before = server.failures();
+		calm(room);
+
+		// One offering elemental falls: two heroes of the run, so two embers on the floor.
+		int embers = emberCount(room);
+		int[] at = free(room, ha, 1);
+		Elemental.NewbornFireElemental flame = new Elemental.NewbornFireElemental();
+		room.withHero(ha, () -> {
+			flame.pos = at[0];
+			com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene.add(flame);
+		});
+		room.withHero(ha, () -> flame.die(null));
+		until(40, () -> false);
+		boolean dropped = emberCount(room) == embers + 2;
+		check.check("a fallen offering elemental leaves an ember for every hero", dropped,
+				"embers on the floor " + (emberCount(room) - embers) + ", wanted 2");
+
+		// The wandmaker waits with two wands. Each hero brings an ember and takes one wand through
+		// their own window; Ann leaves hers open while Bob takes the first one.
+		Wandmaker npc = new Wandmaker();
+		int[] spot = free(room, ha, 1);
+		room.withHero(ha, () -> {
+			npc.pos = spot[0];
+			com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene.add(npc);
+		});
+		Wandmaker.Quest.wand1 = new WandOfFireblast();
+		Wandmaker.Quest.wand2 = new WandOfMagicMissile();
+		Wand wand1 = Wandmaker.Quest.wand1, wand2 = Wandmaker.Quest.wand2;
+		give(room, ha, new Embers());
+		give(room, hb, new Embers());
+		until(400, () -> a.item(Embers.class) != null && b.item(Embers.class) != null);
+
+		room.withHero(ha, () -> com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene.show(
+				new WndWandmaker(npc, ha.belongings.getItem(Embers.class))));
+		boolean aAsked = until(400, () -> offer(a, wand1.title()) >= 0);
+
+		room.withHero(hb, () -> com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene.show(
+				new WndWandmaker(npc, hb.belongings.getItem(Embers.class))));
+		boolean bAsked = until(400, () -> offer(b, wand1.title()) >= 0);
+		Messages.Question old = b.question;
+		if (bAsked) b.answer(offer(b, wand1.title()));
+		boolean bTake = until(400, () -> b.question != null && b.question != old);
+		if (bTake) b.answer(b.question.usable().get(0));
+		until(80, () -> false);
+		boolean first = Wandmaker.Quest.wand1 == null && Wandmaker.Quest.wand2 == wand2 && onFloor(room, npc);
+		drain(b);
+
+		// Ann's window is stale now: the wand she still sees was already given away.
+		Messages.Question stale = a.question;
+		if (aAsked) a.answer(offer(a, wand1.title()));
+		boolean aTake = until(400, () -> a.question != null && a.question != stale);
+		if (aTake) a.answer(a.question.usable().get(0));
+		until(80, () -> false);
+		boolean[] kept = {false};
+		room.withHero(ha, () -> kept[0] = ha.belongings.getItem(Embers.class) != null);
+		boolean staleHeld = Wandmaker.Quest.wand1 == null && Wandmaker.Quest.wand2 == wand2
+				&& onFloor(room, npc) && kept[0] && server.failures() == before;
+		drain(a);
+
+		// A fresh window offers the last wand. Taking it ends the quest, and the wandmaker leaves.
+		room.withHero(ha, () -> com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene.show(
+				new WndWandmaker(npc, ha.belongings.getItem(Embers.class))));
+		boolean aAgain = until(400, () -> offer(a, wand2.title()) >= 0);
+		Messages.Question again = a.question;
+		if (aAgain) a.answer(offer(a, wand2.title()));
+		boolean aConfirm = until(400, () -> a.question != null && a.question != again);
+		if (aConfirm) a.answer(a.question.usable().get(0));
+		until(80, () -> false);
+		boolean[] spent = {false};
+		room.withHero(ha, () -> spent[0] = ha.belongings.getItem(Embers.class) == null);
+		boolean last = Wandmaker.Quest.wand1 == null && Wandmaker.Quest.wand2 == null
+				&& !onFloor(room, npc) && spent[0];
+		check.check("every hero of the run takes their own wandmaker reward",
+				aAsked && bAsked && bTake && first && aTake && staleHeld && aAgain && aConfirm && last
+						&& server.failures() == before,
+				"windows " + (aAsked ? "a" : "-") + (bAsked ? "b" : "-") + ", first " + first + ", stale held "
+						+ staleHeld + ", last " + last + ", failures " + (server.failures() - before));
+		drain(a);
+	}
+
 	/** An item that cannot be saved spoils that player's bag for as long as it is there, and nothing else. */
 	private void unsaved(Room room, Hero h, NetCheck.Client c) throws Exception {
 		int before = server.failures();
@@ -349,6 +469,7 @@ final class ChoiceCheck {
 						if (!i.collect(h.belongings.backpack)) return;
 						List<String> can = i.actions(h);
 						if (turn >= can.size()) return;
+						if (i instanceof Amulet) return; // ends the run; EndCheck is about that
 						action[0] = can.get(turn);
 						made[0] = i;
 					} catch (ReflectiveOperationException e) {

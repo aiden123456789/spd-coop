@@ -1,0 +1,154 @@
+package spdcoop.client;
+
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
+import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
+import com.watabou.noosa.Game;
+import java.io.IOException;
+import java.net.ConnectException;
+import java.net.SocketTimeoutException;
+import java.net.UnknownHostException;
+import java.util.ArrayList;
+import java.util.List;
+import spdcoop.net.Codec;
+import spdcoop.net.Message;
+import spdcoop.net.Messages;
+import spdcoop.net.Protocol;
+import spdcoop.server.ws.WsConnection;
+
+/**
+ * The way into a game: connects in the background, waits in the host's lobby, and hands the connection to
+ * {@link NetGame} with the first floor. The windows that show it call {@link #update} on every frame.
+ */
+final class Arrival {
+	interface Connector { WsConnection connect() throws IOException; }
+
+	private static final long ANSWER_MS = 15_000, PING_MS = 2_000;
+
+	private final HeroClass cls;
+	private final String name;
+	private final List<String> greetings;
+	private final Thread worker;
+	private int playerId, heroId;
+	private boolean welcomed, entering;
+	/** Since when an answer is due, or 0 while none is. */
+	private long since;
+	private List<Messages.Party.Member> party;
+	private String problem;
+	/** Written by the worker, read by the drawing thread. */
+	private volatile WsConnection conn;
+	private volatile String failed;
+	private volatile boolean done;
+
+	Arrival(Connector how, String name, String password, HeroClass cls, List<String> greetings) {
+		this.cls = cls;
+		this.name = name;
+		this.greetings = greetings;
+		ChatLog.clear();
+		String token = Identity.token();
+		worker = new Thread(() -> {
+			try {
+				WsConnection c = how.connect();
+				c.send(Codec.encode(new Messages.Hello(Protocol.VERSION, Game.version, name, password, cls.name(), token)));
+				conn = c;
+				if (done) c.close(1000, "cancelled");
+				// Here rather than in update(), which a minimised window does not call.
+				while (!done && !c.closed()) {
+					Thread.sleep(PING_MS);
+					if (!done) c.send(Codec.encode(new Messages.Ping(System.currentTimeMillis())));
+				}
+			} catch (IOException e) {
+				if (conn == null) failed = explain(e); // else update() sees that it is closed
+			} catch (InterruptedException e) {
+				// not needed any more
+			}
+		}, "net-connect");
+		worker.setDaemon(true);
+		worker.start();
+	}
+
+	static String explain(IOException e) {
+		if (e instanceof UnknownHostException) return "There is no computer with that address.";
+		if (e instanceof ConnectException) return "No game is running at that address.";
+		if (e instanceof SocketTimeoutException) return "The host did not answer.";
+		return e.getMessage() == null ? "Could not connect." : e.getMessage();
+	}
+
+	/** Reads what the host said. True once the game has begun, or will not: see {@link #problem}. */
+	boolean update() {
+		if (done) return true;
+		if (failed != null) return fail(failed);
+		WsConnection c = conn;
+		if (c == null) return false;
+		if (since == 0 && party == null) since = System.currentTimeMillis();
+		boolean closed = c.closed(); // looked at first, so that the last messages still count
+		try {
+			// One at a time: what follows the snapshot belongs to the game.
+			for (byte[] b; (b = c.poll()) != null; ) {
+				Message m = Codec.decode(b);
+				if (m instanceof Messages.Refuse r) return fail(r.reason());
+				if (m instanceof Messages.Party p) {
+					party = p.members();
+					if (!entering) since = 0;
+				} else if (m instanceof Messages.ChatMessage x) {
+					ChatLog.add(x.name(), x.text());
+				} else if (m instanceof Messages.Event e && e.event() instanceof Messages.Text t) {
+					ChatLog.add("", t.text().replace(GLog.WARNING, ""));
+				} else if (m instanceof Messages.Welcome w) {
+					heroId = w.heroId();
+					playerId = w.playerId();
+					welcomed = true;
+				} else if (m instanceof Messages.Snapshot s && welcomed) {
+					done = true;
+					NetGame.start(c, playerId, heroId, s, cls, new ArrayList<>(greetings));
+					worker.interrupt();
+					return true;
+				}
+			}
+		} catch (IOException | RuntimeException e) {
+			Game.reportException(e);
+			return fail("The host's game could not be loaded.");
+		}
+		if (closed) return fail(c.closeReason().isEmpty() ? "The host closed the connection." : c.closeReason());
+		if (since > 0 && System.currentTimeMillis() - since > ANSWER_MS) return fail("The host did not answer.");
+		return false;
+	}
+
+	/** Everyone in the game and in its lobby, this player too, or null until the host has let them in. */
+	List<Messages.Party.Member> party() { return party; }
+
+	boolean isMe(Messages.Party.Member m) { return m.name().equalsIgnoreCase(name.strip()); }
+
+	/** Why it did not work, or null. */
+	String problem() { return problem; }
+
+	void enter() {
+		if (entering || conn == null) return;
+		entering = true;
+		since = System.currentTimeMillis();
+		send(new Messages.Order(Messages.Order.ENTER, ""));
+	}
+
+	boolean entering() { return entering; }
+
+	void send(Message m) {
+		try {
+			conn.send(Codec.encode(m));
+		} catch (IOException e) {
+			// update() sees that it is closed
+		}
+	}
+
+	private boolean fail(String why) {
+		problem = why;
+		giveUp();
+		return true;
+	}
+
+	void giveUp() {
+		if (done) return;
+		done = true;
+		worker.interrupt();
+		if (conn != null) conn.close(1000, "cancelled");
+		HostProcess.stop();
+	}
+}

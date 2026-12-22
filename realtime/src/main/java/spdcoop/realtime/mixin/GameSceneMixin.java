@@ -22,13 +22,16 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import spdcoop.api.HeroControls;
 import spdcoop.realtime.Combat;
+import spdcoop.realtime.Heal;
 import spdcoop.realtime.QuickKeys;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.Settings;
 import spdcoop.realtime.ui.AttackModeButton;
 import spdcoop.realtime.ui.CombatBorder;
 import spdcoop.realtime.ui.TurnCircle;
+import spdcoop.realtime.ui.TurnTrack;
 
 @Mixin(GameScene.class)
 public abstract class GameSceneMixin extends PixelScene {
@@ -56,6 +59,10 @@ public abstract class GameSceneMixin extends PixelScene {
 	/** What a click on that quickslot would do: use its item, or pick one for it when it is empty. */
 	@Unique
 	private static void spdcoop$useSlot(int n) {
+		if (n == QuickKeys.HEAL) {
+			Heal.press();
+			return;
+		}
 		QuickSlotButton b = QuickSlotButtonAccess.spdcoop$quickslots()[n];
 		if (b == null) return;
 		Button what = Dungeon.quickslot.isNonePlaceholder(n) ? ((QuickSlotButtonAccess) b).spdcoop$itemSlot() : b;
@@ -77,9 +84,16 @@ public abstract class GameSceneMixin extends PixelScene {
 
 		spdcoop$modeButton = new AttackModeButton();
 		spdcoop$modeButton.camera = uiCamera;
-		spdcoop$modeButton.setRect(menu.right() - AttackModeButton.WIDTH, menu.bottom() + 1, AttackModeButton.WIDTH, AttackModeButton.HEIGHT);
+		// Below the menu, 21 high; the enemy count that used to sit here now goes under this button (MenuPaneMixin).
+		spdcoop$modeButton.setRect(menu.left(), menu.top() + 22, AttackModeButton.WIDTH, AttackModeButton.HEIGHT);
 		spdcoop$modeButton.visible = spdcoop$modeButton.active = on;
 		add(spdcoop$modeButton);
+
+		TurnTrack track = new TurnTrack();
+		track.camera = uiCamera;
+		// Below the enemy count, which is 16 high.
+		track.setRect(menu.left() + AttackModeButton.WIDTH - TurnTrack.WIDTH, menu.top() + 21 + AttackModeButton.HEIGHT + 1 + 16 + 2, TurnTrack.WIDTH, 0);
+		add(track);
 
 		CombatBorder border = new CombatBorder();
 		border.camera = uiCamera;
@@ -94,6 +108,10 @@ public abstract class GameSceneMixin extends PixelScene {
 			if (event.code == Input.Keys.F6 && event.pressed && RealTime.active()) {
 				Settings.nextAttackMode();
 				button.refresh();
+			}
+			if (KeyBindings.getActionForKey(event) == Heal.ACTION && !GameScene.interfaceBlockingHero()) {
+				if (event.pressed) HeroControls.get().heal();
+				return true;
 			}
 			int slot = spdcoop$slotFor(KeyBindings.getActionForKey(event));
 			return slot >= 0 && RealTime.active() && !GameScene.showingWindow() && QuickKeys.key(slot, event.pressed);

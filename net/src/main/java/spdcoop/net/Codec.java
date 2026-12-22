@@ -42,6 +42,7 @@ public final class Codec {
             w.string(x.name());
             w.string(x.password());
             w.string(x.heroClass());
+            w.string(x.token());
         } else if (m instanceof Messages.Move x) {
             w.u8(Messages.Move.TYPE);
             w.zig(x.dx());
@@ -140,15 +141,43 @@ public final class Codec {
                     throw new ProtocolException("null member");
                 }
                 w.zig(p.playerId());
+                w.zig(p.heroId());
                 w.string(p.name());
+                w.string(p.heroClass());
+                w.zig(p.armorTier());
                 w.zig(p.hp());
                 w.zig(p.hpMax());
+                w.zig(p.level());
+                w.zig(p.exp());
+                w.zig(p.expMax());
                 w.zig(p.depth());
                 w.bool(p.alive());
             }
         } else if (m instanceof Messages.Respawn x) {
             w.u8(Messages.Respawn.TYPE);
             w.varint(x.timerMs());
+        } else if (m instanceof Messages.Look x) {
+            w.u8(Messages.Look.TYPE);
+            w.bool(x.all());
+        } else if (m instanceof Messages.Games x) {
+            w.u8(Messages.Games.TYPE);
+            List<Messages.Games.Game> gs = list(x.games());
+            w.varint(gs.size());
+            for (Messages.Games.Game g : gs) {
+                if (g == null) {
+                    throw new ProtocolException("null game");
+                }
+                w.string(g.name());
+                w.zig(g.port());
+                w.zig(g.players());
+                w.zig(g.most());
+                w.bool(g.locked());
+            }
+        } else if (m instanceof Messages.Ended x) {
+            w.u8(Messages.Ended.TYPE);
+            w.string(x.name());
+            w.bool(x.surface());
+            w.varint(x.nextMs());
         } else if (m instanceof Messages.Pong x) {
             w.u8(Messages.Pong.TYPE);
             w.varint(x.serverTime());
@@ -183,7 +212,7 @@ public final class Codec {
         R r = new R(data);
         int type = r.u8();
         Message m = switch (type) {
-            case 0x01 -> new Messages.Hello(r.proto(), r.string(), r.string(), r.string(), r.string());
+            case 0x01 -> new Messages.Hello(r.proto(), r.string(), r.string(), r.string(), r.string(), r.string());
             case 0x02 -> new Messages.Move(r.zig(), r.zig());
             case 0x03 -> new Messages.Attack(r.bool());
             case 0x04 -> new Messages.Target(r.zig());
@@ -195,6 +224,7 @@ public final class Codec {
             case 0x0A -> new Messages.Act(r.zig(), r.zig());
             case 0x0B -> new Messages.Order(order(r.u8()), r.string());
             case 0x0C -> new Messages.Slot(r.zig(), r.zig());
+            case 0x0D -> new Messages.Look(r.bool());
             case 0x81 -> new Messages.Welcome(r.zig(), r.proto(), r.zig());
             case 0x82 -> new Messages.Refuse(r.string());
             case 0x83 -> new Messages.Snapshot(r.zig(), r.varint(), r.bytes(), r.bytes());
@@ -209,6 +239,8 @@ public final class Codec {
             case 0x8C -> new Messages.Bag(r.bytes());
             case 0x8D -> new Messages.Self(r.bytes());
             case 0x8E -> new Messages.Floor(r.bytes());
+            case 0x8F -> new Messages.Ended(r.string(), r.bool(), r.varint());
+            case 0x90 -> r.games();
             default -> throw new ProtocolException("rule 2: unknown type 0x" + Integer.toHexString(type));
         };
         if (r.i != data.length) {
@@ -285,7 +317,7 @@ public final class Codec {
     }
 
     private static int order(int v) {
-        if (v < Messages.Order.SEARCH || v > Messages.Order.ARRIVED) {
+        if (v < Messages.Order.SEARCH || v > Messages.Order.ENTER) {
             throw new ProtocolException("rule 7: bad order");
         }
         return v;
@@ -494,14 +526,26 @@ public final class Codec {
 
         Messages.Party party() {
             long n = varint();
-            if (n < 0L || n > (d.length - i) / 6L) {
+            if (n < 0L || n > (d.length - i) / 12L) {
                 throw new ProtocolException("rule 3: truncated members");
             }
             List<Messages.Party.Member> out = new ArrayList<>((int) n);
             for (long k = 0; k < n; k++) {
-                out.add(new Messages.Party.Member(zig(), string(), zig(), zig(), zig(), bool()));
+                out.add(new Messages.Party.Member(zig(), zig(), string(), string(), zig(), zig(), zig(), zig(), zig(), zig(), zig(), bool()));
             }
             return new Messages.Party(out);
+        }
+
+        Messages.Games games() {
+            long n = varint();
+            if (n < 0L || n > (d.length - i) / 5L) {
+                throw new ProtocolException("rule 3: truncated games");
+            }
+            List<Messages.Games.Game> out = new ArrayList<>((int) n);
+            for (long k = 0; k < n; k++) {
+                out.add(new Messages.Games.Game(string(), zig(), zig(), zig(), bool()));
+            }
+            return new Messages.Games(out);
         }
 
         Messages.GameEvent event() {
@@ -565,9 +609,9 @@ public final class Codec {
                 if (p.length != 0) {
                     throw new ProtocolException("rule 8: bad remove payload");
                 }
-            } else if (kind == Messages.Delta.KIND_FOE_TURN) {
-                if (p.length != 2 || (p[1] & 0xFF) > (p[0] & 0xFF)) {
-                    throw new ProtocolException("rule 8: bad foe turn payload");
+            } else if (kind == Messages.Delta.KIND_FOE_TURN || kind == Messages.Delta.KIND_TURN) {
+                if (p.length != 2 || (p[1] & 0xFF) > (p[0] & 0xFF) || kind == Messages.Delta.KIND_TURN && p[0] == 0) {
+                    throw new ProtocolException("rule 8: bad turn payload");
                 }
             } else if (kind == Messages.Delta.KIND_ADD || kind == Messages.Delta.KIND_CHANGED) {
                 if (p.length == 0) {

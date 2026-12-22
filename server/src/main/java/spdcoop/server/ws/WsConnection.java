@@ -24,6 +24,8 @@ import spdcoop.net.WsHandshake;
  */
 public final class WsConnection {
 	private static final int MAX_INBOX = 4096;
+	/** What a player sends is short. Only the host sends floors. */
+	private static final int MAX_FROM_PLAYER = 8 * 1024;
 	private static final AtomicInteger SEQ = new AtomicInteger();
 	private final Socket socket;
 	private final WsFrame.Parser parser;
@@ -129,6 +131,9 @@ public final class WsConnection {
 
 	public int dropped() { return dropped.get(); }
 
+	/** The other computer, without the port, which is a new one for every connection. */
+	public String address() { return socket.getInetAddress() == null ? "" : socket.getInetAddress().getHostAddress(); }
+
 	public String remote() {
 		if (closed) return "closed";
 		try {
@@ -167,6 +172,10 @@ public final class WsConnection {
 	private boolean handle(Frame f) {
 		switch (f.opcode()) {
 			case WsFrame.OP_TEXT, WsFrame.OP_BINARY -> {
+				if (!client && f.payload().length > MAX_FROM_PLAYER) {
+					close(WsFrame.CLOSE_POLICY, "message too long");
+					return false;
+				}
 				if (!inbox.offer(f.payload())) { // rule 9: never block on a busy host
 					dropped.incrementAndGet(); // rule 15
 					close(WsFrame.CLOSE_POLICY, "inbox full");

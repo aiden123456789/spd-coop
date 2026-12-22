@@ -26,11 +26,13 @@ public enum PadAction {
 	BAG_LEFT("Previous bag", Page.BUTTONS, "a4+", "b6"),
 	BAG_RIGHT("Next bag", Page.BUTTONS, "a5+", "b7"),
 	QUICK("Quick items", Page.BUTTONS, "b17", ""),
+	QUICKSWAP("Swap to quickslot", Page.BUTTONS, "b18", ""),
 	HERO("Hero & talents", Page.BUTTONS, "b4,b19", "b8"),
 	SEARCH("Search", Page.BUTTONS, "b7,b16", "b10"),
 
 	ATTACK("Attack", Page.MORE, "b2", "b2"),
-	TARGET_LEFT("Previous enemy", Page.MORE, "a4+", "b6"),
+	HEAL("Heal", Page.MORE, "a4+", "b6"),
+	TARGET_LEFT("Previous enemy", Page.MORE, "b18", ""),
 	TARGET_RIGHT("Next enemy", Page.MORE, "a5+", "b7"),
 	MODE("Auto / manual", Page.MORE, "b8", "b11"),
 	ABILITY("Class ability", Page.MORE, "", ""),
@@ -68,8 +70,8 @@ public enum PadAction {
 	/** Without these the player could not get back to the button settings. */
 	public boolean essential() { return this == SELECT || this == BACK || name().startsWith("MOVE_"); }
 
-	private boolean inventoryOnly() { return this == BAG_LEFT || this == BAG_RIGHT; }
-	private boolean dungeonOnly() { return this == TARGET_LEFT || this == TARGET_RIGHT; }
+	private boolean inventoryOnly() { return this == BAG_LEFT || this == BAG_RIGHT || this == QUICKSWAP; }
+	private boolean dungeonOnly() { return this == TARGET_LEFT || this == TARGET_RIGHT || this == HEAL; }
 
 	/** Whether one input can do both, because the two are never wanted at the same time. */
 	public boolean shares(PadAction o) {

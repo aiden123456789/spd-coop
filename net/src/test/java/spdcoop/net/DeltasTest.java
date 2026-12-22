@@ -86,6 +86,9 @@ class DeltasTest {
 		assertArrayEquals(new float[] {0.76f, 0.5f}, Deltas.readFoeTurn(got.payload()), 1e-3f);
 		assertArrayEquals(new float[] {5.1f, 5.1f}, Deltas.readFoeTurn(Deltas.foeTurn(60, 59)), 1e-3f);
 		assertThrows(ProtocolException.class, () -> throughTheCodec(7, Messages.Delta.KIND_FOE_TURN, new byte[] {1, 2}));
+		assertThrows(ProtocolException.class, () -> throughTheCodec(7, Messages.Delta.KIND_TURN, new byte[] {1, 2}));
+		assertThrows(ProtocolException.class, () -> throughTheCodec(7, Messages.Delta.KIND_TURN, new byte[] {0, 0}));
+		assertArrayEquals(Deltas.foeTurn(0.76f, 0.5f), throughTheCodec(7, Messages.Delta.KIND_TURN, Deltas.foeTurn(0.76f, 0.5f)).payload());
 		assertThrows(ProtocolException.class, () -> throughTheCodec(7, Messages.Delta.KIND_FOE_TURN, new byte[1]));
 	}
 

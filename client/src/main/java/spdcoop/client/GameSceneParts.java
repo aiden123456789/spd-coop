@@ -1,9 +1,12 @@
 package spdcoop.client;
 
+import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blob;
 import com.shatteredpixel.shatteredpixeldungeon.effects.BlobEmitter;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
+import com.shatteredpixel.shatteredpixeldungeon.ui.StatusPane;
 import com.watabou.noosa.Group;
 
 /** The dungeon screen's creature and gas layers, handed over by a mixin while the screen exists. */
@@ -16,6 +19,14 @@ public final class GameSceneParts {
 		mobs = creatures;
 		gases = clouds;
 	}
+	/** Friends go to the top left, below the player's own pane if that is there too. */
+	public static void addPortraits(Group scene, StatusPane status) {
+		PartyPortraits p = new PartyPortraits();
+		p.camera = PixelScene.uiCamera;
+		p.setPos(status.left() + 6, SPDSettings.interfaceSize() > 0 ? 6 : status.top() + 42);
+		scene.add(p);
+	}
+
 	static boolean showing() { return mobs != null; }
 
 	/** Gives fire and gas that began after the screen was made something to be seen by. */

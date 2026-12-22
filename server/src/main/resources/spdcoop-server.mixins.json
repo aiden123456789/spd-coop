@@ -11,7 +11,10 @@
     "GameStageMixin",
     "HeroFallsMixin",
     "MagicMissileMixin",
-    "SampleMixin"
+    "MoreEmbersMixin",
+    "SampleMixin",
+    "TenguDoorMixin",
+    "WandmakerRewardMixin"
   ],
   "injectors": {
     "defaultRequire": 1

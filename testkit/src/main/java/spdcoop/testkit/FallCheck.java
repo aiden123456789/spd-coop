@@ -9,18 +9,24 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Hunger;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Invulnerability;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.LostInventory;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Paralysis;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.PhysicalEmpower;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Poison;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Regeneration;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Tengu;
 import com.shatteredpixel.shatteredpixeldungeon.items.Ankh;
 import com.shatteredpixel.shatteredpixeldungeon.items.Gold;
 import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.items.LostBackpack;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHealing;
+import com.shatteredpixel.shatteredpixeldungeon.items.wands.Wand;
+import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfFrost;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MagesStaff;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
+import com.shatteredpixel.shatteredpixeldungeon.levels.PrisonBossLevel;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.InterlevelScene;
 import com.watabou.noosa.Game;
 import com.watabou.utils.PathFinder;
@@ -63,12 +69,14 @@ final class FallCheck {
 		return new GameServer(0, InetAddress.getLoopbackAddress(), "", 4242, SAVE, resume);
 	}
 
-	static void run(NetCheck.Check check) {
+	interface Story { void play(FallCheck f) throws Exception; }
+
+	static void run(NetCheck.Check check, Story story) {
 		Difficulty before = Settings.difficulty();
 		try {
 			FallCheck f = new FallCheck(check);
 			try {
-				f.play();
+				story.play(f);
 			} finally {
 				for (NetCheck.Client c : f.clients) c.conn.close(1000, "");
 				f.server.close();
@@ -119,7 +127,73 @@ final class FallCheck {
 		return null;
 	}
 
-	private void play() throws Exception {
+	/** Wands go on charging after a fall, and paralysis is short while nobody is near. */
+	void mage() throws Exception {
+		Settings.difficulty(Difficulty.NORMAL);
+		NetCheck.Client m = join("mia", "MAGE");
+		Hero h = hero(m);
+		Room room = room(h.id());
+		StairsCheck.calm(room);
+		WandOfFrost loose = new WandOfFrost();
+		room.withHero(h, () -> loose.identify().collect());
+		Wand staff = h.belongings.weapon() instanceof MagesStaff s ? NetCheck.inside(s) : null;
+
+		until(1200, () -> false); // the floor's clock has to have run for a while
+		int fell = h.pos, floors = m.floors;
+		room.withHero(h, () -> h.damage(5000, new Gold()));
+		boolean up = until(700, () -> m.floors > floors);
+		until(20, () -> false);
+		boolean kept = charges(staff);
+		boolean waits = !charges(loose);
+		room.withHero(h, () -> h.pos = fell);
+		until(20, () -> false);
+		if (room.level().heaps.get(fell) != null) m.send(new Messages.Act(fell % room.level().width(), fell / room.level().width()));
+		boolean got = until(400, () -> h.buff(LostInventory.class) == null);
+		boolean staffOn = charges(staff), looseOn = charges(loose);
+		check.check("staff and wands charge again after a fall", up && kept && waits && got && staffOn && looseOn,
+				"up " + up + ", staff at the stairs " + kept + ", wand left behind " + waits + ", picked up " + got + ", then staff " + staffOn + ", wand " + looseOn);
+
+		// Helped up by a friend, the kept gear charges on the way up too.
+		StairsCheck.calm(room);
+		NetCheck.Client f = join("finn", "WARRIOR");
+		Hero helper = hero(f);
+		int down = h.pos;
+		room.withHero(h, () -> h.damage(5000, new Gold()));
+		until(20, () -> false);
+		int was = m.floors;
+		stepOnto(room, f, helper, down);
+		boolean arose = until(400, () -> m.floors > was);
+		until(20, () -> false);
+		boolean onStaff = charges(staff), onLoose = charges(loose);
+		boolean handed = h.buff(LostInventory.class) == null;
+		String wrong = differs();
+		check.check("a friend's help charges kept wands on the way up", arose && onStaff && onLoose && handed && wrong == null,
+				"up " + arose + ", staff " + onStaff + ", wand " + onLoose + ", all in hand " + handed + (wrong == null ? "" : ", " + wrong));
+		leave(f);
+
+		float alone = stiff(room, h);
+		join("ned", "WARRIOR");
+		float beside = stiff(room, h);
+		check.check("ten turns of paralysis take about three seconds with no enemy near, alone or not", alone < 3.6f && alone > 2 && beside < 4 && beside > 2,
+				String.format("alone %.2f s, beside a friend %.2f s", alone, beside));
+	}
+
+	private boolean charges(Wand w) throws Exception {
+		w.curCharges = 0;
+		w.partialCharge = 0;
+		until(100, () -> false);
+		return w.curCharges > 0 || w.partialCharge > 0;
+	}
+
+	/** Seconds that ten turns of paralysis hold a hero. */
+	private float stiff(Room room, Hero h) throws Exception {
+		room.withHero(h, () -> Buff.affect(h, Paralysis.class, Paralysis.DURATION));
+		int[] beats = {0};
+		until(1200, () -> ++beats[0] > 0 && h.paralysed == 0);
+		return beats[0] / 40f;
+	}
+
+	void play() throws Exception {
 		Settings.difficulty(Difficulty.NORMAL);
 		NetCheck.Client a = join("ann", "WARRIOR"), b = join("bob", "MAGE");
 		Hero ha = hero(a), hb = hero(b);
@@ -182,6 +256,8 @@ final class FallCheck {
 
 		helping(room, ha, hb, a, b, had);
 		ankhs(room, ha, hb, a, had);
+		walledAnkh(room, ha, hb, a, had);
+		tenguDoor(room, ha, hb, a, b);
 
 		// Two returns are left after the first one. Then only a friend helps.
 		move(b, hb, 2);
@@ -206,8 +282,10 @@ final class FallCheck {
 		boolean gone = until(100, () -> !b.world.containsKey(ha.id()));
 		NetCheck.Client twin = join("BOB", "ROGUE");
 		clients.remove(twin);
+		String thief = stranger("ann");
 		NetCheck.Client a2 = join("Ann", "HUNTRESS");
 		check.check("whoever comes back under a name gets their hero back", gone && a2.welcome.heroId() == ha.id() && hero(a2) == ha && !ha.isAlive() && a2.respawn == 0 && differs() == null, differs());
+		check.check("a hero whose player is away is kept from anyone else", thief != null && thief.contains("belongs to another"), thief);
 		check.check("nobody can play under a name that is taken", twin.refused != null && twin.refused.contains("already playing"), twin.refused);
 		int f2 = a2.floors;
 		stepOnto(room, b, hb, ha.pos);
@@ -358,6 +436,110 @@ final class FallCheck {
 		if (!carries(room, ha).equals(had)) check.check("the ankh's backpack gives everything back", false, "had " + had + ", has " + carries(room, ha));
 	}
 
+	/** A boss rebuilds the floor around a hero lying there; the ankh still gets them up onto open ground. */
+	private void walledAnkh(Room room, Hero ha, Hero hb, NetCheck.Client a, String had) throws Exception {
+		room.withHero(hb, () -> hb.pos = away(room, ha.pos));
+		room.withHero(ha, () -> {
+			new Ankh().collect();
+			ha.damage(5000, new Gold());
+		});
+		boolean asked = until(100, () -> a.question != null);
+		until(40, () -> false); // let the body settle where it fell
+		int fell = ha.pos;
+		// The floor rebuilds itself around the body, as a boss phase does, and the way in seals.
+		room.withGlobals(() -> {
+			room.level().passable[fell] = false;
+			room.level().locked = true;
+		});
+		// Resting is skipped for the dying, so the body stays in the rock while the window is open.
+		boolean stayed = true;
+		for (int i = 0; i < 6; i++) {
+			until(20, () -> false);
+			stayed &= ha.pos == fell;
+		}
+		List<String> choices = a.question == null ? List.of() : a.question.choices();
+		// Swap the armour for a potion, then go on.
+		if (choices.size() >= 3) {
+			a.answer(1);
+			until(100, () -> a.question != null && a.question.kind() == Messages.Question.KIND_ITEM);
+			a.answer(a.known.id(a.item(PotionOfHealing.class)));
+			until(100, () -> a.question != null && a.question.kind() == Messages.Question.KIND_BUTTON);
+			a.answer(choices.size() - 1);
+		}
+		boolean up = until(200, () -> ha.isAlive());
+		boolean[] stood = {false};
+		room.withGlobals(() -> stood[0] = room.level().passable[ha.pos] && Actor.findChar(ha.pos) == ha);
+		// Put the floor back, and take the backpack that fell with them, so later phases are undisturbed.
+		room.withGlobals(() -> {
+			room.level().passable[fell] = true;
+			room.level().locked = false;
+		});
+		until(20, () -> false);
+		int at = pack(room.level());
+		if (at >= 0) room.withHero(ha, () -> ha.pos = at);
+		until(20, () -> false);
+		if (at >= 0 && room.level().heaps.get(at) != null) a.send(new Messages.Act(at % room.level().width(), at / room.level().width()));
+		until(400, () -> ha.buff(LostInventory.class) == null);
+		until(20, () -> false);
+		check.check("an ankh on a sealed floor gets the hero up out of the rock a boss built around them",
+				asked && stayed && up && stood[0] && carries(room, ha).equals(had) && differs() == null,
+				"asked " + asked + ", stayed " + stayed + ", up " + up + ", stands on open floor " + stood[0] + ", has " + carries(room, ha) + ", " + differs());
+	}
+
+	/** The Tengu's cell slams its door the moment the first hero steps inside, sealing the floor
+	 *  while a friend is still walking up the hallway behind them. Held at the door, the second
+	 *  hero gets inside first, and only then does the floor seal and the Tengu arrive -- the way
+	 *  a single-player run has always gone. */
+	private void tenguDoor(Room room, Hero ha, Hero hb, NetCheck.Client a, NetCheck.Client b) throws Exception {
+		move(a, ha, 10);
+		move(b, hb, 10);
+		Room r = room(ha.id());
+		Level l = r.level();
+		int w = l.width();
+		// Two open cells inside the Tengu's cell, below the door's row, and none on its own mark.
+		List<Integer> spots = new ArrayList<>();
+		for (int y = 24; y < l.height(); y++) {
+			for (int x = 6; x <= 15; x++) {
+				int c = x + y * w;
+				if (c != 10 + 27 * w && l.passable[c] && Actor.findChar(c) == null) spots.add(c);
+			}
+		}
+		final int cellA = spots.get(0), cellB = spots.get(1);
+		// The first hero steps inside: the door must hold while the friend is still in the hallway.
+		r.withHero(ha, () -> {
+			ha.pos = cellA;
+			l.occupyCell(ha);
+		});
+		until(20, () -> false);
+		boolean held = ((PrisonBossLevel) l).state() == PrisonBossLevel.State.START
+				&& !l.locked && hb.pos / w <= 23 && Actor.findChar(cellA) == ha;
+		// The friend steps inside too: now the floor seals and the Tengu arrives, as always.
+		r.withHero(hb, () -> {
+			hb.pos = cellB;
+			l.occupyCell(hb);
+		});
+		boolean started = ((PrisonBossLevel) l).state() == PrisonBossLevel.State.FIGHT_START && l.locked;
+		boolean tengu = false;
+		for (Mob m : l.mobs) {
+			if (m instanceof Tengu) tengu = true;
+		}
+		// Take the fight apart again before a single beat lets the Tengu act, and send the heroes home.
+		r.withHero(hb, l::unseal);
+		r.withGlobals(() -> {
+			for (Mob m : new ArrayList<>(l.mobs)) {
+				if (m instanceof Tengu) {
+					Actor.remove(m);
+					l.mobs.remove(m);
+				}
+			}
+		});
+		move(a, ha, 1);
+		move(b, hb, 1);
+		check.check("the tengu's door holds while a friend is still outside, then seals for the fight",
+				held && started && tengu && differs() == null,
+				"held " + held + ", started " + started + ", tengu " + tengu + ", " + differs());
+	}
+
 	/** The host program ends and starts again, with the heroes on two floors. */
 	private void saves(Room room, Hero ha, Hero hb, NetCheck.Client a, NetCheck.Client b) throws Exception {
 		send(room, hb, 3);
@@ -423,7 +605,9 @@ final class FallCheck {
 		leave(ann);
 		until(500, () -> false);
 		boolean waits = Files.exists(SAVE) && b.snapshot.depth() == 5 && !hb.isAlive();
+		String thief = stranger("Ann");
 		NetCheck.Client a = join("Ann", "WARRIOR");
+		check.check("a saved run still knows whose hero is whose", thief != null && thief.contains("belongs to another"), thief);
 		check.check("the run waits for a player who left with a living hero", waits && hero(a) == ha && ha.isAlive(), "");
 
 		ra.withHero(ha, () -> ha.damage(5000, new Gold()));
@@ -452,6 +636,16 @@ final class FallCheck {
 	}
 
 	// ---- helpers ----
+
+	/** Someone else, who knows the name but not the secret. Returns why they were turned away. */
+	private String stranger(String name) throws Exception {
+		NetCheck.Client c = new NetCheck.Client(server.port(), name, "", Protocol.VERSION, "ROGUE", "guessed");
+		clients.add(c);
+		until(200, () -> c.refused != null || c.welcome != null);
+		clients.remove(c);
+		c.conn.close(1000, "");
+		return c.refused;
+	}
 
 	private static void send(Room from, Hero h, int depth) {
 		from.withHero(h, () -> {

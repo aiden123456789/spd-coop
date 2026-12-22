@@ -4,8 +4,8 @@ import spdcoop.api.AttackMode;
 import java.util.List;
 
 /**
- * Every message on the wire, as a record. Client-to-server types are 0x01 to 0x0C;
- * server-to-client types are 0x81 to 0x8D, so the high bit of the type byte says the
+ * Every message on the wire, as a record. Client-to-server types are 0x01 to 0x0D;
+ * server-to-client types are 0x81 to 0x90, so the high bit of the type byte says the
  * direction and one {@code decode} serves both ends. The byte-level layout of each payload
  * is in {@code docs/04-protocol.md}; the codec must match it exactly.
  *
@@ -19,9 +19,11 @@ public final class Messages {
 
 	/**
 	 * First message a joiner sends. {@code password} may be empty. {@code heroClass} is the name of
-	 * the game's own hero class constant, "WARRIOR" for example; the server checks it.
+	 * the game's own hero class constant, "WARRIOR" for example; the server checks it. {@code token}
+	 * is a secret of the player's own: whoever first joins under a name is the only one who gets that
+	 * hero back. It may be empty, and then anyone does.
 	 */
-	public record Hello(int proto, String gameVer, String name, String password, String heroClass) implements Message {
+	public record Hello(int proto, String gameVer, String name, String password, String heroClass, String token) implements Message {
 		public static final int TYPE = 0x01;
 	}
 
@@ -64,6 +66,14 @@ public final class Messages {
 		public static final int TYPE = 0x08;
 	}
 
+	/**
+	 * Sent instead of a {@link Hello}: which games may be seen here? With {@code all} the server also asks
+	 * the others that run beside it; without, it speaks for itself only.
+	 */
+	public record Look(boolean all) implements Message {
+		public static final int TYPE = 0x0D;
+	}
+
 	/** Milliseconds since the epoch, for the round-trip time echo. */
 	public record Ping(long clientTime) implements Message {
 		public static final int TYPE = 0x09;
@@ -90,6 +100,8 @@ public final class Messages {
 		public static final int ABILITY = 4;
 		/** The window shows the floor of the last {@link Snapshot} now, so what follows is about that one. */
 		public static final int ARRIVED = 5;
+		/** Go down into the dungeon. Until then the player is in the lobby, and can only chat and see who is there. */
+		public static final int ENTER = 6;
 	}
 
 	/** Put an item in a quickslot; item 0 empties the slot. */
@@ -99,7 +111,7 @@ public final class Messages {
 
 	// ---------------------------------------------------------------- server to client
 
-	/** Acceptance: the joiner's id, the protocol in use, and this player's actor id on the floor. */
+	/** The answer to {@link Order#ENTER}: the joiner's id, the protocol in use, and this player's actor id on the floor. */
 	public record Welcome(int playerId, int proto, int heroId) implements Message {
 		public static final int TYPE = 0x81;
 	}
@@ -151,6 +163,12 @@ public final class Messages {
 		 */
 		public static final int KIND_CHANGED = 8;
 
+		/**
+		 * A creature or hero who takes part in a fight began a turn. The payload is the same as for
+		 * {@link #KIND_FOE_TURN}, and never zeros.
+		 */
+		public static final int KIND_TURN = 9;
+
 		public record Change(int entityId, int kind, byte[] payload) {}
 	}
 
@@ -178,16 +196,37 @@ public final class Messages {
 		public static final int TYPE = 0x87;
 	}
 
-	/** Who is in the party right now. */
+	/**
+	 * Who is in the party right now, on whichever floor. Sent again when anything in it changes, but not
+	 * more than a few times a second. The first one tells a joiner that they have been let into the lobby.
+	 */
 	public record Party(List<Member> members) implements Message {
 		public static final int TYPE = 0x88;
 
-		public record Member(int playerId, String name, int hp, int hpMax, int depth, boolean alive) {}
+		/** Who is still in the lobby has no hero and depth 0. {@code armorTier} is what their portrait wears. {@code expMax} is what the next level takes. */
+		public record Member(int playerId, int heroId, String name, String heroClass, int armorTier, int hp, int hpMax, int level, int exp, int expMax,
+				int depth, boolean alive) {}
+	}
+
+	/** The answer to a {@link Look}, after which the server closes the connection. */
+	public record Games(List<Game> games) implements Message {
+		public static final int TYPE = 0x90;
+
+		/** One game at the address that was asked. {@code locked} means that it wants a password. */
+		public record Game(String name, int port, int players, int most, boolean locked) {}
 	}
 
 	/** Respawn countdown in milliseconds; 0 means the timer is off. */
 	public record Respawn(long timerMs) implements Message {
 		public static final int TYPE = 0x89;
+	}
+
+	/**
+	 * The run is won, for everyone: {@code name} took the Amulet's ending, or carried it to the surface.
+	 * The dungeon stands still, and the next run starts after {@code nextMs}.
+	 */
+	public record Ended(String name, boolean surface, long nextMs) implements Message {
+		public static final int TYPE = 0x8F;
 	}
 
 	/** Server time and the echoed {@link Ping#clientTime()}, for latency. */
@@ -270,6 +309,8 @@ public final class Messages {
 
 	/** A creature shows one of its own animations or moods, by the name the game gives it. */
 	public record Pose(int actorId, String name, List<Integer> args) implements GameEvent {
+		/** Not a pose: the creature looked at cells, which light up blue. The first is where they spread from. */
+		public static final String CHECKED = "checked cells";
 		public static final int SUBTYPE = 7;
 		@Override public int subtype() { return SUBTYPE; }
 	}

@@ -76,8 +76,15 @@ public final class Stage {
 	/** Runs something with another hero of the current floor as the one it is about. */
 	public static java.util.function.BiConsumer<Hero, Runnable> turn;
 
+	/** A fight is about to seal behind the hero it is about: are all the other living heroes of
+	 *  the floor already past the given row? True lets the seal go ahead; false holds it open. */
+	public static java.util.function.BiPredicate<Hero, Integer> allInside;
+
 	/** Told which screen the rules want to open in place of the dungeon, about the current hero. */
 	public static java.util.function.Consumer<Class<?>> door;
+
+	/** The wandmaker's rewards, one per hero of the run, while a server rules. Null in solo play. */
+	public static spdcoop.server.QuestRewards rewards;
 
 	public static void leave(Class<?> scene) {
 		if (door != null) door.accept(scene);
@@ -102,7 +109,7 @@ public final class Stage {
 			return m.getReturnType() == boolean.class ? (Object) true : "";
 		});
 		GameSettings.set(proxy(Preferences.class));
-		FileUtils.setDefaultFileProperties(Files.FileType.Absolute, new File("saves").getAbsolutePath() + "/");
+		FileUtils.setDefaultFileProperties(Files.FileType.Absolute, new File(System.getProperty("spdcoop.saves", "saves")).getAbsolutePath() + "/");
 		com.badlogic.gdx.utils.GdxNativesLoader.load();
 		Game.versionCode = 937;
 		Game.version = "4.0.4";
@@ -219,7 +226,12 @@ public final class Stage {
 	/** Finishes effects at once, and hands out stubbed sprite objects (see HeadlessSprites). */
 	private static final class StageScene extends com.watabou.noosa.Scene {
 		@Override public Gizmo add(Gizmo g) { Effects.finish(g); return g; }
-		@Override public Gizmo addToFront(Gizmo g) { return add(g); }
+		@Override public Gizmo addToFront(Gizmo g) {
+			// The windows for choosing a trinket come this way.
+			if (!(g instanceof Window w)) return add(g);
+			if (asker != null) asker.window(w);
+			return g;
+		}
 		@Override public Gizmo addToBack(Gizmo g) { return add(g); }
 		@Override public Gizmo recycle(Class<? extends Gizmo> c) {
 			return c.getName().startsWith("com.shatteredpixel.shatteredpixeldungeon.sprites.") ? (Gizmo) blank(c) : Reflection.newInstance(c);
@@ -286,6 +298,10 @@ public final class Stage {
 
 	public static void sound(Object name, float volume, float pitch) {
 		if (sink != null && name instanceof String s) sink.sound(s, volume, pitch);
+	}
+
+	public static void checked(int cell, int source) {
+		if (sink != null) sink.checked(cell, source);
 	}
 
 	public static void warning(int cell, float delay) {

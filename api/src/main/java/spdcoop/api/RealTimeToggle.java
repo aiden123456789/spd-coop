@@ -14,4 +14,9 @@ public interface RealTimeToggle {
 	Difficulty difficulty();
 
 	void setDifficulty(Difficulty d);
+
+	/** The turns of a fight show as a circle over the hero instead of a bar. */
+	boolean turnCircle();
+
+	void setTurnCircle(boolean on);
 }

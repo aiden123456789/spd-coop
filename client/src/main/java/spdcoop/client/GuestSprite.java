@@ -34,7 +34,7 @@ final class GuestSprite extends HeroSprite {
 	}
 
 	private static void keepCamera(float intensity) {
-		if (Dungeon.hero.sprite != null) Camera.main.panFollow(Dungeon.hero.sprite, intensity);
+		if (!NetGame.watching() && Dungeon.hero.sprite != null) Camera.main.panFollow(Dungeon.hero.sprite, intensity);
 	}
 
 	@Override public void place(int cell) {

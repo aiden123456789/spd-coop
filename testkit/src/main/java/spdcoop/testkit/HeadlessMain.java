@@ -66,8 +66,11 @@ public final class HeadlessMain {
 		part("net", () -> NetCheck.run(HeadlessMain::check));
 		part("floor", () -> FloorCheck.run(HeadlessMain::check));
 		part("choices", () -> ChoiceCheck.run(HeadlessMain::check));
+		part("end", () -> EndCheck.run(HeadlessMain::check));
+		part("console", () -> ConsoleCheck.run(HeadlessMain::check));
 		part("stairs", () -> StairsCheck.run(HeadlessMain::check));
-		part("fall", () -> FallCheck.run(HeadlessMain::check));
+		part("fall", () -> FallCheck.run(HeadlessMain::check, FallCheck::play));
+		part("gear", () -> FallCheck.run(HeadlessMain::check, FallCheck::mage));
 		part("solo", () -> {
 			DropCheck.run(HeadlessMain::check, () -> room(77, 2, 1, 1000).get(0));
 			weapons();

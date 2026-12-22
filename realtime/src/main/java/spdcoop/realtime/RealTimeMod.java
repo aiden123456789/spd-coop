@@ -10,12 +10,15 @@ import spdcoop.api.RealTimeToggle;
 public final class RealTimeMod implements ModInitializer {
 	@Override
 	public void onInitialize() {
+		Heal.register();
 		HeroControls.set(new SoloControl());
 		RealTimeToggles.set(new RealTimeToggle() {
 			@Override public boolean realTime() { return Settings.realTime(); }
 			@Override public void setRealTime(boolean on) { Settings.realTime(on); }
 			@Override public Difficulty difficulty() { return Settings.difficulty(); }
 			@Override public void setDifficulty(Difficulty d) { Settings.difficulty(d); }
+			@Override public boolean turnCircle() { return Settings.turnCircle(); }
+			@Override public void setTurnCircle(boolean on) { Settings.turnCircle(on); }
 		});
 	}
 }

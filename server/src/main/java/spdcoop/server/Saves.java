@@ -2,6 +2,7 @@ package spdcoop.server;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.QuickSlot;
+import com.shatteredpixel.shatteredpixeldungeon.Statistics;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
@@ -23,7 +24,7 @@ import java.io.IOException;
  * start from an empty actor list; {@link #load} sees to that.
  */
 public final class Saves {
-	private static final String SEED = "seed", BRANCH = "branch", LEVEL = "level", HEAP = "heap";
+	private static final String SEED = "seed", AMULET = "spdcoop_amulet", BRANCH = "branch", LEVEL = "level", HEAP = "heap";
 	/** The creature key, which {@code Carried} reads too, and the fields its bundle leaves out. */
 	static final String ACTOR = "actor", FIELDS = "spdcoop_fields";
 	/** Ids the reader hands to actors of its own, far above any the server will reach. */
@@ -37,6 +38,7 @@ public final class Saves {
 		b.put(SEED, Dungeon.seed);
 		b.put(BRANCH, Dungeon.branch);
 		b.put(LEVEL, level);
+		b.put(AMULET, Statistics.amuletObtained);
 		Scroll.save(b);
 		Potion.save(b);
 		Ring.save(b);
@@ -68,6 +70,7 @@ public final class Saves {
 		Bundle b = read(floor);
 		Dungeon.seed = b.getLong(SEED);
 		Dungeon.init();
+		Statistics.amuletObtained = b.getBoolean(AMULET); // the way is up from then on
 		Dungeon.depth = depth;
 		Dungeon.branch = b.getInt(BRANCH);
 		Scroll.restore(b);

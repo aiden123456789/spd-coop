@@ -5,11 +5,13 @@ import com.shatteredpixel.shatteredpixeldungeon.SPDAction;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
+import com.shatteredpixel.shatteredpixeldungeon.items.EquipableItem;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.CellSelector;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Button;
 import com.shatteredpixel.shatteredpixeldungeon.ui.InventoryPane;
+import com.shatteredpixel.shatteredpixeldungeon.ui.InventorySlot;
 import com.shatteredpixel.shatteredpixeldungeon.ui.QuickSlotButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RadialMenu;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
@@ -75,6 +77,9 @@ final class PadDriver {
 	/** How much longer the hero may take to finish what they do before a search is forgotten, in seconds. */
 	private float searchFor;
 	private static final float HOLD = 0.35f, SEARCH_WAITS = 1;
+
+	/** The cursor goes through the open inventory. */
+	boolean inPane() { return inPane; }
 
 	/** Lets go of everything. */
 	void rest() {
@@ -263,13 +268,19 @@ final class PadDriver {
 
 	private void dungeon(PadReader pad) {
 		InventoryPane pane = InventoryPaneAccess.spdcoop$instance();
-		if (pane == null || !pane.isVisible()) inPane = false;
+		// Whoever plays with the mouse keeps it.
+		if (pane == null || !pane.isVisible() || !ControllerHandler.controllerActive) inPane = false;
 		else if (pane.isSelecting() && !inPane) enterPane(pane); // it waits for an item
 		if (inPane) {
 			still();
 			if (pane(pad, pane)) return;
 		} else {
 			walk(pad);
+		}
+
+		if (!Dungeon.hero.isAlive()) { // nowhere to walk: with friends about, this goes from one to the next
+			int dx = pad.step(PadAction.MOVE_LEFT, PadAction.MOVE_RIGHT);
+			if (dx != 0) GameKeys.tap(dx > 0 ? SPDAction.E : SPDAction.W);
 		}
 
 		int slots = pressed(pad, PadAction.SLOT_LEFT, PadAction.SLOT_RIGHT);
@@ -292,6 +303,7 @@ final class PadDriver {
 		for (PadAction a : new PadAction[] {PadAction.ATTACK, PadAction.ABILITY, PadAction.JOURNAL, PadAction.ZOOM_IN, PadAction.ZOOM_OUT})
 			if (pad.pressed(a)) hold(a);
 		HeroControl control = HeroControls.get();
+		if (pad.pressed(PadAction.HEAL) && control != null) control.heal();
 		if (pad.pressed(PadAction.MODE) && control != null && control.realTime())
 			control.attackMode(control.attackMode() == AttackMode.AUTO ? AttackMode.MANUAL : AttackMode.AUTO);
 	}
@@ -449,7 +461,7 @@ final class PadDriver {
 	}
 
 	/** An item or ability waits for a cell (the usual listener asks for nothing). */
-	private static boolean aiming() {
+	static boolean aiming() {
 		CellSelector s = GameSceneAccess.spdcoop$cellSelector();
 		return s != null && s.listener != null && s.listener.prompt() != null;
 	}
@@ -541,6 +553,10 @@ final class PadDriver {
 		if (all.isEmpty()) return false;
 		int at = -1;
 		for (int i = 0; i < all.size(); i++) if (PadCursor.over(all.get(i))) at = i;
+		if (at >= 0 && pad.pressed(PadAction.QUICKSWAP)) {
+			swapToQuickslot(all.get(at));
+			return true;
+		}
 		if (at < 0 && (!PadCursor.shown() || dx != 0 || dy != 0)) {
 			PadCursor.to(nearest(all)); // the item that was there may be used up
 			return false;
@@ -565,6 +581,18 @@ final class PadDriver {
 			best = b;
 		}
 		return best;
+	}
+
+	/** What the cursor is on goes to a quickslot, or off the hero when it is being worn. */
+	private static void swapToQuickslot(Button b) {
+		if (!(b instanceof InventorySlot slot)) return;
+		Item item = slot.item();
+		if (item == null) return;
+		if (item.isEquipped(Dungeon.hero)) {
+			if (item instanceof EquipableItem eq) eq.execute(Dungeon.hero, EquipableItem.AC_UNEQUIP);
+		} else if (item.defaultAction() != null) { // the game's long-press on the slot holds the same
+			QuickSlotButton.set(item);
+		}
 	}
 
 	private static void changeBag(InventoryPane pane, int dir) {

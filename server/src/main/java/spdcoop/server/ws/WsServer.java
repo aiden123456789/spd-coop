@@ -15,9 +15,10 @@ import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Semaphore;
 
 /**
- * The listening half of the transport: one accept thread upgrades HTTP requests to WebSocket
+ * The listening half of the transport: upgrades HTTP requests to WebSocket
  * and hands each finished socket to a listener as a {@link WsConnection}. This class owns
  * ports and sockets only - no rooms, no sessions, no messages.
  */
@@ -26,12 +27,15 @@ public final class WsServer {
 	public static final int MAX_HEAD = 16 * 1024;
 	/** Idle time allowed mid-handshake before the peer is dropped. */
 	public static final int HANDSHAKE_TIMEOUT_MS = 10_000;
-	/** Called once per upgraded socket, on the accept thread. */
+	/** Peers that may be in the middle of the handshake at once. */
+	private static final int MAX_SHAKING = 32;
+	/** Called once per upgraded socket, on a thread of its own. */
 	public interface Listener {
 		void joined(WsConnection conn);
 	}
 	private final ServerSocket server;
 	private final List<WsConnection> live = new ArrayList<>();
+	private final Semaphore shaking = new Semaphore(MAX_SHAKING);
 	private Thread acceptor;
 	private Listener listener;
 	private volatile boolean running;
@@ -98,11 +102,22 @@ public final class WsServer {
 			} catch (IOException e) {
 				return; // close() pulled the plug, or the listening socket died underneath us
 			}
-			try {
-				upgrade(socket);
-			} catch (IOException | RuntimeException e) {
+			// Each on its own, so that one who connects and says nothing keeps nobody waiting.
+			if (!shaking.tryAcquire()) {
 				closeQuietly(socket);
+				continue;
 			}
+			Thread t = new Thread(() -> {
+				try {
+					upgrade(socket);
+				} catch (IOException | RuntimeException e) {
+					closeQuietly(socket);
+				} finally {
+					shaking.release();
+				}
+			}, "ws-handshake");
+			t.setDaemon(true);
+			t.start();
 		}
 	}
 	/** Reads one request head, answers it, and either upgrades the socket or drops it. */
@@ -138,6 +153,10 @@ public final class WsServer {
 		WsConnection conn = new WsConnection(socket);
 		conn.start();
 		synchronized (live) {
+			if (!running) {
+				conn.close(WsFrame.CLOSE_GOING_AWAY, "The host closed the game");
+				return;
+			}
 			live.add(conn);
 		}
 		try {

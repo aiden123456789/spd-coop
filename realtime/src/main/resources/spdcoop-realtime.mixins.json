@@ -17,11 +17,16 @@
     "RipperHuntingMixin",
     "EyeHuntingMixin",
     "WanderingRollMixin",
-    "FleeingRollMixin"
+    "FleeingRollMixin",
+    "ChasmMixin",
+    "WaterskinAccess",
+    "DefaultKeysMixin",
+    "KeyListMixin"
   ],
   "client": [
     "HeroSelectMixin",
     "GameSceneMixin",
+    "MenuPaneMixin",
     "AttackIndicatorMixin",
     "KeyBindingsMixin",
     "MagicMissileMixin",
@@ -31,6 +36,7 @@
     "CharSpriteMixin",
     "QuickSlotButtonAccess",
     "QuickSlotButtonMixin",
+    "SteadyBarMixin",
     "ButtonPress"
   ],
   "injectors": {

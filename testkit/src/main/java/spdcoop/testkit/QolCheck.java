@@ -4,6 +4,7 @@ import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Healing;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Hunger;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
@@ -12,8 +13,11 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat;
 import com.shatteredpixel.shatteredpixeldungeon.items.Gold;
 import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.items.ItemStatusHandler;
+import com.shatteredpixel.shatteredpixeldungeon.items.Waterskin;
 import com.shatteredpixel.shatteredpixeldungeon.items.bombs.Bomb;
 import com.shatteredpixel.shatteredpixeldungeon.items.food.Food;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHealing;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Dagger;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Sword;
@@ -24,13 +28,18 @@ import com.shatteredpixel.shatteredpixeldungeon.levels.features.LevelTransition;
 import com.shatteredpixel.shatteredpixeldungeon.levels.rooms.Room;
 import com.watabou.utils.PathFinder;
 import com.watabou.utils.Point;
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.function.BiPredicate;
 import spdcoop.api.AttackMode;
+import spdcoop.realtime.Heal;
+import spdcoop.realtime.QuickKeys;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.Settings;
 import spdcoop.realtime.Stairs;
+import spdcoop.realtime.mixin.WaterskinAccess;
 import spdcoop.server.headless.Stage;
 
 /** The quality-of-life changes, played in real time with one hero. */
@@ -58,6 +67,7 @@ final class QolCheck {
 		c.sneaking();
 		c.hunger();
 		c.searching();
+		c.healing();
 		c.stairs();
 		RealTime.start(false);
 	}
@@ -294,6 +304,62 @@ final class QolCheck {
 		r.check("the hero can walk right after a search", ticks <= 2 && hero.pos == row + 1 && time < 0.3f, ticks + " steps of the clock");
 		run(2);
 		r.check("a search costs as much food as before", Math.abs(level() - 7) <= 1, level() + ", expected 6 and a step");
+	}
+
+	/** One button for whatever heals best, which must not waste anything or give anything away. */
+	private void healing() {
+		open(2);
+		hero.HT = hero.HP = 100;
+		PotionOfHealing potion = new PotionOfHealing();
+		potion.collect(hero.belongings.backpack);
+		forget(potion); // a warrior knows it from the start
+		hero.HP = 20;
+		boolean secret = !potion.isKnown() && Heal.use(hero) == null && has(PotionOfHealing.class);
+		potion.identify();
+		hero.HP = 90;
+		boolean kept = Heal.use(hero) == null && has(PotionOfHealing.class);
+		Waterskin water = hero.belongings.getItem(Waterskin.class);
+		if (water == null) (water = new Waterskin()).collect(hero.belongings.backpack);
+		((WaterskinAccess) water).spdcoop$volume(10);
+		boolean sip = Heal.use(hero) == water && hero.HP == 100 && ((WaterskinAccess) water).spdcoop$volume() == 8;
+		run(2);
+		hero.HP = 60;
+		boolean enough = Heal.use(hero) == water; // eight drops are the 40 that is missing
+		run(2);
+		((WaterskinAccess) water).spdcoop$volume(4);
+		hero.HP = 20;
+		boolean drunk = Heal.use(hero) == potion && !has(PotionOfHealing.class);
+		run(3);
+		boolean healed = hero.HP > 20;
+		r.check("healing leaves an unknown potion alone", secret, "");
+		r.check("healing does not spend a potion on a scratch", kept, "");
+		r.check("healing drinks only the water it needs", sip && enough, sip + " " + enough);
+		r.check("healing takes the potion when water is not enough", drunk && healed, drunk + ", " + hero.HP + " health");
+		new PotionOfHealing().collect(hero.belongings.backpack);
+		((WaterskinAccess) water).spdcoop$volume(0);
+		hero.HP = 20;
+		r.check("a second potion waits while the first still works", Heal.use(hero) == null && has(PotionOfHealing.class), "");
+		hero.buff(Healing.class).detach();
+		hero.rest(false);
+		boolean busy = !hero.ready;
+		Heal.press();
+		boolean waits = has(PotionOfHealing.class) && QuickKeys.waiting();
+		for (int i = 0; i < 200 && QuickKeys.waiting(); i++) {
+			RealTime.tick();
+			QuickKeys.frame(RealTime.DT, n -> Heal.press());
+		}
+		r.check("pressed while busy, healing comes right after", busy && waits && !has(PotionOfHealing.class), busy + " " + waits);
+	}
+
+	private static void forget(Potion p) {
+		try {
+			Field handler = Potion.class.getDeclaredField("handler"), known = ItemStatusHandler.class.getDeclaredField("known");
+			handler.setAccessible(true);
+			known.setAccessible(true);
+			((Set<?>) known.get(handler.get(null))).remove(p.getClass());
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
 	}
 
 	// ---- the stage

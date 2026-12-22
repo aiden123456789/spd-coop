@@ -161,8 +161,17 @@ public final class StairsCheck {
 		boolean fell = until(200, () -> heap(second.level(), StoneOfBlast.class) != null);
 		check.check("what falls down a chasm lands on the floor below", fell, "");
 		int hp = hb.HP;
-		b.send(new Messages.Act(hole % w, hole / w));
-		boolean asked = until(400, () -> b.question != null);
+		Messages.Act over = new Messages.Act(hole % w, hole / w);
+		b.send(over);
+		boolean pestered = until(80, () -> b.question != null);
+		check.check("one step at a chasm stops at the edge and asks nothing", !pestered && hb.pos == edge && hb.ready && hb.isAlive(), pestered + ", " + hb.pos + " at " + edge);
+		boolean asked = false;
+		int held = 0;
+		for (; held < 100 && !asked; held++) { // the key stays down
+			b.send(over);
+			asked = until(2, () -> b.question != null);
+		}
+		check.check("walking on at it asks after half a second", asked && held * 2 * 0.025f > 0.4f && held * 2 * 0.025f < 0.8f, held * 2 * 0.025f + " s");
 		if (asked) b.answer(0);
 		boolean landed = until(400, () -> b.floors == 2 && a.world.containsKey(hb.id()) && hb.buff(Cripple.class) != null);
 		until(40, () -> false);

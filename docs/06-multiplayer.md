@@ -61,7 +61,8 @@ would buy nothing here and cost a great deal of debugging.
 ## Session lifecycle
 
 ```
-connect -> HTTP upgrade -> Hello -> Welcome | Refuse
+connect -> HTTP upgrade -> Hello -> Party (the lobby) | Refuse
+                        -> Order ENTER -> Welcome | Refuse
                                -> Snapshot (again on every new floor)
         -> Delta / Event / Party ... forever
 Move / Act / Attack / Target / UseItem / Choose / Chat / Ping  <- the player
@@ -72,14 +73,18 @@ with a reason it can show rather than desynchronised. `Welcome` answers with the
 and the actor id its hero has on the floor, which is the number every later message and every
 later delta refers to.
 
-The lobby is small on purpose: everyone plays one run, and a newcomer starts beside whoever is
+The lobby is small on purpose: it shows who is there and carries their chat until the player goes down. Everyone plays one run, and a newcomer starts beside whoever is
 highest up. Each floor is a room; one with no players on it waits as it was left.
 
 A player who leaves or loses the connection leaves their hero in a `Seat`, under their name. The run
-waits when everyone has left, and joining under the same name goes on with the same hero. While a name is
+waits when everyone has left, and joining under the same name goes on with the same hero. Only the player who
+first took the name can: their installation sends a secret with every `Hello`, and the run keeps its SHA-256.
+The secret goes to the host as it is, over a connection that is not encrypted, so it keeps out someone who knows
+the password and a name, not someone who can listen in or runs a host of their own. While a name is
 in use nobody else gets it, unless its connection has been silent for 5 seconds.
 
-Party screens, chat rooms and password-protected public dungeons are phase 5.
+A game is private unless it was given a name for the list. `Look` instead of `Hello` asks for that list: the server
+answers for itself and for the other games on its computer (`Listing`), whose ports it was told at the start.
 
 ## What the host sends
 
@@ -163,5 +168,10 @@ continue it. A server run by hand uses `saves/multiplayer.dat`; `-Dspdcoop.save=
 ## The dedicated server
 
 This answers the question left open earlier: the dedicated server keeps the loader and its
-no-window patches, and is `ServerMain` run by hand. What phase 5 adds is the config file and the
-console.
+no-window patches, and each of its games is a `ServerMain`, the same as behind "Host game". `Dedicated` in
+the loader reads `server.txt`, starts one process for each game on ports that follow each other, writes what is
+typed to their input and shows the lines they mark for the console. When their input ends they save and stop.
+
+`-Dspdcoop.console=true` makes a `ServerMain` listen to commands (`Console`); `Bans` is a file that the games of
+one server share. A ban holds for an address and for a player's secret, whichever is met again. Everybody on the
+server's own computer has one address, so there only the secret counts.
