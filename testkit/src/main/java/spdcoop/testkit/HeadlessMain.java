@@ -24,6 +24,7 @@ import java.util.TreeMap;
 import org.spongepowered.asm.mixin.MixinEnvironment;
 import spdcoop.api.AttackMode;
 import spdcoop.api.Balance;
+import spdcoop.api.Difficulty;
 import spdcoop.realtime.Combat;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.Settings;
@@ -43,8 +44,8 @@ public final class HeadlessMain {
 		MixinEnvironment.getCurrentEnvironment().audit();
 		check("every patch applies", true, "");
 		Balance b = Balance.get();
-		check("balance numbers load", b.heroStep() > 0 && b.enemyAttack("Rat") > 0 && b.enemyWindup() > 0,
-				"hero step " + b.heroStep() + " s, rat attack " + b.enemyAttack("Rat") + " s");
+		check("balance numbers load", b.heroStep() > 0 && b.enemyAttack(Difficulty.EASY) == 3 * b.enemyAttack(Difficulty.NORMAL) && b.enemyWindup() > 0,
+				"hero step " + b.heroStep() + " s, enemy attack " + b.enemyAttack(Difficulty.NORMAL) + " s");
 		Stage.boot();
 		GamesInProgress.selectedClass = HeroClass.WARRIOR;
 		floors();
@@ -239,7 +240,7 @@ public final class HeadlessMain {
 					swings + " swings in 30 s, expected about " + Math.round(want));
 			if (w instanceof Dagger) {
 				int bites = Stage.attacks(rat);
-				check("a rat bites after 1 s, then every 3 s", bites >= 9 && bites <= 11, bites + " bites in 30 s, expected 10");
+				check("a rat bites after 1 s, then as often as the hero swings", Math.abs(bites - 30) <= 2, bites + " bites in 30 s, expected about 30");
 			}
 		}
 
@@ -261,6 +262,9 @@ public final class HeadlessMain {
 		check("Off never swings", off == 0, off + " swings");
 		Settings.attackMode(AttackMode.AUTO);
 
+		difficultyPerGame();
+		enemySpeeds(Difficulty.EASY, 3);
+		enemySpeeds(Difficulty.NORMAL, 1);
 		walking();
 		counters();
 		itemTime();
@@ -306,6 +310,45 @@ public final class HeadlessMain {
 
 	private static void run(float seconds) {
 		for (int i = 0, n = Math.round(seconds / RealTime.DT); i < n; i++) RealTime.tick();
+	}
+
+	/** The choice on the hero screen belongs to the game it starts, not to the others. */
+	private static void difficultyPerGame() {
+		int slot = GamesInProgress.curSlot;
+		GamesInProgress.curSlot = 1;
+		Settings.chooseDifficulty(Difficulty.EASY);
+		Dungeon.init();
+		GamesInProgress.curSlot = 2;
+		Settings.chooseDifficulty(Difficulty.NORMAL);
+		Dungeon.init();
+		Difficulty second = Settings.difficulty();
+		GamesInProgress.curSlot = 1;
+		Difficulty first = Settings.difficulty();
+		GamesInProgress.curSlot = slot;
+		check("each saved game keeps its own difficulty", first == Difficulty.EASY && second == Difficulty.NORMAL, first + " and " + second);
+	}
+
+	/** Seconds per enemy turn on each difficulty; quick enemies keep their edge on both. */
+	private static void enemySpeeds(Difficulty d, int turns) {
+		Settings.difficulty(d);
+		Settings.attackMode(AttackMode.OFF);
+		for (Mob m : new Mob[] {new Rat(), new com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Skeleton(),
+				new com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Monk()}) {
+			Rat rat = arena(new Dagger());
+			Hero hero = Dungeon.hero;
+			Actor.remove(rat);
+			Dungeon.level.mobs.remove(rat);
+			m.pos = rat.pos;
+			Dungeon.level.mobs.add(m);
+			Stage.dress(m);
+			Actor.add(m);
+			m.aggro(hero);
+			run(31); // the first second is the wind-up
+			float want = 30 / (m.attackDelay() * turns);
+			int hits = Stage.attacks(m);
+			check(m.getClass().getSimpleName() + " on " + d + " attacks once per " + m.attackDelay() * turns + " s", Math.abs(hits - want) <= Math.max(1, want / 10), hits + " attacks in 30 s, expected about " + Math.round(want));
+		}
+		Settings.attackMode(AttackMode.AUTO);
 	}
 
 	private static void walking() {

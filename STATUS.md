@@ -109,6 +109,10 @@ From `docs/progress.md`, still open:
 - A full run played by hand has never been watched; everything is covered headless or by
   scripted window runs. Live combat has not been watched in the window either.
 - Bosses are checked for errors and stuck turns, not tuned or played by hand.
+- Real-time difficulty (picked beside Start on the hero screen and kept with each saved game; also
+  in Settings, Input tab): Normal, the default, has enemies attack one for one
+  with the hero; Easy gives the hero three swings to each enemy attack, about the pace before
+  this change. The button has not been seen in a window.
 - Enemy item use: off by default per the plan, and not built. The original's enemies do not use
   items, so "off" is the current behaviour.
 - Phase 3: the gamepad tab in Settings shows, but its rows were not exercised by hand; option

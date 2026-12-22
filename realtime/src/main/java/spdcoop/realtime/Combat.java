@@ -2,7 +2,6 @@ package spdcoop.realtime;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
-import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Adrenaline;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Chill;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Regeneration;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Slow;
@@ -165,7 +164,7 @@ public final class Combat {
 
 	// ---- enemies ----
 
-	/** Wraps every place an enemy starts an attack: wind-up on contact, then the online version's cooldown. */
+	/** Wraps every place an enemy starts an attack: wind-up on contact, then its own attack delay. */
 	public static boolean enemyAttack(Mob m, Char enemy, java.util.function.BooleanSupplier attack) {
 		if (!RealTime.active()) return attack.getAsBoolean();
 		AttackGate gate = ((RtMob) m).spdcoop$gate();
@@ -190,10 +189,9 @@ public final class Combat {
 		return s >= 1f || com.watabou.utils.Random.Float() < s;
 	}
 
+	/** The original attack delay as a cooldown in seconds, worked out just as the hero's is. */
 	static float enemyCooldown(Mob m) {
-		float cooldown = Balance.get().enemyAttack(m.getClass().getSimpleName());
-		if (m.buff(Adrenaline.class) != null) cooldown /= 1.5f;
-		return cooldown / timeScale(m);
+		return m.attackDelay() * Balance.get().enemyAttack(Settings.difficulty()) / timeScale(m);
 	}
 
 	/** The same speed factors the original applies to every action. */
