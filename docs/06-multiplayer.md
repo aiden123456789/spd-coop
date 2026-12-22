@@ -1,6 +1,6 @@
 # 6. Multiplayer: transport, sessions, host
 
-Phase 4 part 3. Piece 2 left the server able to run several live floors in one JVM and be
+Phase 4, parts 3 to 7. Piece 2 left the server able to run several live floors in one JVM and be
 stepped by a test. This piece gives it players: a transport to carry bytes, sessions to bind a
 connection to a room, and a host window a second player can join.
 
@@ -13,7 +13,8 @@ Done when two Windows players fight on one floor.
 | `WsFrame`, `WsHandshake` | `net` | Pure byte and string logic, no sockets. Browser-safe by the build check, so the web client in part 4 can reuse it instead of forking it. |
 | `WsConnection`, `WsServer` | `server.ws` | Owns a `Socket` and a thread. Not browser-safe, and only the host needs it. |
 | `Session`, `Lobby`, `GameServer` | `server` | Binds connections to rooms and turns room state into messages. |
-| join screen, replica, `HeroControl` bridge | `server` (host) and `client` | One window each. |
+| `ServerMain`, `headless/` | `server` | The server as a program, and the patches that let the rules run with no window. |
+| Multiplayer window, `HostProcess`, `NetGame` | `client` | What a player's window needs, whether it hosts or joins. |
 
 `docs/04-protocol.md` stays the spec for the bytes *inside* a frame. This document covers the
 frame layer and everything above it.
@@ -63,7 +64,7 @@ would buy nothing here and cost a great deal of debugging.
 connect -> HTTP upgrade -> Hello -> Welcome | Refuse
                                -> Snapshot (once)
         -> Delta / Event / Party ... forever
-Move / Attack / Target / UseItem / Choose / Chat / Ping  <- the player
+Move / Act / Attack / Target / UseItem / Choose / Chat / Ping  <- the player
 ```
 
 `Hello` carries the protocol version, so a client built against a different `net` is refused
@@ -79,7 +80,8 @@ Party screens, chat rooms and password-protected public dungeons are phase 5.
 - **Snapshot** - the whole floor, as the game's own `Bundle` save of the level and of the
   hero, gzipped into the `byte[]` fields the protocol already reserves. Only the host parses
   those; a joiner loads them into a fresh `Dungeon`.
-- **Delta** - what moved and what took damage. Rather than grow `Stands.Sink` to carry
+- **Delta** - what moved, what took damage, who arrived and who left. An arrival carries the
+  creature's own save; right after a snapshot the other heroes are sent this way. Rather than grow `Stands.Sink` to carry
   positions, the host *polls* each beat: after the step, still inside the globals window, it
   compares every actor's `pos` and `hp` against what it last sent and emits a `Change` per
   difference. That reuses the room runtime untouched and it is hard to get wrong, because the
@@ -88,7 +90,7 @@ Party screens, chat rooms and password-protected public dungeons are phase 5.
   done-when does not depend on it, and HP deltas already prove the fight is landing.
 
 Level edits - a door opened, a trap sprung, an item dropped - are deliberately out of scope
-for part 3. They are phase 5 saves work.
+for phase 4. They are phase 5 saves work.
 
 ## The client
 
@@ -101,12 +103,31 @@ bridge is one more implementation of an interface that exists, not a new path th
 The client's own hero is the one actor the client does not simulate: it moves on deltas like
 anyone else, which keeps a second copy of the hero's rules from disagreeing with the host's.
 
-## Open: the dedicated server
+Three things about a replica are easy to get wrong, and each has been a bug here:
 
-`HeadlessSprites` and `HeadlessPlugin` blank the window out, and both are loader mixins - they
-run because Fabric is present. A loader-less dedicated server has neither, so it needs its own
-way to keep `PixelScene`, `ActionIndicator`, `StatusPane` and the rest from drawing into a
-window that does not exist. Options, in the order they should be tried: run the same mixins
-with a stub loader; blank those classes by reflection at boot the way `Stands` replaces
-sprites; or find that the room runtime already never reaches them, because a room has no
-`Game`. The third is cheap to check and may make the question disappear.
+- Reading a hero from a save puts its items in the *global* quickslots. `Saves.readActor` gives
+  another player's hero a set to throw away.
+- Effects missing from a save get new ids while it is read. `Saves.load` starts those far above the
+  host's, so they cannot clash with a creature's.
+- The title screen does not load the journal, so writing it after a network game would replace the
+  player's own with an empty one. Saves, journal and badges are not written while one runs.
+
+## Hosting is a second process
+
+"Host game" starts this same installation again with `--headless spdcoop.server.ServerMain`, and
+the host's window joins it over loopback. The rules call `GameScene` and sprites directly, so a
+room inside the host's window would draw into it and fight it over the game's statics. The
+no-window patches solve that, but they apply to a whole process. It also leaves one client path
+instead of two.
+
+- The server ends when its input pipe closes, so it cannot outlive the window that started it.
+- It listens on this computer only, unless the player picks "Players: any computer".
+- The password goes over in an environment variable, since other programs can read a command line.
+- Traffic is not encrypted. The password keeps strangers out of a game on a home network; it is
+  not protection on the open internet.
+
+## The dedicated server
+
+This answers the question left open earlier: the dedicated server keeps the loader and its
+no-window patches, and is `ServerMain` run by hand. What phase 5 adds is the config file and the
+console.

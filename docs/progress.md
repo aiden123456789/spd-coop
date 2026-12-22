@@ -121,4 +121,28 @@ Not done or not checked:
 - The gamepad tab in Settings shows, but its rows were not exercised by hand.
 - Option sliders stay mouse-only, so the dead zone row needs a mouse or a keyboard.
 
-## Next: Phase 4, first connection (two players on one floor)
+## Phase 4: first connection. Done 2026-12-22
+
+- One player hosts from the title screen's Multiplayer button, another joins by address, and both
+  fight on one floor. The design is in `06-multiplayer.md`; what is missing is in `STATUS.md`.
+- Checks:
+  - two socket clients against a real server: refused, join, walk, nonsense, fight in different
+    modes, death, leaving, silence. Each client's picture must equal the server's floor;
+  - two real windows, by `tools/two-windows.ps1`: host, join, walk, fight, different attack modes,
+    resize, leave by the menu, the host closing, no host at the address;
+  - save files, journal and badges compared before and after: unchanged;
+  - the packaged download starts, and its own Java runs the server;
+  - the Multiplayer button and window by pad input; typing text still needs a keyboard;
+  - one hero dying in a real window while the floor runs on.
+
+Not checked: two computers, the firewall prompt.
+
+### Things learned
+
+- The real windows found four bugs the headless checks had passed: clashing creature ids, two
+  heroes on one cell, another player's items in the quickslots, and the journal overwritten.
+  The first three now have a headless check that fails on the old code.
+- Comparing a client with the server straight after a beat is a race on a busy computer. The check
+  reads on for up to a second without stepping the server, so a lost change still fails it.
+
+## Next: Phase 5, full multiplayer

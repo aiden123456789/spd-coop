@@ -12,6 +12,9 @@ do. The game's files are only read.
 | `loader/` | Finds and checks the game, and teaches Fabric Loader how to start it |
 | `api/` | Interfaces and balance numbers shared by the mods. Must stay browser-safe |
 | `base/` | Keeps modded saves apart from the original's |
+| `net/` | Messages between players and host. Must stay browser-safe |
+| `server/` | Runs floors with no window and sends them to the players |
+| `client/` | The Multiplayer window, hosting and joining |
 | `testkit/` | Plays the real rules with no window. Not shipped to players |
 | `tools/` | Repo checker, Windows launch test, local-model scripts |
 | `data/` | `balance.json`, taken from the online version |
@@ -29,6 +32,10 @@ game code, art or sound, and the repo rules check fails if any of it leaks into 
 Or build the player download with `./gradlew distWindows` - a runtime plus the mods, no game
 files - and launch it against your own copy of the game.
 
+To play together, click **Multiplayer** on the title screen. One player hosts with "Players: any
+computer" and a password; the others enter the address the host is shown. This is an early version:
+one floor, walking and fighting. The connection is not encrypted, so use a network you trust.
+
 ### Developing
 
 JDK 17. Create `local.properties` in the repo root with the path to your copy of the game's
@@ -43,6 +50,7 @@ desktop jar:
 | `./gradlew headlessCheck` | Bot soaks on the real rules, no window (`-Pdeep=10` for a longer run) |
 | `./gradlew distWindows` | Builds the player download in `dist/` |
 | `tools/try-windows.ps1 -Game <folder>` | Starts that download and checks the window |
+| `tools/two-windows.ps1 -Game <jar> -Steps "..."` | Plays host and joiner in two real windows |
 
 `STATUS.md` says what is done and what is next; `docs/` holds the plans and `docs/progress.md`
 the per-phase log.

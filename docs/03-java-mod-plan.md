@@ -264,7 +264,7 @@ rules or timing. All combat input goes through `HeroControl`.
 | Mode | How |
 |---|---|
 | Dedicated server | `server.jar` with a config file and text console. No window |
-| Host in game | The client starts the same server inside itself |
+| Host in game | The client starts the same server as a second, windowless process and joins it like anyone else |
 | Join | Address, or a list of games on the local network |
 
 Tested: four copies of the game ran at once in one program when each had its own class
