@@ -21,6 +21,8 @@ public final class Balance {
 
 	public float heroStep() { return number("hero", "step"); }
 	public float heroAttack() { return number("hero", "attack"); }
+	/** Real seconds a turn lasts while an enemy is in the hero's room or hallway. It is one second otherwise. */
+	public float combatTurn() { return number("hero", "combatTurn"); }
 	public float enemyStep() { return number("enemy", "step"); }
 	public float enemyWindup() { return number("enemy", "windup"); }
 

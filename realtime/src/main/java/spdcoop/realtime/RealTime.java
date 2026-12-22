@@ -12,6 +12,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
+import spdcoop.api.Balance;
 import spdcoop.realtime.logic.FixedStep;
 import spdcoop.realtime.mixin.ActorStatics;
 
@@ -19,7 +20,7 @@ import spdcoop.realtime.mixin.ActorStatics;
  * Replaces the original's turn loop with a clock that advances 40 times a second.
  *
  * <p>Every creature keeps the original's "next action" time, and one original turn is one
- * second. A creature whose turn ended without calling {@code next()} is waiting for an
+ * second, or a little less in a fight (see {@link #turnSeconds}). A creature whose turn ended without calling {@code next()} is waiting for an
  * animation, exactly as in the original, and is skipped until it does.
  */
 public final class RealTime {
@@ -34,6 +35,7 @@ public final class RealTime {
 	private static float world;
 	/** Seconds of play that have passed, frozen time included. */
 	private static float real;
+	private static float turnSeconds = 1;
 	private static float lastNow = Float.NaN;
 	private static Actor acting;
 	private static int loopTrips;
@@ -47,6 +49,11 @@ public final class RealTime {
 	public static boolean active() { return active; }
 	public static float world() { return world; }
 	public static float real() { return real; }
+	/**
+	 * Real seconds one turn lasts right now. In a fight every turn is shorter, for steps, attacks, spells
+	 * and effects alike, so they all keep the original's proportions.
+	 */
+	public static float turnSeconds() { return turnSeconds; }
 	/** The creature whose turn is running, or null. */
 	public static Actor acting() { return acting; }
 	/** How often a creature had to be stopped for acting too often. Tests expect zero. */
@@ -78,7 +85,8 @@ public final class RealTime {
 		}
 		real += DT;
 		boolean frozen = all.stream().anyMatch(RealTime::freezesTime);
-		if (!frozen) world += DT;
+		turnSeconds = all.stream().anyMatch(h -> h.isAlive() && Pace.fighting(h)) ? Balance.get().combatTurn() : 1;
+		if (!frozen) world += DT / turnSeconds;
 
 		for (Hero h : all) Combat.beforeStep(h, world, real);
 		runActors(frozen, all);

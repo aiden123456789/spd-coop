@@ -40,6 +40,8 @@ public abstract class HeroMixin implements RtHero {
 	@Unique private float spdcoop$turns;
 	@Unique private boolean spdcoop$waiting;
 	@Unique private int spdcoop$stepFrom = -1;
+	/** Rule time until which a step is waiting for the last swing. */
+	@Unique private float spdcoop$heldUntil;
 
 	@Override public AttackGate spdcoop$weapon() { return spdcoop$weapon; }
 	@Override public float spdcoop$bodyUntil() { return spdcoop$bodyUntil; }
@@ -63,6 +65,7 @@ public abstract class HeroMixin implements RtHero {
 		spdcoop$rest = new RestRegen(2f, 3f);
 		spdcoop$presses.clear();
 		spdcoop$bodyUntil = 0;
+		spdcoop$heldUntil = 0;
 		spdcoop$refreshAt = 0;
 		spdcoop$current = -1;
 		spdcoop$lastPos = -1; // the first rest check then counts as a move, so no healing is back-dated
@@ -71,7 +74,7 @@ public abstract class HeroMixin implements RtHero {
 	/** Anything that takes the hero's time also keeps the body busy, even while time is frozen. */
 	@Inject(method = "spendConstant", at = @At("HEAD"))
 	private void spdcoop$busy(float time, CallbackInfo ci) {
-		if (RealTime.active() && time > 0) spdcoop$bodyUntil = Math.max(spdcoop$bodyUntil, RealTime.real() + time);
+		if (RealTime.active() && time > 0) spdcoop$bodyUntil = Math.max(spdcoop$bodyUntil, RealTime.real() + time * RealTime.turnSeconds());
 		spdcoop$count(time);
 	}
 
@@ -113,7 +116,14 @@ public abstract class HeroMixin implements RtHero {
 		spdcoop$waiting = true; // waiting is not work, so it costs no food
 		self.spendConstant(left);
 		spdcoop$waiting = false;
+		spdcoop$heldUntil = RealTime.world() + left;
 		cir.setReturnValue(true); // the step is still wanted, and is tried again after the wait
+	}
+
+	/** Being hit while waiting to step away must not cancel the step: that is when it is needed most. */
+	@Inject(method = "interrupt", at = @At("HEAD"), cancellable = true)
+	private void spdcoop$keepStep(CallbackInfo ci) {
+		if (RealTime.active() && ((Hero) (Object) this).curAction != null && RealTime.world() <= spdcoop$heldUntil + 2 * RealTime.DT) ci.cancel();
 	}
 
 	/** Every step ends the fight, unless it was a step towards the enemy, and picks up what is there. */

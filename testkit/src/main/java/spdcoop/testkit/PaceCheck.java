@@ -4,7 +4,9 @@ import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM100;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Monk;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Dagger;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
@@ -42,11 +44,12 @@ final class PaceCheck {
 		Settings.attackMode(AttackMode.AUTO);
 		Settings.difficulty(Difficulty.NORMAL);
 		c.hero();
-		c.mobs(Difficulty.NORMAL, 1f);
-		c.mobs(Difficulty.EASY, 3f);
+		c.mobs(Difficulty.NORMAL, 0.75f);
+		c.mobs(Difficulty.EASY, 2.25f);
 		Settings.difficulty(Difficulty.NORMAL);
 		c.places();
 		c.hitAndRun();
+		c.attacks();
 		c.bosses();
 		Settings.difficulty(before);
 		RealTime.start(false);
@@ -64,7 +67,7 @@ final class PaceCheck {
 		if (away < 0) away = level.getTransition(null).cell();
 		rat.pos = away;
 		float gone = walk(row + 3) / 3;
-		r.check("the hero runs when alone and steps once a second with an enemy in the room", near(quiet, 0.15f) && near(near, 1f) && near(gone, 0.15f),
+		r.check("the hero runs when alone and steps every 0.75 s with an enemy in the room", near(quiet, 0.15f) && near(near, 0.75f) && near(gone, 0.15f),
 				String.format("%.2f s a tile alone, %.2f with a sleeping rat, %.2f once it is in another room", quiet, near, gone));
 		rat.pos = row;
 		rat.alignment = Char.Alignment.ALLY;
@@ -92,9 +95,9 @@ final class PaceCheck {
 				RealTime.tick();
 				if (rat.pos == last) continue;
 				// The time between two steps belongs to the place the first one ended in.
-				if (since >= 0 && lastNear) { slow += RealTime.world() - since; near++; }
-				else if (since >= 0) { fast += RealTime.world() - since; far++; }
-				since = RealTime.world();
+				if (since >= 0 && lastNear) { slow += RealTime.real() - since; near++; }
+				else if (since >= 0) { fast += RealTime.real() - since; far++; }
+				since = RealTime.real();
 				last = rat.pos;
 				lastNear = Pace.fighting(hero);
 			}
@@ -156,17 +159,78 @@ final class PaceCheck {
 		click(rat.pos);
 		for (int i = 0; i < 80 && Stage.attacks(hero) == 0; i++) RealTime.tick();
 		int hunger = turns();
-		float hit = RealTime.world();
+		float hit = RealTime.real();
 		int to = row + level.width();
 		click(to);
-		while (hero.pos != to && RealTime.world() - hit < 5) RealTime.tick();
-		float left = RealTime.world() - hit;
-		while (!hero.ready && RealTime.world() - hit < 5) RealTime.tick();
-		float done = RealTime.world() - hit;
+		while (hero.pos != to && RealTime.real() - hit < 5) RealTime.tick();
+		float left = RealTime.real() - hit;
+		while (!hero.ready && RealTime.real() - hit < 5) RealTime.tick();
+		float done = RealTime.real() - hit;
 		run(1);
-		r.check("a swing and a step away take a turn each", Math.abs(left - 1) < 0.15f && Math.abs(done - 2) < 0.2f && Stage.attacks(hero) == 1,
+		r.check("a swing and a step away take 0.75 s each", Math.abs(left - 0.75f) < 0.12f && Math.abs(done - 1.5f) < 0.15f && Stage.attacks(hero) == 1,
 				String.format("stepped after %.2f s, ready again after %.2f s, %d swing", left, done, Stage.attacks(hero)));
-		r.check("the wait costs no food", turns() - hunger <= 2, (turns() - hunger) + " turns of hunger for a swing and a step");
+		int ate = turns() - hunger;
+		int away = 0;
+		for (int i = 0; i < 30; i++) {
+			row = open(1);
+			Monk monk = new Monk(); // two punches a turn, so one always lands while the hero waits
+			monk.HP = monk.HT = 1_000_000;
+			monk.pos = row + 1;
+			level.mobs.add(monk);
+			Stage.dress(monk);
+			Actor.add(monk);
+			monk.aggro(hero);
+			run(2 + i / 40f);
+			click(monk.pos);
+			run(2 + i / 23f);
+			to = row + level.width();
+			click(to);
+			run(1.6f);
+			if (hero.pos == to) away++;
+		}
+		r.check("being hit doesn't stop the hero from stepping away", away == 30, away + "/30");
+		r.check("the wait costs no food", ate <= 2, ate + " turns of hunger for a swing and a step");
+	}
+
+	/** Attacks and effects follow the same 0.75 s turn. */
+	private void attacks() {
+		StringBuilder bad = new StringBuilder();
+		for (Difficulty d : Difficulty.values()) {
+			int turns = d == Difficulty.EASY ? 3 : 1;
+			Settings.difficulty(d);
+			for (Mob m : new Mob[] {new Rat(), new Monk(), new DM100()}) {
+				int row = open(1);
+				hero.belongings.weapon = new Dagger();
+				hero.belongings.weapon.identify();
+				m.HP = m.HT = 1_000_000;
+				hero.HP = hero.HT = 1_000_000;
+				m.pos = row + 1;
+				level.mobs.add(m);
+				Stage.dress(m);
+				Actor.add(m);
+				m.aggro(hero);
+				run(1.5f);
+				click(m.pos);
+				run(1);
+				int mine = Stage.attacks(hero), its = Stage.attacks(m);
+				run(45);
+				float swing = 45f / (Stage.attacks(hero) - mine), bite = 45f / (Stage.attacks(m) - its);
+				if (Math.abs(swing - 0.75f) > 0.06f) bad.append(" hero ").append(swing);
+				float want = 0.75f * turns * m.attackDelay();
+				if (Math.abs(bite - want) > 0.08f * turns) bad.append(' ').append(d).append(' ').append(m.getClass().getSimpleName()).append(' ').append(bite).append(" not ").append(want);
+			}
+		}
+		Settings.difficulty(Difficulty.NORMAL);
+		r.check("the hero swings every 0.75 s and enemies keep the same turns", bad.length() == 0, bad.toString());
+
+		int row = open(1);
+		com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff.prolong(hero, com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Light.class, 20);
+		run(6);
+		float quiet = hero.buff(com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Light.class).cooldown();
+		rat(row + 1).paralysed = 1;
+		run(6);
+		float fight = quiet - hero.buff(com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Light.class).cooldown();
+		r.check("effects count turns too", near(20 - quiet, 6) && near(fight, 8), String.format("6 s used %.1f turns alone and %.1f in a fight", 20 - quiet, fight));
 	}
 
 	private void bosses() {
@@ -272,10 +336,10 @@ final class PaceCheck {
 
 	/** Seconds it took to get there and be ready again. */
 	private float walk(int cell) {
-		float start = RealTime.world();
+		float start = RealTime.real();
 		click(cell);
 		for (int i = 0; i < 400 && !(hero.pos == cell && hero.ready); i++) RealTime.tick();
-		return RealTime.world() - start;
+		return RealTime.real() - start;
 	}
 
 	private static void run(float seconds) {
