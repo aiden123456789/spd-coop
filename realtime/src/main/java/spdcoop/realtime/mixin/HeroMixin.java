@@ -22,6 +22,7 @@ import spdcoop.realtime.PickUp;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.RtActor;
 import spdcoop.realtime.RtHero;
+import spdcoop.realtime.Stairs;
 import spdcoop.realtime.logic.AttackGate;
 import spdcoop.realtime.logic.Beat;
 import spdcoop.realtime.logic.PressBuffer;
@@ -166,6 +167,7 @@ public abstract class HeroMixin implements RtHero {
 		spdcoop$current = spdcoop$tapped = -1;
 		spdcoop$presses.clear();
 		PickUp.sweep((Hero) (Object) this);
+		Stairs.stepped((Hero) (Object) this);
 	}
 
 	/** The hero can walk on at once after a search. It still makes them as hungry as before. */

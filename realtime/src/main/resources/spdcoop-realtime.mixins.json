@@ -30,6 +30,7 @@
     "StatusPaneMixin",
     "CharSpriteMixin",
     "QuickSlotButtonAccess",
+    "QuickSlotButtonMixin",
     "ButtonPress"
   ],
   "injectors": {

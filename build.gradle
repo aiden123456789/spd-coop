@@ -32,6 +32,7 @@ subprojects {
 configurations { launch; mods; testmods; toolbox }
 dependencies {
     launch project(':loader')
+    launch "net.java.dev.jna:jna:$jna" // calls SDL for the controller mod
     toolbox project(':tools')
     mods project(path: ':api', configuration: 'archives0')
     mods project(path: ':net', configuration: 'archives0')

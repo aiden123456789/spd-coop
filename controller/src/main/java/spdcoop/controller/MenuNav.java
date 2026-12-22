@@ -1,9 +1,7 @@
 package spdcoop.controller;
 
 import com.badlogic.gdx.Input;
-import com.shatteredpixel.shatteredpixeldungeon.scenes.HeroSelectScene;
-import com.shatteredpixel.shatteredpixeldungeon.scenes.StartScene;
-import com.shatteredpixel.shatteredpixeldungeon.scenes.TitleScene;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Button;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
 import com.watabou.input.ControllerHandler;
@@ -18,7 +16,7 @@ import spdcoop.controller.mixin.ButtonAccess;
 import spdcoop.controller.mixin.GroupAccess;
 
 /**
- * Highlight movement on the menu scenes (title, hero select, start): the direction pad moves a frame
+ * Highlight movement on every screen but the dungeon: the direction pad moves a frame
  * between the scene's buttons and A presses the framed one. Windows take priority: while one is
  * open over a menu scene, {@link WindowNav} has the pad and the scene stays quiet.
  */
@@ -41,8 +39,7 @@ public final class MenuNav implements Signal.Listener<KeyEvent> {
 	public boolean onSignal(KeyEvent e) {
 		if (!ControllerHandler.controllerActive) return false;
 		Group s = com.watabou.noosa.Game.scene();
-		if (!(s instanceof TitleScene) && !(s instanceof HeroSelectScene)
-				&& !(s instanceof StartScene)) return false;
+		if (s == null || s instanceof GameScene) return false; // the dungeon has its own controls
 		if (hasWindow(s)) {
 			hideFrame();
 			return false;
@@ -55,7 +52,13 @@ public final class MenuNav implements Signal.Listener<KeyEvent> {
 		if (buttons.isEmpty()) return false;
 		if (!e.pressed) return true; // the press already did the work
 		if (press) {
-			if (current == null || !buttons.contains(current)) return false; // nothing framed: let the scene handle A
+			if (current == null || frame == null || frame.group() != s || !buttons.contains(current)) { // nothing framed yet: show where the frame is
+				frame = new NavFrame(s);
+				List<Button> menu = menuButtons(buttons);
+				current = menu.get(HighlightNav.nearestTopLeft(WindowNav.boxes(menu)));
+				frame.show(current);
+				return true;
+			}
 			frame.show(current);
 			((ButtonAccess) current).spdcoop$click();
 			if (hasWindow(s)) frame.hide(); // the press opened a window: the frame must not peek over it
@@ -66,8 +69,7 @@ public final class MenuNav implements Signal.Listener<KeyEvent> {
 			current = null;
 		}
 		List<Button> menu = menuButtons(buttons);
-		List<HighlightNav.Box> boxes = new ArrayList<>();
-		for (Button b : menu) boxes.add(new HighlightNav.Box(b.left(), b.top(), b.width(), b.height()));
+		List<HighlightNav.Box> boxes = WindowNav.boxes(menu);
 		int prev = menu.indexOf(current);
 		if (prev < 0) prev = HighlightNav.nearestTopLeft(boxes); // first press moves from the start button
 		int i = HighlightNav.next(boxes, prev, dx, dy);

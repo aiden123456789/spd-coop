@@ -10,6 +10,8 @@ import com.watabou.noosa.Group;
 import com.watabou.utils.Signal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
 import spdcoop.controller.logic.HighlightNav;
 import spdcoop.controller.mixin.ButtonAccess;
 import spdcoop.controller.mixin.GroupAccess;
@@ -24,6 +26,10 @@ public final class WindowNav implements Signal.Listener<KeyEvent> {
 	static final int LEFT = Input.Keys.DPAD_LEFT + ControllerHandler.DPAD_KEY_OFFSET;
 	static final int RIGHT = Input.Keys.DPAD_RIGHT + ControllerHandler.DPAD_KEY_OFFSET;
 
+	private static final Map<Window, WindowNav> ALL = new WeakHashMap<>();
+	/** Which button the next window starts on, for one that replaces itself. */
+	private static int start = -1;
+
 	private final Window window;
 	private final NavFrame frame;
 	private Button current;
@@ -31,6 +37,20 @@ public final class WindowNav implements Signal.Listener<KeyEvent> {
 	public WindowNav(Window window) {
 		this.window = window;
 		frame = new NavFrame(window);
+		ALL.put(window, this);
+	}
+
+	static void startOn(int button) { start = button; }
+
+	/** Shows the frame in this window if it isn't there yet. */
+	static void focus(Window w) {
+		WindowNav n = ALL.get(w);
+		if (n == null) return;
+		List<Button> buttons = n.buttons();
+		if (buttons.isEmpty() || n.current != null && buttons.contains(n.current)) return;
+		n.current = buttons.get(start >= 0 && start < buttons.size() ? start : HighlightNav.nearestTopLeft(boxes(buttons)));
+		start = -1;
+		n.frame.show(n.current);
 	}
 
 	@Override
@@ -45,12 +65,15 @@ public final class WindowNav implements Signal.Listener<KeyEvent> {
 		if (buttons.isEmpty()) return false;
 		if (!e.pressed) return true; // the press already did the work
 		if (press) {
-			if (current == null || !buttons.contains(current)) return false; // nothing framed: let the window handle A
+			if (current == null || !buttons.contains(current)) { // nothing framed yet: show where the frame is
+				current = buttons.get(HighlightNav.nearestTopLeft(boxes(buttons)));
+				frame.show(current);
+				return true;
+			}
 			((ButtonAccess) current).spdcoop$click();
 			return true;
 		}
-		List<HighlightNav.Box> boxes = new ArrayList<>();
-		for (Button b : buttons) boxes.add(new HighlightNav.Box(b.left(), b.top(), b.width(), b.height()));
+		List<HighlightNav.Box> boxes = boxes(buttons);
 		int prev = buttons.indexOf(current);
 		if (prev < 0) prev = HighlightNav.nearestTopLeft(boxes); // first press moves from the start button
 		int i = HighlightNav.next(boxes, prev, dx, dy);
@@ -59,6 +82,12 @@ public final class WindowNav implements Signal.Listener<KeyEvent> {
 			frame.show(current);
 		}
 		return true;
+	}
+
+	static List<HighlightNav.Box> boxes(List<Button> buttons) {
+		List<HighlightNav.Box> boxes = new ArrayList<>();
+		for (Button b : buttons) boxes.add(new HighlightNav.Box(b.left(), b.top(), b.width(), b.height()));
+		return boxes;
 	}
 
 	/** Buttons a player could click right now, in screen order. */

@@ -2,18 +2,21 @@ package spdcoop.controller;
 
 import com.shatteredpixel.shatteredpixeldungeon.ui.CheckBox;
 import com.shatteredpixel.shatteredpixeldungeon.ui.OptionSlider;
+import com.shatteredpixel.shatteredpixeldungeon.ui.RedButton;
 import com.watabou.noosa.ColorBlock;
+import com.watabou.noosa.Game;
 import spdcoop.api.Difficulty;
 import spdcoop.api.RealTimeToggles;
 import com.watabou.noosa.ui.Component;
 import java.lang.reflect.Field;
 
 /**
- * The dead zone and vibration rows added under the settings Input tab's own rows.
+ * The button list, dead zone and vibration rows added under the settings Input tab's own rows.
  * Built once per tab in createChildren, placed in layout; the tab takes the new
  * height through reflection because the field is protected.
  */
 public final class PadSettingsUi {
+	private static RedButton buttons;
 	private static ColorBlock sep;
 	private static OptionSlider deadZone;
 	private static CheckBox vibration;
@@ -24,8 +27,13 @@ public final class PadSettingsUi {
 	private PadSettingsUi() {}
 
 	/** {@code tab} is the settings Input tab, passed as Object from the mixin. */
-	public static void build(Object tab) {
+	public static void build(Object tab, RedButton originals) {
 		Component t = (Component) tab;
+		buttons = new RedButton("Controller buttons") {
+			@Override protected void onClick() { Game.scene().addToFront(new WndPadButtons()); }
+		};
+		t.add(buttons);
+		if (originals != null) originals.visible = originals.active = false;
 		sep = new ColorBlock(1, 1, 0xFF000000);
 		t.add(sep);
 		deadZone = new OptionSlider("Stick dead zone", "0", "90", 0, 90) {
@@ -68,11 +76,17 @@ public final class PadSettingsUi {
 	}
 
 	/** Runs after the tab's own layout, so {@code tab.height()} is its last row's bottom. */
-	public static void layout(Object tab) {
+	public static void layout(Object tab, RedButton originals) {
 		Component t = (Component) tab;
 		if (sep == null || deadZone == null || vibration == null) return;
 		float w = t.width();
 		float top = t.height() + 1;
+		if (originals != null) {
+			buttons.setRect(originals.left(), originals.top(), originals.width(), originals.height());
+		} else {
+			buttons.setRect(0, top + 1, w, 16);
+			top = buttons.bottom() + 1;
+		}
 		sep.size(w, 1);
 		sep.x = 0;
 		sep.y = top;
