@@ -1,6 +1,7 @@
 package spdcoop.server;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.QuickSlot;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
@@ -11,9 +12,12 @@ import com.shatteredpixel.shatteredpixeldungeon.levels.features.LevelTransition;
 import com.watabou.utils.PathFinder;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
 import spdcoop.realtime.HeroInput;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.RtHero;
+import spdcoop.server.headless.Stage;
 
 /**
  * One floor of one run, running the real game rules with no window and on a clock of its own.
@@ -29,10 +33,12 @@ import spdcoop.realtime.RtHero;
  */
 public final class Room {
 
+	/** Each hero's own quickslots, which the game keeps in one static. */
+	private static final Map<Hero, QuickSlot> QUICKSLOTS = new WeakHashMap<>();
+
 	private final int depth;
 	private final int branch;
 	private final Level level;
-	private final Hero hero;
 	private final List<Hero> heroes;
 	private final Globals globals;
 	private final Stands.Sink sink;
@@ -87,10 +93,9 @@ public final class Room {
 		this.depth = depth;
 		this.branch = branch;
 		this.level = level;
-		this.hero = hero;
 		this.sink = sink;
 		heroes = new ArrayList<>(List.of(hero));
-		clock = RealTime.Clock.room(() -> heroes, this::heroFor);
+		clock = RealTime.Clock.room(() -> heroes, this::turnOf);
 		// Claimed last, so that it captures the actors Actor.init() has just registered.
 		globals = new Globals(depth, branch, level, hero);
 	}
@@ -98,12 +103,16 @@ public final class Room {
 	/** A fresh hero of the given class, ready to be put on a floor. */
 	public static Hero hero(HeroClass cls) {
 		Hero before = Dungeon.hero;
+		QuickSlot slots = Dungeon.quickslot;
 		Hero h = new Hero();
+		Dungeon.quickslot = new QuickSlot();
+		QUICKSLOTS.put(h, Dungeon.quickslot);
 		// initHero dresses whatever the game thinks is the hero, so it has to be this one.
 		Dungeon.hero = h;
 		h.live();
 		cls.initHero(h);
 		Dungeon.hero = before;
+		Dungeon.quickslot = slots;
 		// Its player's own button and mode, so that players in one room do not share them.
 		((RtHero) h).spdcoop$input(new HeroInput());
 		return h;
@@ -132,6 +141,31 @@ public final class Room {
 		}
 	}
 
+	/** Takes a hero whose player left off this floor. At least one other hero must be on it. */
+	public void removeHero(Hero h) {
+		withGlobals(() -> {
+			if (!heroes.remove(h)) return;
+			globals.hero(heroes.get(0));
+			Actor.remove(h);
+			Dungeon.hero = heroes.get(0);
+		});
+	}
+
+	/** {@link #withGlobals} with {@code h} as the hero the rules are about. */
+	public void withHero(Hero h, Runnable what) {
+		withGlobals(() -> {
+			about(h);
+			what.run();
+		});
+	}
+
+	private Hero about(Hero h) {
+		Dungeon.hero = h;
+		QuickSlot q = QUICKSLOTS.get(h);
+		if (q != null) Dungeon.quickslot = q;
+		return h;
+	}
+
 	/** Advances this room by one step of {@link RealTime#DT} and runs everything that comes due. */
 	public void step() {
 		withGlobals(() -> {
@@ -149,13 +183,18 @@ public final class Room {
 	public void withGlobals(Runnable what) {
 		globals.install();
 		RealTime.Clock before = RealTime.use(clock);
+		Stage.sink = sink;
 		try {
 			what.run();
 		} finally {
+			Stage.sink = null;
 			RealTime.use(before);
 			globals.harvest();
 		}
 	}
+
+	/** Points the rules at the hero {@code a}'s turn is about. */
+	private Hero turnOf(Actor a) { return about(heroFor(a)); }
 
 	private Hero heroFor(Actor a) {
 		if (a instanceof Hero h) return h;
@@ -173,9 +212,10 @@ public final class Room {
 
 	/** A cell beside the first hero for a joining player, or the hero's own cell if there is none. */
 	private int joinCell() {
+		Hero hero = heroes.get(0);
 		for (int o : PathFinder.NEIGHBOURS8) {
 			int cell = hero.pos + o;
-			if (cell >= 0 && cell < level.length() && level.passable[cell] && level.findMob(cell) == null) {
+			if (cell >= 0 && cell < level.length() && level.passable[cell] && Actor.findChar(cell) == null) {
 				return cell;
 			}
 		}
@@ -185,7 +225,7 @@ public final class Room {
 	public int depth() { return depth; }
 	public int branch() { return branch; }
 	public Level level() { return level; }
-	public Hero hero() { return hero; }
+	public Hero hero() { return heroes.get(0); }
 	public List<Hero> heroes() { return List.copyOf(heroes); }
 	public float clock() { return clock.world(); }
 	/** Turns run so far, across every step. */

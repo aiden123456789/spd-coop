@@ -32,6 +32,7 @@ import spdcoop.realtime.Settings;
 import spdcoop.server.Room;
 import spdcoop.server.Server;
 import spdcoop.server.Stands;
+import spdcoop.server.headless.Stage;
 import spdcoop.testkit.mixin.ActorAccess;
 
 /** Plays the game's own rules without a window. Exits with an error if any check fails. */
@@ -49,11 +50,18 @@ public final class HeadlessMain {
 				"hero step " + b.heroStep() + " s, rat attack " + b.enemyAttack("Rat") + " s");
 		Stage.boot();
 		GamesInProgress.selectedClass = HeroClass.WARRIOR;
+		// -Ponly=net: just the part being worked on. The full check always runs everything.
+		if ("net".equals(System.getProperty("spdcoop.only"))) {
+			NetCheck.run(HeadlessMain::check);
+			System.out.println(failures == 0 ? "NET CHECK PASSED" : "NET CHECK FAILED: " + failures);
+			System.exit(failures == 0 ? 0 : 1);
+		}
 		floors();
 		turns(Integer.getInteger("spdcoop.runs", 100));
 		realTime(Integer.getInteger("spdcoop.rooms", 20));
 		serverRooms(2);
 		roomInput();
+		NetCheck.run(HeadlessMain::check);
 		weapons();
 		engine();
 		System.out.println(failures == 0 ? "HEADLESS CHECK PASSED" : "HEADLESS CHECK FAILED: " + failures);

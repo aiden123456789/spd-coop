@@ -76,7 +76,7 @@ tasks.register('headlessCheck', JavaExec) {
     group = 'verification'; description = 'Plays the real rules with no window.'
     starter(it, stageTest, 'run/headless'); args '--game', gameJar, '--headless', 'spdcoop.testkit.HeadlessMain'
     // e.g. ./gradlew headlessCheck -Pdeep=10 for a longer soak on every floor
-    ['runs', 'rooms', 'bots', 'deep'].each { if (project.hasProperty(it)) systemProperty "spdcoop.$it", project.property(it) }
+    ['runs', 'rooms', 'bots', 'deep', 'only'].each { if (project.hasProperty(it)) systemProperty "spdcoop.$it", project.property(it) }
     maxHeapSize = '1g'
 }
 def rules = tasks.register('repoRules', JavaExec) {

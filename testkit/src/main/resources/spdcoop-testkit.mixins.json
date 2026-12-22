@@ -2,13 +2,9 @@
   "required": true,
   "minVersion": "0.8.7",
   "package": "spdcoop.testkit.mixin",
-  "plugin": "spdcoop.testkit.HeadlessPlugin",
   "compatibilityLevel": "JAVA_17",
   "mixins": [
-    "ActorAccess",
-    "BlankedClasses",
-    "GameSceneMixin",
-    "GameStageMixin"
+    "ActorAccess"
   ],
   "injectors": {
     "defaultRequire": 1

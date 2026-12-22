@@ -1,4 +1,4 @@
-package spdcoop.testkit;
+package spdcoop.server.headless;
 
 import com.badlogic.gdx.Application;
 import com.badlogic.gdx.Files;
@@ -60,13 +60,13 @@ public final class Stage {
 		com.watabou.noosa.Camera.main = new com.watabou.noosa.Camera(0, 0, 256, 256, 1f);
 	}
 
-	static void enter(Level level) {
+	public static void enter(Level level) {
 		Dungeon.level = level;
 		PathFinder.setMapSize(level.width(), level.height());
 	}
 
 	/** Gives everything on the floor a stand-in sprite. */
-	static void dress(Level level, Iterable<Hero> heroes) {
+	public static void dress(Level level, Iterable<Hero> heroes) {
 		for (Hero h : heroes) {
 			dress(h);
 			h.fieldOfView = new boolean[level.length()];
@@ -192,9 +192,15 @@ public final class Stage {
 	/** Swings shown by this creature's sprite so far. */
 	public static int attacks(Char c) { return c.sprite == null ? 0 : ATTACKS.getOrDefault(c.sprite, 0); }
 
+	/** Told about each swing by a creature dressed here. A room points it at its own sink. */
+	public static spdcoop.server.Stands.Sink sink;
+
 	/** Called by every patched sprite method that would animate and then report back. */
 	public static void spriteAction(Object sprite, String name, int cell, Callback done) {
-		if (name.equals("attack") && sprite instanceof CharSprite s) ATTACKS.merge(s, 1, Integer::sum);
+		if (name.equals("attack") && sprite instanceof CharSprite s) {
+			ATTACKS.merge(s, 1, Integer::sum);
+			if (sink != null && s.ch != null) sink.swing(s.ch, cell);
+		}
 		if (done != null) {
 			done.call();
 			return;

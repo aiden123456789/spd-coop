@@ -87,6 +87,8 @@ public final class RealTime {
 	}
 
 	public static boolean active() { return clock.active; }
+	/** Whether the current clock belongs to a room, where other heroes play on when one dies. */
+	public static boolean inRoom() { return clock.heroFor != null; }
 	public static float world() { return clock.world; }
 	public static float real() { return clock.real; }
 	/** The creature whose turn is running, or null. */

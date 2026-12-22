@@ -1,0 +1,91 @@
+package spdcoop.server;
+
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion;
+import com.shatteredpixel.shatteredpixeldungeon.items.rings.Ring;
+import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.Scroll;
+import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
+import com.watabou.utils.Bundle;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+
+/**
+ * The saves a {@code Snapshot} and an "added" change carry, in the game's own Bundle format.
+ * Writing and reading live side by side so that the two ends cannot disagree on a key.
+ *
+ * <p>Reading an actor keeps its id only while no other actor holds that id, so the reader has to
+ * start from an empty actor list; {@link #load} sees to that.
+ */
+public final class Saves {
+	private static final String SEED = "seed", LEVEL = "level", ACTOR = "actor";
+	/** Ids the reader hands to actors of its own, far above any the server will reach. */
+	private static final int LOCAL_IDS = 1_000_000_000;
+
+	private Saves() {}
+
+	/** The floor, with the seed and labels that decide what unidentified items look like. */
+	public static byte[] floor(Level level) {
+		Bundle b = new Bundle();
+		b.put(SEED, Dungeon.seed);
+		b.put(LEVEL, level);
+		Scroll.save(b);
+		Potion.save(b);
+		Ring.save(b);
+		return bytes(b);
+	}
+
+	public static byte[] actor(Char c) {
+		Bundle b = new Bundle();
+		b.put(ACTOR, c);
+		return bytes(b);
+	}
+
+	/**
+	 * Replaces the current run with the one saved here: floor, own hero and actor list. The hero
+	 * keeps the position it was saved with.
+	 */
+	public static void load(int depth, byte[] floor, byte[] hero) throws IOException {
+		Bundle b = read(floor);
+		Dungeon.seed = b.getLong(SEED);
+		Dungeon.init();
+		Dungeon.depth = depth;
+		Scroll.restore(b);
+		Potion.restore(b);
+		Ring.restore(b);
+		Actor.clear();
+		// Items restore their quickslot only while there is no hero yet.
+		Dungeon.hero = null;
+		Dungeon.level = null;
+		Dungeon.quickslot.reset();
+		Hero own = (Hero) readActor(hero);
+		Level level = (Level) b.get(LEVEL);
+		if (own == null || level == null) throw new IOException("the save holds no hero or no floor");
+		Dungeon.hero = own;
+		Stands.enter(level);
+		Actor.init();
+		Bundle ids = new Bundle();
+		Actor.storeNextID(ids);
+		String key = ids.getKeys().get(0);
+		ids.put(key, LOCAL_IDS);
+		Actor.restoreNextID(ids);
+	}
+
+	/** Reads one actor. The caller puts it on the floor. */
+	public static Char readActor(byte[] data) throws IOException {
+		return (Char) read(data).get(ACTOR);
+	}
+
+	private static byte[] bytes(Bundle b) {
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		if (!Bundle.write(b, out)) throw new IllegalStateException("the game could not write a save");
+		return out.toByteArray();
+	}
+
+	private static Bundle read(byte[] data) throws IOException {
+		return Bundle.read(new ByteArrayInputStream(data));
+	}
+}

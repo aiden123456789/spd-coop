@@ -30,7 +30,11 @@ public final class Stands {
 	private Stands() {}
 
 	/** Receives one named event per visual the rules requested. */
-	public interface Sink { void record(String what); }
+	public interface Sink {
+		void record(String what);
+		/** {@code who} swung at {@code cell}. */
+		default void swing(Char who, int cell) {}
+	}
 
 	/** A {@link Sink} that collects event names in order. */
 	public static final class Recording implements Sink {
@@ -75,7 +79,7 @@ public final class Stands {
 		@Override public void idle(){}
 		@Override public boolean looping(){ return false; }
 		@Override public void move(int a,int b){ ev("move"); }
-		@Override public void attack(int cell, Callback cb){ ev("attack"); if(cb!=null) cb.call(); else ch.onAttackComplete(); }
+		@Override public void attack(int cell, Callback cb){ ev("attack"); if(sink!=null) sink.swing(ch, cell); if(cb!=null) cb.call(); else ch.onAttackComplete(); }
 		@Override public void operate(int cell, Callback cb){ ev("operate"); if(cb!=null) cb.call(); else ch.onOperateComplete(); }
 		@Override public void zap(int cell, Callback cb){ ev("zap"); if(cb!=null){ cb.call(); return; } zapDone(ch); }
 		// The game's one-argument forms simply pass a null callback on; without these the headless
@@ -129,7 +133,7 @@ public final class Stands {
 		@Override public com.watabou.noosa.particles.Emitter centerEmitter(){ return Emitter.emitter(sink); }
 		@Override public com.watabou.noosa.particles.Emitter bottomEmitter(){ return Emitter.emitter(sink); }
 		@Override public boolean looping(){ return false; }
-		@Override public void attack(int cell, Callback cb){ ev("attack"); if(cb!=null) cb.call(); else ch.onAttackComplete(); }
+		@Override public void attack(int cell, Callback cb){ ev("attack"); if(sink!=null) sink.swing(ch, cell); if(cb!=null) cb.call(); else ch.onAttackComplete(); }
 		@Override public void operate(int cell, Callback cb){ ev("operate"); if(cb!=null) cb.call(); else ch.onOperateComplete(); }
 		@Override public void zap(int cell, Callback cb){ ev("zap"); if(cb!=null){ cb.call(); return; } zapDone(ch); }
 		// As in Sprite: the one-argument forms have to be answered here, or the loader's stubs would.

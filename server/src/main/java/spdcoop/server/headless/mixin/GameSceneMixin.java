@@ -1,4 +1,4 @@
-package spdcoop.testkit.mixin;
+package spdcoop.server.headless.mixin;
 
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
@@ -7,7 +7,7 @@ import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.watabou.noosa.particles.Emitter;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
-import spdcoop.testkit.Stage;
+import spdcoop.server.headless.Stage;
 
 /** Rule code adds creatures, items and gases through the scene, so these still have to work. */
 @Mixin(GameScene.class)

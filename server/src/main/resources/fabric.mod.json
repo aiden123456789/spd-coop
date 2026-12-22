@@ -3,8 +3,11 @@
   "id": "spdcoop-server",
   "version": "${version}",
   "name": "spd-coop server",
-  "description": "Room runtime for cooperative play: several live floors in one JVM. A library mod for now, with no entrypoint.",
+  "description": "Runs cooperative games: live floors, player connections and the headless server process. Does nothing in a window by itself.",
   "license": "GPL-3.0-or-later",
+  "mixins": [
+    "spdcoop-server.mixins.json"
+  ],
   "depends": {
     "shatteredpd": "4.0.4",
     "spdcoop-api": "*",

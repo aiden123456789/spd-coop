@@ -23,15 +23,15 @@ import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.VarInsnNode;
 
 /**
- * Headless test runs only: turns every creature sprite class into a stand-in, in memory.
+ * Headless runs only (tests and the multiplayer server): turns every creature sprite class into a stand-in, in memory.
  *
  * <p>Game rules sometimes cast a creature's sprite to its own class (Goo's code calls its
- * sprite's pump-up animation, for example), so the test kit must hand out instances of the real
+ * sprite's pump-up animation, for example), so the headless stage must hand out instances of the real
  * classes. Those classes draw, load textures and wait for animations. Here every method of the
  * base creature sprite and its subclasses does nothing, except that anything given a completion
- * callback, and attack, zap and operate, ask the test kit to finish at once. Points and emitters
- * come back as harmless objects. The test kit creates the objects without running their
- * constructors. Players never get this patch: it only runs with {@code --headless}.
+ * callback, and attack, zap and operate, ask the stage to finish at once. Points and emitters
+ * come back as harmless objects. The stage creates the objects without running their
+ * constructors. A game window never gets this patch: it only runs with {@code --headless}.
  */
 final class HeadlessSprites extends GamePatch {
 	static final String PACKAGE = "com/shatteredpixel/shatteredpixeldungeon/sprites/";
@@ -40,12 +40,12 @@ final class HeadlessSprites extends GamePatch {
 	static final java.util.Set<String> EXTRA = java.util.Set.of(PACKAGE + "MissileSprite");
 	static final String CALLBACK = "Lcom/watabou/utils/Callback;";
 	/** Called instead of attack, zap and operate: (sprite, action name, target cell, callback or null). */
-	static final String HOOK_OWNER = "spdcoop/testkit/Stage";
+	static final String HOOK_OWNER = "spdcoop/server/headless/Stage";
 	static final String HOOK_DESC = "(Ljava/lang/Object;Ljava/lang/String;I" + CALLBACK + ")V";
 
 	@Override
 	public void process(FabricLauncher launcher, Function<String, ClassNode> classSource, Consumer<ClassNode> classEmitter) {
-		if (SpdGameProvider.entrypoint == null) return; // players: never
+		if (SpdGameProvider.entrypoint == null) return; // a window: never
 		Map<String, ClassNode> nodes = new HashMap<>();
 		for (String name : spriteClassNames()) {
 			ClassNode node = classSource.apply(name.replace('/', '.'));

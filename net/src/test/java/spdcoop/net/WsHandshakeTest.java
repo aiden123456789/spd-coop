@@ -151,4 +151,18 @@ final class WsHandshakeTest {
 		}
 		return new WsHandshake.Request(method, "/chat", headers);
 	}
+
+	/** The client's half: a request the server half accepts, and the server's answer accepted back. */
+	@Test
+	void bothHalvesAgree() {
+		String key = "dGhlIHNhbXBsZSBub25jZQ==";
+		WsHandshake.Request r = WsHandshake.parse(new String(WsHandshake.request("example.com", key), java.nio.charset.StandardCharsets.US_ASCII));
+		org.junit.jupiter.api.Assertions.assertTrue(WsHandshake.upgrade(r));
+		org.junit.jupiter.api.Assertions.assertEquals(key, WsHandshake.key(r));
+		String answer = new String(WsHandshake.response(key), java.nio.charset.StandardCharsets.US_ASCII);
+		org.junit.jupiter.api.Assertions.assertTrue(WsHandshake.accepted(answer, key));
+		org.junit.jupiter.api.Assertions.assertFalse(WsHandshake.accepted(answer, "AAAAAAAAAAAAAAAAAAAAAA=="));
+		org.junit.jupiter.api.Assertions.assertFalse(WsHandshake.accepted("HTTP/1.1 200 OK", key));
+		org.junit.jupiter.api.Assertions.assertThrows(ProtocolException.class, () -> WsHandshake.request("a\r\nX: y", key));
+	}
 }

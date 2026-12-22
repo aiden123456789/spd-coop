@@ -11,8 +11,7 @@ import java.util.List;
  * floor and actors are swapped in and out around its own step. See
  * {@code docs/05-room-runtime.md} for the audit behind that split.
  *
- * <p>Nothing here touches a network yet. Part 3 gives it a transport, an in-game host and the
- * players that drive it; until then it is stepped by a test.
+ * <p>Nothing here touches a network; {@link GameServer} does, and drives this.
  */
 public final class Server {
 

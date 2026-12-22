@@ -1,4 +1,4 @@
-package spdcoop.testkit;
+package spdcoop.server.headless;
 
 import java.util.List;
 import java.util.Map;
@@ -16,7 +16,7 @@ public final class HeadlessPlugin implements IMixinConfigPlugin {
 	/** Classes where only these methods are emptied; every other listed class loses all of them. */
 	private static final Map<String, Set<String>> ONLY = Map.of(
 			"com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene", Set.of("shake", "showBadge"),
-			"com.watabou.noosa.Game", Set.of("runOnRenderThread"));
+			"com.watabou.noosa.Game", Set.of("runOnRenderThread", "switchScene", "resetScene"));
 
 	@Override
 	public void preApply(String target, ClassNode node, String mixin, IMixinInfo info) {
@@ -49,7 +49,8 @@ public final class HeadlessPlugin implements IMixinConfigPlugin {
 
 	@Override public void onLoad(String mixinPackage) {}
 	@Override public String getRefMapperConfig() { return null; }
-	@Override public boolean shouldApplyMixin(String target, String mixin) { return true; }
+	/** This mod also ships to players, whose window must stay whole: only a headless process is emptied. */
+	@Override public boolean shouldApplyMixin(String target, String mixin) { return Boolean.getBoolean("spdcoop.headless"); }
 	@Override public void acceptTargets(Set<String> mine, Set<String> others) {}
 	@Override public List<String> getMixins() { return null; }
 	@Override public void postApply(String target, ClassNode node, String mixin, IMixinInfo info) {}

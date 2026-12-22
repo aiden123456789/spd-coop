@@ -14,9 +14,8 @@ import java.util.List;
  * join or leave, because a room's globals are swapped in and out around the step and a second
  * thread putting a hero on a floor mid-step would corrupt them.
  *
- * <p>A hero who leaves a floor that still has players stays on it. Taking them back off the
- * actor queue and out of {@link Room#heroes()} is phase 5 work - it belongs with saves and
- * rejoin - and part 3's done-when is two players fighting on one floor, not one leaving it.
+ * <p>A player who leaves takes their hero along, so that enemies do not keep fighting a hero
+ * nobody plays. Keeping the hero for a rejoin is phase 5 work, with saves.
  */
 public final class Lobby {
 
@@ -97,10 +96,15 @@ public final class Lobby {
 	public void drop(Session s) {
 		Slot found = null;
 		for (Slot slot : slots) {
-			if (slot.players.remove(s)) { found = slot; break; }
+			int i = slot.players.indexOf(s);
+			if (i < 0) continue;
+			found = slot;
+			slot.players.remove(i);
+			Hero gone = slot.heroes.remove(i);
+			if (!slot.players.isEmpty()) slot.room.removeHero(gone);
+			break;
 		}
-		if (found == null) return;
-		if (found.players.isEmpty()) {
+		if (found != null && found.players.isEmpty()) {
 			slots.remove(found);
 			server.close(found.room);
 		}
@@ -113,6 +117,9 @@ public final class Lobby {
 		}
 		return null;
 	}
+
+	/** Every open floor with its players, in the order they were opened. */
+	public List<Slot> slots() { return List.copyOf(slots); }
 
 	/** Every player in the lobby, in the order they joined. */
 	public List<Session> players() {

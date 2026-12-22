@@ -34,7 +34,7 @@ public final class Globals {
 	private final int depth;
 	private final int branch;
 	private final Level level;
-	private final Hero hero;
+	private Hero hero;
 
 	private final QuickSlot quickslot;
 	private final SparseArray<ArrayList<Item>> droppedItems;
@@ -60,6 +60,9 @@ public final class Globals {
 		droppedItems = Dungeon.droppedItems;
 		harvest();
 	}
+
+	/** The hero this room shows the rules between turns, for when the first one leaves. */
+	void hero(Hero h) { hero = h; }
 
 	/** Pushes this room in: its floor becomes current and its actors become the ones to act. */
 	public void install() {

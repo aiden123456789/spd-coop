@@ -1,4 +1,4 @@
-package spdcoop.testkit.mixin;
+package spdcoop.server.headless.mixin;
 
 import com.shatteredpixel.shatteredpixeldungeon.effects.SpellSprite;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;

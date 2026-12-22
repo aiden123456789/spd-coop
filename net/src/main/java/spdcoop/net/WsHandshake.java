@@ -17,6 +17,33 @@ public final class WsHandshake {
 	/** A parsed request head: request line fields plus lower-cased, insertion-ordered headers (rule 4). */
 	public record Request(String method, String path, Map<String, String> headers) {
 	}
+	/** The request a client opens with; {@code key} is 16 random bytes in base64. */
+	public static byte[] request(String host, String key) {
+		checkKey(key);
+		if (host == null || host.isBlank() || host.chars().anyMatch(c -> c <= ' ' || c > '~')) {
+			throw new ProtocolException("bad host name");
+		}
+		String head = "GET / HTTP/1.1\r\nHost: " + host + "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+				+ "Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: " + key + "\r\n\r\n";
+		return head.getBytes(StandardCharsets.US_ASCII);
+	}
+	/** Whether a response head accepts the request made with {@code key}. */
+	public static boolean accepted(String head, String key) {
+		if (head == null) {
+			return false;
+		}
+		String[] lines = head.split("\r\n|\n", -1);
+		if (!lines[0].startsWith("HTTP/1.1 101")) {
+			return false;
+		}
+		for (String line : lines) {
+			int colon = line.indexOf(':');
+			if (colon > 0 && line.substring(0, colon).trim().equalsIgnoreCase("sec-websocket-accept")) {
+				return line.substring(colon + 1).trim().equals(accept(key));
+			}
+		}
+		return false;
+	}
 	/** The Sec-WebSocket-Accept value: base64 of SHA-1 of key + GUID (rule 2). */
 	public static String accept(String key) {
 		checkKey(key);

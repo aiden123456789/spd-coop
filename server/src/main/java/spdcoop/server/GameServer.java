@@ -1,0 +1,341 @@
+package spdcoop.server;
+
+import com.shatteredpixel.shatteredpixeldungeon.GamesInProgress;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroAction;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
+import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
+import com.watabou.noosa.Game;
+import java.io.IOException;
+import java.net.InetAddress;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import spdcoop.net.Codec;
+import spdcoop.net.Message;
+import spdcoop.net.Messages;
+import spdcoop.net.Protocol;
+import spdcoop.net.ProtocolException;
+import spdcoop.net.WsFrame;
+import spdcoop.realtime.HeroInput;
+import spdcoop.realtime.RealTime;
+import spdcoop.realtime.RtHero;
+import spdcoop.server.ws.WsConnection;
+import spdcoop.server.ws.WsServer;
+
+/**
+ * The host: takes connections, turns what players send into play, and tells everyone what
+ * happened. All of it runs on the one thread that calls {@link #beat}; the socket threads only
+ * fill queues. See {@code docs/06-multiplayer.md}.
+ *
+ * <p>Nothing a client sends is trusted. A message that makes no sense is ignored, one that cannot
+ * be read ends the connection, and rules only ever run on the player's own hero.
+ */
+public final class GameServer implements AutoCloseable {
+	/** How long a new connection may stay silent before it is dropped. */
+	static final long HELLO_MS = 10_000;
+	/** How long a player may stay silent; clients ping every couple of seconds. */
+	static final long SILENT_MS = 15_000;
+	/** Connections that may wait to say hello at one time. */
+	static final int MAX_WAITING = 16;
+	/** Messages one player may send in one beat. */
+	static final int MAX_PER_BEAT = 64;
+
+	private record Waiting(WsConnection conn, long since) {}
+
+	private static final class Player {
+		final Session session;
+		final Hero hero;
+		/** The cell the player last asked to act on, or -1. Carried out once the hero is free. */
+		int wish = -1;
+		long heard;
+
+		Player(Session session, Hero hero, long now) {
+			this.session = session;
+			this.hero = hero;
+			heard = now;
+		}
+	}
+
+	private final String password;
+	private final WsServer socket;
+	private final Server server = new Server();
+	private final List<Messages.GameEvent> events = new ArrayList<>();
+	private final Lobby lobby;
+	private final ConcurrentLinkedQueue<WsConnection> arrivals = new ConcurrentLinkedQueue<>();
+	private final List<Waiting> waiting = new ArrayList<>();
+	private final Map<Session, Player> players = new HashMap<>();
+	private final Map<Room, Broadcaster> broadcasters = new HashMap<>();
+	private volatile boolean stopped;
+
+	/** Listens on {@code address}, or on every network interface when it is null. */
+	public GameServer(int port, InetAddress address, String password, long seed) throws IOException {
+		this.password = password == null ? "" : password;
+		if (GamesInProgress.selectedClass == null) GamesInProgress.selectedClass = HeroClass.WARRIOR;
+		server.start(seed);
+		lobby = new Lobby(server, new Stands.Sink() {
+			@Override public void record(String what) {}
+			@Override public void swing(Char who, int cell) {
+				int w = com.shatteredpixel.shatteredpixeldungeon.Dungeon.level.width();
+				events.add(new Messages.Swing(who.id(), cell % w, cell / w));
+			}
+		});
+		socket = new WsServer(port, address);
+		socket.start(arrivals::add);
+	}
+
+	public int port() { return socket.port(); }
+	public Lobby lobby() { return lobby; }
+
+	/** Runs until {@link #stop}, 40 beats a second. Falls behind rather than racing to catch up. */
+	public void run() {
+		long step = (long) (RealTime.DT * 1e9);
+		long next = System.nanoTime();
+		while (!stopped) {
+			beat(System.currentTimeMillis());
+			next += step;
+			long wait = next - System.nanoTime();
+			if (wait < -5 * step) next = System.nanoTime();
+			if (wait > 0) {
+				try {
+					Thread.sleep(wait / 1_000_000, (int) (wait % 1_000_000));
+				} catch (InterruptedException e) {
+					stopped = true;
+				}
+			}
+		}
+		close();
+	}
+
+	/** Asks {@link #run} to end. Safe from any thread. */
+	public void stop() { stopped = true; }
+
+	@Override public void close() { socket.close(); }
+
+	/** One step of everything: listen, act, advance, report, then let newcomers in. */
+	public void beat(long now) {
+		dropLost(now);
+		for (Player p : new ArrayList<>(players.values())) listen(p, now);
+		for (Lobby.Slot slot : lobby.slots()) {
+			Room room = slot.room();
+			events.clear();
+			try {
+				for (Session s : slot.players()) {
+					Player p = players.get(s);
+					room.withHero(p.hero, () -> act(p));
+				}
+				room.step();
+				report(slot);
+			} catch (RuntimeException e) {
+				// A rule broke on this floor. Its players hear about it; other floors play on.
+				Game.reportException(e);
+				e.printStackTrace();
+				for (Session s : slot.players()) leave(s, WsFrame.CLOSE_GOING_AWAY, "The game on this floor broke");
+			}
+		}
+		greet(now);
+	}
+
+	// ---- joining and leaving ----
+
+	private void greet(long now) {
+		for (WsConnection c; (c = arrivals.poll()) != null; ) {
+			if (waiting.size() >= MAX_WAITING) c.close(WsFrame.CLOSE_POLICY, "busy");
+			else waiting.add(new Waiting(c, now));
+		}
+		for (Waiting w : new ArrayList<>(waiting)) {
+			List<byte[]> frames = new ArrayList<>();
+			w.conn.drain(frames);
+			if (frames.isEmpty()) {
+				if (!w.conn.closed() && now - w.since < HELLO_MS) continue;
+				w.conn.close(WsFrame.CLOSE_POLICY, "no hello");
+			} else {
+				hello(w.conn, frames.get(0), now);
+			}
+			waiting.remove(w);
+		}
+	}
+
+	private void hello(WsConnection conn, byte[] frame, long now) {
+		Messages.Hello hello;
+		try {
+			if (!(Codec.decode(frame) instanceof Messages.Hello h)) throw new ProtocolException("expected hello");
+			hello = h;
+		} catch (ProtocolException e) {
+			conn.close(WsFrame.CLOSE_PROTOCOL, "expected hello");
+			return;
+		}
+		String name = hello.name().strip();
+		HeroClass cls = heroClass(hello.heroClass());
+		String no = null;
+		if (hello.proto() != Protocol.VERSION) no = "This server uses a different version of the mod";
+		else if (!hello.gameVer().equals(Game.version)) no = "This server runs game version " + Game.version;
+		else if (!same(hello.password(), password)) no = "Wrong password";
+		else if (name.isEmpty() || name.length() > Protocol.NAME_MAX || name.chars().anyMatch(Character::isISOControl))
+			no = "Choose a name of 1 to " + Protocol.NAME_MAX + " characters";
+		else if (cls == null) no = "Unknown hero class";
+		else if (lobby.playerCount() >= Lobby.MAX_PLAYERS) no = "This game is full";
+		if (no != null) {
+			try {
+				conn.send(Codec.encode(new Messages.Refuse(no)));
+			} catch (IOException e) {
+				// already gone
+			}
+			conn.close(WsFrame.CLOSE_NORMAL, "refused");
+			return;
+		}
+		Session s = new Session(lobby.nextId(), name, conn);
+		Lobby.Slot slot = lobby.join(s, cls);
+		Hero hero = slot.heroOf(s);
+		Room room = slot.room();
+		Broadcaster b = broadcasters.computeIfAbsent(room, r -> new Broadcaster());
+		room.withHero(hero, () -> {
+			// Bring the others up to date first, so that this player starts level with them.
+			List<Messages.Delta.Change> news = b.changes(room);
+			for (Session other : slot.players()) if (other != s && !news.isEmpty()) send(other, new Messages.Delta(news));
+			send(s, new Messages.Welcome(s.id(), Protocol.VERSION, hero.id()));
+			send(s, new Messages.Snapshot(room.depth(), now, Saves.floor(room.level()), Saves.actor(hero)));
+			List<Messages.Delta.Change> others = Broadcaster.others(room, hero);
+			if (!others.isEmpty()) send(s, new Messages.Delta(others));
+		});
+		players.put(s, new Player(s, hero, now));
+		party(slot);
+	}
+
+	private void dropLost(long now) {
+		for (Player p : new ArrayList<>(players.values())) {
+			if (p.session.lost()) leave(p.session, WsFrame.CLOSE_NORMAL, "gone");
+			else if (now - p.heard > SILENT_MS) leave(p.session, WsFrame.CLOSE_POLICY, "Timed out");
+		}
+	}
+
+	private void leave(Session s, int code, String reason) {
+		if (players.remove(s) == null) return;
+		s.close(code, reason);
+		Lobby.Slot slot = lobby.slotOf(s);
+		lobby.drop(s);
+		if (slot == null) return;
+		if (slot.size() == 0) broadcasters.remove(slot.room());
+		else party(slot);
+	}
+
+	private void party(Lobby.Slot slot) {
+		List<Messages.Party.Member> all = new ArrayList<>();
+		for (Session s : slot.players()) {
+			Hero h = slot.heroOf(s);
+			all.add(new Messages.Party.Member(s.id(), s.name(), h.HP, h.HT, slot.room().depth(), h.isAlive()));
+		}
+		for (Session s : slot.players()) send(s, new Messages.Party(all));
+	}
+
+	// ---- playing ----
+
+	private void listen(Player p, long now) {
+		List<Message> in = p.session.take();
+		if (in.isEmpty()) return;
+		p.heard = now;
+		if (in.size() > MAX_PER_BEAT) {
+			leave(p.session, WsFrame.CLOSE_POLICY, "Too many messages");
+			return;
+		}
+		Lobby.Slot slot = lobby.slotOf(p.session);
+		Room room = slot.room();
+		for (Message m : in) {
+			if (m instanceof Messages.Ping x) send(p.session, new Messages.Pong(now, x.clientTime()));
+			else if (m instanceof Messages.Chat x) chat(slot, p.session, x.text());
+			else room.withHero(p.hero, () -> input(p, room.level(), m));
+		}
+	}
+
+	private static void input(Player p, Level level, Message m) {
+		Hero h = p.hero;
+		RtHero r = (RtHero) h;
+		HeroInput in = r.spdcoop$input();
+		int w = level.width();
+		if (m instanceof Messages.Move x) {
+			p.wish = cell(level, h.pos % w + Integer.signum(x.dx()), h.pos / w + Integer.signum(x.dy()));
+		} else if (m instanceof Messages.Act x) {
+			p.wish = cell(level, x.x(), x.y());
+		} else if (m instanceof Messages.Attack x) {
+			in.held = x.pressed();
+			if (x.pressed()) r.spdcoop$presses().press(RealTime.world(), r.spdcoop$tapped());
+		} else if (m instanceof Messages.Target x) {
+			r.spdcoop$tapped(Actor.findById(x.actorId()) instanceof Mob ? x.actorId() : -1);
+		} else if (m instanceof Messages.Mode x) {
+			in.mode = x.mode();
+		}
+		// Everything else - items, questions - is phase 5, and a server-only message is ignored.
+	}
+
+	private static int cell(Level level, int x, int y) {
+		return x < 0 || y < 0 || x >= level.width() || y >= level.height() ? -1 : x + y * level.width();
+	}
+
+	/** Starts what the player asked for, as soon as the hero can do something new. */
+	private void act(Player p) {
+		Hero h = p.hero;
+		if (p.wish < 0) return;
+		if (!h.isAlive()) {
+			p.wish = -1;
+			return;
+		}
+		if (!h.ready) {
+			// Busy with an earlier order: finish the current step of it, then take this one.
+			if (h.curAction != null) h.interrupt();
+			return;
+		}
+		int cell = p.wish;
+		p.wish = -1;
+		if (!h.handle(cell)) return;
+		if (h.curAction instanceof HeroAction.LvlTransition || h.curAction instanceof HeroAction.Alchemy
+				|| h.curAction instanceof HeroAction.Buy) {
+			// These open another scene or a window, which a server has none of.
+			h.curAction = null;
+			send(p.session, new Messages.Event(new Messages.Text("That does not work in multiplayer yet.")));
+			return;
+		}
+		h.next();
+	}
+
+	private void report(Lobby.Slot slot) {
+		Room room = slot.room();
+		List<Messages.Delta.Change> news = new ArrayList<>();
+		room.withGlobals(() -> news.addAll(broadcasters.get(room).changes(room)));
+		for (Session s : slot.players()) {
+			for (Messages.GameEvent e : events) send(s, new Messages.Event(e));
+			if (!news.isEmpty()) send(s, new Messages.Delta(news));
+		}
+	}
+
+	private void chat(Lobby.Slot slot, Session from, String text) {
+		String line = text.strip();
+		if (line.isEmpty() || line.length() > Protocol.CHAT_MAX) return;
+		for (Session s : slot.players()) send(s, new Messages.ChatMessage(from.id(), from.name(), line));
+	}
+
+	/** A failed send marks the session lost; {@link #dropLost} cleans up on the next beat. */
+	private static void send(Session s, Message m) {
+		if (s.lost()) return;
+		try {
+			s.send(m);
+		} catch (IOException e) {
+			// marked lost by the session
+		}
+	}
+
+	private static HeroClass heroClass(String name) {
+		for (HeroClass c : HeroClass.values()) if (c.name().equals(name)) return c;
+		return null;
+	}
+
+	private static boolean same(String a, String b) {
+		return MessageDigest.isEqual(a.getBytes(StandardCharsets.UTF_8), b.getBytes(StandardCharsets.UTF_8));
+	}
+}

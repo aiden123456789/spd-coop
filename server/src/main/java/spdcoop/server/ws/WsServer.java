@@ -148,7 +148,7 @@ public final class WsServer {
 		}
 	}
 	/** Reads bytes until the blank line that ends the head, CRLF or bare LF; null if it never comes. */
-	private String readHead(Socket socket) throws IOException {
+	static String readHead(Socket socket) throws IOException {
 		InputStream in = socket.getInputStream();
 		ByteArrayOutputStream buf = new ByteArrayOutputStream();
 		int tail = 0; // how many trailing bytes are already part of the terminator

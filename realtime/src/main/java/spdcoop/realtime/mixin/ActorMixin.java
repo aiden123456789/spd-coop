@@ -31,6 +31,15 @@ public abstract class ActorMixin implements RtActor {
 	@Override public boolean spdcoop$nextCalled() { return spdcoop$nextCalled; }
 	@Override public void spdcoop$nextCalled(boolean c) { spdcoop$nextCalled = c; }
 
+	/**
+	 * A dying hero moves every creature's clock back to zero, which is harmless once the game is
+	 * over. In a room it is not: the others would owe all the time since the floor began at once.
+	 */
+	@Inject(method = "fixTime()V", at = @At("HEAD"), cancellable = true)
+	private static void spdcoop$keepTime(CallbackInfo ci) {
+		if (RealTime.inRoom()) ci.cancel();
+	}
+
 	/** The turn (or animation) has ended. */
 	@Inject(method = "next", at = @At("HEAD"))
 	private void spdcoop$onNext(CallbackInfo ci) {
