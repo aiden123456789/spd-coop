@@ -183,4 +183,32 @@ Not checked: two computers, the firewall prompt.
   the hero's first turn, which a window that runs no turns never has. Earlier window checks used keys.
 - What an answer to a question caused was cleared before it was sent. Events now last until reported.
 
+## Phase 5, step 5: stairs and many floors. Done 2026-12-22
+
+- One run, many floors. A hero leaves alone, by stairs, chasm, beacon, scroll or quest: the original ends
+  them all in `Game.switchScene(InterlevelScene.class)`, so the host catches that one call (`Trip`).
+- Allies go with the hero they are nearest to, and the rose's ghost with whoever carries the rose.
+- A floor nobody is on stays in memory and is not stepped. When the last player leaves the game, all floors
+  close and the next player starts the same dungeon from the top.
+- Someone who comes to a boss floor after the fight has locked it arrives beside the others.
+- Monsters now come back over time on the host as in solo play. It never did that before.
+- Chat and the list of players cover every floor.
+- Checks: `StairsCheck` (`-Ponly=stairs`), which ends with an arrival on all 33 floors, quest areas included.
+  In two real windows: down, up, and a jump into a chasm.
+- Not seen in a window: allies on the stairs, boss floors, quest areas. New monsters keep their distance
+  from the first hero on a floor only, so one may appear near another player.
+
+### Things learned
+
+- `Actor.remove` ends every effect a creature has. A hero who only changes floors needs `Globals.take`.
+- Setting every cell of a map again is not harmless: the edge of the map lost its solid flag in the
+  window. `FloorNews.read` skips cells that already match.
+- A click can be on its way while the host moves the hero. The host ignores clicks until the window says
+  it shows the new floor (`Order` 5).
+- A window swaps floors between two dungeon screens (`beforeCreate`), as the old one holds the old hero.
+- The random item check had two rare false alarms: a curse that turns the hero to stone for 100 s, and one
+  that opens the floor under them. Repeating that spell 900 times also showed a curse that closes the
+  whole game as a joke; on the host it now closes only its window (`CurseJokeMixin`).
+- The game's window over a chasm takes no answer until it has been drawn for 0.2 s. The host draws nothing.
+
 ## Next: the rest of Phase 5

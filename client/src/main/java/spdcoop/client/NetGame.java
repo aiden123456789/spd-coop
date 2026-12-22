@@ -6,6 +6,7 @@ import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.GamesInProgress;
 import com.shatteredpixel.shatteredpixeldungeon.QuickSlot;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
+import com.shatteredpixel.shatteredpixeldungeon.Statistics;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
@@ -35,7 +36,9 @@ import com.watabou.noosa.audio.Sample;
 import com.watabou.utils.Callback;
 import java.io.IOException;
 import java.lang.reflect.Method;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -79,7 +82,15 @@ public final class NetGame {
 	private AttackMode sentMode;
 	private boolean sentHeld;
 	private boolean ended;
-	private final Carried.Known known = new Carried.Known();
+	private Carried.Known known = new Carried.Known();
+	/** What the host said that this window has not acted on yet. */
+	private final Deque<byte[]> inbox = new ArrayDeque<>();
+	/** The next floor, from when the host sends it until the dungeon screen shows it. */
+	private Messages.Snapshot next;
+	/** The lowest floor so far, which decides whether the game says "descend" or "return". */
+	private int deepest;
+	/** The last list of players on the screen, so that it is only said again when it changes. */
+	private String party = "";
 	/** The quickslots as the host knows them. */
 	private final Item[] slots = new Item[QuickSlot.SIZE];
 	/** The question on the screen, or null. */
@@ -122,20 +133,60 @@ public final class NetGame {
 		this.conn = conn;
 		this.slot = slot;
 		this.greetings = new ArrayList<>(greetings);
-		creatures.put(heroId, Dungeon.hero);
-		for (Mob m : Dungeon.level.mobs) creatures.put(m.id(), m);
-		Hero h = Dungeon.hero;
-		h.fieldOfView = Dungeon.level.heroFOV;
-		h.viewDistance = Dungeon.level.viewDistance;
 		InterlevelScene.mode = InterlevelScene.Mode.NONE;
+		loaded();
 		RealTime.replica = this::frame;
 		RealTime.replicaFighting = false;
 		HeroControls.set(new NetControl());
 		Thread t = new Thread(this::ping, "net-ping");
 		t.setDaemon(true);
 		t.start();
-		Dungeon.observe();
 		ShatteredPixelDungeon.switchScene(GameScene.class);
+	}
+
+	/** A floor has just been read: these are its creatures. */
+	private void loaded() {
+		Hero h = Dungeon.hero;
+		creatures.clear();
+		creatures.put(h.id(), h);
+		for (Mob m : Dungeon.level.mobs) creatures.put(m.id(), m);
+		h.fieldOfView = Dungeon.level.heroFOV;
+		h.viewDistance = Dungeon.level.viewDistance;
+		RealTime.replicaFighting = false;
+		deepest = Math.max(deepest, Dungeon.depth);
+		Statistics.deepestFloor = deepest;
+		Dungeon.observe();
+	}
+
+	/**
+	 * The hero went to another floor. The one on the screen is swapped for it between the old dungeon
+	 * screen and the new, since nothing in the old one could cope with a new hero.
+	 */
+	private void travel() {
+		Game.switchScene(GameScene.class, new Game.SceneChangeCallback() {
+			@Override public void beforeCreate() {
+				Messages.Snapshot s = next;
+				next = null;
+				if (s == null || current != NetGame.this) return;
+				int from = Dungeon.depth;
+				try {
+					Saves.load(s.depth(), s.floor(), s.hero());
+				} catch (IOException | RuntimeException e) {
+					Game.reportException(e);
+					notice = "The next floor could not be shown";
+					Dungeon.hero = null; // the dungeon screen then goes to the title screen by itself
+					return;
+				}
+				Dungeon.challenges = 0;
+				known = new Carried.Known();
+				loaded();
+				for (int i = 0; i < slots.length; i++) slots[i] = Dungeon.quickslot.getItem(i);
+				// With this set, the dungeon screen says where the hero is and what the floor is like.
+				InterlevelScene.mode = Dungeon.depth > from ? InterlevelScene.Mode.DESCEND : InterlevelScene.Mode.ASCEND;
+				send(new Messages.Order(Messages.Order.ARRIVED, ""));
+			}
+			@Override public void afterCreate() {}
+		});
 	}
 
 	/** Ends the network game, if there is one, and hands the window back to solo play. */
@@ -220,11 +271,18 @@ public final class NetGame {
 		boolean closed = conn.closed(); // looked at first, so that the last messages still count
 		List<byte[]> in = new ArrayList<>();
 		conn.drain(in);
+		inbox.addAll(in);
 		boolean changed = false;
 		try {
-			for (byte[] b : in) changed |= apply(Codec.decode(b));
+			// What comes after a new floor is about that floor, and waits until it is there.
+			while (next == null && !inbox.isEmpty()) changed |= apply(Codec.decode(inbox.poll()));
 		} catch (ProtocolException | IOException e) {
 			end("The host sent something this version does not understand");
+			return;
+		}
+		if (next != null) {
+			// Asked again on every frame it takes: a resize in between would forget it.
+			travel();
 			return;
 		}
 		if (closed) {
@@ -271,6 +329,11 @@ public final class NetGame {
 			floor(f.save());
 			return true;
 		}
+		if (m instanceof Messages.Snapshot s) {
+			close();
+			next = s;
+			return false;
+		}
 		if (m instanceof Messages.Bag b) {
 			Carried.readBag(Dungeon.hero, b.save(), known);
 			for (int i = 0; i < slots.length; i++) slots[i] = Dungeon.quickslot.getItem(i);
@@ -294,8 +357,10 @@ public final class NetGame {
 			if (question != null && question.questionId() == r.questionId()) close();
 		} else if (m instanceof Messages.Event e) event(e.event());
 		else if (m instanceof Messages.ChatMessage c) GLog.i("%s: %s", c.name(), c.text());
-		else if (m instanceof Messages.Party p)
-			GLog.i("Playing: %s", p.members().stream().map(Messages.Party.Member::name).collect(Collectors.joining(", ")));
+		else if (m instanceof Messages.Party p) {
+			String line = p.members().stream().map(x -> x.name() + " (floor " + x.depth() + ")").collect(Collectors.joining(", "));
+			if (!line.equals(party)) GLog.i("Playing: %s", party = line);
+		}
 		return false;
 	}
 
@@ -536,7 +601,7 @@ public final class NetGame {
 
 	/** The dungeon screen was built, or rebuilt after a resize: put the other players back on it. */
 	public static void sceneReady() {
-		if (current == null) return;
+		if (current == null || Dungeon.hero == null || Dungeon.level == null) return;
 		// The game listens for clicks on the floor once the hero's first turn comes, and here none ever does.
 		GameScene.ready();
 		for (Char c : current.creatures.values()) if (c instanceof Hero h && h != Dungeon.hero) show(h);

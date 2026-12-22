@@ -2,8 +2,8 @@
 
 Where the project stands: **Phase 4 (first connection) is done.** Two Windows players can fight
 on one floor: one hosts from the title screen, the other joins by address. Next is phase 5,
-which turns that one floor into a whole co-op run; its steps 1 to 4 are done (fair start, items,
-choices, floor changes), and stairs, death and rejoining are left.
+which turns that one floor into a whole co-op run; its steps 1 to 5 are done (fair start, items,
+choices, floor changes, stairs), and death and rejoining are left.
 
 - Version 0.3.0. Releases so far: 1 (0.2.0, solo real time, Windows), 2 (0.3.0, controller).
 - The plan lives in `docs/03-java-mod-plan.md` §8; the per-phase log of what was checked and
@@ -53,15 +53,15 @@ doors and grass, dying, leaving, passwords, and a clear message when the host cl
 Solo saves, the journal and badges are not touched by a network game.
 
 Since then, in phase 5: items, searching, resting, talents, shops and quests, levels, and everything
-that changes about the floor or shows on a creature.
+that changes about the floor or shows on a creature, and every way from one floor to another.
 
 Not yet, all phase 5:
-- Stairs: the game stays on the first floor.
+- Alchemy, and the end of the game: taking the amulet's ending or leaving to the surface with it.
 - A dead hero stays dead, and a player who drops out cannot take their hero back.
 
 ## After phase 4
 
-- **Phase 5** (Release 3): the "not yet" list above, many floors, rejoin, saves, command checks, public dungeon,
+- **Phase 5** (Release 3): the "not yet" list above, rejoin, saves, command checks, public dungeon,
   playable monsters; lobby, chat and party screens; server config and console; one co-op rule
   at a time.
 - **Phase 6**: macOS and Linux launch and runtime differences, controller drivers, packaging

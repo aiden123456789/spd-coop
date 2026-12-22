@@ -35,6 +35,8 @@ import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfFireblast;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.watabou.utils.PathFinder;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.InterlevelScene;
+import com.watabou.noosa.Game;
 import java.io.IOException;
 import java.lang.reflect.Modifier;
 import java.net.InetAddress;
@@ -59,6 +61,7 @@ final class ChoiceCheck {
 	private final GameServer server;
 	private final List<NetCheck.Client> clients = new ArrayList<>();
 	private final Random random = new Random(7);
+	private int falls;
 	private long now = 1_000_000;
 
 	private ChoiceCheck(NetCheck.Check check) throws IOException {
@@ -164,6 +167,25 @@ final class ChoiceCheck {
 	private static void give(Room room, Hero h, Item item) { room.withHero(h, () -> { item.identify(); item.collect(); }); }
 
 	/** No creatures, gases or fires, and heroes who cannot die of what the check does to them. */
+	/** Some items drop the hero through the floor. Brings them back up. */
+	private void home(Room room, Hero h) throws Exception {
+		if (room.heroes().contains(h)) return;
+		falls++;
+		for (Room r : server.lobby().rooms()) {
+			if (!r.heroes().contains(h)) continue;
+			r.withHero(h, () -> {
+				h.HP = h.HT;
+				InterlevelScene.mode = InterlevelScene.Mode.RETURN;
+				InterlevelScene.returnDepth = room.depth();
+				InterlevelScene.returnBranch = 0;
+				InterlevelScene.returnPos = -1;
+				Game.switchScene(InterlevelScene.class);
+			});
+		}
+		until(20, () -> false);
+		if (!room.heroes().contains(h)) throw new IllegalStateException("the hero is lost");
+	}
+
 	private static void calm(Room room) {
 		room.withGlobals(() -> {
 			for (Mob m : new ArrayList<>(room.level().mobs)) Actor.remove(m);
@@ -311,6 +333,7 @@ final class ChoiceCheck {
 		List<Class<? extends Item>> all = items();
 		for (Class<? extends Item> type : all) {
 			for (int n = 0; n < 6; n++) {
+				home(room, h);
 				calm(room);
 				Item[] made = {null};
 				String[] action = {null};
@@ -344,8 +367,8 @@ final class ChoiceCheck {
 				}
 				if (c.question != null) stuck.add(type.getSimpleName());
 				drain(c);
-				// Whatever the item did, the hero gets their turn back. A stun alone can last over ten seconds.
-				for (int k = 0; k < 2400 && !h.ready && h.isAlive(); k++) server.beat(now += 1);
+				// Whatever the item did, the hero gets their turn back. The longest curse turns them to stone for 100 seconds.
+				for (int k = 0; k < 4800 && !h.ready && h.isAlive(); k++) server.beat(now += 1);
 				if (!h.ready || !h.isAlive()) stuck.add(type.getSimpleName() + " " + action[0] + (h.isAlive() ? "" : " (died)"));
 				if (server.failures() > before) broken.add(type.getSimpleName() + " " + action[0]);
 				if (c.conn.closed()) {
@@ -355,7 +378,7 @@ final class ChoiceCheck {
 			}
 		}
 		check.check("every action of every item, answered at random, breaks nothing", broken.isEmpty() && stuck.isEmpty() && uses > 500,
-				all.size() + " items, " + uses + " uses, " + questions + " questions" + (broken.isEmpty() ? "" : ", broke: " + broken) + (stuck.isEmpty() ? "" : ", never finished: " + stuck));
+				all.size() + " items, " + uses + " uses, " + questions + " questions, " + falls + " falls" + (broken.isEmpty() ? "" : ", broke: " + broken) + (stuck.isEmpty() ? "" : ", never finished: " + stuck));
 	}
 
 	private int random(Room room, Hero h, Messages.Question q) {

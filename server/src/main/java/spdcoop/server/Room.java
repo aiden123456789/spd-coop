@@ -1,14 +1,24 @@
 package spdcoop.server;
 
+import com.shatteredpixel.shatteredpixeldungeon.Challenges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.QuickSlot;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.AscensionChallenge;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Light;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
+import com.shatteredpixel.shatteredpixeldungeon.items.Honeypot;
+import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.DriedRose;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
+import com.shatteredpixel.shatteredpixeldungeon.levels.features.Chasm;
 import com.shatteredpixel.shatteredpixeldungeon.levels.features.LevelTransition;
+import com.shatteredpixel.shatteredpixeldungeon.plants.Plant;
 import com.watabou.utils.PathFinder;
 import java.util.ArrayList;
 import java.util.List;
@@ -62,14 +72,15 @@ public final class Room {
 		Dungeon.depth = depth;
 		Dungeon.branch = branch;
 		Globals.fresh();
+		Dungeon.hero = hero;
 		Level level = Dungeon.newLevel();
 		Dungeon.level = level;
 		Stands.enter(level);
-		Dungeon.hero = hero;
 		hero.pos = spawn(level);
 		hero.fieldOfView = new boolean[level.length()];
 		Globals.fresh();
 		Actor.init();
+		level.addRespawner();
 		Stands.standIns(level);
 		return new Room(depth, branch, level, hero, sink);
 	}
@@ -133,7 +144,7 @@ public final class Room {
 		globals.install();
 		try {
 			Hero h = hero(cls);
-			h.pos = joinCell();
+			h.pos = freeCell(heroes.get(0).pos);
 			h.fieldOfView = new boolean[level.length()];
 			Actor.add(h);
 			heroes.add(h);
@@ -144,14 +155,91 @@ public final class Room {
 		}
 	}
 
-	/** Takes a hero whose player left off this floor. At least one other hero must be on it. */
+	/** Takes a hero whose player left off this floor. */
 	public void removeHero(Hero h) {
-		withGlobals(() -> {
+		withHero(h, () -> {
 			if (!heroes.remove(h)) return;
-			globals.hero(heroes.get(0));
 			Actor.remove(h);
-			Dungeon.hero = heroes.get(0);
+			if (!heroes.isEmpty()) globals.hero(heroes.get(0));
 		});
+	}
+
+	/**
+	 * Takes a hero off this floor who goes on to another, with the allies that would follow them in
+	 * solo play. The next thing to happen must be {@link #arrive} on that floor: the game keeps the
+	 * travelling allies in one place.
+	 */
+	void depart(Hero h, boolean alone) {
+		withHero(h, () -> {
+			Mob.clearHeldAllies();
+			if (!alone) {
+				List<Mob> before = new ArrayList<>(level.mobs), stay = new ArrayList<>();
+				for (Mob m : before) if (m.alignment == Char.Alignment.ALLY && leader(m) != h) stay.add(m);
+				stay.forEach(level.mobs::remove);
+				Mob.holdAllies(level);
+				level.mobs.addAll(stay);
+				for (Mob m : before) if (!level.mobs.contains(m)) Globals.take(m);
+			}
+			Globals.take(h);
+			heroes.remove(h);
+			if (!heroes.isEmpty()) globals.hero(heroes.get(0));
+		});
+	}
+
+	/** Whom an ally goes with: the ghost with whoever carries its rose, any other with the nearest hero. */
+	private Hero leader(Mob ally) {
+		if (ally instanceof DriedRose.GhostHero) {
+			for (Hero h : heroes) if (h.belongings.getItem(DriedRose.class) != null) return h;
+		}
+		return heroFor(ally);
+	}
+
+	/** Puts a hero on this floor who left another by {@code trip}, and whoever came along. */
+	void arrive(Hero h, Trip trip) {
+		if (!heroes.contains(h)) heroes.add(h);
+		h.fieldOfView = new boolean[level.length()];
+		withHero(h, () -> {
+			globals.hero(h);
+			Hero friend = null;
+			for (Hero x : heroes) if (x != h && x.isAlive()) friend = x;
+			// A boss closes the way in behind the first hero. Whoever comes later joins them inside.
+			int at = level.locked && friend != null ? friend.pos : trip.arrival(level);
+			h.pos = -1;
+			h.pos = freeCell(at);
+			AscensionChallenge ascent = h.buff(AscensionChallenge.class);
+			if (ascent != null) {
+				ascent.onLevelSwitch();
+				// It clears the floor's list of creatures, which in solo play nothing else holds yet.
+				for (Char c : new ArrayList<>(Actor.chars())) if (c instanceof Mob m && !level.mobs.contains(m)) Actor.remove(m);
+			}
+			Mob.restoreAllies(level, h.pos);
+			Actor.add(h);
+			for (Mob m : level.mobs) Actor.add(m);
+			Stands.standIns(level);
+
+			Light light = h.buff(Light.class);
+			h.viewDistance = light == null ? level.viewDistance : Math.max(Light.DISTANCE, level.viewDistance);
+			h.curAction = h.lastAction = null;
+			h.ready = false; // its first turn here makes it ready
+			((RtHero) h).spdcoop$resetClocks();
+			((RtHero) h).spdcoop$tapped(-1);
+			if (trip.fall()) Buff.affect(h, Chasm.Falling.class);
+			Dungeon.observe();
+		});
+	}
+
+	/** What was dropped down a chasm onto this floor lands, whether or not someone comes down after it. */
+	private void fallen() {
+		List<Item> items = branch == 0 ? Dungeon.droppedItems.get(depth) : null;
+		if (items == null) return;
+		Dungeon.droppedItems.remove(depth);
+		for (Item i : items) {
+			int cell = level.randomRespawnCell(null);
+			if (cell == -1) cell = level.entrance();
+			if (i instanceof Potion p) p.shatter(cell);
+			else if (i instanceof Plant.Seed s && !Dungeon.isChallenged(Challenges.NO_HERBALISM)) level.plant(s, cell);
+			else level.drop(i instanceof Honeypot pot ? pot.shatter(null, cell) : i, cell);
+		}
 	}
 
 	/** {@link #withGlobals} with {@code h} as the hero the rules are about. */
@@ -190,6 +278,7 @@ public final class Room {
 		withGlobals(() -> {
 			// A mob spawned or a gas created mid-fight arrives without a stand-in; see Stands.
 			Stands.standIns(level);
+			fallen();
 			RealTime.tick();
 		});
 	}
@@ -204,7 +293,7 @@ public final class Room {
 		RealTime.Clock before = RealTime.use(clock);
 		Stage.sink = sink;
 		try {
-			about(heroes.get(0));
+			if (!heroes.isEmpty()) about(heroes.get(0));
 			what.run();
 		} finally {
 			putAway();
@@ -232,12 +321,13 @@ public final class Room {
 	}
 
 	/**
-	 * The free cell the fewest steps from the first hero, for a joining player. The cells right
-	 * beside that hero are often all taken: the start of a fight in a corner is a likely time to
+	 * This cell, or the free one the fewest steps from it when somebody is there. The cells right
+	 * beside a hero are often all taken: the start of a fight in a corner is a likely time to
 	 * be joined. Traps and pits are not free cells.
 	 */
-	private int joinCell() {
-		int at = heroes.get(0).pos, best = -1;
+	private int freeCell(int at) {
+		if (Actor.findChar(at) == null) return at;
+		int best = -1;
 		PathFinder.buildDistanceMap(at, level.passable);
 		for (int cell = 0; cell < level.length(); cell++) {
 			if (PathFinder.distance[cell] == Integer.MAX_VALUE || !level.passable[cell] || level.avoid[cell]) continue;

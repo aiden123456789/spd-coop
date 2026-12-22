@@ -4,6 +4,7 @@ import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.InventoryScroll;
+import com.shatteredpixel.shatteredpixeldungeon.levels.features.Chasm;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.CellSelector;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndBag;
@@ -30,7 +31,7 @@ final class Questions implements Stage.Asker {
 
 	/** Which item the rules are using, and who uses it: one of each for the whole game. */
 	private static final Field[] CONTEXT = {field(Item.class, "curUser"), field(Item.class, "curItem"),
-			field(InventoryScroll.class, "identifiedByUse")};
+			field(InventoryScroll.class, "identifiedByUse"), field(Chasm.class, "heroPos")};
 
 	private record Open(int id, int kind, Object listener, Object[] context, long deadline) {}
 
@@ -58,9 +59,23 @@ final class Questions implements Stage.Asker {
 	}
 
 	@Override public void window(Window w) {
+		waited(w);
 		screen.add(w);
 		windows.computeIfAbsent(Dungeon.hero, h -> new ArrayList<>()).add(w);
 		show(w);
+	}
+
+	/** The window over a chasm takes no answer until it has been drawn for a moment, and here nothing draws it. */
+	private static void waited(Window w) {
+		try {
+			Field f = w.getClass().getDeclaredField("elapsed");
+			f.setAccessible(true);
+			f.setFloat(w, 1);
+		} catch (NoSuchFieldException e) {
+			// most windows do not wait
+		} catch (IllegalAccessException e) {
+			throw new IllegalStateException(e);
+		}
 	}
 
 	private void show(Window w) {

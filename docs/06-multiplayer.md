@@ -62,7 +62,7 @@ would buy nothing here and cost a great deal of debugging.
 
 ```
 connect -> HTTP upgrade -> Hello -> Welcome | Refuse
-                               -> Snapshot (once)
+                               -> Snapshot (again on every new floor)
         -> Delta / Event / Party ... forever
 Move / Act / Attack / Target / UseItem / Choose / Chat / Ping  <- the player
 ```
@@ -72,7 +72,8 @@ with a reason it can show rather than desynchronised. `Welcome` answers with the
 and the actor id its hero has on the floor, which is the number every later message and every
 later delta refers to.
 
-The lobby is small on purpose: join by name into a room that has space, or start a new one.
+The lobby is small on purpose: everyone plays one run, and a newcomer starts beside whoever is
+highest up. Each floor is a room; one with no players on it waits as it was left.
 Party screens, chat rooms and password-protected public dungeons are phase 5.
 
 ## What the host sends
@@ -89,8 +90,7 @@ Party screens, chat rooms and password-protected public dungeons are phase 5.
 - **Event** - a swing, a hit, a bolt, a sound, a line of text. Worth having for feel; the
   done-when does not depend on it, and HP deltas already prove the fight is landing.
 
-Level edits - a door opened, a trap sprung, an item dropped - are deliberately out of scope
-for phase 4. They are phase 5 saves work.
+- **Floor** - level edits: a door opened, a trap sprung, gas, fire. See `FloorNews`.
 
 ## The client
 

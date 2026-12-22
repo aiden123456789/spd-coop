@@ -63,6 +63,13 @@ public final class Stage {
 	/** Who answers for the current hero, or null when nobody does: then nothing is chosen. */
 	public static Asker asker;
 
+	/** Told which screen the rules want to open in place of the dungeon, about the current hero. */
+	public static java.util.function.Consumer<Class<?>> door;
+
+	public static void leave(Class<?> scene) {
+		if (door != null) door.accept(scene);
+	}
+
 	/** Work meant for the drawing thread is mostly a window to open. With nobody to see it, it is left out. */
 	public static void later(Callback what) {
 		if (asker != null && what != null) what.call();

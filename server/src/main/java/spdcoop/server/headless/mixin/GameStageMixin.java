@@ -14,6 +14,10 @@ abstract class GameStageMixin {
 	@Overwrite
 	public static Scene scene() { return Stage.scene(); }
 
+	/** @author spd-coop @reason a hero who takes the stairs opens another screen; here that moves them to another floor */
+	@Overwrite
+	public static void switchScene(Class<? extends Scene> c, Game.SceneChangeCallback callback) { Stage.leave(c); }
+
 	/** @author spd-coop @reason there is no drawing thread to hand it to */
 	@Overwrite
 	public static void runOnRenderThread(Callback c) { Stage.later(c); }

@@ -65,7 +65,7 @@ The remaining mutable statics, and the decision for each:
 | `Dungeon.passable` | shared, safely. `findPassable` rebuilds it from `Dungeon.level` on every call and clears it first, so it is derived state that follows the room. |
 | `Dungeon.gold`, `energy`, `challenges`, `chapters`, `generatedLevels` | shared. Run-level progression for the whole party, not per floor. |
 | `Dungeon.quickslot` | per room. It is one global `QuickSlot` and two heroes would share it. |
-| `Dungeon.droppedItems` | per room. Keyed by depth, so two rooms on the same depth would otherwise see each other's drops. |
+| `Dungeon.droppedItems` | one object for the whole run, since every room of a run takes the one `Dungeon.init` made. Keyed by depth: a floor picks up what fell from the one above on its next step. |
 | `Dungeon.seed`, `version`, `initialVersion`, `daily`, `dailyReplay`, `customSeedText`, `lastPlayed` | per room, set once when the room is created. |
 
 ## Step loop

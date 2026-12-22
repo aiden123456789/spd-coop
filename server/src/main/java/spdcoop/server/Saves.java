@@ -23,7 +23,7 @@ import java.io.IOException;
  * start from an empty actor list; {@link #load} sees to that.
  */
 public final class Saves {
-	private static final String SEED = "seed", LEVEL = "level", HEAP = "heap";
+	private static final String SEED = "seed", BRANCH = "branch", LEVEL = "level", HEAP = "heap";
 	/** The creature key, which {@code Carried} reads too, and the fields its bundle leaves out. */
 	static final String ACTOR = "actor", FIELDS = "spdcoop_fields";
 	/** Ids the reader hands to actors of its own, far above any the server will reach. */
@@ -35,6 +35,7 @@ public final class Saves {
 	public static byte[] floor(Level level) {
 		Bundle b = new Bundle();
 		b.put(SEED, Dungeon.seed);
+		b.put(BRANCH, Dungeon.branch);
 		b.put(LEVEL, level);
 		Scroll.save(b);
 		Potion.save(b);
@@ -65,6 +66,7 @@ public final class Saves {
 		Dungeon.seed = b.getLong(SEED);
 		Dungeon.init();
 		Dungeon.depth = depth;
+		Dungeon.branch = b.getInt(BRANCH);
 		Scroll.restore(b);
 		Potion.restore(b);
 		Ring.restore(b);

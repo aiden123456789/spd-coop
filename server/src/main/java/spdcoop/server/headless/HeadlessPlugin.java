@@ -18,7 +18,7 @@ public final class HeadlessPlugin implements IMixinConfigPlugin {
 			"com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene", Set.of("shake", "showBadge"),
 			// Badges belong to a player's own profile, and a network game leaves those alone.
 			"com.shatteredpixel.shatteredpixeldungeon.Badges", Set.of("displayBadge"),
-			"com.watabou.noosa.Game", Set.of("switchScene", "resetScene"));
+			"com.watabou.noosa.Game", Set.of("resetScene"));
 
 	@Override
 	public void preApply(String target, ClassNode node, String mixin, IMixinInfo info) {

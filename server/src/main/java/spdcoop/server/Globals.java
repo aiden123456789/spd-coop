@@ -12,6 +12,8 @@ import com.watabou.utils.SparseArray;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
+import spdcoop.realtime.RtActor;
 
 /**
  * One room's share of the game's mutable static state. A room installs its share before a step
@@ -100,6 +102,22 @@ public final class Globals {
 		write(IDS, null, new SparseArray<Actor>());
 		write(CURRENT, null, null);
 		writeFloat(NOW, null, 0f);
+	}
+
+	/**
+	 * Takes a creature and its effects off the current floor's queue. {@link Actor#remove} is for the
+	 * dead: it ends every effect. This is for one that goes on elsewhere.
+	 */
+	static void take(Char c) {
+		c.clearTime();
+		List<Actor> parts = new ArrayList<>(c.buffs());
+		parts.add(c);
+		for (Actor a : parts) {
+			((HashSet<Actor>) read(ALL, null)).remove(a);
+			((SparseArray<Actor>) read(IDS, null)).remove(a.id());
+			((RtActor) a).spdcoop$parked(false);
+		}
+		((HashSet<Char>) read(CHARS, null)).remove(c);
 	}
 
 	/** Sets the current floor's clock. For a window that shows a floor it does not run. */

@@ -66,7 +66,8 @@ walking, attacking or opening a door.
 server does it only if that hero carries the item and the item offers the action right now.
 
 `Order.what`: `1` search, `2` wait a turn, `3` put a point in the talent called `name`, `4` use the
-class ability whose action button is of class `name`. Any other value is invalid.
+class ability whose action button is of class `name`, `5` this window now shows the floor of the last
+`Snapshot`. Any other value is invalid.
 
 ## 4. Server to client
 
@@ -90,6 +91,10 @@ class ability whose action button is of class `name`. Any other value is invalid
 **Snapshot**: `floor` and `hero` are gzip-compressed saves in the game's own Bundle
 format (about 2.6 KB and 0.7 KB). Only the ends that hold the game classes parse them;
 the codec treats them as opaque bytes. `depth` is zigzag (a branch floor can be negative).
+
+Another `Snapshot` later in the game means that the hero is on another floor. Everything after it is
+about that floor, and `Floor`, `Bag` and `Self` arrive again in full. The client answers with `Order` 5
+once it shows the floor; until then the server ignores `Move` and `Act`, which were meant for the old one.
 
 **Delta change** — `[zigzag entityId][u8 kind][bytes payload]`, and the payload depends
 on the kind:
@@ -192,7 +197,7 @@ varint form, so the same message always encodes to the same bytes. A `null` fiel
 joiner                                    host
 Hello(proto, ver, name, password, class) -->
                        Welcome | Refuse  <--
-Snapshot(depth, time, floor, hero) <--          (right after Welcome)
+Snapshot(depth, time, floor, hero) <--          (right after Welcome, and on every new floor)
 ... Bag / Self / Delta / Event / Question / Result / Party / Respawn / ChatMessage / Pong ...
 Act / Move / Attack / Target / Mode / UseItem / Order / Slot / Choose / Chat / Ping -->
 ```

@@ -88,6 +88,8 @@ public final class Messages {
 		public static final int TALENT = 3;
 		/** Use the class ability the action button offers; {@code name} is its class. */
 		public static final int ABILITY = 4;
+		/** The window shows the floor of the last {@link Snapshot} now, so what follows is about that one. */
+		public static final int ARRIVED = 5;
 	}
 
 	/** Put an item in a quickslot; item 0 empties the slot. */

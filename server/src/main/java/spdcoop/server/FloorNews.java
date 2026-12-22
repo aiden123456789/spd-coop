@@ -160,7 +160,9 @@ public final class FloorNews {
 			int[] cells = b.getIntArray(CELLS), terrain = b.getIntArray(TERRAIN);
 			for (int i = 0; i < cells.length; i++) {
 				if (terrain[i] < 0 || terrain[i] >= Terrain.flags.length) throw new IOException("unknown terrain");
-				c.terrainBefore.put(cell(cells[i], l), l.map[cells[i]]);
+				// Setting a cell again is not harmless: the edge of the map is solid whatever is drawn there.
+				if (l.map[cell(cells[i], l)] == terrain[i]) continue;
+				c.terrainBefore.put(cells[i], l.map[cells[i]]);
 				Level.set(cells[i], terrain[i], l);
 			}
 			c.cells.addAll(c.terrainBefore.keySet());

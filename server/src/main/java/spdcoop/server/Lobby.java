@@ -6,9 +6,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Puts players on floors. A {@link Slot} is one room and the sessions in it; {@link #join} drops
- * a player into a slot that has space, or opens a new floor when none does. {@link #drop}
- * removes a player and closes their floor once nobody is left on it.
+ * Puts players on floors. A {@link Slot} is one room and the sessions in it. Everyone plays one run:
+ * {@link #join} puts a player beside the others, {@link #travel} moves one to another floor, and
+ * {@link #drop} removes one. A floor nobody is on stays as it was left, and is not stepped. When the
+ * last player leaves, the run is over and every floor closes.
  *
  * <p>Everything here runs on the host thread and only there. Reader threads enqueue; they never
  * join or leave, because a room's globals are swapped in and out around the step and a second
@@ -19,9 +20,9 @@ import java.util.List;
  */
 public final class Lobby {
 
-	/** Players one floor holds before a second is opened. */
+	/** Players in one game. */
 	public static final int MAX_PLAYERS = 5;
-	/** The depth a new floor is opened at. Every floor part 3 opens is the first one. */
+	/** The depth a run starts at. */
 	public static final int START_DEPTH = 1;
 
 	private final Server server;
@@ -45,7 +46,6 @@ public final class Lobby {
 		public List<Session> players() { return List.copyOf(players); }
 		public List<Hero> heroes() { return List.copyOf(heroes); }
 		public int size() { return players.size(); }
-		public boolean full() { return players.size() >= MAX_PLAYERS; }
 
 		/** The hero on this floor belonging to {@code s}, or null when they are not on it. */
 		public Hero heroOf(Session s) {
@@ -65,16 +65,16 @@ public final class Lobby {
 	public int nextId() { return nextId++; }
 
 	/**
-	 * Gives {@code s} a floor and returns the slot it landed in. The first player into a new slot
-	 * is the hero {@link Server#open} already put on the floor; everyone after that arrives by
-	 * {@link Room#addHero}, beside the first.
+	 * Gives {@code s} a floor and returns the slot it landed in: the highest one with players, since
+	 * a newcomer's hero is a beginner. The first player opens the first floor, whose hero
+	 * {@link Server#open} makes; everyone after that arrives by {@link Room#addHero}, beside the first.
 	 */
 	public Slot join(Session s, HeroClass cls) {
 		if (s == null) throw new IllegalArgumentException("session");
 		if (cls == null) throw new IllegalArgumentException("hero class");
 		Slot slot = null;
 		for (Slot each : slots) {
-			if (!each.full()) { slot = each; break; }
+			if (each.size() > 0 && (slot == null || each.room.depth() < slot.room.depth())) slot = each;
 		}
 		if (slot == null) {
 			Room room = server.open(START_DEPTH, 0, cls, sink);
@@ -89,24 +89,50 @@ public final class Lobby {
 	}
 
 	/**
-	 * Removes a player and, when that empties their floor, closes it. A player who is not in the
+	 * Takes a player's hero to another floor, which opens if nobody has been there yet, and returns
+	 * their new slot. If the floor cannot be made the player is on none, and has to be dropped.
+	 */
+	Slot travel(Session s, Trip trip) {
+		Slot from = slotOf(s);
+		int i = from.players.indexOf(s);
+		Hero h = from.heroes.get(i);
+		from.players.remove(i);
+		from.heroes.remove(i);
+		from.room.depart(h, trip.alone());
+		Slot to = null;
+		for (Slot each : slots) if (each.room.depth() == trip.depth() && each.room.branch() == trip.branch()) to = each;
+		if (to == null) {
+			to = new Slot(server.open(trip.depth(), trip.branch(), h, sink));
+			slots.add(to);
+		}
+		to.room.arrive(h, trip);
+		to.players.add(s);
+		to.heroes.add(h);
+		return to;
+	}
+
+	/** Closes a floor whose rules broke, once its players are gone. Going there again makes it anew. */
+	void close(Slot slot) {
+		if (slots.remove(slot)) server.close(slot.room);
+	}
+
+	/**
+	 * Removes a player and, when they were the last, ends the run. A player who is not in the
 	 * lobby is ignored rather than an error: dropping happens from several places and racing to
 	 * drop the same session twice is normal.
 	 */
 	public void drop(Session s) {
-		Slot found = null;
 		for (Slot slot : slots) {
 			int i = slot.players.indexOf(s);
 			if (i < 0) continue;
-			found = slot;
 			slot.players.remove(i);
 			Hero gone = slot.heroes.remove(i);
-			if (!slot.players.isEmpty()) slot.room.removeHero(gone);
+			slot.room.removeHero(gone);
 			break;
 		}
-		if (found != null && found.players.isEmpty()) {
-			slots.remove(found);
-			server.close(found.room);
+		if (!slots.isEmpty() && playerCount() == 0) {
+			slots.clear();
+			server.restart();
 		}
 	}
 
@@ -118,7 +144,7 @@ public final class Lobby {
 		return null;
 	}
 
-	/** Every open floor with its players, in the order they were opened. */
+	/** Every open floor with its players, in the order they were opened. Some have none. */
 	public List<Slot> slots() { return List.copyOf(slots); }
 
 	/** Every player in the lobby, in the order they joined. */

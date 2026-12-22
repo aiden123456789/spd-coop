@@ -289,7 +289,7 @@ final class FloorCheck {
 			d = null;
 			for (NetCheck.Client c : clients) {
 				c.read();
-				if (d == null) d = compare(c);
+				if (d == null) d = compare(room, c);
 			}
 			if (d == null) return null;
 			Thread.sleep(5);
@@ -297,7 +297,8 @@ final class FloorCheck {
 		return d;
 	}
 
-	private String compare(NetCheck.Client c) {
+	/** The first thing about this floor that the player's window has wrong, or null. */
+	static String compare(Room room, NetCheck.Client c) {
 		Map<String, Object> host = floor(room.level()), client = floor(c.level);
 		for (String k : host.keySet()) {
 			Object x = host.get(k), y = client.get(k);

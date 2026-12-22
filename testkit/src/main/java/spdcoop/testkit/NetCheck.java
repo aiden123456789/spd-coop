@@ -57,15 +57,17 @@ final class NetCheck {
 		Messages.Welcome welcome;
 		Messages.Snapshot snapshot;
 		String refused;
-		int swings, party;
+		int swings, party, floors;
+		/** Everyone's name and floor. */
+		String where = "";
 		final List<String> sounds = new ArrayList<>();
 		/** This player's own hero as their window would show it, kept up to date by Bag and Self. */
 		Hero own;
 		final QuickSlot slots = new QuickSlot();
-		final Carried.Known known = new Carried.Known();
+		Carried.Known known = new Carried.Known();
 		int gold, bags;
 		Messages.Question question;
-		final List<String> lines = new ArrayList<>();
+		final List<String> lines = new ArrayList<>(), chat = new ArrayList<>();
 		/** Cell to how many items lie there, from the changes alone. */
 		final Map<Integer, Integer> heaps = new TreeMap<>();
 		boolean orphan;
@@ -98,12 +100,16 @@ final class NetCheck {
 				else if (m instanceof Messages.Event x && x.event() instanceof Messages.Swing) swings++;
 				else if (m instanceof Messages.Event x && x.event() instanceof Messages.Sound s) sounds.add(s.name());
 				else if (m instanceof Messages.Event x && x.event() instanceof Messages.Text t) lines.add(t.text());
+				else if (m instanceof Messages.ChatMessage x) chat.add(x.text());
 				else if (m instanceof Messages.Question x) question = x;
 				else if (m instanceof Messages.Result x) { if (question != null && question.questionId() == x.questionId()) question = null; }
 				else if (m instanceof Messages.Bag x) mine(() -> { Carried.readBag(own, x.save(), known); gold = Dungeon.gold; bags++; });
 				else if (m instanceof Messages.Self x) mine(() -> Carried.readSelf(own, x.save()));
 				else if (m instanceof Messages.Floor x) { if (watchFloor) floor(() -> FloorNews.read(x.save(), level)); }
-				else if (m instanceof Messages.Party x) party = x.members().size();
+				else if (m instanceof Messages.Party x) {
+					party = x.members().size();
+					where = x.members().stream().map(p -> p.name() + " " + p.depth()).collect(java.util.stream.Collectors.joining(", "));
+				}
 				else if (m instanceof Delta x) for (Delta.Change c : x.changes()) change(c);
 			}
 		}
@@ -148,6 +154,12 @@ final class NetCheck {
 
 		private void snapshot(Messages.Snapshot s) {
 			snapshot = s;
+			world.clear();
+			creatures.clear();
+			heaps.clear();
+			known = new Carried.Known();
+			question = null;
+			fighting = false;
 			// A real client has a game to itself. Here the server's floor shares these statics, so
 			// give the load its own instead of letting it clear the server's.
 			Bundle ids = new Bundle();
@@ -165,6 +177,12 @@ final class NetCheck {
 			for (Mob m : level.mobs) creatures.put(m.id(), m);
 			put(Dungeon.hero);
 			for (Mob m : Dungeon.level.mobs) put(m);
+			if (++floors == 1) return;
+			try {
+				send(new Messages.Order(Messages.Order.ARRIVED, ""));
+			} catch (IOException e) {
+				// the connection is gone, and whoever reads next finds out
+			}
 		}
 
 		private void change(Delta.Change c) {
@@ -521,7 +539,7 @@ final class NetCheck {
 	}
 
 	/** A cell some steps away with nothing on it that a click would do instead of walking. */
-	private static int far(Room room, Hero h) {
+	static int far(Room room, Hero h) {
 		int[] best = {h.pos};
 		room.withGlobals(() -> {
 			// The game only finds paths over cells the players have seen.
@@ -545,7 +563,7 @@ final class NetCheck {
 	}
 
 	/** The offset of a free cell beside the hero. */
-	private static int step(Room room, Hero h) {
+	static int step(Room room, Hero h) {
 		int[] out = {0};
 		room.withGlobals(() -> { for (int o : PathFinder.NEIGHBOURS8) if (plain(room, h.pos + o)) out[0] = o; });
 		return out[0];
