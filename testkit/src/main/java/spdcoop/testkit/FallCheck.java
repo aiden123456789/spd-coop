@@ -16,6 +16,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Regeneration;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Tengu;
 import com.shatteredpixel.shatteredpixeldungeon.items.Ankh;
 import com.shatteredpixel.shatteredpixeldungeon.items.Gold;
 import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
@@ -25,6 +26,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.wands.Wand;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfFrost;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MagesStaff;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
+import com.shatteredpixel.shatteredpixeldungeon.levels.PrisonBossLevel;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.InterlevelScene;
 import com.watabou.noosa.Game;
 import com.watabou.utils.PathFinder;
@@ -255,6 +257,7 @@ final class FallCheck {
 		helping(room, ha, hb, a, b, had);
 		ankhs(room, ha, hb, a, had);
 		walledAnkh(room, ha, hb, a, had);
+		tenguDoor(room, ha, hb, a, b);
 
 		// Two returns are left after the first one. Then only a friend helps.
 		move(b, hb, 2);
@@ -479,6 +482,60 @@ final class FallCheck {
 		check.check("an ankh on a sealed floor gets the hero up out of the rock a boss built around them",
 				asked && stayed && up && stood[0] && carries(room, ha).equals(had) && differs() == null,
 				"asked " + asked + ", stayed " + stayed + ", up " + up + ", stands on open floor " + stood[0] + ", has " + carries(room, ha) + ", " + differs());
+	}
+
+	/** The Tengu's cell slams its door the moment the first hero steps inside, sealing the floor
+	 *  while a friend is still walking up the hallway behind them. Held at the door, the second
+	 *  hero gets inside first, and only then does the floor seal and the Tengu arrive -- the way
+	 *  a single-player run has always gone. */
+	private void tenguDoor(Room room, Hero ha, Hero hb, NetCheck.Client a, NetCheck.Client b) throws Exception {
+		move(a, ha, 10);
+		move(b, hb, 10);
+		Room r = room(ha.id());
+		Level l = r.level();
+		int w = l.width();
+		// Two open cells inside the Tengu's cell, below the door's row, and none on its own mark.
+		List<Integer> spots = new ArrayList<>();
+		for (int y = 24; y < l.height(); y++) {
+			for (int x = 6; x <= 15; x++) {
+				int c = x + y * w;
+				if (c != 10 + 27 * w && l.passable[c] && Actor.findChar(c) == null) spots.add(c);
+			}
+		}
+		final int cellA = spots.get(0), cellB = spots.get(1);
+		// The first hero steps inside: the door must hold while the friend is still in the hallway.
+		r.withHero(ha, () -> {
+			ha.pos = cellA;
+			l.occupyCell(ha);
+		});
+		until(20, () -> false);
+		boolean held = ((PrisonBossLevel) l).state() == PrisonBossLevel.State.START
+				&& !l.locked && hb.pos / w <= 23 && Actor.findChar(cellA) == ha;
+		// The friend steps inside too: now the floor seals and the Tengu arrives, as always.
+		r.withHero(hb, () -> {
+			hb.pos = cellB;
+			l.occupyCell(hb);
+		});
+		boolean started = ((PrisonBossLevel) l).state() == PrisonBossLevel.State.FIGHT_START && l.locked;
+		boolean tengu = false;
+		for (Mob m : l.mobs) {
+			if (m instanceof Tengu) tengu = true;
+		}
+		// Take the fight apart again before a single beat lets the Tengu act, and send the heroes home.
+		r.withHero(hb, l::unseal);
+		r.withGlobals(() -> {
+			for (Mob m : new ArrayList<>(l.mobs)) {
+				if (m instanceof Tengu) {
+					Actor.remove(m);
+					l.mobs.remove(m);
+				}
+			}
+		});
+		move(a, ha, 1);
+		move(b, hb, 1);
+		check.check("the tengu's door holds while a friend is still outside, then seals for the fight",
+				held && started && tengu && differs() == null,
+				"held " + held + ", started " + started + ", tengu " + tengu + ", " + differs());
 	}
 
 	/** The host program ends and starts again, with the heroes on two floors. */

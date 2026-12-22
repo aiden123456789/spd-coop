@@ -346,7 +346,38 @@ Not checked: two computers, the firewall prompt.
   body, the window is answered, and the hero must stand up on open floor with the gear and the client's map
   intact. The phase was confirmed to fail against the old `freeCell` (the hero stands in the rock) and to
   pass against the new one. The fall part is now 23 checks, 220 across the nine parts.
-- From the same report, still open: the boss room's door locks the moment one hero crosses the threshold,
-  which can leave a second hero outside; and the offering-flames reward vanishing in multiplayer.
+- From the same report, the boss room's door was fixed in the next section; the offering-flames reward
+  vanishing in multiplayer is investigated further down and still open.
+
+## The boss door waits for the last hero. Done 2026-12-22
+
+- The report: entering the second boss room, the door locked too fast for another player to enter. The
+  Tengu's floor seals the moment the first hero steps past the door's row, whatever friends are still
+  walking up the hallway behind them. `TenguDoorMixin` now holds that seal: while any other living hero of
+  the floor stands outside the door's row, the fight's start is postponed; the trigger runs on every step,
+  so the seal goes through on the second hero's next step and nobody waits on a move. A hero nobody knows,
+  one already down, or one on another floor never holds it, and a solo fight is untouched -- the hook is
+  null outside a hosted game, so the vanilla behaviour stands.
+- `GameServer` owns the question (`allInside`): every other hero in the same lobby slot, still alive and
+  not down, must be past the door's row. `Stage.allInside` carries it to the mixin alongside the other
+  host hooks, and is nulled again when the server closes.
+- `FallCheck` gains the phase: two heroes walk to the boss floor, the first steps inside and the floor must
+  stay open and unsealed, the second steps inside and only then does it seal and the Tengu arrive; the fight
+  is taken apart again before a beat lets it act, and the heroes go home. The fall part is now 24 checks,
+  221 across the nine parts, and the unit tests and repo rules are green.
+- Not checked in two windows: reaching the second boss by hand takes a full run, and the headless phase
+  covers the exact hold-then-seal behaviour. Two open items came out of this floor and are not fixed: a
+  hero standing below the arena when its walls go up ends up inside the rock until the fight is won
+  (pre-existing, unrelated to the door), and the offering-flames reward below.
+
+## The offering-flames reward in multiplayer. Investigated, still open.
+
+- The chain itself survives multiplayer: the window, the choices and the bag all sync. The loss is the
+  fork's own design -- one reward per quest, held in global statics (`Quest.type`, the wand pair). The
+  first hero to claim destroys the Wandmaker and completes the quest, so the second hero's claim finds
+  nothing, and only one Embers ever drops from the elemental. The docs promised a server setting for
+  per-hero rewards, defaulting to the fork's behaviour; it was never implemented. The same flaw touches
+  the Ghost and Imp quests. Fix shape: the setting, one drop per hero, and the quest completing only when
+  every participating hero has claimed.
 
 ## Next: the rest of Phase 5

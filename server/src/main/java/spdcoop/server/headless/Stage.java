@@ -76,6 +76,10 @@ public final class Stage {
 	/** Runs something with another hero of the current floor as the one it is about. */
 	public static java.util.function.BiConsumer<Hero, Runnable> turn;
 
+	/** A fight is about to seal behind the hero it is about: are all the other living heroes of
+	 *  the floor already past the given row? True lets the seal go ahead; false holds it open. */
+	public static java.util.function.BiPredicate<Hero, Integer> allInside;
+
 	/** Told which screen the rules want to open in place of the dungeon, about the current hero. */
 	public static java.util.function.Consumer<Class<?>> door;
 

@@ -207,9 +207,24 @@ public final class GameServer implements AutoCloseable {
 		socket = new WsServer(port, address);
 		socket.start(arrivals::add);
 		GLog.update.add(log);
+		allInside = (h, row) -> {
+			Player p = player(h);
+			if (p == null) return true;
+			Lobby.Slot slot = lobby.slotOf(p.session);
+			if (slot == null) return true;
+			int width = Dungeon.level.width();
+			for (Hero other : slot.heroes()) {
+				if (other == h) continue;
+				Player o = player(other);
+				if (o == null || !other.isAlive() || o.down) continue;
+				if (other.pos / width <= row) return false;
+			}
+			return true;
+		};
 		Stage.asker = questions;
 		Stage.door = this::leaving;
 		Stage.mourner = mourner;
+		Stage.allInside = allInside;
 	}
 
 	public int port() { return socket.port(); }
@@ -246,6 +261,7 @@ public final class GameServer implements AutoCloseable {
 			Stage.asker = null;
 			Stage.door = null;
 			Stage.mourner = null;
+			Stage.allInside = null;
 		}
 	}
 
@@ -469,6 +485,12 @@ public final class GameServer implements AutoCloseable {
 			return p != null && p.down;
 		}
 	};
+
+	/** The Tengu's door holds while a friend is still outside: true when every other living hero
+	 *  of the floor is past the door's row. A hero nobody knows, one already down, or one not on
+	 *  this floor never holds it, so a fight can never be stalled by someone who cannot join.
+	 *  Set in the constructor, once the lobby exists. */
+	private final java.util.function.BiPredicate<Hero, Integer> allInside;
 
 	/** The hero lies there now. Call it on their floor. */
 	private void fall(Player p) {
