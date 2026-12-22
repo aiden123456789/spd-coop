@@ -135,9 +135,7 @@ public final class Pads {
 
 	/** A code for the button that does this, or 0. */
 	public static int keyFor(GameAction action) {
-		PadAction a = action == SPDAction.EXAMINE ? PadAction.EXAMINE
-				: action == SPDAction.WAIT || action == SPDAction.WAIT_OR_PICKUP || action == SPDAction.REST ? PadAction.WAIT
-				: action == SPDAction.INVENTORY ? PadAction.INVENTORY
+		PadAction a = action == SPDAction.INVENTORY ? PadAction.INVENTORY
 				: action == SPDAction.TAG_ATTACK ? PadAction.ATTACK
 				: action == SPDAction.TAG_ACTION ? PadAction.ABILITY
 				: action == SPDAction.JOURNAL ? PadAction.JOURNAL
