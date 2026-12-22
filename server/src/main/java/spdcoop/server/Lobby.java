@@ -20,7 +20,7 @@ import java.util.List;
 public final class Lobby {
 
 	/** Players one floor holds before a second is opened. */
-	public static final int MAX_PLAYERS = 4;
+	public static final int MAX_PLAYERS = 5;
 	/** The depth a new floor is opened at. Every floor part 3 opens is the first one. */
 	public static final int START_DEPTH = 1;
 

@@ -3,6 +3,8 @@ package spdcoop.server;
 import com.shatteredpixel.shatteredpixeldungeon.utils.DungeonSeed;
 import java.io.IOException;
 import java.net.InetAddress;
+import spdcoop.api.Difficulty;
+import spdcoop.realtime.Settings;
 import spdcoop.server.headless.Stage;
 
 /**
@@ -23,6 +25,7 @@ public final class ServerMain {
 		// Only this computer can connect unless the player asked to be reachable.
 		boolean open = Boolean.getBoolean("spdcoop.open");
 		Stage.boot();
+		if ("EASY".equals(System.getProperty("spdcoop.difficulty"))) Settings.chooseDifficulty(Difficulty.EASY);
 		try {
 			GameServer server = new GameServer(port, open ? null : InetAddress.getLoopbackAddress(),
 					System.getenv(PASSWORD), DungeonSeed.randomSeed());

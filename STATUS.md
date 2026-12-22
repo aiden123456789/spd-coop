@@ -36,7 +36,7 @@ which turns that one floor into a whole co-op run.
   - `server/ws/WsConnection`, `server/ws/WsServer` — one socket and reader thread per player;
     accept and handshake, 27 tests.
   - `server/Session`, `server/Lobby` — one player's id/name/socket/inbox; join by name into a
-    slot of at most 4, drop closes an empty floor, 7 tests.
+    slot of at most 5, drop closes an empty floor, 7 tests.
 - **Part 4 — protocol 2**: arrivals (`Delta` ADD), `Act` on a cell, the hero class in `Hello`.
 - **Part 5 — rooms on the real-time engine**: every room has its own clock, and every player
   their own attack mode and attack button.
@@ -47,7 +47,7 @@ which turns that one floor into a whole co-op run.
 
 ### What works, and what does not yet
 
-Works: up to four players on floor 1, walking, fighting in each player's own attack mode,
+Works: up to five players on floor 1, walking, fighting in each player's own attack mode,
 doors and grass, dying, leaving, passwords, and a clear message when the host closes the game.
 Solo saves, the journal and badges are not touched by a network game.
 
@@ -56,8 +56,6 @@ Not yet, all phase 5:
 - Stairs: the game stays on the first floor.
 - Drops, sprung traps, keys and other changes to the floor are not shown to the players.
 - Experience, levels and maximum health are not sent, so those numbers stay still.
-- Difficulty: a network game always runs on Normal, whatever the host picked for solo play.
-- Enemies gather on the players within seconds of the start, which kills idle heroes. Not yet looked into.
 - A dead hero stays dead, and a player who drops out cannot take their hero back.
 
 ## After phase 4

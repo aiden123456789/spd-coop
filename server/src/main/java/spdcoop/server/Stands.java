@@ -190,14 +190,6 @@ public final class Stands {
 		}
 	}
 
-	/** Dress a floor: stand in for everything already on it, then pull the enemies toward the hero. */
-	public static void dress(Level level, Sink sink){
-		standIns(level, sink);
-		for(Mob m:level.mobs){
-			if(m!=null && m.alignment==Char.Alignment.ENEMY) m.beckon(Dungeon.hero.pos);
-		}
-	}
-
 	/**
 	 * Give a stand-in to anything on the floor that arrived without one: a mob spawned mid-fight,
 	 * an item dropped into a new heap, or a gas blob whose emitter the window would normally

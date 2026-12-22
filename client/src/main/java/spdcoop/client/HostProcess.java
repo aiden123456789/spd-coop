@@ -18,6 +18,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import spdcoop.realtime.Settings;
 import spdcoop.server.ServerMain;
 
 /**
@@ -39,7 +40,7 @@ final class HostProcess {
 		String classPath = Stream.of(System.getProperty("java.class.path").split(File.pathSeparator))
 				.map(p -> Path.of(p).toAbsolutePath().toString()).collect(Collectors.joining(File.pathSeparator));
 		ProcessBuilder b = new ProcessBuilder(java, "-Xmx512m", "-Dspdcoop.port=" + port, "-Dspdcoop.open=" + open,
-				"-Dspdcoop.child=true", "-cp", classPath, "spdcoop.loader.Main",
+				"-Dspdcoop.child=true", "-Dspdcoop.difficulty=" + Settings.chosenDifficulty().name(), "-cp", classPath, "spdcoop.loader.Main",
 				"--game", game, "--headless", "spdcoop.server.ServerMain");
 		b.environment().put(ServerMain.PASSWORD, password);
 		b.redirectErrorStream(true);

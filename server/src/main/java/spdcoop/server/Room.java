@@ -61,7 +61,7 @@ public final class Room {
 		hero.fieldOfView = new boolean[level.length()];
 		Globals.fresh();
 		Actor.init();
-		Stands.dress(level, sink);
+		Stands.standIns(level, sink);
 		return new Room(depth, branch, level, hero, sink);
 	}
 

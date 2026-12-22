@@ -13,7 +13,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import spdcoop.api.Difficulty;
 import spdcoop.net.Protocol;
+import spdcoop.realtime.Settings;
 import spdcoop.server.ServerMain;
 import spdcoop.server.ws.WsConnection;
 
@@ -50,6 +52,8 @@ public final class WndMultiplayer extends Window {
 			}
 		});
 		row(() -> "Players: " + (open() ? "any computer" : "this computer only"), b -> GameSettings.put(OPEN, !open()));
+		row(() -> "Difficulty: " + (Settings.chosenDifficulty() == Difficulty.EASY ? "easy" : "normal"), b ->
+				Settings.chooseDifficulty(Settings.chosenDifficulty() == Difficulty.EASY ? Difficulty.NORMAL : Difficulty.EASY));
 		row(() -> "Host game", b -> host());
 		y += GAP;
 		text("Address", WndMultiplayer::address, 100, v -> GameSettings.put(ADDRESS, v));
@@ -88,7 +92,7 @@ public final class WndMultiplayer extends Window {
 	private static boolean open() { return GameSettings.getBoolean(OPEN, false); }
 	private static String address() { return GameSettings.getString(ADDRESS, "localhost"); }
 
-	private static HeroClass heroClass() {
+	static HeroClass heroClass() {
 		String saved = GameSettings.getString(CLASS, HeroClass.WARRIOR.name());
 		for (HeroClass c : HeroClass.values()) if (c.name().equals(saved)) return c;
 		return HeroClass.WARRIOR;

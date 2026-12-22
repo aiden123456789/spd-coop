@@ -67,7 +67,7 @@ public final class NetGame {
 	/** Whether this window is showing a network game. */
 	public static boolean active() { return current != null; }
 
-	static String takeNotice() {
+	public static String takeNotice() {
 		String n = notice;
 		notice = null;
 		return n;
