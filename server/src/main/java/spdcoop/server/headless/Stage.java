@@ -83,6 +83,9 @@ public final class Stage {
 	/** Told which screen the rules want to open in place of the dungeon, about the current hero. */
 	public static java.util.function.Consumer<Class<?>> door;
 
+	/** The wandmaker's rewards, one per hero of the run, while a server rules. Null in solo play. */
+	public static spdcoop.server.QuestRewards rewards;
+
 	public static void leave(Class<?> scene) {
 		if (door != null) door.accept(scene);
 	}

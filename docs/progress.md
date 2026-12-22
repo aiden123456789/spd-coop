@@ -347,7 +347,7 @@ Not checked: two computers, the firewall prompt.
   intact. The phase was confirmed to fail against the old `freeCell` (the hero stands in the rock) and to
   pass against the new one. The fall part is now 23 checks, 220 across the nine parts.
 - From the same report, the boss room's door was fixed in the next section; the offering-flames reward
-  vanishing in multiplayer is investigated further down and still open.
+  vanishing in multiplayer is fixed in the section after that.
 
 ## The boss door waits for the last hero. Done 2026-12-22
 
@@ -366,18 +366,35 @@ Not checked: two computers, the firewall prompt.
   is taken apart again before a beat lets it act, and the heroes go home. The fall part is now 24 checks,
   221 across the nine parts, and the unit tests and repo rules are green.
 - Not checked in two windows: reaching the second boss by hand takes a full run, and the headless phase
-  covers the exact hold-then-seal behaviour. Two open items came out of this floor and are not fixed: a
-  hero standing below the arena when its walls go up ends up inside the rock until the fight is won
-  (pre-existing, unrelated to the door), and the offering-flames reward below.
+  covers the exact hold-then-seal behaviour. Two items came out of this floor: a hero standing below the
+  arena when its walls go up ends up inside the rock until the fight is won (pre-existing, unrelated to
+  the door, still open), and the offering-flames reward, fixed in the section below.
 
-## The offering-flames reward in multiplayer. Investigated, still open.
+## The offering-flames reward in multiplayer. Done 2026-12-22
 
-- The chain itself survives multiplayer: the window, the choices and the bag all sync. The loss is the
+- The chain itself survived multiplayer: the window, the choices and the bag all synced. The loss was the
   fork's own design -- one reward per quest, held in global statics (`Quest.type`, the wand pair). The
-  first hero to claim destroys the Wandmaker and completes the quest, so the second hero's claim finds
-  nothing, and only one Embers ever drops from the elemental. The docs promised a server setting for
-  per-hero rewards, defaulting to the fork's behaviour; it was never implemented. The same flaw touches
-  the Ghost and Imp quests. Fix shape: the setting, one drop per hero, and the quest completing only when
-  every participating hero has claimed.
+  first hero to claim destroyed the Wandmaker and completed the quest, so the second hero's claim found
+  nothing, and only one Embers ever dropped from the elemental.
+- This play-test report supersedes the "keep quest rewards" default of 01-gameplay.md section 3 for the
+  Wandmaker quest: in a hosted run every hero of the party gets their own reward, and solo play is
+  untouched. `MoreEmbersMixin` drops one extra Embers for every hero past the first when an offering
+  elemental falls; friendly elementals share the class and are left alone. `WandmakerRewardMixin` takes
+  the claim over -- each hero's window closes and `QuestRewards.serve` hands that hero their own wand,
+  takes their offering, and sees the Wandmaker off only once both wands are gone or every hero has one.
+  A window left open from before the last hand-out holds a stale wand reference, and pressing it does
+  nothing, so no wand is given away twice. A party of one behaves exactly as the fork had it: the first
+  claim completes the quest.
+- Score and the other quests: the vanilla score handling stands (the elemental's 2000 points and
+  `Quest.complete`'s own). The Ghost and Imp quests share the one-reward-per-party shape and are not
+  touched here; the report was about the offering flames.
+- Claim state lives in memory only: a save taken between two claims and resumed would forget who has
+  claimed, so a hero could take a second wand and the Wandmaker's farewell could play twice. Left as a
+  known gap.
+- `ChoiceCheck` gains the phase: two heroes, one elemental falls and leaves two embers; the Wandmaker
+  waits with two wands; Bob takes the first through his own window while Ann's stays open; Ann's stale
+  press does nothing and keeps her ember; a fresh window offers the last wand, taking it spends her
+  ember and the Wandmaker leaves. The choices part is now 12 checks, 223 across the nine parts, and the
+  unit tests and repo rules are green.
 
 ## Next: the rest of Phase 5

@@ -225,6 +225,7 @@ public final class GameServer implements AutoCloseable {
 		Stage.door = this::leaving;
 		Stage.mourner = mourner;
 		Stage.allInside = allInside;
+		Stage.rewards = new QuestRewards(lobby);
 	}
 
 	public int port() { return socket.port(); }
@@ -262,6 +263,7 @@ public final class GameServer implements AutoCloseable {
 			Stage.door = null;
 			Stage.mourner = null;
 			Stage.allInside = null;
+			Stage.rewards = null;
 		}
 	}
 
