@@ -164,6 +164,9 @@ Not done or not checked:
 - `PadDriver` decides what an action does: the quickslot buttons put the cursor on a slot, Select uses it, and
   a second Select fires at the picked, last or nearest enemy. The triggers change bags, and go from enemy
   to enemy in the dungeon. In menus and windows moving goes from button to button.
+- Button pictures (`GlyphArt`) are drawn from the kind of controller, which `PadNames.detect` takes from SDL's type,
+  the maker and the name. A pretend Xbox controller that repeats a real one gives way to it. The player can
+  choose another look. The toolbar shows them (`PadHints`), and tooltips name the player's own buttons.
 - This replaces the fixed layout of phase 3, with its hotbar chord on the left bumper.
 - Dev keys changed: see `PadKeysMixin`.
 - Checked without a window: the SDL layer against a stand-in library with four devices, and the driver on

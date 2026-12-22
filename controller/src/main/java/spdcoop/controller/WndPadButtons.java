@@ -29,7 +29,7 @@ public final class WndPadButtons extends Window {
 		super(0, 0, com.shatteredpixel.shatteredpixeldungeon.Chrome.get(com.shatteredpixel.shatteredpixeldungeon.Chrome.Type.WINDOW));
 		profile = d == null ? PadDevice.GAMEPAD : d.profile();
 		known = d == null || d.known();
-		family = d == null ? PadNames.Family.OTHER : d.family();
+		family = Pads.family(d);
 		this.page = page;
 
 		boolean wide = PixelScene.landscape();
@@ -74,12 +74,23 @@ public final class WndPadButtons extends Window {
 				reopen(page, "All buttons are back to how they were at first.");
 			}
 		};
-		reset.setRect(0, y, w / 2f - GAP, TAB);
+		reset.setRect(0, y, w * 0.28f - GAP, TAB);
 		add(reset);
 		RedButton done = new RedButton("Done", 7) {
 			@Override protected void onClick() { hide(); }
 		};
-		done.setRect(w / 2f, y, w / 2f, TAB);
+		done.setRect(w * 0.76f, y, w * 0.24f, TAB);
+		PadNames.Family look = Pads.look();
+		RedButton pictures = new RedButton((look == null ? "Auto: " : "") + family.title, 6) {
+			@Override protected void onClick() {
+				int next = look == null ? 0 : look.ordinal() + 1;
+				Pads.look(next < PadNames.Family.values().length ? PadNames.Family.values()[next] : null);
+				WindowNav.startOn(3 + actions.size() * PadAction.INPUTS + 1);
+				reopen(page, Pads.look() == null ? "Shows the buttons of the controller that is found." : null);
+			}
+		};
+		pictures.setRect(w * 0.28f, y, w * 0.48f - GAP, TAB);
+		add(pictures);
 		add(done);
 		resize(w, (int) Math.ceil(done.bottom()));
 	}
@@ -100,12 +111,14 @@ public final class WndPadButtons extends Window {
 		int before = first;
 		for (int i = 0; i < PadAction.INPUTS; i++) {
 			int place = i;
-			RedButton b = new RedButton(PadNames.of(map().input(a, i), family, known), 5) {
+			PadGlyph picture = PadGlyph.of(map().input(a, i), family, known);
+			RedButton b = new RedButton(picture == null ? "-" : "", 5) {
 				@Override protected void onClick() {
 					asked = 3 + a.ordinal() * PadAction.INPUTS + place - before;
 					Game.scene().addToFront(new WndPress(a, place));
 				}
 			};
+			if (picture != null) b.icon(picture);
 			b.setRect(x + width - buttons + i * each, y, each - GAP, ROW);
 			add(b);
 		}
@@ -194,7 +207,7 @@ public final class WndPadButtons extends Window {
 			PadMap m = Pads.map(d.profile(), d.known());
 			PadMap.Change c = m.assign(action, place, most);
 			Pads.save(d.profile(), m);
-			String name = PadNames.of(most, d.family(), d.known());
+			String name = PadNames.of(most, Pads.family(d), d.known());
 			finish(c.done() ? c.from() == null ? null : name + " was " + c.from().title + ". " + (m.inputs(c.from()).isEmpty() ? "That has no button now." : "That now has another button.")
 					: c.from() == null ? null : name + " is the only button for " + c.from().title + ". Give that another one first.");
 		}

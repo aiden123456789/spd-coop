@@ -62,12 +62,43 @@ class PadReaderTest {
 
 	@Test void namesFitTheController() {
 		assertEquals("A", PadNames.of("b0", PadNames.Family.XBOX, true));
-		assertEquals("Cross", PadNames.of("b0", PadNames.Family.PLAYSTATION, true));
+		assertEquals("Cross", PadNames.of("b0", PadNames.Family.PS5, true));
+		assertEquals("Create", PadNames.of("b4", PadNames.Family.PS5, true));
+		assertEquals("Share", PadNames.of("b4", PadNames.Family.PS4, true));
 		assertEquals("B", PadNames.of("b0", PadNames.Family.NINTENDO, true));
 		assertEquals("RT", PadNames.of("a5+", PadNames.Family.XBOX, true));
+		assertEquals("ZR", PadNames.of("a5+", PadNames.Family.NINTENDO, true));
 		assertEquals("L stick up", PadNames.of("a1-", PadNames.Family.XBOX, true));
-		assertEquals("Button 1", PadNames.of("b0", PadNames.Family.OTHER, false));
-		assertEquals("Axis 2-", PadNames.of("a1-", PadNames.Family.OTHER, false));
-		for (int b = 0; b < 26; b++) for (PadNames.Family f : PadNames.Family.values()) assertFalse(PadNames.of("b" + b, f, true).isEmpty());
+		assertEquals("Button 1", PadNames.of("b0", PadNames.Family.XBOX, false));
+		assertEquals("Axis 2-", PadNames.of("a1-", PadNames.Family.XBOX, false));
+	}
+
+	@Test void theControllerIsRecognised() {
+		assertEquals(PadNames.Family.PS5, PadNames.detect(6, 6, 0x54C, "DualSense Wireless Controller", 5));
+		assertEquals(PadNames.Family.XBOX, PadNames.detect(3, 3, 0x45E, "Xbox Series X Controller", 1));
+		assertEquals(PadNames.Family.NINTENDO, PadNames.detect(7, 7, 0x57E, "Nintendo Switch Pro Controller", 2));
+		assertEquals(PadNames.Family.PS4, PadNames.detect(1, 5, 0x54C, "Wireless Controller", 0)); // only the device itself says so
+		assertEquals(PadNames.Family.PS4, PadNames.detect(1, 1, 0x54C, "Wireless Controller", 0));
+		assertEquals(PadNames.Family.PS5, PadNames.detect(1, 1, 0, "PS5 Controller", 0));
+		assertEquals(PadNames.Family.XBOX, PadNames.detect(1, 0, 0x45E, null, 1));
+		assertEquals(PadNames.Family.XBOX_360, PadNames.detect(1, 1, 0x2DC8, "8BitDo Ultimate", 1));
+		assertEquals(PadNames.Family.NINTENDO, PadNames.detect(1, 1, 0x2DC8, "8BitDo SN30", 2));
+	}
+
+	@Test void everyButtonHasAPicture() {
+		PadMap map = new PadMap(true), other = new PadMap(false);
+		for (PadNames.Family f : PadNames.Family.values()) {
+			for (int b = 0; b < 26; b++) picture("b" + b, f, true);
+			for (PadAction a : PadAction.values()) {
+				for (String i : map.inputs(a)) picture(i, f, true);
+				for (String i : other.inputs(a)) picture(i, f, false);
+			}
+		}
+	}
+
+	private static void picture(String input, PadNames.Family f, boolean known) {
+		int[][] g = GlyphArt.draw(input, f, known);
+		assertEquals(GlyphArt.HEIGHT, g.length);
+		assertTrue(g[0].length >= 9 && g[0].length <= 40, input + " is " + g[0].length + " wide");
 	}
 }

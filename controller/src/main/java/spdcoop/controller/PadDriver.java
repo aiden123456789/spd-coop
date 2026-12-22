@@ -23,6 +23,7 @@ import com.watabou.noosa.Scene;
 import com.watabou.utils.PointF;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import spdcoop.api.AttackMode;
 import spdcoop.api.HeroControl;
@@ -36,7 +37,6 @@ import spdcoop.controller.mixin.ButtonAccess;
 import spdcoop.controller.mixin.GameSceneAccess;
 import spdcoop.controller.mixin.GroupAccess;
 import spdcoop.controller.mixin.InventoryPaneAccess;
-import spdcoop.controller.mixin.QuickSlotAccess;
 import spdcoop.controller.mixin.WndTabbedAccess;
 
 /**
@@ -53,7 +53,8 @@ final class PadDriver {
 	private boolean clicking;
 	private final List<PadAction> sent = new ArrayList<>();
 
-	private int lastSlot = -1, slotBefore = -1;
+	/** What the cursor was on along the bottom before it went elsewhere. */
+	private ToolRow.Tool lastTool, toolBefore;
 	private boolean inWindow;
 	private PointF paneBefore;
 	/** The last thing done in the window was Back. */
@@ -77,7 +78,7 @@ final class PadDriver {
 			clicking = false;
 			sent.clear();
 			inPane = inWindow = false;
-			slotBefore = -1;
+			toolBefore = lastTool = null;
 		}
 		releaseHeld(pad);
 		if (KeyBindings.bindingKey) { // the game is waiting for a key of its own
@@ -98,18 +99,17 @@ final class PadDriver {
 		if (open == inWindow) return;
 		inWindow = open;
 		if (open) {
-			slotBefore = dungeon ? slotUnder() : -1;
+			toolBefore = dungeon ? ToolRow.under() : null;
 			paneBefore = inPane ? ControllerHandler.getControllerPointerPos() : null;
 			backed = false;
 			if (!clicking) PadCursor.hide();
 		} else {
-			QuickSlotButton b = dungeon && slotBefore >= 0 ? QuickSlotAccess.spdcoop$slots()[slotBefore] : null;
-			if (b != null && b.isVisible()) PadCursor.to(b);
+			if (dungeon && toolBefore != null && toolBefore.button().isVisible()) PadCursor.to(toolBefore.button());
 			if (dungeon && paneBefore != null && backed) { // only looked at an item: back to the inventory
 				inPane = true;
 				PadCursor.to(paneBefore);
 			}
-			slotBefore = -1;
+			toolBefore = null;
 			paneBefore = null;
 		}
 	}
@@ -135,7 +135,7 @@ final class PadDriver {
 			ControllerHandler.rightStickPosition.set(0, 0);
 			return;
 		}
-		if (dungeon && aiming() && (slotUnder() >= 0 || !PadCursor.shown())) PadCursor.to(aimAt()); // start where the shot would go
+		if (dungeon && aiming() && (ToolRow.under() != null || !PadCursor.shown())) PadCursor.to(aimAt()); // start where the shot would go
 		else if (dungeon && !PadCursor.shown() && !inPane) PadCursor.toHero();
 		else if (!PadCursor.shown()) PadCursor.to((Char) null);
 		MenuNav.hideFrame();
@@ -230,7 +230,7 @@ final class PadDriver {
 		}
 
 		int slots = pressed(pad, PadAction.SLOT_LEFT, PadAction.SLOT_RIGHT);
-		if (slots != 0) toSlot(slots);
+		if (slots != 0) alongTools(slots);
 		if (pad.pressed(PadAction.INVENTORY)) inventory(pane);
 		if (pad.pressed(PadAction.PAUSE)) GameScene.show(new WndGame());
 		else if (pad.pressed(PadAction.BACK)) back();
@@ -273,27 +273,29 @@ final class PadDriver {
 	private void walk(PadReader pad) {
 		float x = pad.axis(PadAction.MOVE_LEFT, PadAction.MOVE_RIGHT), y = pad.axis(PadAction.MOVE_UP, PadAction.MOVE_DOWN);
 		ControllerHandler.leftStickPosition.set(x, y);
-		// The hero walks off: a cursor left behind in the dungeon means nothing. One on a quickslot stays.
-		if (StickMath.magnitude(x, y, PadSettings.deadZone()) > 0 && PadCursor.shown() && slotUnder() < 0
+		// The hero walks off: a cursor left behind in the dungeon means nothing. One on the toolbar stays.
+		if (StickMath.magnitude(x, y, PadSettings.deadZone()) > 0 && PadCursor.shown() && ToolRow.under() == null
 				&& ControllerHandler.rightStickPosition.isZero()) PadCursor.hide();
 	}
 
 	private static void still() { ControllerHandler.leftStickPosition.set(0, 0); }
 
 	private void select() {
-		int slot = slotUnder();
+		ToolRow.Tool tool = ToolRow.under();
+		int slot = tool == null ? -1 : tool.slot();
 		if (aiming() && (slot >= 0 || !PadCursor.shown())) {
 			fire(slot);
 		} else if (slot >= 0) {
 			// The first enemy to aim at, so that the next press can fire.
 			Char c = Foes.best();
 			if (c != null) QuickSlotButton.target(c);
-			lastSlot = slot;
 			GameAction key = GameKeys.slot(slot);
 			GameKeys.send(key, true);
 			selectUp = () -> GameKeys.send(key, false);
+		} else if (tool != null && tool.kind() == ToolRow.Kind.INVENTORY) {
+			inventory(InventoryPaneAccess.spdcoop$instance());
 		} else if (PadCursor.shown()) {
-			clickUnderCursor();
+			clickUnderCursor(); // search and wait too: held down, they search and rest
 		} else if (!Dungeon.hero.isAlive()) {
 			PadCursor.to((Char) null); // to reach the buttons that are there now
 		} else if (Foes.best() != null) {
@@ -325,11 +327,13 @@ final class PadDriver {
 		if (aiming()) {
 			GameScene.cancel();
 		} else if (inPane) {
-			leavePane();
+			closePane();
 		} else if (PadCursor.shown()) {
 			PadCursor.hide();
 		} else if (Dungeon.hero.curAction != null || Dungeon.hero.resting) {
 			GameScene.cancel();
+		} else {
+			closePane(); // it may still be open from before
 		}
 	}
 
@@ -344,24 +348,24 @@ final class PadDriver {
 		return c != null ? c : Dungeon.hero;
 	}
 
-	// ---- quickslots
+	// ---- the toolbar
 
-	private static int slotUnder() {
-		QuickSlotButton[] slots = QuickSlotAccess.spdcoop$slots();
-		for (int i = 0; i < slots.length; i++) if (PadCursor.over(slots[i])) return i;
-		return -1;
-	}
-
-	private void toSlot(int dir) {
-		QuickSlotButton[] slots = QuickSlotAccess.spdcoop$slots();
-		boolean[] shown = new boolean[slots.length];
-		for (int i = 0; i < slots.length; i++) shown[i] = slots[i] != null && slots[i].isVisible() && slots[i].width() > 0;
-		int to = SlotWalk.next(shown, inPane ? -1 : slotUnder(), lastSlot, dir);
-		if (to < 0) return;
-		if (aiming()) GameScene.cancel(); // another item is wanted
+	/** Goes to the next button along the bottom. The first time it starts at the quickslots. */
+	private void alongTools(int dir) {
+		List<ToolRow.Tool> row = ToolRow.shown();
+		if (row.isEmpty()) return;
+		int at = -1, last = -1;
+		for (int i = 0; i < row.size(); i++) {
+			ToolRow.Tool t = row.get(i);
+			if (!inPane && PadCursor.over(t.button())) at = i;
+			if (lastTool != null ? t.kind() == lastTool.kind() && t.slot() == lastTool.slot() : t.slot() == 0) last = i;
+		}
+		boolean[] all = new boolean[row.size()];
+		Arrays.fill(all, true);
+		if (aiming()) GameScene.cancel(); // something else is wanted
 		inPane = false;
-		lastSlot = to;
-		PadCursor.to(slots[to]);
+		lastTool = row.get(SlotWalk.next(all, at, last, dir));
+		PadCursor.to(lastTool.button());
 	}
 
 	// ---- the inventory
@@ -370,7 +374,7 @@ final class PadDriver {
 		if (SPDSettings.interfaceSize() < 2 || pane == null) {
 			GameKeys.tap(SPDAction.INVENTORY); // the bag is a window
 		} else if (inPane) {
-			leavePane();
+			closePane();
 		} else {
 			if (!pane.visible) GameScene.toggleInvPane();
 			if (aiming()) GameScene.cancel();
@@ -382,6 +386,13 @@ final class PadDriver {
 		inPane = true;
 		List<Button> all = WindowNav.buttonsIn(pane);
 		if (!all.isEmpty()) PadCursor.to(all.get(HighlightNav.nearestTopLeft(WindowNav.boxes(all))));
+	}
+
+	/** Puts the inventory away. */
+	private void closePane() {
+		InventoryPane pane = InventoryPaneAccess.spdcoop$instance();
+		leavePane();
+		if (pane != null && pane.visible) GameScene.toggleInvPane();
 	}
 
 	private void leavePane() {

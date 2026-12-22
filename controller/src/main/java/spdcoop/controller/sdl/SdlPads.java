@@ -28,7 +28,7 @@ public final class SdlPads {
 		Pointer handle;
 		boolean known;
 		String name, profile;
-		PadNames.Family family = PadNames.Family.OTHER;
+		PadNames.Family family = PadNames.Family.XBOX_360;
 		int axes, buttons, hats;
 		/** Where each axis of an unknown joystick rests. Not every one rests in the middle. */
 		float[] rest;
@@ -70,7 +70,10 @@ public final class SdlPads {
 		}
 		if (current == null && !open.isEmpty()) current = open.values().iterator().next();
 		inputs = current == null ? Map.of() : read(current);
-		if (used(inputs)) return;
+		if (used(inputs)) {
+			preferReal();
+			return;
+		}
 		for (Open o : open.values()) {
 			if (o == current) continue;
 			Map<String, Float> m = read(o);
@@ -78,6 +81,24 @@ public final class SdlPads {
 			current = o;
 			inputs = m;
 			return;
+		}
+	}
+
+	/**
+	 * Some programs show the computer a second, pretend Xbox controller that repeats what the real one does.
+	 * When another kind of controller does the same thing at the same time, that is the one in the hand.
+	 */
+	private void preferReal() {
+		if (!current.known || current.family != PadNames.Family.XBOX && current.family != PadNames.Family.XBOX_360) return;
+		for (Open o : open.values()) {
+			if (o == current || !o.known || o.family == PadNames.Family.XBOX || o.family == PadNames.Family.XBOX_360) continue;
+			Map<String, Float> m = read(o);
+			for (Map.Entry<String, Float> e : m.entrySet()) {
+				if (e.getValue() < USED || inputs.getOrDefault(e.getKey(), 0f) < USED) continue;
+				current = o;
+				inputs = m;
+				return;
+			}
 		}
 	}
 
@@ -121,7 +142,9 @@ public final class SdlPads {
 			o.handle = sdl.SDL_OpenGamepad(id);
 			if (o.handle == null) return null;
 			o.name = sdl.SDL_GetGamepadName(o.handle);
-			o.family = PadNames.family(sdl.SDL_GetGamepadType(o.handle));
+			o.family = PadNames.detect(sdl.SDL_GetGamepadType(o.handle), sdl.SDL_GetRealGamepadType(o.handle),
+					sdl.SDL_GetGamepadVendor(o.handle) & 0xFFFF, o.name, sdl.SDL_GetGamepadButtonLabel(o.handle, 0));
+			System.out.println("Controller: " + o.name + ", shown as " + o.family.title);
 			o.profile = PadDevice.GAMEPAD;
 		} else {
 			o.handle = sdl.SDL_OpenJoystick(id);
