@@ -117,13 +117,6 @@ public final class RealTime {
 		return (replicaFoe.until() > 0 ? replicaFoe : turn).beat(now, Balance.get().combatTurn());
 	}
 
-	/** How far along the turn of the enemy they face is, from 0 to 1, or -1 if none is awake. */
-	public static float foeBeat() {
-		if (replica != null) return replicaFoe.until() > 0 ? replicaFoe.progress(replicaTime) : -1;
-		Mob m = Pace.foe(Dungeon.hero);
-		return m == null ? -1 : ((RtMob) m).spdcoop$turn().progress(world());
-	}
-
 	/** Whether this creature has done its step and now waits for a while, rather than running on. */
 	public static boolean standsStill(Char c) {
 		if (replica != null) return replicaFighting;
