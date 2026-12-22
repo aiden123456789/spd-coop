@@ -136,9 +136,8 @@ Not done or not checked:
   host tells each window through the status byte. The border has not been seen in a window.
 - Time holds while the hero's own shot is in the air, so an enemy that takes a step cannot make it miss,
   and a click on the cell an enemy just left means the enemy (`Shots`, `ShotCheck`).
-- In a fight a circle over the hero's head shows the rhythm (`TurnCircle`): the white middle is the
-  hero's turns and keeps the beat while they stand still, the red ring is the turns of the enemy they
-  face, who acts when it is full. In a network game the host tells each window when that enemy's turn
+- In a fight a white circle over the hero's head shows the beat (`TurnCircle`), theirs and the enemies'
+  alike, and goes on while they stand still. In a network game the host tells each window when an enemy's turn
   begins. The counter and spinner in the corner are hidden in real time. The walking animation ends
   with the step, not the turn.
 - In a fight everyone on a floor shares one beat (`Beat`, `Beats`): turns begin and end together, and a

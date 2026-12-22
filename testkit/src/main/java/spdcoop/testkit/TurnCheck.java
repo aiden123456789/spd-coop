@@ -69,7 +69,7 @@ final class TurnCheck {
 		r.check("the walk's animation ends with the step in a fight, and runs on when it is quiet", stands && runsOn, stands + " " + runsOn);
 	}
 
-	/** Standing still, the hero's beat goes on, and the ring keeps time with what the enemy really does. */
+	/** Standing still, the hero's beat goes on, in time with what the enemy really does. */
 	private void rhythm() {
 		int row = open();
 		Rat rat = after(rat(row + 1));
@@ -79,7 +79,7 @@ final class TurnCheck {
 		float mine = RealTime.heroBeat(), late = 0;
 		StringBuilder off = new StringBuilder();
 		for (int i = 0; i < 600; i++) {
-			float before = RealTime.foeBeat();
+			float before = RealTime.heroBeat();
 			RealTime.tick();
 			float now = RealTime.heroBeat();
 			if (now < mine) beats++;
@@ -89,11 +89,11 @@ final class TurnCheck {
 			if (Stage.attacks(rat) == bites) continue;
 			bites = Stage.attacks(rat);
 			at++;
-			// Full just before the bite, and empty again right after it.
-			if (before < 0.9f || RealTime.foeBeat() > 0.1f) off.append(String.format(" %.2f>%.2f", before, RealTime.foeBeat()));
+			// It starts over with the bite, give or take one step of the clock.
+			if (before < 0.9f && before > 0.04f || RealTime.heroBeat() > 0.08f) off.append(String.format(" %.2f>%.2f", before, RealTime.heroBeat()));
 		}
 		r.check("standing still in a fight the turn circle keeps the beat", late == 0 && beats >= 19 && beats <= 21, beats + " beats in 15 s, still for " + (int) late);
-		r.check("the red ring is full when the enemy bites", at >= 19 && off.length() == 0, at + " bites" + off);
+		r.check("the turn circle starts over as the enemy bites", at >= 19 && off.length() == 0, at + " bites" + off);
 
 		row = open();
 		Rat asleep = rat(row + 5);
@@ -105,7 +105,7 @@ final class TurnCheck {
 		boolean closest = Pace.foe(hero) == near;
 		((RtHero) hero).spdcoop$current(far.id());
 		boolean chosen = Pace.foe(hero) == far;
-		r.check("the red ring is for the enemy the hero fights, else the closest that is after them", none && closest && chosen, none + " " + closest + " " + chosen);
+		r.check("the host sends the beat of the enemy the hero fights, else the closest that is after them", none && closest && chosen, none + " " + closest + " " + chosen);
 	}
 
 	/** Whatever moment the player picks, what they do and what every enemy does happens on the same beat. */
