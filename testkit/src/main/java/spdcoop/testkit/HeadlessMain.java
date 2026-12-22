@@ -67,6 +67,7 @@ public final class HeadlessMain {
 		NetCheck.run(HeadlessMain::check);
 		DropCheck.run(HeadlessMain::check, () -> room(77, 2, 1, 1000).get(0));
 		weapons();
+		ShotCheck.run(HeadlessMain::check, depth -> room(6100 + depth, depth, 1, 500).get(0));
 		PaceCheck.run(HeadlessMain::check, depth -> room(6100 + depth, depth, 1, 500).get(0));
 		QolCheck.run(HeadlessMain::check, depth -> room(6100 + depth, depth, 1, 500).get(0));
 		engine();

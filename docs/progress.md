@@ -134,6 +134,8 @@ Not done or not checked:
   last swing. A turn then lasts 0.75 s (`hero.combatTurn`), effects included. A fight means that an enemy
   is in the hero's line of sight, asleep or not, or after them from anywhere (`Pace`, `PaceCheck`). A red border blinks twice as it begins (`CombatBorder`); in a network game the
   host tells each window through the status byte. The border has not been seen in a window.
+- Time holds while the hero's own shot is in the air, so an enemy that takes a step cannot make it miss,
+  and a click on the cell an enemy just left means the enemy (`Shots`, `ShotCheck`).
 - Checks: `QolCheck`. The hero screen's arrow and the first-run menus are not covered headless.
 
 ## Phase 4: first connection. Done 2026-12-22
