@@ -81,6 +81,15 @@ class DeltasTest {
 	}
 
 	@Test
+	void anEnemysTurnComesBackInSeconds() {
+		Messages.Delta.Change got = throughTheCodec(7, Messages.Delta.KIND_FOE_TURN, Deltas.foeTurn(0.76f, 0.5f));
+		assertArrayEquals(new float[] {0.76f, 0.5f}, Deltas.readFoeTurn(got.payload()), 1e-3f);
+		assertArrayEquals(new float[] {5.1f, 5.1f}, Deltas.readFoeTurn(Deltas.foeTurn(60, 59)), 1e-3f);
+		assertThrows(ProtocolException.class, () -> throughTheCodec(7, Messages.Delta.KIND_FOE_TURN, new byte[] {1, 2}));
+		assertThrows(ProtocolException.class, () -> throughTheCodec(7, Messages.Delta.KIND_FOE_TURN, new byte[1]));
+	}
+
+	@Test
 	void severalChangesInOneDeltaKeepTheirsApart() {
 		Messages.Delta sent = new Messages.Delta(List.of(
 				new Messages.Delta.Change(1, Messages.Delta.KIND_MOVE, Deltas.move(4, -5)),

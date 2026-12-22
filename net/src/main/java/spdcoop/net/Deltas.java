@@ -32,6 +32,18 @@ public final class Deltas {
 		return w.out();
 	}
 
+	/** A {@code KIND_FOE_TURN} payload from seconds. Anything over 5.1 s counts as that long. */
+	public static byte[] foeTurn(float lasts, float left) {
+		int all = Math.max(0, Math.min(255, Math.round(lasts * 50)));
+		return new byte[] {(byte) all, (byte) Math.max(0, Math.min(all, Math.round(left * 50)))};
+	}
+
+	/** Reads a {@code KIND_FOE_TURN} payload back: how long the turn lasts and what is left of it, in seconds. */
+	public static float[] readFoeTurn(byte[] payload) {
+		if (payload == null || payload.length != 2) throw new ProtocolException("bad foe turn payload");
+		return new float[] {(payload[0] & 0xFF) / 50f, (payload[1] & 0xFF) / 50f};
+	}
+
 	/**
 	 * Reads a {@code KIND_MOVE} payload back. A payload that is not exactly two varints - too few,
 	 * or one with bytes left over - is a {@link ProtocolException}, because a change the client

@@ -1,0 +1,74 @@
+package spdcoop.controller.logic;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import java.util.Random;
+import org.junit.jupiter.api.Test;
+
+class PadMapTest {
+	private static void sound(PadMap m, String what) {
+		for (PadAction a : PadAction.values()) {
+			assertTrue(m.inputs(a).size() <= PadAction.INPUTS, what + ": too many for " + a);
+			assertTrue(!a.essential() || !m.inputs(a).isEmpty(), what + ": nothing left for " + a);
+			for (PadAction b : PadAction.values())
+				if (a != b && !a.shares(b)) for (String i : m.inputs(a)) assertFalse(m.inputs(b).contains(i), what + ": " + i + " does " + a + " and " + b);
+		}
+	}
+
+	@Test void theDefaultsWork() {
+		sound(new PadMap(true), "gamepad");
+		sound(new PadMap(false), "other");
+	}
+
+	@Test void aTakenButtonTradesPlaces() {
+		PadMap m = new PadMap(true);
+		PadMap.Change c = m.assign(PadAction.SELECT, 0, "b1");
+		assertTrue(c.done());
+		assertEquals(PadAction.BACK, c.from());
+		assertEquals(List.of("b1"), m.inputs(PadAction.SELECT));
+		assertEquals(List.of("b0"), m.inputs(PadAction.BACK));
+	}
+
+	@Test void bagsAndEnemiesCanShareAButton() {
+		PadMap m = new PadMap(true);
+		assertTrue(m.assign(PadAction.BAG_LEFT, 0, "b9").done());
+		assertEquals(List.of("a4+"), m.inputs(PadAction.TARGET_LEFT));
+	}
+
+	@Test void theLastSelectCannotBeTakenAway() {
+		PadMap m = new PadMap(true);
+		assertFalse(m.assign(PadAction.ABILITY, 0, "b0").done());
+		assertFalse(m.clear(PadAction.SELECT, 0));
+		assertTrue(m.clear(PadAction.WAIT, 0));
+		assertEquals(List.of(), m.inputs(PadAction.WAIT));
+	}
+
+	@Test void whateverIsAssignedItStaysSoundAndCanBeReadBack() {
+		Random r = new Random(7);
+		for (int run = 0; run < 300; run++) {
+			boolean known = r.nextBoolean();
+			PadMap m = new PadMap(known);
+			for (int i = 0; i < 60; i++) {
+				PadAction a = PadAction.values()[r.nextInt(PadAction.values().length)];
+				String in = switch (r.nextInt(3)) {
+					case 0 -> "a" + r.nextInt(6) + (r.nextBoolean() ? "+" : "-");
+					case 1 -> "h0" + "udlr".charAt(r.nextInt(4));
+					default -> "b" + r.nextInt(16);
+				};
+				if (r.nextInt(5) == 0) m.clear(a, r.nextInt(2));
+				else if (m.assign(a, r.nextInt(2), in).done()) assertTrue(m.inputs(a).contains(in), a + " did not get " + in);
+				sound(m, "run " + run + " step " + i);
+				assertEquals(m.write(), PadMap.read(m.write(), known).write());
+			}
+		}
+	}
+
+	@Test void badTextFallsBackToTheDefaults() {
+		String fresh = new PadMap(true).write();
+		for (String s : new String[] {null, "", "junk", "SELECT=", "SELECT=zz", "NOPE=b1;=;;", "SELECT=b999999"}) assertEquals(fresh, PadMap.read(s, true).write(), "" + s);
+		assertEquals(List.of("b5"), PadMap.read("SELECT=b5,b5", true).inputs(PadAction.SELECT));
+	}
+}

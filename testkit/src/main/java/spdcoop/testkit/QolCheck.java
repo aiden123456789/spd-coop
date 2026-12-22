@@ -20,14 +20,17 @@ import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Sword;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.shatteredpixel.shatteredpixeldungeon.levels.RegularLevel;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
+import com.shatteredpixel.shatteredpixeldungeon.levels.features.LevelTransition;
 import com.shatteredpixel.shatteredpixeldungeon.levels.rooms.Room;
 import com.watabou.utils.PathFinder;
 import com.watabou.utils.Point;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiPredicate;
 import spdcoop.api.AttackMode;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.Settings;
+import spdcoop.realtime.Stairs;
 import spdcoop.server.headless.Stage;
 
 /** The quality-of-life changes, played in real time with one hero. */
@@ -55,6 +58,7 @@ final class QolCheck {
 		c.sneaking();
 		c.hunger();
 		c.searching();
+		c.stairs();
 		RealTime.start(false);
 	}
 
@@ -182,7 +186,7 @@ final class QolCheck {
 				}
 				int sneaks = Statistics.sneakAttacks;
 				click(rat.pos);
-				run(0.2f);
+				run(0.8f); // it comes on the next beat
 				if (Statistics.sneakAttacks == sneaks + 1 && rat.HP < rat.HT) landed++;
 				run(5);
 				if (Statistics.sneakAttacks == sneaks + 1) once++;
@@ -191,6 +195,63 @@ final class QolCheck {
 		r.check("5 s after an enemy steps through the door it can still be sneak attacked", tried >= 6 && lasts == tried, lasts + "/" + tried);
 		r.check("the sneak attack lands, once", landed == once && landed * 2 == tried, landed + " landed, " + once + " only once, of " + tried / 2);
 		r.check("moving gives the chance up", lost * 2 == tried, lost + "/" + tried / 2);
+	}
+
+	/** With an enemy next to them, a step on the stairs down is enough. The stairs up wait for a second click. */
+	private void stairs() {
+		int tried = 0, down = 0, up = 0, amulet = 0;
+		StringBuilder off = new StringBuilder();
+		BiPredicate<Hero, LevelTransition> real = Stairs.take;
+		LevelTransition[] taken = {null};
+		int[] where = {-1};
+		Stairs.take = (h, t) -> {
+			taken[0] = t;
+			where[0] = h.pos;
+			return true;
+		};
+		try {
+			for (int depth : new int[] {1, 2, 3, 4, 6, 7, 11, 12, 16, 17, 21, 22}) {
+				for (int way = 0; way < 3; way++) {
+					load(depth);
+					RealTime.start(true);
+					LevelTransition t = level.getTransition(way == 1 ? LevelTransition.Type.REGULAR_ENTRANCE : LevelTransition.Type.REGULAR_EXIT);
+					if (way == 1 && t == null) t = level.getTransition(LevelTransition.Type.SURFACE);
+					int[] near = PathFinder.NEIGHBOURS8;
+					int from = -1, beside = -1;
+					for (int o : near) {
+						int c = t.cell() + o;
+						if (!level.passable[c] || level.avoid[c] || level.traps.get(c) != null || level.getTransition(c) != null) continue;
+						if (from < 0) from = c;
+						else if (beside < 0 && level.adjacent(from, c)) beside = c;
+					}
+					if (from < 0) continue;
+					if (beside < 0) for (int o : near) if (level.passable[from + o] && from + o != t.cell() && level.traps.get(from + o) == null) beside = from + o;
+					if (beside < 0) continue;
+					if (way == 0) tried++;
+					hero.pos = from;
+					Dungeon.observe();
+					Rat rat = rat(beside);
+					rat.HP = rat.HT = 10_000;
+					rat.aggro(hero);
+					rat.state = rat.HUNTING;
+					run(2);
+					taken[0] = null;
+					Statistics.amuletObtained = way == 2;
+					click(t.cell());
+					for (int i = 0; i < 80 && hero.pos == from; i++) RealTime.tick();
+					boolean there = hero.pos == t.cell(), seen = !hero.getVisibleEnemies().isEmpty();
+					if (way == 0 && taken[0] == t && where[0] == t.cell() && seen) down++;
+					else if (way == 1 && taken[0] == null) up++;
+					else if (way == 2 && taken[0] == null) amulet++;
+					else off.append(String.format(" %d/%d there %s seen %s", depth, way, there, seen));
+				}
+			}
+		} finally {
+			Stairs.take = real;
+			Statistics.amuletObtained = false;
+		}
+		r.check("a step on the stairs down takes the hero down, enemies or not", tried >= 8 && down == tried, down + "/" + tried + off);
+		r.check("the stairs up, and the ones down with the Amulet, wait for a click", up >= 8 && amulet >= 8 && off.length() == 0, up + ", " + amulet + off);
 	}
 
 	private void hunger() {
@@ -242,12 +303,16 @@ final class QolCheck {
 	private boolean has(Class<? extends Item> k) { return hero.belongings.getItem(k) != null; }
 
 	/** Opens a floor with no monsters and puts the hero at the left of four plain cells with room around them. */
-	private int open(int depth) {
+	private void load(int depth) {
 		hero = floors.open(depth);
 		hero.HP = hero.HT = 100_000;
 		level = Dungeon.level;
 		for (Mob m : new ArrayList<>(level.mobs)) Actor.remove(m);
 		level.mobs.clear();
+	}
+
+	private int open(int depth) {
+		load(depth);
 		int row = -1;
 		for (int c = 0; c < level.length() && row < 0; c++) {
 			boolean ok = true;

@@ -71,6 +71,8 @@ public final class HeadlessMain {
 		part("solo", () -> {
 			DropCheck.run(HeadlessMain::check, () -> room(77, 2, 1, 1000).get(0));
 			weapons();
+			TurnCheck.run(HeadlessMain::check, depth -> room(6100 + depth, depth, 1, 500).get(0));
+			ShotCheck.run(HeadlessMain::check, depth -> room(6100 + depth, depth, 1, 500).get(0));
 			PaceCheck.run(HeadlessMain::check, depth -> room(6100 + depth, depth, 1, 500).get(0));
 			QolCheck.run(HeadlessMain::check, depth -> room(6100 + depth, depth, 1, 500).get(0));
 		});
@@ -560,7 +562,7 @@ public final class HeadlessMain {
 			Actor.add(r);
 		}
 		run(0.5f);
-		List<spdcoop.controller.logic.TargetCycle.Foe> foes = spdcoop.controller.GamePad.foes();
+		List<spdcoop.controller.logic.TargetCycle.Foe> foes = spdcoop.controller.Foes.all();
 		int id = spdcoop.controller.logic.TargetCycle.step(foes, -1, 1);
 		control.target(id);
 		int next = spdcoop.controller.logic.TargetCycle.step(foes, id, 1);

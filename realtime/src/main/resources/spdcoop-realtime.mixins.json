@@ -23,7 +23,15 @@
     "HeroSelectMixin",
     "GameSceneMixin",
     "AttackIndicatorMixin",
-    "KeyBindingsMixin"
+    "KeyBindingsMixin",
+    "MagicMissileMixin",
+    "MissileSpriteMixin",
+    "CellSelectorMixin",
+    "StatusPaneMixin",
+    "CharSpriteMixin",
+    "QuickSlotButtonAccess",
+    "QuickSlotButtonMixin",
+    "ButtonPress"
   ],
   "injectors": {
     "defaultRequire": 1

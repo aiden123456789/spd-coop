@@ -81,7 +81,7 @@ Not yet, all phase 5:
 | `dropamount/` | Dropping a stack asks how many. `DropAmount.drop` needs no window, for the server to call. Checked headless in `DropCheck` | Rules done; the window has not been seen on screen, and the protocol has no drop message yet |
 | `base/` | Keeps modded saves apart from the original's | Done (phase 0) |
 | `realtime/` | The 40-steps-a-second clock, walking, attack modes | Done (phases 1–2) |
-| `controller/` | Pad-only menus and windows, stick math, target cycling | Done (phase 3) |
+| `controller/` | SDL 3 input, a button map the player can change, quickslots, bags, pad-only menus and windows | Done, not tried with a real controller yet |
 | `shopkeeper/` | Shopkeepers throw monsters out of the shop, and can be fought: stats and spells drawn from the region's own creatures. Checked headless in `ShopkeeperCheck` | Rules done; the menu button, sprites and spell effects have not been watched in a window |
 | `net/` | Protocol 2, message records, wire codec, WebSocket frame layer and handshake, delta payloads; browser-safe | Done for phase 4 |
 | `server/` | Room runtime, WebSocket transport (`ws/`), `Session`, `Lobby`, `GameServer`, `ServerMain`, the no-window patches (`headless/`) | Done for phase 4 |
@@ -97,9 +97,9 @@ From `docs/progress.md`, still open:
   scripted window runs. Live combat has not been watched in the window either.
 - Bosses are checked for errors and stuck turns, not tuned or played by hand.
 - Real-time difficulty (picked beside Start on the hero screen and kept with each saved game; also
-  in Settings, Input tab): Normal, the default, has enemies attack one for one
-  with the hero; Easy gives the hero three swings to each enemy attack, about the pace before
-  this change. The button has not been seen in a window.
+  in Settings, Input tab): Normal, the default, slows down to turns of 0.75 s
+  in a fight, one for one. Easy is always quick, has slower enemies and gives the hero three swings
+  to each enemy attack. None of this has been watched in a window.
 - Enemy item use: off by default per the plan, and not built. The original's enemies do not use
   items, so "off" is the current behaviour.
 - Phase 3: the gamepad tab in Settings shows, but its rows were not exercised by hand; option

@@ -134,7 +134,43 @@ Not done or not checked:
   last swing. A turn then lasts 0.75 s (`hero.combatTurn`), effects included. A fight means that an enemy
   is in the hero's line of sight, asleep or not, or after them from anywhere (`Pace`, `PaceCheck`). A red border blinks twice as it begins (`CombatBorder`); in a network game the
   host tells each window through the status byte. The border has not been seen in a window.
+- Time holds while the hero's own shot is in the air, so an enemy that takes a step cannot make it miss,
+  and a click on the cell an enemy just left means the enemy (`Shots`, `ShotCheck`).
+- In a fight a white circle over the hero's head shows the beat (`TurnCircle`), theirs and the enemies'
+  alike, and goes on while they stand still. In a network game the host tells each window when an enemy's turn
+  begins. The counter and spinner in the corner are hidden in real time. The walking animation ends
+  with the step, not the turn.
+- In a fight everyone on a floor shares one beat (`Beat`, `Beats`): turns begin and end together, and a
+  click between two beats waits for the next, at most 0.75 s. Up to a quarter of a turn late still counts
+  as on the beat. Quick creatures act on halves of it, and odd speeds,
+  such as a weapon that is too heavy, skip a beat now and then to keep their average. Items work at once, and their turn ends on a beat.
+- Easy has no combat pace: it is quick all the time, and the hero outruns enemies. Normal always has it.
+- Stepping on the stairs down takes the hero down, also with enemies in sight (`Stairs`, `QolCheck`). The original wants a
+  second click then. The stairs up still do.
+- Each quickslot shows its key in the lower left corner. Not seen in a window yet.
+- Quickslot keys pressed while the hero is busy are used as soon as the hero is free (`QuickKeys`).
+  The original ignores them. None of these four has been seen in a window. Rules: `TurnCheck`.
 - Checks: `QolCheck`. The hero screen's arrow and the first-run menus are not covered headless.
+
+## Controllers through SDL 3
+
+- `SdlPads` reads every controller with SDL 3 (`Sdl3`, through JNA) each frame. Known gamepads report by the
+  place of a button, any other joystick by number. The one used last counts. The build takes SDL from
+  LWJGL's published packages and puts it in the controller mod; nothing of it is in the repo. Where SDL
+  cannot start (macOS for now) the game's own library feeds the same button map.
+- `PadMap` holds up to two inputs for each `PadAction`. The player changes it in Settings, Input,
+  "Controller buttons" (`WndPadButtons`). Taking a button that is in use trades places. It is saved with
+  the game's settings at once, one map for gamepads and one for each other model.
+- `PadDriver` decides what an action does: the quickslot buttons put the cursor on a slot, Select uses it, and
+  a second Select fires at the picked, last or nearest enemy. The triggers change bags, and go from enemy
+  to enemy in the dungeon. In menus and windows moving goes from button to button.
+- Button pictures (`GlyphArt`) are drawn from the kind of controller, which `PadNames.detect` takes from SDL's type,
+  the maker and the name. A pretend Xbox controller that repeats a real one gives way to it. The player can
+  choose another look. The toolbar shows them (`PadHints`), and tooltips name the player's own buttons.
+- This replaces the fixed layout of phase 3, with its hotbar chord on the left bumper.
+- Dev keys changed: see `PadKeysMixin`.
+- Checked without a window: the SDL layer against a stand-in library with four devices, and the driver on
+  the game's own quickslots, bag, inventory and windows. Not checked: a real controller, real SDL.
 
 ## Phase 4: first connection. Done 2026-12-22
 

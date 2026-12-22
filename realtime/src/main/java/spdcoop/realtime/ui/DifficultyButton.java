@@ -24,7 +24,7 @@ public final class DifficultyButton extends StyledButton {
 
 	@Override
 	protected String hoverText() {
-		return Settings.chosenDifficulty() == Difficulty.EASY ? "You get three turns to each enemy turn" : "You and the enemies take turns one for one";
+		return Settings.chosenDifficulty() == Difficulty.EASY ? "Full speed. You are faster than the enemies, and they attack a third as often" : "Slows down to turns in a fight, one of yours for one of theirs";
 	}
 
 	private static String label() { return "Difficulty: " + (Settings.chosenDifficulty() == Difficulty.EASY ? "Easy" : "Normal"); }

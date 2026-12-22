@@ -1,8 +1,22 @@
+configurations { sdlWindows; sdlLinux }
 dependencies {
     compileOnly files(rootProject.gameJar)
     compileOnly project(':api')
     compileOnly "net.fabricmc:fabric-loader:$fabric_loader"
     compileOnly "net.fabricmc:sponge-mixin:$mixin"
     compileOnly "io.github.llamalad7:mixinextras-fabric:0.5.5"
+    compileOnly "net.java.dev.jna:jna:$jna"
+    // SDL 3 itself, as LWJGL builds it. Only the library is used, not LWJGL's Java side: the game has an older LWJGL.
+    sdlWindows "org.lwjgl:lwjgl-sdl:$lwjgl_sdl:natives-windows@jar"
+    sdlLinux "org.lwjgl:lwjgl-sdl:$lwjgl_sdl:natives-linux@jar"
+    testImplementation files(rootProject.gameJar)
 }
-dependencies { testImplementation files(rootProject.gameJar) }
+processResources {
+    ['windows-x64': configurations.sdlWindows, 'linux-x64': configurations.sdlLinux].each { dir, jars ->
+        from({ jars.collect { zipTree(it) } }) {
+            include '**/SDL3.dll', '**/libSDL3.so'
+            includeEmptyDirs = false
+            eachFile { it.path = "spdcoop/sdl/$dir/${it.name}" }
+        }
+    }
+}

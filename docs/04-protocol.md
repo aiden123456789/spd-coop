@@ -108,8 +108,9 @@ on the kind:
 | `3` | status | one u8, exactly one byte. On a hero, bit `1` means that an enemy is in their line of sight or after them |
 | `4` | removed | empty, exactly zero bytes |
 | `5` | added | the actor as a gzip-compressed Bundle, at least one byte |
-| `6` | items on a cell | the heap as a gzip-compressed Bundle, or empty when nothing lies there. `entityId` is the cell, x + y × width |
-| `7` | changed | as `5`. Its effects, armour or what it is up to are new; its place and hit points are not in question |
+| `6` | foe's turn | on a hero: the enemy they face began a turn. Exactly two u8 in steps of 20 ms: how long the turn lasts, and how much of it is left, never more than the first. Two zeros: no enemy is awake |
+| `7` | items on a cell | the heap as a gzip-compressed Bundle, or empty when nothing lies there. `entityId` is the cell, x + y × width |
+| `8` | changed | as `5`. Its effects, armour or what it is up to are new; its place and hit points are not in question |
 
 For kinds 1 and 2 the payload is not a fixed length: it is *exactly* the canonical
 varint encoding of those values, so validating means parsing the payload as varints in
@@ -184,7 +185,7 @@ else with `ProtocolException`:
 4. Trailing bytes after the last field of the one message.
 5. A bool byte other than `0` or `1`.
 6. A varint that overflows: more than ten bytes, or a tenth byte of `0x02` or more.
-7. A mode byte above `2`; a delta kind outside `1`–`6`; an order outside `1`–`4`; a question kind outside `1`–`3`; an event subtype outside `1`–`5`;
+7. A mode byte above `2`; a delta kind outside `1`–`8`; an order outside `1`–`5`; a question kind outside `1`–`3`; an event subtype outside `1`–`8`;
    a `proto` field whose varint does not fit in an `int`, so that `4294967297` cannot
    arrive looking like protocol `1`.
 8. A delta payload that does not match its kind exactly (section 4).

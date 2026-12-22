@@ -46,6 +46,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import spdcoop.api.AttackMode;
+import spdcoop.api.Balance;
 import spdcoop.api.HeroControl;
 import spdcoop.api.HeroControls;
 import spdcoop.dropamount.DropAmount;
@@ -57,6 +58,7 @@ import spdcoop.net.Messages.Delta;
 import spdcoop.net.ProtocolException;
 import spdcoop.realtime.Combat;
 import spdcoop.realtime.RealTime;
+import spdcoop.realtime.RtHero;
 import spdcoop.realtime.Settings;
 import spdcoop.realtime.mixin.ActorStatics;
 import spdcoop.server.Carried;
@@ -142,7 +144,6 @@ public final class NetGame {
 		InterlevelScene.mode = InterlevelScene.Mode.NONE;
 		loaded();
 		RealTime.replica = this::frame;
-		RealTime.replicaFighting = false;
 		HeroControls.set(new NetControl());
 		Thread t = new Thread(this::ping, "net-ping");
 		t.setDaemon(true);
@@ -159,6 +160,7 @@ public final class NetGame {
 		h.fieldOfView = Dungeon.level.heroFOV;
 		h.viewDistance = Dungeon.level.viewDistance;
 		RealTime.replicaFighting = false;
+		RealTime.replicaFoe.clear();
 		deepest = Math.max(deepest, Dungeon.depth);
 		Statistics.deepestFloor = deepest;
 		Dungeon.observe();
@@ -414,6 +416,7 @@ public final class NetGame {
 			CharSprite sprite = c.sprite;
 			// With a callback the sprite only animates; without one it would run the attack itself.
 			sprite.attack(s.x() + s.y() * Dungeon.level.width(), sprite::idle);
+			if (c == Dungeon.hero) turn(Dungeon.hero.attackDelay());
 		}
 	}
 
@@ -569,6 +572,13 @@ public final class NetGame {
 			case Delta.KIND_STATE -> {
 				if (c == Dungeon.hero) RealTime.replicaFighting = (d.payload()[0] & Delta.STATE_FIGHTING) != 0;
 			}
+			case Delta.KIND_FOE_TURN -> {
+				if (c != Dungeon.hero) return;
+				float[] t = Deltas.readFoeTurn(d.payload());
+				float until = RealTime.replicaTime + t[1];
+				if (t[0] > 0) RealTime.replicaFoe.set(until - t[0], until);
+				else RealTime.replicaFoe.clear();
+			}
 			case Delta.KIND_HP -> health(c, Deltas.readHp(d.payload()));
 			case Delta.KIND_CHANGED -> {
 				// The local hero's own fields arrive through the Self message instead.
@@ -585,6 +595,11 @@ public final class NetGame {
 		}
 	}
 
+	/** Shows our hero as busy for this many turns. The host does not say; it knows better, but not by much. */
+	private static void turn(float turns) {
+		((RtHero) Dungeon.hero).spdcoop$turn().begin(RealTime.shownTime(), turns * Balance.get().combatTurn());
+	}
+
 	private static boolean inside(int cell) { return cell >= 0 && cell < Dungeon.level.length(); }
 
 	private static void move(Char c, int to) {
@@ -592,6 +607,7 @@ public final class NetGame {
 		boolean step = Dungeon.level.adjacent(from, to);
 		// What walking changes on the floor - doors, tall grass - arrives in Floor messages, not here.
 		c.pos = to;
+		if (c == Dungeon.hero && step) turn(1 / c.speed());
 		if (c.sprite == null) return;
 		c.sprite.interruptMotion();
 		if (step) c.sprite.move(from, to);

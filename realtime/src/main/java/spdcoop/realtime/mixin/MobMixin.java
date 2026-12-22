@@ -15,15 +15,21 @@ import spdcoop.realtime.RtMob;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.logic.Ambush;
 import spdcoop.realtime.logic.AttackGate;
+import spdcoop.realtime.logic.Beat;
+import spdcoop.realtime.logic.TurnMeter;
 
 @Mixin(Mob.class)
 public abstract class MobMixin implements RtMob {
 	@Unique private final AttackGate spdcoop$gate = new AttackGate();
+	@Unique private final Beat spdcoop$beat = new Beat();
+	@Unique private final TurnMeter spdcoop$turn = new TurnMeter();
 
 	@Unique private float spdcoop$lastTurn = Float.NaN;
 	@Unique private java.util.Map<String, double[]> spdcoop$carry;
 
 	@Override public AttackGate spdcoop$gate() { return spdcoop$gate; }
+	@Override public Beat spdcoop$beat() { return spdcoop$beat; }
+	@Override public TurnMeter spdcoop$turn() { return spdcoop$turn; }
 	@Unique private float spdcoop$turnSeconds = 1f;
 	@Override public float spdcoop$turnSeconds() { return spdcoop$turnSeconds; }
 	@Override public void spdcoop$turnSeconds(float s) { spdcoop$turnSeconds = s; }
@@ -32,6 +38,15 @@ public abstract class MobMixin implements RtMob {
 	@Override public double[] spdcoop$carry(String field) {
 		if (spdcoop$carry == null) spdcoop$carry = new java.util.HashMap<>();
 		return spdcoop$carry.computeIfAbsent(field, k -> new double[1]);
+	}
+
+	@Unique private int spdcoop$steppedFrom = -1;
+	@Unique private float spdcoop$steppedAt;
+	@Override public int spdcoop$steppedFrom() { return spdcoop$steppedFrom; }
+	@Override public float spdcoop$steppedAt() { return spdcoop$steppedAt; }
+	@Override public void spdcoop$stepped(int from, float at) {
+		spdcoop$steppedFrom = from;
+		spdcoop$steppedAt = at;
 	}
 
 	@Unique private java.util.Map<Integer, Ambush> spdcoop$ambushes;

@@ -2,6 +2,7 @@ package spdcoop.realtime;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.TimekeepersHourglass;
@@ -16,7 +17,9 @@ import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import spdcoop.api.Balance;
+import spdcoop.realtime.logic.Beat;
 import spdcoop.realtime.logic.FixedStep;
+import spdcoop.realtime.logic.TurnMeter;
 import spdcoop.realtime.mixin.ActorStatics;
 
 /**
@@ -32,6 +35,8 @@ public final class RealTime {
 	static final int LOOP_LIMIT = 200;
 	/** Seconds a creature may wait for an animation before it is released. */
 	static final float STUCK_AFTER = 3f;
+	/** Seconds between the end of a step and the next that make it a pause. The quick pace has less. */
+	private static final float STANDS_AFTER = 0.22f;
 
 	/**
 	 * One floor's time. The window has one; every server room has its own and makes it current
@@ -92,8 +97,37 @@ public final class RealTime {
 	public static Runnable replica;
 	/** Whether the host says that this window's hero is in a fight. Only it knows whom enemies are after. */
 	public static boolean replicaFighting;
+	/** The turn of the enemy this window's hero faces, as the host last told. Never begun if there is none. */
+	public static final TurnMeter replicaFoe = new TurnMeter();
+	/** Seconds this window has shown that floor for. The clock itself stands still here. */
+	public static float replicaTime;
 
 	private RealTime() {}
+
+	/** Whether the player's own hero is in a fight, wherever the rules run. */
+	public static boolean showsFight() {
+		if (replica != null) return replicaFighting;
+		return active() && Dungeon.hero != null && Dungeon.hero.isAlive() && Pace.fighting(Dungeon.hero);
+	}
+
+	/** The time that {@link RtHero#spdcoop$turn} is measured in, wherever the rules run. */
+	public static float shownTime() { return replica != null ? replicaTime : real(); }
+
+	/** How far along the player's own turn is in a fight, from 0 to 1. The beat goes on while they stand still. */
+	public static float heroBeat() {
+		TurnMeter turn = ((RtHero) Dungeon.hero).spdcoop$turn();
+		float now = shownTime();
+		if (now < turn.until()) return turn.progress(now);
+		if (replica == null) return Beat.phase(world());
+		// The host has the beat, but the enemy's turns are on it.
+		return (replicaFoe.until() > 0 ? replicaFoe : turn).beat(now, Balance.get().combatTurn());
+	}
+
+	/** Whether this creature has done its step and now waits for a while, rather than running on. */
+	public static boolean standsStill(Char c) {
+		if (replica != null) return replicaFighting;
+		return active() && (((RtActor) c).spdcoop$rtTime() - world()) * turnSeconds() > STANDS_AFTER;
+	}
 
 	/** Makes {@code c} the current clock and returns the one it replaces, to put back afterwards. */
 	public static Clock use(Clock c) {
@@ -125,10 +159,16 @@ public final class RealTime {
 	/** Called when a floor is shown. Turns the clock on if the player wants real time. */
 	public static void start(boolean on) {
 		clock.active = on;
+		if (!inRoom()) Shots.clear();
 		clock.world = Actor.now();
 		clock.real = clock.world;
 		clock.lastNow = clock.world;
-		for (Hero h : clock.heroes.get()) ((RtHero) h).spdcoop$resetClocks();
+		resetClocks(clock.heroes.get());
+	}
+
+	private static void resetClocks(List<Hero> all) {
+		for (Hero h : all) ((RtHero) h).spdcoop$resetClocks();
+		for (Actor a : ActorStatics.spdcoop$rtAll()) if (a instanceof RtMob m) m.spdcoop$turn().clear();
 	}
 
 	/** Called every frame with the seconds since the last one. */
@@ -142,14 +182,16 @@ public final class RealTime {
 		Clock c = clock;
 		List<Hero> all = c.heroes.get();
 		if (all.stream().noneMatch(Hero::isAlive)) return;
+		// In a room nothing really flies: a server has no screen, and shots land at once.
+		if (!inRoom() && Shots.hold(Dungeon.hero)) return;
 		// The game moves "now" itself when a floor loads; follow it.
 		if (Actor.now() != c.lastNow) {
 			c.world = Actor.now();
-			for (Hero h : all) ((RtHero) h).spdcoop$resetClocks();
+			resetClocks(all);
 		}
 		c.real += DT;
-		boolean frozen = all.stream().anyMatch(RealTime::freezesTime);
-		c.turnSeconds = all.stream().anyMatch(h -> h.isAlive() && Pace.fighting(h)) ? Balance.get().combatTurn() : 1;
+		boolean frozen = frozen();
+		c.turnSeconds = (float) all.stream().filter(Hero::isAlive).mapToDouble(Pace::turnSeconds).min().orElse(1);
 		if (!frozen) c.world += DT / c.turnSeconds;
 
 		for (Hero h : all) {
@@ -214,13 +256,29 @@ public final class RealTime {
 		ActorStatics.spdcoop$rtCurrent(a);
 		acting = a;
 		r.spdcoop$nextCalled(false);
+		float before = r.spdcoop$rtTime();
 		boolean keepGoing = a instanceof Mob m ? TurnCounters.act(m, r.spdcoop$rtTime(), r::spdcoop$rtAct) : r.spdcoop$rtAct();
+		if (a instanceof Mob m) {
+			Beats.ended(m, before);
+			turnOf(m);
+		}
 		if (!keepGoing && !r.spdcoop$nextCalled()) {
 			r.spdcoop$parked(true);
 			r.spdcoop$parkedAt(clock.real);
 		}
 		acting = null;
 	}
+
+	/** Notes how long this enemy's turn lasts now. Waiting for the next attack is one turn, however often it looks around. */
+	private static void turnOf(Mob m) {
+		RtMob r = (RtMob) m;
+		float now = clock.world;
+		boolean waits = r.spdcoop$gate().engaged() && !r.spdcoop$gate().ready(now);
+		r.spdcoop$turn().begin(now, (waits ? r.spdcoop$gate().readyAt() : ((RtActor) m).spdcoop$rtTime()) - now);
+	}
+
+	/** Whether one of the heroes here has stopped time. */
+	public static boolean frozen() { return heroes().stream().anyMatch(RealTime::freezesTime); }
 
 	public static boolean freezesTime(Hero h) {
 		return h.buff(TimekeepersHourglass.timeFreeze.class) != null || h.buff(Swiftthistle.TimeBubble.class) != null;

@@ -47,7 +47,6 @@ final class PaceCheck {
 		Settings.difficulty(Difficulty.NORMAL);
 		c.hero();
 		c.mobs(Difficulty.NORMAL, 0.75f);
-		c.mobs(Difficulty.EASY, 2.25f);
 		Settings.difficulty(Difficulty.NORMAL);
 		c.doors();
 		c.border();
@@ -224,6 +223,7 @@ final class PaceCheck {
 		StringBuilder bad = new StringBuilder();
 		for (Difficulty d : Difficulty.values()) {
 			int turns = d == Difficulty.EASY ? 3 : 1;
+			float second = d == Difficulty.EASY ? 1 : 0.75f; // Easy never slows down, so a turn stays a second
 			Settings.difficulty(d);
 			for (Mob m : new Mob[] {new Rat(), new Monk(), new DM100()}) {
 				int row = open(1);
@@ -242,13 +242,13 @@ final class PaceCheck {
 				int mine = Stage.attacks(hero), its = Stage.attacks(m);
 				run(45);
 				float swing = 45f / (Stage.attacks(hero) - mine), bite = 45f / (Stage.attacks(m) - its);
-				if (Math.abs(swing - 0.75f) > 0.06f) bad.append(" hero ").append(swing);
-				float want = 0.75f * turns * m.attackDelay();
+				if (Math.abs(swing - second) > 0.06f) bad.append(" hero ").append(swing);
+				float want = second * turns * m.attackDelay();
 				if (Math.abs(bite - want) > 0.08f * turns) bad.append(' ').append(d).append(' ').append(m.getClass().getSimpleName()).append(' ').append(bite).append(" not ").append(want);
 			}
 		}
 		Settings.difficulty(Difficulty.NORMAL);
-		r.check("the hero swings every 0.75 s and enemies keep the same turns", bad.length() == 0, bad.toString());
+		r.check("swings and bites take turns: 0.75 s on Normal, and on Easy 1 s for the hero and 3 s for enemies", bad.length() == 0, bad.toString());
 
 		int row = open(1);
 		Buff.prolong(hero, Light.class, 20);
@@ -360,10 +360,12 @@ final class PaceCheck {
 		if (hero.handle(cell)) hero.next();
 	}
 
-	/** Seconds it took to get there and be ready again. */
+	/** Seconds it took to get there and be ready again, from the first step on. */
 	private float walk(int cell) {
-		float start = RealTime.real();
+		int from = hero.pos;
 		click(cell);
+		for (int i = 0; i < 40 && hero.pos == from; i++) RealTime.tick(); // the first step waits for the beat
+		float start = RealTime.real();
 		for (int i = 0; i < 400 && !(hero.pos == cell && hero.ready); i++) RealTime.tick();
 		return RealTime.real() - start;
 	}

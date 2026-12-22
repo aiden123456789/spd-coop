@@ -5,11 +5,13 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import spdcoop.api.Balance;
+import spdcoop.api.Difficulty;
 
 /**
  * How long a step takes. Normally everyone walks at the quick real-time pace. In a fight a step takes
  * a turn, like an attack, so it goes turn by turn and leaves time to think. The clock itself runs a
- * little quicker then: see {@link RealTime#turnSeconds}.
+ * little quicker then: see {@link RealTime#turnSeconds}. Easy never slows down: there nothing ever
+ * counts as a fight here.
  */
 public final class Pace {
 	private Pace() {}
@@ -21,19 +23,49 @@ public final class Pace {
 
 	/**
 	 * Turns one of this creature's steps takes at normal speed. Whatever a fighting hero can see, and
-	 * whatever is after them, keeps to turns. Easy gives enemies a third of the turns, steps included.
+	 * whatever is after them, keeps to turns.
 	 */
 	public static float mobStep(Mob m) {
-		for (Hero h : RealTime.heroes()) {
-			if (!h.isAlive() || !sees(h, m) && !after(m, h) || !fighting(h)) continue;
-			return m.alignment == Char.Alignment.ENEMY ? Balance.get().enemyAttack(Settings.difficulty()) : Balance.get().heroAttack();
+		return byTurns(m) ? Balance.get().heroAttack() : Balance.get().enemyStep();
+	}
+
+	/** Whether this creature takes part in a hero's fight. */
+	static boolean byTurns(Mob m) {
+		for (Hero h : RealTime.heroes()) if (h.isAlive() && (sees(h, m) || after(m, h)) && fighting(h)) return true;
+		return false;
+	}
+
+	/** Seconds a turn lasts for this hero's sake. */
+	static float turnSeconds(Hero h) { return fighting(h) ? Balance.get().combatTurn() : 1; }
+
+	/** Whether the hero is in a fight, which on Normal everyone slows down for. */
+	public static boolean fighting(Hero h) {
+		return Dungeon.level != null && Settings.difficulty() == Difficulty.NORMAL && threatened(h);
+	}
+
+	/**
+	 * The enemy whose turns matter most to a fighting hero, or null: the one they are hitting, else the
+	 * closest of those after them, else the closest in sight that is awake.
+	 */
+	public static Mob foe(Hero h) {
+		if (!h.isAlive() || !fighting(h)) return null;
+		Mob best = null;
+		int least = Integer.MAX_VALUE;
+		for (Mob m : Dungeon.level.mobs) {
+			boolean after = after(m, h);
+			if (!after && !(threat(m) && m.state != m.SLEEPING && sees(h, m))) continue;
+			int rank = Dungeon.level.distance(h.pos, m.pos) + (after ? 0 : 1000);
+			if (m.id() == ((RtHero) h).spdcoop$current()) rank = -1;
+			if (rank < least || rank == least && m.id() < best.id()) {
+				best = m;
+				least = rank;
+			}
 		}
-		return Balance.get().enemyStep();
+		return best;
 	}
 
 	/** Whether an enemy is in this hero's line of sight, or after them from anywhere. Either one is enough. */
-	public static boolean fighting(Hero h) {
-		if (Dungeon.level == null) return false;
+	private static boolean threatened(Hero h) {
 		for (Mob m : Dungeon.level.mobs) if (after(m, h) || threat(m) && sees(h, m)) return true;
 		return false;
 	}

@@ -18,6 +18,9 @@ public final class PressBuffer {
 		return window <= 0 ? age == 0 : age >= 0 && age <= window;
 	}
 
+	/** A press that still counts now goes on counting. */
+	public void keep(float now) { if (pending(now)) at = now; }
+
 	public int target() { return has ? target : -1; }
 
 	public int take(float now) {

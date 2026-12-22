@@ -49,8 +49,10 @@ public final class Settings {
 	public static Difficulty chosenDifficulty() { return read(DIFFICULTY, Difficulty.NORMAL); }
 	public static void chooseDifficulty(Difficulty d) { GameSettings.put(DIFFICULTY, d.name()); }
 
-	/** A new game begins in the current slot: it keeps the difficulty picked for it. */
-	public static void newGame() { GameSettings.put(DIFFICULTY + "_" + GamesInProgress.curSlot, chosenDifficulty().name()); }
+	/** A new game begins in the current slot: it keeps what was picked for it. */
+	public static void newGame() {
+		GameSettings.put(DIFFICULTY + "_" + GamesInProgress.curSlot, chosenDifficulty().name());
+	}
 
 	private static Difficulty read(String key, Difficulty otherwise) {
 		try {

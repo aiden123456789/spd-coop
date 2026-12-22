@@ -1,0 +1,60 @@
+package spdcoop.realtime;
+
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import java.util.function.IntConsumer;
+
+/**
+ * Quickslot keys pressed while the hero is busy. The original switches its whole toolbar off then,
+ * which in real time is most of the time, so the key would do nothing. Here it is remembered, and
+ * used as soon as the hero is free.
+ */
+public final class QuickKeys {
+	/** Seconds a press is remembered. Longer than any ordinary turn. */
+	static final float REMEMBER = 2;
+
+	private static int slot = -1;
+	private static float left;
+	/** The key that is down and already dealt with, so that letting go of it does nothing more. */
+	private static int down = -1;
+
+	private QuickKeys() {}
+
+	/**
+	 * The key for quickslot {@code n}, counted from 0, went down or up. Returns false when the toolbar
+	 * should deal with it, which it does as long as the hero is free.
+	 */
+	public static boolean key(int n, boolean pressed) {
+		if (!pressed && down == n) {
+			down = -1;
+			return true;
+		}
+		Hero h = Dungeon.hero;
+		if (h == null || !h.isAlive() || h.ready) return false;
+		// Also when the key went down in time but comes up too late: the toolbar would miss that click.
+		if (pressed) down = n;
+		slot = n;
+		left = REMEMBER;
+		// Stop walking after this step: the player wants to do something else now.
+		if (h.curAction != null) h.interrupt();
+		return true;
+	}
+
+	public static boolean waiting() { return slot >= 0; }
+	/** Forgets the press. */
+	public static void clear() { slot = -1; }
+
+	/** Called every frame. */
+	public static void frame(float elapsed, IntConsumer use) {
+		if (slot < 0) return;
+		Hero h = Dungeon.hero;
+		if (h == null || !h.isAlive() || (left -= elapsed) <= 0) {
+			clear();
+			return;
+		}
+		if (!h.ready) return;
+		int n = slot;
+		clear();
+		use.accept(n);
+	}
+}

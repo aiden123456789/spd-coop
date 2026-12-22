@@ -1,14 +1,19 @@
 package spdcoop.realtime.mixin;
 
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.SPDAction;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
+import com.shatteredpixel.shatteredpixeldungeon.ui.Button;
 import com.shatteredpixel.shatteredpixeldungeon.ui.MenuPane;
+import com.shatteredpixel.shatteredpixeldungeon.ui.QuickSlotButton;
 import com.badlogic.gdx.Input;
+import com.watabou.input.GameAction;
 import com.watabou.input.KeyBindings;
 import com.watabou.input.KeyEvent;
 import com.watabou.noosa.Game;
+import com.watabou.noosa.Group;
 import com.watabou.utils.Signal;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -18,15 +23,18 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import spdcoop.realtime.Combat;
+import spdcoop.realtime.QuickKeys;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.Settings;
 import spdcoop.realtime.ui.AttackModeButton;
 import spdcoop.realtime.ui.CombatBorder;
+import spdcoop.realtime.ui.TurnCircle;
 
 @Mixin(GameScene.class)
 public abstract class GameSceneMixin extends PixelScene {
 	@Shadow private MenuPane menu;
 	@Shadow private static Thread actorThread;
+	@Shadow private Group overFogEffects;
 
 	@Unique private AttackModeButton spdcoop$modeButton;
 	@Unique private Signal.Listener<KeyEvent> spdcoop$keys;
@@ -35,12 +43,30 @@ public abstract class GameSceneMixin extends PixelScene {
 	@Redirect(method = "update", at = @At(value = "INVOKE", target = "Lcom/shatteredpixel/shatteredpixeldungeon/actors/Actor;processing()Z"))
 	private boolean spdcoop$drive() {
 		if (RealTime.replica != null) {
+			RealTime.replicaTime += Game.elapsed;
 			RealTime.replica.run();
 			return true;
 		}
 		if (!RealTime.active()) return Actor.processing();
 		if (!(Settings.pauseInMenus() && GameScene.showingWindow())) RealTime.frame(Game.elapsed);
+		if (!GameScene.showingWindow()) QuickKeys.frame(Game.elapsed, n -> spdcoop$useSlot(n));
 		return true;
+	}
+
+	/** What a click on that quickslot would do: use its item, or pick one for it when it is empty. */
+	@Unique
+	private static void spdcoop$useSlot(int n) {
+		QuickSlotButton b = QuickSlotButtonAccess.spdcoop$quickslots()[n];
+		if (b == null) return;
+		Button what = Dungeon.quickslot.isNonePlaceholder(n) ? ((QuickSlotButtonAccess) b).spdcoop$itemSlot() : b;
+		((ButtonPress) what).spdcoop$press();
+	}
+
+	@Unique
+	private static int spdcoop$slotFor(GameAction action) {
+		GameAction[] slots = {SPDAction.QUICKSLOT_1, SPDAction.QUICKSLOT_2, SPDAction.QUICKSLOT_3, SPDAction.QUICKSLOT_4, SPDAction.QUICKSLOT_5, SPDAction.QUICKSLOT_6};
+		for (int i = 0; i < slots.length; i++) if (slots[i] == action) return i;
+		return -1;
 	}
 
 	@Inject(method = "create", at = @At("TAIL"))
@@ -59,6 +85,8 @@ public abstract class GameSceneMixin extends PixelScene {
 		border.camera = uiCamera;
 		border.setRect(0, 0, uiCamera.width, uiCamera.height);
 		add(border);
+		overFogEffects.add(new TurnCircle());
+		QuickKeys.clear();
 
 		AttackModeButton button = spdcoop$modeButton;
 		KeyEvent.addKeyListener(spdcoop$keys = event -> {
@@ -67,7 +95,8 @@ public abstract class GameSceneMixin extends PixelScene {
 				Settings.nextAttackMode();
 				button.refresh();
 			}
-			return false;
+			int slot = spdcoop$slotFor(KeyBindings.getActionForKey(event));
+			return slot >= 0 && RealTime.active() && !GameScene.showingWindow() && QuickKeys.key(slot, event.pressed);
 		});
 	}
 

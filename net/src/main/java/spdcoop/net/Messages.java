@@ -136,15 +136,20 @@ public final class Messages {
 		 */
 		public static final int KIND_ADD = 5;
 		/**
+		 * On a hero: the enemy they face began a turn. Payload is two u8, how long it lasts and how much of
+		 * that is left, in steps of 20 ms. Two zeros mean that no enemy is awake.
+		 */
+		public static final int KIND_FOE_TURN = 6;
+		/**
 		 * The items lying on a cell: {@code entityId} is the cell, x + y * width. The payload is the
 		 * heap as a gzip-compressed Bundle, or empty when nothing lies there any more.
 		 */
-		public static final int KIND_HEAP = 6;
+		public static final int KIND_HEAP = 7;
 		/**
 		 * Something about a creature besides its place and hit points is new: what it is up to, its
 		 * effects, its armour. The payload is the whole creature again, as for {@link #KIND_ADD}.
 		 */
-		public static final int KIND_CHANGED = 7;
+		public static final int KIND_CHANGED = 8;
 
 		public record Change(int entityId, int kind, byte[] payload) {}
 	}
