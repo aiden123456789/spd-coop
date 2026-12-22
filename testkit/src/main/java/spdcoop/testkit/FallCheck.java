@@ -3,11 +3,18 @@ package spdcoop.testkit;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blob;
+import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.ToxicGas;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Hunger;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Invulnerability;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.LostInventory;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.PhysicalEmpower;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Poison;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Regeneration;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat;
 import com.shatteredpixel.shatteredpixeldungeon.items.Ankh;
 import com.shatteredpixel.shatteredpixeldungeon.items.Gold;
 import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
@@ -35,6 +42,7 @@ import spdcoop.server.GameServer;
 import spdcoop.server.Lobby;
 import spdcoop.server.Room;
 import spdcoop.server.RunSave;
+import spdcoop.server.headless.Stage;
 
 /** Heroes fall, get up, leave, come back, and outlive the host program; and in the end a run is lost. */
 final class FallCheck {
@@ -134,12 +142,17 @@ final class FallCheck {
 		String had = carries(room, ha);
 		int seen = count(l.visited), fell = ha.pos, floors = a.floors;
 		room.withHero(hb, () -> ha.damage(5000, new Gold()));
-		boolean told = until(100, () -> a.respawn > 0 && b.world.get(ha.id())[2] <= 0);
+		boolean told = until(100, () -> a.respawn == 0 && b.world.get(ha.id())[2] <= 0);
 		boolean[] clear = {false};
 		room.withGlobals(() -> clear[0] = Actor.findChar(fell) == null);
 		check.check("a fallen hero lies there, in nobody's way, with nothing lost or given away", told && clear[0] && count(l.visited) <= seen + 60 && had(ha, had) && b.where.equals(a.where)
 				&& l.heaps.get(fell) == null && differs() == null, "told " + told + ", clear " + clear[0] + ", " + differs());
 
+		// As long as bob is there to help, ann waits for him.
+		boolean waits = !until(480, () -> a.floors > floors || a.respawn > 0);
+		move(b, hb, 2);
+		boolean counts = until(20, () -> a.respawn > 0);
+		check.check("a fallen hero waits for a friend on their floor, and the countdown starts when none is left", waits && counts, "waits " + waits + ", counts " + counts);
 		boolean up = until(450, () -> a.floors > floors);
 		int stairs = l.getTransition(null).cell();
 		until(60, () -> ha.ready);
@@ -153,6 +166,7 @@ final class FallCheck {
 				&& a.own.buff(LostInventory.class) != null, "kept " + kept[0] + ", pack " + pack);
 
 		// Bob cannot take it. Ann can.
+		move(b, hb, 1);
 		room.withHero(hb, () -> { hb.pos = fell; });
 		until(20, () -> false);
 		b.send(new Messages.Act(fell % w, fell / w));
@@ -166,22 +180,11 @@ final class FallCheck {
 		check.check("only its owner can pick a backpack up, and then has everything again", refused && got && had(ha, carries(room, ha)) && carries(room, ha).equals(had) && l.heaps.get(fell) == null,
 				"refused " + refused + ", got " + got + ", had " + had + ", has " + carries(room, ha));
 
-		// A friend beside them is quicker, and costs nothing.
-		int again = ha.pos, n = a.floors;
-		room.withHero(ha, () -> ha.damage(5000, new Gold()));
-		until(20, () -> false);
-		room.withHero(hb, () -> hb.pos = again + NetCheck.step(room, ha));
-		long from = now;
-		up = until(200, () -> a.floors > n);
-		long took = now - from;
-		until(40, () -> false);
-		check.check("a friend helps them up where they fell, with everything", up && took >= 2900 && took < 4000 && l.distance(ha.pos, again) <= 1 && carries(room, ha).equals(had)
-				&& ha.buff(LostInventory.class) == null && differs() == null, "took " + took + " ms, has " + carries(room, ha) + ", " + differs());
-
+		helping(room, ha, hb, a, b, had);
 		ankhs(room, ha, hb, a, had);
 
 		// Two returns are left after the first one. Then only a friend helps.
-		room.withHero(hb, () -> hb.pos = away(room, ha.pos));
+		move(b, hb, 2);
 		int returns = 0;
 		for (int i = 0; i < 4; i++) {
 			int f = a.floors;
@@ -189,16 +192,15 @@ final class FallCheck {
 			room.withHero(ha, () -> ha.damage(5000, new Gold()));
 			until(20, () -> false);
 			if (a.respawn == 0) break;
-			room.withHero(hb, () -> hb.pos = away(room, ha.pos));
 			if (until(450, () -> a.floors > f)) returns++;
 			until(20, () -> false);
-			room.withHero(hb, () -> hb.pos = away(room, ha.pos));
 		}
 		int f = a.floors;
 		boolean stays = !until(500, () -> a.floors > f);
 		long packs = l.heaps.valueList().stream().mapToLong(h -> h.items.stream().filter(i -> i instanceof LostBackpack).count()).sum();
 		check.check("the fourth time nobody gets up alone", returns == 2 && stays && !ha.isAlive() && packs == 1, returns + " more returns, " + packs + " backpacks");
 
+		move(b, hb, 1);
 		// Ann leaves as she lies there, and comes back under the same name, whatever class she picks.
 		leave(a);
 		boolean gone = until(100, () -> !b.world.containsKey(ha.id()));
@@ -208,12 +210,107 @@ final class FallCheck {
 		check.check("whoever comes back under a name gets their hero back", gone && a2.welcome.heroId() == ha.id() && hero(a2) == ha && !ha.isAlive() && a2.respawn == 0 && differs() == null, differs());
 		check.check("nobody can play under a name that is taken", twin.refused != null && twin.refused.contains("already playing"), twin.refused);
 		int f2 = a2.floors;
-		room.withHero(hb, () -> hb.pos = ha.pos + NetCheck.step(room, ha));
+		stepOnto(room, b, hb, ha.pos);
 		up = until(200, () -> a2.floors > f2);
 		until(20, () -> false);
 		check.check("a friend can still help them up", up && ha.isAlive() && ha.buff(LostInventory.class) != null, "");
 
 		saves(room, ha, hb, a2, b);
+	}
+
+	/** Aiden's rules: step onto them on purpose, once the room is clear and no boss fight is on. */
+	private void helping(Room room, Hero ha, Hero hb, NetCheck.Client a, NetCheck.Client b, String had) throws Exception {
+		Level l = room.level();
+		int cell = open(l, ha.pos), n = a.floors;
+		room.withHero(ha, () -> {
+			ha.pos = cell;
+			ha.buff(Hunger.class).affectHunger(-200);
+			Buff.affect(ha, Poison.class).set(50);
+			Buff.affect(ha, PhysicalEmpower.class).set(5, 5);
+		});
+		room.withHero(hb, () -> hb.pos = cell - 1);
+		until(20, () -> false);
+		int hunger = ha.buff(Hunger.class).hunger();
+		room.withHero(ha, () -> ha.damage(5000, new Gold()));
+		until(20, () -> false);
+
+		// Being there is not enough, however long.
+		room.withHero(hb, () -> hb.pos = cell);
+		boolean over = !until(200, () -> a.floors > n);
+		Rat[] rat = {null};
+		room.withGlobals(() -> {
+			rat[0] = new Rat();
+			rat[0].pos = cell + 1;
+			rat[0].state = rat[0].SLEEPING;
+			l.mobs.add(rat[0]);
+			Stage.dress(rat[0]);
+			rat[0].alignment = Char.Alignment.ENEMY;
+		});
+		b.lines.clear();
+		stepOnto(room, b, hb, cell);
+		boolean asleep = until(200, () -> b.lines.stream().anyMatch(x -> x.contains("Clear the room first")));
+		room.withGlobals(() -> l.mobs.remove(rat[0]));
+		l.locked = true;
+		stepOnto(room, b, hb, cell);
+		boolean boss = until(200, () -> b.lines.stream().anyMatch(x -> x.contains("Finish the boss fight first")));
+		l.locked = false;
+		check.check("nobody is helped up by accident, beside an enemy or in a boss fight", over && asleep && boss && a.floors == n && !ha.isAlive(),
+				"walked over " + over + ", enemy asleep " + asleep + ", boss " + boss);
+
+		// Gas on one side: they get up on the other.
+		room.withGlobals(() -> {
+			for (int o : new int[] {-l.width() - 1, -l.width(), -l.width() + 1}) Blob.seed(cell + o, 100, ToxicGas.class, l);
+		});
+		stepOnto(room, b, hb, cell);
+		boolean up = until(200, () -> a.floors > n);
+		int hp = ha.HP, at = ha.pos, then = ha.buff(Hunger.class) == null ? -1 : ha.buff(Hunger.class).hunger();
+		room.withGlobals(() -> l.blobs.get(ToxicGas.class).fullyClear());
+		until(20, () -> false);
+		room.withGlobals(() -> { for (Hero h : List.of(ha, hb)) if (h.buff(Poison.class) != null) h.buff(Poison.class).detach(); });
+		until(20, () -> false);
+		check.check("a friend who steps onto them helps them up, with a third of their health and everything they had", up && Math.abs(hp - ha.HT / 3f) <= 1 && at > cell + 1 && l.adjacent(at, cell)
+				&& Math.abs(then - hunger) <= 4 && carries(room, ha).equals(had) && ha.buff(LostInventory.class) == null && ha.buff(PhysicalEmpower.class) == null && ha.buff(Regeneration.class) != null && differs() == null,
+				"HP " + hp + ", " + (at - cell) + " from there, hunger " + hunger + " to " + then + ", has " + carries(room, ha) + ", " + differs());
+	}
+
+	/** Clicks on the cell a friend lies on, from beside it. */
+	private void stepOnto(Room room, NetCheck.Client c, Hero h, int cell) throws Exception {
+		until(100, () -> h.ready);
+		if (h.pos != cell) {
+			room.withHero(h, () -> {
+				for (int o : PathFinder.NEIGHBOURS8) if (room.level().passable[cell + o] && Actor.findChar(cell + o) == null) h.pos = cell + o;
+				Dungeon.observe();
+			});
+			until(5, () -> false);
+		}
+		c.send(new Messages.Act(cell % room.level().width(), cell / room.level().width()));
+	}
+
+	/** Sends a hero to another floor, with nobody there to meet them. */
+	private void move(NetCheck.Client c, Hero h, int depth) throws Exception {
+		send(room(h.id()), h, depth);
+		until(200, () -> c.snapshot.depth() == depth);
+		Room r = room(h.id());
+		r.withGlobals(() -> {
+			for (Mob m : new ArrayList<>(r.level().mobs)) Actor.remove(m);
+			r.level().mobs.clear();
+		});
+		until(20, () -> false);
+	}
+
+	/** The nearest cell with plain floor all around. */
+	private static int open(Level l, int from) {
+		int best = -1;
+		for (int c = 0; c < l.length(); c++) {
+			if (!l.insideMap(c) || best >= 0 && l.distance(from, c) >= l.distance(from, best)) continue;
+			boolean ok = true;
+			for (int o : PathFinder.NEIGHBOURS9) {
+				int x = c + o;
+				ok &= l.passable[x] && !l.avoid[x] && l.heaps.get(x) == null && l.plants.get(x) == null && l.traps.get(x) == null && l.getTransition(x) == null;
+			}
+			if (ok) best = c;
+		}
+		return best;
 	}
 
 	private void ankhs(Room room, Hero ha, Hero hb, NetCheck.Client a, String had) throws Exception {

@@ -8,7 +8,7 @@ choices, floor changes, stairs, falling and rejoining). The rest of the phase is
 - Version 0.3.0. Releases so far: 1 (0.2.0, solo real time, Windows), 2 (0.3.0, controller).
 - The plan lives in `docs/03-java-mod-plan.md` §8; the per-phase log of what was checked and
   what was learned is `docs/progress.md`. This file is the summary and the to-do list.
-- Last updated 2026-12-22, after "Phase 5, step 6: falling, getting up and coming back".
+- Last updated 2026-12-22, after merging `main` into phase 5 and taking over the revive rules of pull request 4.
 
 ## Plan and status of each phase
 
@@ -83,7 +83,7 @@ Not yet, all phase 5:
 | `realtime/` | The 40-steps-a-second clock, walking, attack modes | Done (phases 1–2) |
 | `controller/` | SDL 3 input, a button map the player can change, quickslots, bags, pad-only menus and windows | Done, not tried with a real controller yet |
 | `shopkeeper/` | Shopkeepers throw monsters out of the shop, and can be fought: stats and spells drawn from the region's own creatures. Checked headless in `ShopkeeperCheck` | Rules done; the menu button, sprites and spell effects have not been watched in a window |
-| `net/` | Protocol 2, message records, wire codec, WebSocket frame layer and handshake, delta payloads; browser-safe | Done for phase 4 |
+| `net/` | Protocol 4, message records, wire codec, WebSocket frame layer and handshake, delta payloads; browser-safe | Done for phase 4 |
 | `server/` | Room runtime, WebSocket transport (`ws/`), `Session`, `Lobby`, `GameServer`, `ServerMain`, the no-window patches (`headless/`) | Done for phase 4 |
 | `client/` | Multiplayer window, hosting, and the picture of the host's floor | Done for phase 4 |
 | `testkit/` | Headless game with bots; not shipped | Done; two players over real sockets added in part 6 |

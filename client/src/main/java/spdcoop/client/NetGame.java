@@ -327,7 +327,7 @@ public final class NetGame {
 			return;
 		}
 		long left = riseAt - System.currentTimeMillis();
-		String text = "You have fallen.\n" + (riseAt == 0 ? "" : "Back at the stairs in " + Math.max(0, (left + 999) / 1000) + " s.\n") + "A friend beside you can help you up.";
+		String text = "You have fallen.\n" + (riseAt == 0 ? "" : "Back at the stairs in " + Math.max(0, (left + 999) / 1000) + " s.\n") + "A friend can clear the room and step onto you to help you up.";
 		if (fallen == null || fallen.parent == null) {
 			fallen = PixelScene.renderTextBlock(8);
 			fallen.camera = PixelScene.uiCamera;

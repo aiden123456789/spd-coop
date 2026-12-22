@@ -83,7 +83,7 @@ class ability whose action button is of class `name`, `5` this window now shows 
 | `0x86` | `Question` | zigzag questionId · u8 kind · string prompt · varint choiceCount · choiceCount × string · varint usableCount · usableCount × zigzag · varint timeoutMs |
 | `0x87` | `Result` | zigzag questionId · zigzag choice |
 | `0x88` | `Party` | varint count · count × member |
-| `0x89` | `Respawn` | varint timerMs until a fallen hero gets up (`0`: only a friend can help, or up again) |
+| `0x89` | `Respawn` | varint timerMs until a fallen hero gets up at the stairs (`0`: no countdown, so a friend has to help, or up again) |
 | `0x8A` | `Pong` | varint serverTime · varint echo |
 | `0x8B` | `ChatMessage` | zigzag playerId · string name · string text |
 | `0x8C` | `Bag` | bytes save |

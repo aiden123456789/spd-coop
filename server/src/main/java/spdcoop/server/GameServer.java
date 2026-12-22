@@ -71,8 +71,6 @@ public final class GameServer implements AutoCloseable {
 
 	/** How long a fallen hero lies there before they get up at the stairs. */
 	static final long RESPAWN_MS = 10_000;
-	/** How long a friend has to stand beside a fallen hero to get them up. */
-	static final long HELP_MS = 3_000;
 	/** How long after the last hero fell the next run starts. */
 	static final long OVER_MS = 10_000;
 	static final long SAVE_MS = 60_000;
@@ -87,11 +85,12 @@ public final class GameServer implements AutoCloseable {
 		boolean down;
 		/** The hero has an ankh, and is being asked what to keep. */
 		boolean dying;
-		/** When the fallen hero gets up by themselves, or 0 for never. */
+		/** Whether the fallen hero may get up by themselves once nobody on the floor can help. */
+		boolean alone;
+		/** When they do, or 0 while that is not under way. */
 		long riseAt;
-		/** The friend beside them and since when, or null. */
-		Hero helper;
-		long helpSince;
+		/** The fallen friend this player is on the way to, to help them up, or null. */
+		Player helps;
 		/** What the player last asked for, or null. Carried out once the hero is free. */
 		Message wish;
 		long heard;
@@ -449,7 +448,7 @@ public final class GameServer implements AutoCloseable {
 			if (p == null) return;
 			p.down = p.dying = true;
 			p.wish = null;
-			Globals.take(h);
+			Reviving.fall(h);
 		}
 
 		@Override public boolean down(Hero h) {
@@ -465,50 +464,64 @@ public final class GameServer implements AutoCloseable {
 		p.down = true;
 		p.dying = false;
 		p.wish = null;
-		p.helper = null;
-		int left = Seat.RESPAWNS - p.seat.respawns;
-		p.riseAt = !boss && left > 0 ? time + RESPAWN_MS : 0;
-		send(p.session, new Messages.Respawn(p.riseAt == 0 ? 0 : RESPAWN_MS));
-		say(p, GLog.NEGATIVE + "You have fallen. " + (p.riseAt == 0
-				? (boss ? "Nobody gets up by themselves on a boss floor." : "You have no returns left.") + " A friend can still help you up."
-				: "You will be back at the stairs soon. Returns left: " + left + "."));
-		for (Player x : players.values()) if (x != p) say(x, GLog.WARNING + p.seat.name + " has fallen. Stand beside them to help them up.");
+		p.helps = null;
+		p.riseAt = 0;
+		p.alone = !boss && p.seat.respawns < Seat.RESPAWNS;
+		send(p.session, new Messages.Respawn(0));
+		say(p, GLog.NEGATIVE + "You have fallen. A friend can help you up." + (p.alone ? "" : boss ? " Nobody gets up alone on a boss floor." : " You have no returns left."));
+		for (Player x : players.values()) if (x != p) say(x, GLog.WARNING + p.seat.name + " has fallen. Clear the room, then step onto them to help them up.");
 		party();
 	}
 
 	/** Gets everyone up whose time has come. Floors are between steps now. */
 	private void rise(long now) {
 		for (Player p : new ArrayList<>(players.values())) {
-			if (!p.down) continue;
+			if (!p.down) {
+				help(p, now);
+				continue;
+			}
 			Lobby.Slot slot = lobby.slotOf(p.session);
+			if (!p.dying) slot.room().rest(p.hero);
 			if (risen.remove(p.hero)) raise(p, slot, Room.Rise.ANKH, now);
 			else if (p.riseAt > 0 && now >= p.riseAt) raise(p, slot, Room.Rise.STAIRS, now);
-			else if (helped(p, slot, now)) raise(p, slot, Room.Rise.HELPED, now);
+			else if (p.alone && !p.dying && p.riseAt == 0 && !Reviving.friendStanding(slot.heroes(), p.hero)) {
+				p.riseAt = now + RESPAWN_MS;
+				send(p.session, new Messages.Respawn(RESPAWN_MS));
+				say(p, GLog.WARNING + "Nobody on this floor can help you, so you will be back at the stairs soon. Returns left: " + (Seat.RESPAWNS - p.seat.respawns) + ".");
+			}
 		}
 		risen.clear();
 	}
 
-	/** Whether a friend has stood beside this fallen hero for long enough. */
-	private boolean helped(Player p, Lobby.Slot slot, long now) {
-		Level l = slot.room().level();
-		if (p.helper == null || !p.helper.isAlive() || !slot.heroes().contains(p.helper) || l.distance(p.helper.pos, p.hero.pos) > 1) {
-			p.helper = null;
-			for (Hero h : slot.heroes()) if (h.isAlive() && l.distance(h.pos, p.hero.pos) <= 1) p.helper = h;
-			p.helpSince = now;
-			if (p.helper != null) {
-				Player friend = player(p.helper);
-				say(p, GLog.POSITIVE + friend.seat.name + " is helping you up.");
-				say(friend, GLog.POSITIVE + "You are helping " + p.seat.name + " up. Stay beside them.");
-			}
+	/** Whoever lies on this cell of the current floor and can be helped up, or null. */
+	private Player fallenAt(int cell) {
+		for (Player p : players.values()) {
+			if (p.down && !p.dying && p.hero.pos == cell && lobby.slotOf(p.session).room().level() == Dungeon.level) return p;
 		}
-		return p.helper != null && now - p.helpSince >= HELP_MS;
+		return null;
+	}
+
+	/** Helps up the friend this player went to, once they stand on them. */
+	private void help(Player p, long now) {
+		Player friend = p.helps;
+		if (friend == null || !p.hero.ready || p.hero.curAction != null || p.wish != null) return;
+		p.helps = null; // there, or stopped on the way
+		Lobby.Slot slot = lobby.slotOf(p.session);
+		if (!friend.down || friend.dying || lobby.slotOf(friend.session) != slot || friend.hero.pos != p.hero.pos) return;
+		String why = slot.room().blocked(p.hero.pos);
+		if (why != null) {
+			say(p, GLog.WARNING + why);
+			return;
+		}
+		slot.room().withHero(p.hero, () -> p.hero.spendAndNext(Reviving.TURNS));
+		say(p, GLog.POSITIVE + friend.seat.name + " is back up!");
+		raise(friend, slot, Room.Rise.HELPED, now);
 	}
 
 	private void raise(Player p, Lobby.Slot slot, Room.Rise how, long now) {
 		questions.forget(p.hero);
 		p.down = p.dying = false;
 		p.riseAt = 0;
-		p.helper = null;
 		if (how == Room.Rise.STAIRS) p.seat.respawns++;
 		boolean easy = Settings.difficulty() == Difficulty.EASY;
 		boolean leaves = how == Room.Rise.ANKH || how == Room.Rise.STAIRS && !easy;
@@ -732,6 +745,7 @@ public final class GameServer implements AutoCloseable {
 		}
 		Message wish = p.wish;
 		p.wish = null;
+		p.helps = null;
 		if (wish instanceof Messages.UseItem x) {
 			questions.cancel(h);
 			Orders.use(h, x);
@@ -744,7 +758,17 @@ public final class GameServer implements AutoCloseable {
 		}
 		Messages.Act at = (Messages.Act) wish;
 		int cell = cell(Dungeon.level, at.x(), at.y());
-		if (cell < 0 || !h.handle(cell)) return;
+		if (cell < 0) return;
+		p.helps = Actor.findChar(cell) instanceof Mob ? null : fallenAt(cell);
+		if (p.helps != null) {
+			// Rather than what else is there: stairs they fell on, or things they lie on.
+			if (cell == h.pos) return;
+			h.curAction = new HeroAction.Move(cell);
+			h.lastAction = null;
+			h.next();
+			return;
+		}
+		if (!h.handle(cell)) return;
 		if (h.curAction instanceof HeroAction.Alchemy) {
 			// This opens another scene, which a server has none of.
 			h.curAction = null;

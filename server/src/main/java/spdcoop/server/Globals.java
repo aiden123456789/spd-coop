@@ -106,9 +106,11 @@ public final class Globals {
 
 	/**
 	 * Takes a creature and its effects off the current floor's queue. {@link Actor#remove} is for the
-	 * dead: it ends every effect. This is for one that goes on elsewhere.
+	 * dead: it ends every effect. This is for one that goes on elsewhere. Their times are then what is
+	 * left, and stay that way if this is called again.
 	 */
 	static void take(Char c) {
+		if (!((HashSet<Actor>) read(ALL, null)).contains(c)) return;
 		c.clearTime();
 		List<Actor> parts = new ArrayList<>(c.buffs());
 		parts.add(c);

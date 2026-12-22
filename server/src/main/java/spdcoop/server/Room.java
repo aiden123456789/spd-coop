@@ -261,7 +261,11 @@ public final class Room {
 		Backpack[] left = {null};
 		withHero(h, () -> {
 			int fell = h.pos;
-			boolean all = how == Rise.HELPED || how == Rise.STAIRS && keepAll;
+			if (how == Rise.HELPED) {
+				helped(h, out);
+				return;
+			}
+			boolean all = keepAll && how == Rise.STAIRS;
 			for (Item i : h.belongings) {
 				if (i != null && (all && !out || how == Rise.STAIRS && (i == h.belongings.weapon || i == h.belongings.armor))) i.keptThoughLostInvent = true;
 			}
@@ -277,19 +281,50 @@ public final class Room {
 			} else if (!all) {
 				level.drop(left[0] = pack, fell);
 			}
-			if (how != Rise.ANKH) h.HP = Math.max(1, h.HT / (how == Rise.HELPED ? 4 : 2));
+			if (how != Rise.ANKH) h.HP = Math.max(1, h.HT / 2);
 			LevelTransition stairs = level.getTransition(null);
 			// Behind a boss's locked door there is no way back in from the stairs.
 			h.pos = -1;
-			h.pos = freeCell(how == Rise.HELPED || level.locked || stairs == null ? fell : stairs.cell());
-			h.fieldOfView = new boolean[level.length()];
-			level.heroFOV = h.fieldOfView;
-			Actor.add(h);
-			Stands.standIns(level);
-			settle(h);
+			h.pos = freeCell(level.locked || stairs == null ? fell : stairs.cell());
+			stand(h);
 		});
 		return left[0];
 	}
+
+	/** A friend stands on the cell this hero lies on, so they get up beside it, with everything and as hungry as before. */
+	private void helped(Hero h, boolean out) {
+		Buff lost = h.buff(LostInventory.class);
+		if (lost != null && !out) { // their backpack is gone from the dungeon
+			lost.detach();
+			for (Item i : h.belongings) if (i != null) i.keptThoughLostInvent = false;
+		}
+		int cell = Reviving.standing(level, h.pos);
+		h.pos = cell < 0 ? freeCell(h.pos) : cell;
+		((RtActor) h).spdcoop$rtTime(0);
+		((RtActor) h).spdcoop$parked(false);
+		h.HP = 1;
+		stand(h);
+		Reviving.wake(h);
+		level.occupyCell(h);
+	}
+
+	private void stand(Hero h) {
+		h.fieldOfView = new boolean[level.length()];
+		level.heroFOV = h.fieldOfView;
+		Actor.add(h);
+		Stands.standIns(level);
+		settle(h);
+	}
+
+	/** Why a friend cannot help up whoever lies here now, or null. */
+	String blocked(int cell) {
+		String[] why = {null};
+		withGlobals(() -> why[0] = Reviving.blocked(level, cell));
+		return why[0];
+	}
+
+	/** A floor can change under someone who lies there: a boss builds walls, the ground falls in. */
+	void rest(Hero h) { h.pos = Reviving.resting(level, h.pos); }
 
 	/** Takes this hero's backpack off the floor, and says whether there was one. */
 	boolean dropPack(Hero h, boolean remove) {
@@ -363,7 +398,7 @@ public final class Room {
 			List<RtActor> parts = new ArrayList<>();
 			parts.add((RtActor) h);
 			for (Buff x : h.buffs()) parts.add((RtActor) x);
-			float now = room == null ? 0 : Actor.now();
+			float now = room == null || !h.isAlive() ? 0 : Actor.now(); // as do the fallen
 			for (RtActor a : parts) a.spdcoop$rtTime(a.spdcoop$rtTime() - now);
 			QuickSlot slots = Dungeon.quickslot;
 			Dungeon.quickslot = purse.slots;

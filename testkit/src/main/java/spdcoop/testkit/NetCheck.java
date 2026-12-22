@@ -209,7 +209,10 @@ final class NetCheck {
 			}
 			switch (c.kind()) {
 				case Delta.KIND_MOVE -> { int[] xy = Deltas.readMove(c.payload()); at[0] = xy[0]; at[1] = xy[1]; }
-				case Delta.KIND_HP -> at[2] = Deltas.readHp(c.payload());
+				case Delta.KIND_HP -> {
+					at[2] = Deltas.readHp(c.payload());
+					if (creatures.get(c.entityId()) != null) creatures.get(c.entityId()).HP = at[2];
+				}
 				case Delta.KIND_STATE -> {
 					if (c.entityId() == welcome.heroId()) fighting = (c.payload()[0] & Delta.STATE_FIGHTING) != 0;
 				}

@@ -135,12 +135,16 @@ instead of two.
 
 A hero with no health left lies where they fell. They are out of the turn order, so they block nobody.
 
-- After 10 seconds they get up at the stairs with half their health, up to 3 times in a run. On Normal
-  they keep their weapon and armour, and the rest waits in a backpack that only they can pick up. On Easy
-  they keep everything.
-- A living hero who stays beside them for 3 seconds helps them up on the spot: a quarter of their health,
-  everything kept, and no return used.
+- A friend helps them up by stepping onto them on purpose, with a click or a key. It takes one turn, and
+  they get up beside that cell, away from fire and gas, with a third of their health, everything they had
+  and the hunger they had. It does not work while an enemy is in the room, even asleep, nor while a boss
+  fight has the floor locked. These are the rules of Aiden's revive mod (pull request 4), in `Reviving`.
+- They wait as long as a living friend is on their floor. When none is, a countdown of 10 seconds starts,
+  and then they are back at the stairs with half their health, up to 3 times in a run. On Normal they keep
+  their weapon and armour, and the rest waits in a backpack that only they can pick up. On Easy they keep
+  everything.
 - On a boss floor, or with no returns left, only a friend can help.
+- A body moves to the nearest floor when the ground under it falls in or becomes a wall.
 - A blessed ankh works at once, and a plain one asks what to keep, as in the original.
 - When everybody has fallen and nobody can get up, the run is lost. Its save is deleted, and 10 seconds
   later a new dungeon starts with new heroes. An absent player's living hero keeps the run open.

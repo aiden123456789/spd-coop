@@ -266,4 +266,15 @@ Not checked: two computers, the firewall prompt.
 - The game's own save code needs a hero with talents set up, even for the parts all floors share.
 - Getting up runs the original's `resurrect`, which also hides the hero for 3 turns.
 
+## Merged with main, and reviving as in pull request 4. Done 2026-12-22
+
+- The co-op run and `main` (one beat in fights, turn circle, controllers) are one again. Both had given delta
+  kind 6 a meaning: the enemy's turn keeps it, items on a cell are 7 and a changed creature is 8. Protocol 4.
+- Helping someone up now follows Aiden's rules instead of standing beside them for 3 seconds. A fallen hero
+  waits while a friend is on the floor; the countdown to the stairs starts when none is.
+- Hunger and the effects that outlast death stay with a fallen hero. Before, falling ended them all.
+- Checks: `FallCheck`, now 20 of its own, with six deliberate breaks. In two real windows: a fight with the
+  turn circle, leaving it by another floor, "Clear the room first", and being helped up on the stairs.
+- Not in a network game yet: going down at the first step onto the stairs with enemies near (`Stairs`).
+
 ## Next: the rest of Phase 5

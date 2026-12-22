@@ -6,6 +6,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import spdcoop.server.Reviving;
 import spdcoop.server.headless.Stage;
 
 /** In solo play a hero's death ends the game. With others in it the hero falls, and may get up again. */
@@ -24,10 +25,11 @@ abstract class HeroFallsMixin {
 		}
 	}
 
-	/** Instead of revealing the floor, scattering the bag and deleting the save. */
-	@Inject(method = "die", at = @At(value = "INVOKE", target = "Lcom/shatteredpixel/shatteredpixeldungeon/actors/hero/Hero;reallyDie(Ljava/lang/Object;)V"), cancellable = true)
+	/** After the ankhs, and instead of revealing the floor, scattering the bag and deleting the save. */
+	@Inject(method = "die", at = @At(value = "INVOKE", target = "Lcom/shatteredpixel/shatteredpixeldungeon/actors/Actor;fixTime()V"), cancellable = true)
 	private void spdcoop$fall(Object cause, CallbackInfo ci) {
 		if (Stage.mourner == null) return;
+		Reviving.fall((Hero) (Object) this);
 		Stage.mourner.fallen((Hero) (Object) this, cause);
 		ci.cancel();
 	}
