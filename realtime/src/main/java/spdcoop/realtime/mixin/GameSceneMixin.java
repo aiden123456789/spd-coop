@@ -21,6 +21,7 @@ import spdcoop.realtime.Combat;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.Settings;
 import spdcoop.realtime.ui.AttackModeButton;
+import spdcoop.realtime.ui.CombatBorder;
 
 @Mixin(GameScene.class)
 public abstract class GameSceneMixin extends PixelScene {
@@ -53,6 +54,11 @@ public abstract class GameSceneMixin extends PixelScene {
 		spdcoop$modeButton.setRect(menu.right() - AttackModeButton.WIDTH, menu.bottom() + 1, AttackModeButton.WIDTH, AttackModeButton.HEIGHT);
 		spdcoop$modeButton.visible = spdcoop$modeButton.active = on;
 		add(spdcoop$modeButton);
+
+		CombatBorder border = new CombatBorder();
+		border.camera = uiCamera;
+		border.setRect(0, 0, uiCamera.width, uiCamera.height);
+		add(border);
 
 		AttackModeButton button = spdcoop$modeButton;
 		KeyEvent.addKeyListener(spdcoop$keys = event -> {

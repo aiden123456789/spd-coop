@@ -108,7 +108,7 @@ public abstract class HeroMixin implements RtHero {
 		return quick;
 	}
 
-	/** Near enemies a step waits for the last swing to finish, the way a turn would. */
+	/** In a fight a step waits for the last swing to finish, the way a turn would. */
 	@Inject(method = "getCloser", at = @At("HEAD"), cancellable = true)
 	private void spdcoop$finishSwing(int target, CallbackInfoReturnable<Boolean> cir) {
 		Hero self = (Hero) (Object) this;
