@@ -9,7 +9,8 @@ import spdcoop.api.Balance;
 /**
  * How long a step takes. Normally everyone walks at the quick real-time pace. In a fight a step takes
  * a turn, like an attack, so it goes turn by turn and leaves time to think. The clock itself runs a
- * little quicker then: see {@link RealTime#turnSeconds}.
+ * little quicker then: see {@link RealTime#turnSeconds}. A game can be started without this pace; then
+ * nothing ever counts as a fight here.
  */
 public final class Pace {
 	private Pace() {}
@@ -33,7 +34,7 @@ public final class Pace {
 
 	/** Whether an enemy is in this hero's line of sight, or after them from anywhere. Either one is enough. */
 	public static boolean fighting(Hero h) {
-		if (Dungeon.level == null) return false;
+		if (Dungeon.level == null || !Settings.slowCombat()) return false;
 		for (Mob m : Dungeon.level.mobs) if (after(m, h) || threat(m) && sees(h, m)) return true;
 		return false;
 	}

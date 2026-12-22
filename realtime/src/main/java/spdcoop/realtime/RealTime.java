@@ -2,6 +2,7 @@ package spdcoop.realtime;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.TimekeepersHourglass;
@@ -30,6 +31,8 @@ public final class RealTime {
 	static final int LOOP_LIMIT = 200;
 	/** Seconds a creature may wait for an animation before it is released. */
 	static final float STUCK_AFTER = 3f;
+	/** Seconds between the end of a step and the next that make it a pause. The quick pace has less. */
+	private static final float STANDS_AFTER = 0.22f;
 
 	/**
 	 * One floor's time. The window has one; every server room has its own and makes it current
@@ -86,8 +89,25 @@ public final class RealTime {
 	public static Runnable replica;
 	/** Whether the host says that this window's hero is in a fight. Only it knows whom enemies are after. */
 	public static boolean replicaFighting;
+	/** Seconds this window has shown that floor for. The clock itself stands still here. */
+	public static float replicaTime;
 
 	private RealTime() {}
+
+	/** Whether the player's own hero is in a fight, wherever the rules run. */
+	public static boolean showsFight() {
+		if (replica != null) return replicaFighting;
+		return active() && Dungeon.hero != null && Dungeon.hero.isAlive() && Pace.fighting(Dungeon.hero);
+	}
+
+	/** The time that {@link RtHero#spdcoop$turn} is measured in, wherever the rules run. */
+	public static float shownTime() { return replica != null ? replicaTime : real(); }
+
+	/** Whether this creature has done its step and now waits for a while, rather than running on. */
+	public static boolean standsStill(Char c) {
+		if (replica != null) return replicaFighting;
+		return active() && (((RtActor) c).spdcoop$rtTime() - world()) * turnSeconds() > STANDS_AFTER;
+	}
 
 	/** Makes {@code c} the current clock and returns the one it replaces, to put back afterwards. */
 	public static Clock use(Clock c) {

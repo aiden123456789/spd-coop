@@ -23,6 +23,7 @@ import spdcoop.realtime.RtHero;
 import spdcoop.realtime.logic.AttackGate;
 import spdcoop.realtime.logic.PressBuffer;
 import spdcoop.realtime.logic.RestRegen;
+import spdcoop.realtime.logic.TurnMeter;
 
 @Mixin(Hero.class)
 public abstract class HeroMixin implements RtHero {
@@ -34,6 +35,7 @@ public abstract class HeroMixin implements RtHero {
 	@Unique private RestRegen spdcoop$rest = new RestRegen(2f, 3f);
 	@Unique private HeroInput spdcoop$input;
 	@Unique private float spdcoop$bodyUntil;
+	@Unique private TurnMeter spdcoop$turn = new TurnMeter();
 	@Unique private int spdcoop$tapped = -1;
 	@Unique private int spdcoop$current = -1;
 	@Unique private int spdcoop$lastPos = -1;
@@ -46,6 +48,7 @@ public abstract class HeroMixin implements RtHero {
 
 	@Override public AttackGate spdcoop$weapon() { return spdcoop$weapon; }
 	@Override public float spdcoop$bodyUntil() { return spdcoop$bodyUntil; }
+	@Override public TurnMeter spdcoop$turn() { return spdcoop$turn; }
 	@Override public PressBuffer spdcoop$presses() { return spdcoop$presses; }
 	@Override public RestRegen spdcoop$rest() { return spdcoop$rest; }
 	@Override public HeroInput spdcoop$input() { return spdcoop$input; }
@@ -68,6 +71,7 @@ public abstract class HeroMixin implements RtHero {
 		spdcoop$rest = new RestRegen(2f, 3f);
 		spdcoop$presses.clear();
 		spdcoop$bodyUntil = 0;
+		spdcoop$turn = new TurnMeter();
 		spdcoop$heldUntil = 0;
 		spdcoop$refreshAt = 0;
 		spdcoop$current = -1;
@@ -77,7 +81,10 @@ public abstract class HeroMixin implements RtHero {
 	/** Anything that takes the hero's time also keeps the body busy, even while time is frozen. */
 	@Inject(method = "spendConstant", at = @At("HEAD"))
 	private void spdcoop$busy(float time, CallbackInfo ci) {
-		if (RealTime.active() && time > 0) spdcoop$bodyUntil = Math.max(spdcoop$bodyUntil, RealTime.real() + time * RealTime.turnSeconds());
+		if (RealTime.active() && time > 0) {
+			spdcoop$bodyUntil = Math.max(spdcoop$bodyUntil, RealTime.real() + time * RealTime.turnSeconds());
+			spdcoop$turn.begin(RealTime.real(), time * RealTime.turnSeconds());
+		}
 		spdcoop$count(time);
 	}
 
@@ -184,7 +191,9 @@ public abstract class HeroMixin implements RtHero {
 			return;
 		}
 		spdcoop$count(delay);
-		spdcoop$weapon.attacked(RealTime.world(), Combat.heroWeaponDelay(self, delay));
+		float swing = Combat.heroWeaponDelay(self, delay);
+		spdcoop$weapon.attacked(RealTime.world(), swing);
+		spdcoop$turn.begin(RealTime.real(), swing * RealTime.turnSeconds());
 	}
 
 	/** Taking damage does not stop a held movement key in real time. */

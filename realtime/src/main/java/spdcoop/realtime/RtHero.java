@@ -3,6 +3,7 @@ package spdcoop.realtime;
 import spdcoop.realtime.logic.AttackGate;
 import spdcoop.realtime.logic.PressBuffer;
 import spdcoop.realtime.logic.RestRegen;
+import spdcoop.realtime.logic.TurnMeter;
 
 /** Real-time state added to each hero by a mixin. */
 public interface RtHero {
@@ -25,6 +26,8 @@ public interface RtHero {
 	void spdcoop$lastPos(int pos);
 	float spdcoop$refreshAt();
 	void spdcoop$refreshAt(float world);
+	/** How far along the hero's current turn is, for showing it. */
+	TurnMeter spdcoop$turn();
 	/** Original turns the hero's actions have taken that hunger has not counted yet. */
 	float spdcoop$turns();
 	void spdcoop$turns(float t);
