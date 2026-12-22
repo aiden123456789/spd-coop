@@ -136,6 +136,11 @@ Not done or not checked:
   host tells each window through the status byte. The border has not been seen in a window.
 - Time holds while the hero's own shot is in the air, so an enemy that takes a step cannot make it miss,
   and a click on the cell an enemy just left means the enemy (`Shots`, `ShotCheck`).
+- In a fight a circle over the hero's head fills up as the turn passes (`TurnCircle`); the counter and
+  spinner in the corner are hidden in real time. The walking animation ends with the step, not the turn.
+- The combat pace can be switched off for a new game, beside the difficulty, or on the hosting window.
+- Quickslot keys pressed while the hero is busy are used as soon as the hero is free (`QuickKeys`).
+  The original ignores them. None of these four has been seen in a window. Rules: `TurnCheck`.
 - Checks: `QolCheck`. The hero screen's arrow and the first-run menus are not covered headless.
 
 ## Phase 4: first connection. Done 2026-12-22

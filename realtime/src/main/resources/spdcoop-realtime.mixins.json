@@ -26,7 +26,11 @@
     "KeyBindingsMixin",
     "MagicMissileMixin",
     "MissileSpriteMixin",
-    "CellSelectorMixin"
+    "CellSelectorMixin",
+    "StatusPaneMixin",
+    "CharSpriteMixin",
+    "QuickSlotButtonAccess",
+    "ButtonPress"
   ],
   "injectors": {
     "defaultRequire": 1

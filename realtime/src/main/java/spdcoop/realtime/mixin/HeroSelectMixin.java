@@ -13,14 +13,16 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import spdcoop.realtime.Settings;
 import spdcoop.realtime.ui.DifficultyButton;
+import spdcoop.realtime.ui.SlowCombatButton;
 
-/** Puts the difficulty beside the start button of a new game. */
+/** Puts the difficulty and the combat pace beside the start button of a new game. */
 @Mixin(HeroSelectScene.class)
 abstract class HeroSelectMixin extends PixelScene {
 	@Shadow private IconButton btnOptions;
 	@Shadow private float uiAlpha;
 
 	@Unique private DifficultyButton spdcoop$difficulty;
+	@Unique private SlowCombatButton spdcoop$slowCombat;
 
 	@Inject(method = "create", at = @At("TAIL"))
 	private void spdcoop$offer(CallbackInfo ci) {
@@ -33,14 +35,24 @@ abstract class HeroSelectMixin extends PixelScene {
 		align(b);
 		add(b);
 		spdcoop$difficulty = b;
+
+		SlowCombatButton s = new SlowCombatButton();
+		// Beside the difficulty where there is room, and over it where there isn't.
+		boolean fits = landscape() && b.right() + 1 + DifficultyButton.WIDTH <= Camera.main.width - 2;
+		s.setRect(fits ? b.right() + 1 : b.left(), fits ? b.top() : b.top() - DifficultyButton.HEIGHT - 1, DifficultyButton.WIDTH, DifficultyButton.HEIGHT);
+		align(s);
+		add(s);
+		spdcoop$slowCombat = s;
 	}
 
 	/** Fades along with everything around it. */
 	@Inject(method = "updateFade", at = @At("TAIL"))
 	private void spdcoop$fade(CallbackInfo ci) {
-		if (spdcoop$difficulty == null) return;
+		if (spdcoop$slowCombat == null) return;
 		float alpha = GameMath.gate(0f, uiAlpha, 1f);
 		spdcoop$difficulty.enable(alpha != 0);
 		spdcoop$difficulty.alpha(alpha);
+		spdcoop$slowCombat.enable(alpha != 0);
+		spdcoop$slowCombat.alpha(alpha);
 	}
 }

@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import spdcoop.net.Protocol;
+import spdcoop.realtime.Settings;
 import spdcoop.server.ServerMain;
 import spdcoop.server.ws.WsConnection;
 
@@ -50,6 +51,7 @@ public final class WndMultiplayer extends Window {
 			}
 		});
 		row(() -> "Players: " + (open() ? "any computer" : "this computer only"), b -> GameSettings.put(OPEN, !open()));
+		row(() -> "Slow combat: " + (Settings.chosenSlowCombat() ? "on" : "off"), b -> Settings.chooseSlowCombat(!Settings.chosenSlowCombat()));
 		row(() -> "Host game", b -> host());
 		y += GAP;
 		text("Address", WndMultiplayer::address, 100, v -> GameSettings.put(ADDRESS, v));

@@ -1,10 +1,8 @@
 package spdcoop.realtime.ui;
 
-import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.watabou.noosa.ColorBlock;
 import com.watabou.noosa.Game;
 import com.watabou.noosa.ui.Component;
-import spdcoop.realtime.Pace;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.logic.FightAlarm;
 
@@ -49,7 +47,7 @@ public final class CombatBorder extends Component {
 	public void update() {
 		super.update();
 		left = Math.max(0, left - Game.elapsed);
-		if (alarm.update(Game.elapsed, fighting())) left = SECONDS;
+		if (alarm.update(Game.elapsed, RealTime.showsFight())) left = SECONDS;
 		float alpha = brightness(left);
 		for (ColorBlock s : sides) {
 			s.visible = alpha > 0;
@@ -60,10 +58,5 @@ public final class CombatBorder extends Component {
 	/** How bright the border is with this many seconds to go: up and down again once per blink. */
 	public static float brightness(float left) {
 		return left <= 0 ? 0 : (float) Math.abs(Math.sin(Math.PI * BLINKS * left / SECONDS));
-	}
-
-	private static boolean fighting() {
-		if (RealTime.replica != null) return RealTime.replicaFighting;
-		return RealTime.active() && Dungeon.hero != null && Dungeon.hero.isAlive() && Pace.fighting(Dungeon.hero);
 	}
 }
