@@ -9,6 +9,8 @@
     "CharMixin",
     "HeroMixin",
     "MobMixin",
+    "ItemMixin",
+    "HungerMixin",
     "MobHuntingMixin",
     "TenguHuntingMixin",
     "RipperHuntingMixin",

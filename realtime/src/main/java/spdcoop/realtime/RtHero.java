@@ -15,13 +15,16 @@ public interface RtHero {
 	/** The enemy the player last clicked or tapped, by actor id, or -1. */
 	int spdcoop$tapped();
 	void spdcoop$tapped(int id);
-	/** The enemy the hero last swung at, or -1. */
+	/** The enemy the hero is fighting, or -1. The player starts a fight by striking first, and ends it by moving. */
 	int spdcoop$current();
 	void spdcoop$current(int id);
 	int spdcoop$lastPos();
 	void spdcoop$lastPos(int pos);
 	float spdcoop$refreshAt();
 	void spdcoop$refreshAt(float world);
+	/** Original turns the hero's actions have taken that hunger has not counted yet. */
+	float spdcoop$turns();
+	void spdcoop$turns(float t);
 	/** A new floor or a restarted clock: forget timers measured on the old clock. */
 	void spdcoop$resetClocks();
 	/** Runs the original attack code on a target already known to be in reach. */

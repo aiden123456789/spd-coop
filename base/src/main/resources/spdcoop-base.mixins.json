@@ -3,6 +3,7 @@
   "minVersion": "0.8.7",
   "package": "spdcoop.base.mixin",
   "compatibilityLevel": "JAVA_17",
-  "client": ["DesktopLauncherMixin"],
+  "mixins": ["HeroClassMixin", "IntroMixin", "EntranceDoorsMixin"],
+  "client": ["DesktopLauncherMixin", "BackArrowMixin", "OldTutorialMixin"],
   "injectors": { "defaultRequire": 1 }
 }

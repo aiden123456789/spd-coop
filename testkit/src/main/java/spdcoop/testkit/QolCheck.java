@@ -1,0 +1,306 @@
+package spdcoop.testkit;
+
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
+import com.shatteredpixel.shatteredpixeldungeon.Statistics;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Hunger;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat;
+import com.shatteredpixel.shatteredpixeldungeon.items.Gold;
+import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
+import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.items.bombs.Bomb;
+import com.shatteredpixel.shatteredpixeldungeon.items.food.Food;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHealing;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Dagger;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Sword;
+import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
+import com.shatteredpixel.shatteredpixeldungeon.levels.RegularLevel;
+import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
+import com.shatteredpixel.shatteredpixeldungeon.levels.rooms.Room;
+import com.watabou.utils.PathFinder;
+import com.watabou.utils.Point;
+import java.util.ArrayList;
+import java.util.List;
+import spdcoop.api.AttackMode;
+import spdcoop.realtime.RealTime;
+import spdcoop.realtime.Settings;
+
+/** The quality-of-life changes, played in real time with one hero. */
+final class QolCheck {
+	interface Report { void check(String name, boolean ok, String detail); }
+	/** A fresh floor with one hero on it. */
+	interface Floors { Hero open(int depth); }
+
+	private final Report r;
+	private final Floors floors;
+	private Hero hero;
+	private Level level;
+
+	private QolCheck(Report r, Floors floors) {
+		this.r = r;
+		this.floors = floors;
+	}
+
+	static void run(Report r, Floors floors) {
+		QolCheck c = new QolCheck(r, floors);
+		Settings.attackMode(AttackMode.AUTO);
+		c.start();
+		c.pickingUp();
+		c.fighting();
+		c.sneaking();
+		c.hunger();
+		c.searching();
+		RealTime.start(false);
+	}
+
+	private void start() {
+		int open = 0;
+		for (HeroClass k : HeroClass.values()) if (k.isUnlocked()) open++;
+		r.check("every hero can be picked from the start", open == HeroClass.values().length, open + "/" + HeroClass.values().length);
+		int hidden = 0, shut = 0, tried = 0;
+		for (int i = 0; i < 60; i++) {
+			Dungeon.seed = 880 + i;
+			Dungeon.init();
+			for (int depth = 1; depth <= 2; depth++) {
+				Dungeon.depth = depth;
+				Dungeon.branch = 0;
+				RegularLevel l = (RegularLevel) Dungeon.newLevel();
+				Room first = l.room(l.entrance());
+				if (first == null) continue;
+				boolean way = false;
+				for (Room.Door d : first.connected.values()) {
+					int t = l.map[l.pointToCell(new Point(d.x, d.y))];
+					if (t != Terrain.SECRET_DOOR) way = true;
+					else if (depth == 1) hidden++;
+				}
+				tried++;
+				if (!way) shut++;
+			}
+		}
+		r.check("the first room's doors are there from the start", !SPDSettings.intro() && tried > 100 && hidden == 0 && shut == 0,
+				tried + " floors, " + hidden + " doors hidden on floor 1, " + shut + " first rooms with no way out in sight");
+	}
+
+	private void pickingUp() {
+		int row = open(3);
+		Item potion = new PotionOfHealing(), sword = new Sword();
+		level.drop(potion, row + 1);
+		level.drop(new Gold(50), row + 2);
+		level.drop(sword, row + 2);
+		int gold = Dungeon.gold;
+		float time = walk(row + 3);
+		boolean all = has(PotionOfHealing.class) && has(Sword.class) && Dungeon.gold == gold + 50
+				&& level.heaps.get(row + 1) == null && level.heaps.get(row + 2) == null;
+		r.check("walking over items picks them all up without stopping", all && time < 0.65f, String.format("3 tiles in %.2f s", time));
+
+		level.drop(new Food(), row + 2);
+		float click = walk(row + 2);
+		r.check("clicking an item picks it up at once too", level.heaps.get(row + 2) == null && click < 0.3f, String.format("%.2f s", click));
+
+		while (new Sword().collect(hero.belongings.backpack)) { }
+		level.drop(new Dagger(), row + 1);
+		level.drop(new Gold(5), row + 1);
+		walk(row);
+		Heap left = level.heaps.get(row + 1);
+		r.check("a full bag leaves the item there, and still takes gold", left != null && left.size() == 1 && left.peek() instanceof Dagger && Dungeon.gold == gold + 55, "");
+
+		Bomb bomb = new Bomb();
+		Heap lit = level.drop(bomb, row + 2);
+		bomb.fuse = new Bomb.Fuse().ignite(bomb);
+		level.drop(new Food(), row + 3).type = Heap.Type.CHEST;
+		hero.pos = row + 1;
+		if (hero.handle(row + 2)) hero.curAction = new com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroAction.Move(row + 3);
+		hero.next();
+		run(0.6f);
+		r.check("a lit bomb and a chest are left alone", hero.pos == row + 3 && bomb.fuse != null && level.heaps.get(row + 3) != null && lit.items.contains(bomb), "");
+	}
+
+	private void fighting() {
+		int row = open(1);
+		hero.belongings.weapon = new Dagger();
+		hero.belongings.weapon.identify();
+		Rat left = rat(row - 1), right = rat(row + 1);
+		run(5);
+		int before = Stage.attacks(hero);
+		r.check("nobody is hit until the player strikes first", before == 0, before + " swings");
+		click(right.pos);
+		run(8);
+		int hits = Stage.attacks(hero);
+		r.check("then only that enemy, again and again", hits >= 7 && right.HP < right.HT && left.HP == left.HT, hits + " swings, the other rat untouched " + (left.HP == left.HT));
+		click(left.pos);
+		run(4);
+		int rightHp = right.HP;
+		run(4);
+		r.check("clicking the other one switches to it", left.HP < left.HT && right.HP == rightHp, "");
+		right.HP = 0;
+		int w = level.width();
+		hero.handle(row + w);
+		hero.next();
+		run(0.5f);
+		boolean moved = hero.pos == row + w;
+		int then = Stage.attacks(hero);
+		run(5);
+		r.check("moving away ends the fight, even with it next to you", moved && level.adjacent(left.pos, hero.pos) && Stage.attacks(hero) == then, (Stage.attacks(hero) - then) + " swings after");
+		left.HP = 1;
+		Rat other = rat(row + w + 1);
+		run(0.5f); // a new enemy coming into view interrupts the hero, as in the original
+		click(left.pos);
+		run(6);
+		r.check("killing one enemy doesn't start on the next", !left.isAlive() && other.HP == other.HT, "left alive " + left.isAlive());
+	}
+
+	private void sneaking() {
+		int tried = 0, lasts = 0, landed = 0, once = 0, lost = 0;
+		for (int depth = 1; depth <= 4; depth++) {
+			for (int again = 0; again < 2; again++) {
+				open(depth);
+				int[] d = doorway();
+				if (d == null) continue;
+				tried++;
+				hero.belongings.weapon = new Dagger();
+				hero.pos = d[2];
+				Rat rat = rat(d[0]);
+				rat.state = rat.WANDERING;
+				rat.beckon(hero.pos);
+				for (int i = 0; i < 200 && rat.pos != d[1]; i++) RealTime.tick();
+				run(5);
+				boolean noticed = rat.state == rat.HUNTING && Stage.attacks(rat) > 0;
+				if (noticed && rat.pos == d[1] && rat.surprisedBy(hero)) lasts++;
+				if (again == 1) {
+					// Step back and return: the chance is gone.
+					hero.pos = d[2] + (d[2] - d[1]);
+					run(0.1f);
+					hero.pos = d[2];
+					run(0.1f);
+					if (!rat.surprisedBy(hero)) lost++;
+					continue;
+				}
+				int sneaks = Statistics.sneakAttacks;
+				click(rat.pos);
+				run(0.2f);
+				if (Statistics.sneakAttacks == sneaks + 1 && rat.HP < rat.HT) landed++;
+				run(5);
+				if (Statistics.sneakAttacks == sneaks + 1) once++;
+			}
+		}
+		r.check("5 s after an enemy steps through the door it can still be sneak attacked", tried >= 6 && lasts == tried, lasts + "/" + tried);
+		r.check("the sneak attack lands, once", landed == once && landed * 2 == tried, landed + " landed, " + once + " only once, of " + tried / 2);
+		r.check("moving gives the chance up", lost * 2 == tried, lost + "/" + tried / 2);
+	}
+
+	private void hunger() {
+		int row = open(2);
+		run(60);
+		int idle = level();
+		hero.rest(false);
+		run(3);
+		hero.rest(true);
+		run(20);
+		int rested = level();
+		hero.resting = false;
+		run(1);
+		r.check("standing still or resting never makes the hero hungrier", idle == 0 && rested == 0, idle + " after a minute, " + rested + " after resting");
+		int steps = 0;
+		for (int i = 0; i < 20; i++) {
+			walk(row + (i % 2 == 0 ? 3 : 0));
+			steps += 3;
+		}
+		run(4);
+		int walked = level();
+		r.check("a step is a turn of hunger", Math.abs(walked - steps) <= 1, walked + " after " + steps + " steps");
+		Rat rat = rat(row + 1);
+		run(0.5f);
+		click(rat.pos);
+		int s = 0;
+		run(10);
+		int swings = Stage.attacks(hero) - s;
+		run(0);
+		r.check("so is a swing", swings >= 7 && Math.abs(level() - walked - swings) <= 1, (level() - walked) + " for " + swings + " swings");
+	}
+
+	private void searching() {
+		int row = open(2);
+		run(1);
+		hero.search(true);
+		int ticks = 0;
+		while (!hero.ready && ticks < 100) { RealTime.tick(); ticks++; }
+		float time = walk(row + 1);
+		r.check("the hero can walk right after a search", ticks <= 2 && hero.pos == row + 1 && time < 0.3f, ticks + " steps of the clock");
+		run(2);
+		r.check("a search costs as much food as before", Math.abs(level() - 7) <= 1, level() + ", expected 6 and a step");
+	}
+
+	// ---- the stage
+
+	private int level() { return hero.buff(Hunger.class).hunger(); }
+
+	private boolean has(Class<? extends Item> k) { return hero.belongings.getItem(k) != null; }
+
+	/** Opens a floor with no monsters and puts the hero at the left of four plain cells with room around them. */
+	private int open(int depth) {
+		hero = floors.open(depth);
+		hero.HP = hero.HT = 100_000;
+		level = Dungeon.level;
+		for (Mob m : new ArrayList<>(level.mobs)) Actor.remove(m);
+		level.mobs.clear();
+		int row = -1;
+		for (int c = 0; c < level.length() && row < 0; c++) {
+			boolean ok = true;
+			for (int x = -1; x <= 3 && ok; x++) for (int y = -1; y <= 1 && ok; y++) ok = plain(c + x + y * level.width());
+			if (ok) row = c;
+		}
+		if (row < 0) throw new IllegalStateException("no open floor");
+		hero.pos = row;
+		RealTime.start(true);
+		run(0.3f);
+		return row;
+	}
+
+	private boolean plain(int c) {
+		return c > 0 && c < level.length() && level.insideMap(c) && level.passable[c] && !level.avoid[c] && !level.pit[c]
+				&& level.map[c] != Terrain.DOOR && level.map[c] != Terrain.HIGH_GRASS && level.heaps.get(c) == null
+				&& level.plants.get(c) == null && level.traps.get(c) == null && level.getTransition(c) == null;
+	}
+
+	/** A closed door with floor on both sides in a line: far side, door, near side with a cell behind it. */
+	private int[] doorway() {
+		for (int c = 0; c < level.length(); c++) {
+			if (level.map[c] != Terrain.DOOR || level.heaps.get(c) != null) continue;
+			for (int o : PathFinder.NEIGHBOURS4) {
+				if (plain(c + o) && plain(c - o) && plain(c - 2 * o) && plain(c + 2 * o)) return new int[] {c + 2 * o, c, c - o};
+			}
+		}
+		return null;
+	}
+
+	private Rat rat(int cell) {
+		Rat rat = new Rat();
+		rat.HP = rat.HT = 10_000;
+		rat.pos = cell;
+		level.mobs.add(rat);
+		Stage.dress(rat);
+		Actor.add(rat);
+		return rat;
+	}
+
+	private void click(int cell) {
+		for (int i = 0; i < 40 && !hero.ready; i++) RealTime.tick();
+		if (hero.handle(cell)) hero.next();
+	}
+
+	/** Seconds it took to get there and be ready again. */
+	private float walk(int cell) {
+		float start = RealTime.world();
+		click(cell);
+		for (int i = 0; i < 400 && !(hero.pos == cell && hero.ready); i++) RealTime.tick();
+		return RealTime.world() - start;
+	}
+
+	private static void run(float seconds) {
+		for (int i = 0, n = Math.round(seconds / RealTime.DT); i < n; i++) RealTime.tick();
+	}
+}

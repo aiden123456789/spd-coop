@@ -32,11 +32,14 @@ public final class Combat {
 
 	/** Attack button or key held down (solo play). */
 	public static volatile boolean held;
+	private static boolean watching;
 	/** Set while the hero swings on its own, so the click handler does not intercept it. */
 	static boolean swinging;
 
 	private Combat() {}
 
+	/** Set while the original's own surprise rule is being asked. */
+	public static boolean watching() { return watching; }
 	public static boolean swinging() { return swinging; }
 
 	/** The original swing delay, scaled like any other action, as a cooldown in seconds. */
@@ -50,6 +53,7 @@ public final class Combat {
 		RtHero x = (RtHero) h;
 		RtActor r = (RtActor) h;
 		restHeal(h, x, world);
+		watchForSurprises(h);
 
 		boolean idle = r.spdcoop$parked() && h.ready;
 		if (!idle) return;
@@ -75,6 +79,9 @@ public final class Combat {
 		boolean pressed = x.spdcoop$presses().pending(world);
 		if (mode == AttackMode.MANUAL && !pressed && !held) return;
 		int tapped = pressed && x.spdcoop$presses().target() >= 0 ? x.spdcoop$presses().target() : x.spdcoop$tapped();
+		// Auto keeps hitting the enemy the player struck, and no other: starting a fight is the player's choice.
+		if (mode == AttackMode.AUTO && !pressed) tapped = x.spdcoop$current();
+		if (mode == AttackMode.AUTO && !pressed && tapped < 0) return;
 		Mob target = choose(h, mode, tapped, x.spdcoop$current(), true);
 		if (target == null) return;
 		if (pressed) x.spdcoop$presses().take(world);
@@ -105,7 +112,7 @@ public final class Combat {
 		List<TargetPicker.Foe> foes = new ArrayList<>();
 		List<Mob> mobs = new ArrayList<>(Dungeon.level.mobs);
 		for (Mob m : mobs) {
-			if (!m.isAlive()) continue;
+			if (!m.isAlive() || mode == AttackMode.AUTO && tapped >= 0 && m.id() != tapped) continue;
 			boolean visible = m.pos >= 0 && m.pos < h.fieldOfView.length && h.fieldOfView[m.pos] && m.invisible <= 0;
 			foes.add(new TargetPicker.Foe(m.id(), visible && h.canAttack(m) ? 1 : 99, m.HP,
 					m.alignment == Char.Alignment.ENEMY, m.state == m.HUNTING || m.state == m.FLEEING,
@@ -115,6 +122,20 @@ public final class Combat {
 		int id = TargetPicker.pick(foes, 1, pick, tapped, current, h.invisible > 0, pressed);
 		for (Mob m : mobs) if (m.id() == id) return m;
 		return null;
+	}
+
+	/** Remembers which enemies have not noticed the hero, so the chance to surprise them can outlast their next turn. */
+	private static void watchForSurprises(Hero h) {
+		if (h.fieldOfView == null || Dungeon.level == null || h.fieldOfView.length != Dungeon.level.length()) return;
+		watching = true;
+		try {
+			for (Mob m : Dungeon.level.mobs) {
+				boolean unaware = m.isAlive() && m.alignment == Char.Alignment.ENEMY && h.fieldOfView[m.pos] && m.surprisedBy(h, false);
+				((RtMob) m).spdcoop$ambush(h.id()).watch(m.pos, h.pos, unaware);
+			}
+		} finally {
+			watching = false;
+		}
 	}
 
 	/** Fork rule: 1 HP every 3 s after standing still for 2 s with no enemy close. */

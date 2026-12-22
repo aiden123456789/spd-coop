@@ -1,5 +1,6 @@
 package spdcoop.realtime;
 
+import spdcoop.realtime.logic.Ambush;
 import spdcoop.realtime.logic.AttackGate;
 
 /** Real-time state added to each enemy by a mixin. */
@@ -11,6 +12,8 @@ public interface RtMob {
 	void spdcoop$turnSeconds(float s);
 	float spdcoop$lastTurn();
 	void spdcoop$lastTurn(float time);
+	/** A hero's chance to surprise this enemy, by the hero's actor id. */
+	Ambush spdcoop$ambush(int hero);
 	/** Leftover fraction of a whole-number turn counter. */
 	double[] spdcoop$carry(String field);
 }
