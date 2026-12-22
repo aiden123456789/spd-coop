@@ -35,5 +35,6 @@ public abstract class CharMixin implements RtChar {
 		if (!RealTime.active() || from == to || !((Object) this instanceof Mob) || RealTime.acting() != (Object) this) return;
 		spend(-(1f - Pace.mobStep((Mob) (Object) this)) / speed());
 		((RtMob) (Object) this).spdcoop$gate().disengage();
+		((RtMob) (Object) this).spdcoop$stepped(from, RealTime.real());
 	}
 }

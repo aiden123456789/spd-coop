@@ -117,6 +117,7 @@ public final class RealTime {
 	/** Called when a floor is shown. Turns the clock on if the player wants real time. */
 	public static void start(boolean on) {
 		clock.active = on;
+		if (!inRoom()) Shots.clear();
 		clock.world = Actor.now();
 		clock.real = clock.world;
 		clock.lastNow = clock.world;
@@ -134,6 +135,8 @@ public final class RealTime {
 		Clock c = clock;
 		List<Hero> all = c.heroes.get();
 		if (all.stream().noneMatch(Hero::isAlive)) return;
+		// In a room nothing really flies: a server has no screen, and shots land at once.
+		if (!inRoom() && Shots.hold(Dungeon.hero)) return;
 		// The game moves "now" itself when a floor loads; follow it.
 		if (Actor.now() != c.lastNow) {
 			c.world = Actor.now();

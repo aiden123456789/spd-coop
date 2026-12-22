@@ -34,6 +34,15 @@ public abstract class MobMixin implements RtMob {
 		return spdcoop$carry.computeIfAbsent(field, k -> new double[1]);
 	}
 
+	@Unique private int spdcoop$steppedFrom = -1;
+	@Unique private float spdcoop$steppedAt;
+	@Override public int spdcoop$steppedFrom() { return spdcoop$steppedFrom; }
+	@Override public float spdcoop$steppedAt() { return spdcoop$steppedAt; }
+	@Override public void spdcoop$stepped(int from, float at) {
+		spdcoop$steppedFrom = from;
+		spdcoop$steppedAt = at;
+	}
+
 	@Unique private java.util.Map<Integer, Ambush> spdcoop$ambushes;
 	@Override public Ambush spdcoop$ambush(int hero) {
 		if (spdcoop$ambushes == null) spdcoop$ambushes = new java.util.HashMap<>();
