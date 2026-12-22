@@ -132,6 +132,10 @@ public final class CodecTest {
         f.add(new Messages.Respawn(15000L));
         f.add(new Messages.Ended("Ada", true, 30000L));
         f.add(new Messages.Ended("Ada", false, 0L));
+        f.add(new Messages.Look(true));
+        f.add(new Messages.Look(false));
+        f.add(new Messages.Games(List.of()));
+        f.add(new Messages.Games(List.of(new Messages.Games.Game("Ada's game", 25570, 1, 5, true), new Messages.Games.Game("", 25571, 0, 5, false))));
         f.add(new Messages.Pong(1703123456790L, 1703123456789L));
         f.add(new Messages.ChatMessage(1, "Ada", "hi all"));
         f.add(new Messages.Chat(mixedText()));
@@ -423,8 +427,8 @@ public final class CodecTest {
             }
         } else if (expected instanceof Messages.Respawn m) {
             assertEquals(m.timerMs(), ((Messages.Respawn) actual).timerMs());
-        } else if (expected instanceof Messages.Ended m) {
-            assertEquals(m, actual);
+        } else if (expected instanceof Messages.Ended || expected instanceof Messages.Look || expected instanceof Messages.Games) {
+            assertEquals(expected, actual);
         } else if (expected instanceof Messages.Pong m) {
             Messages.Pong a = (Messages.Pong) actual;
             assertEquals(m.serverTime(), a.serverTime());

@@ -33,6 +33,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.BooleanSupplier;
 import spdcoop.api.AttackMode;
 import spdcoop.net.Codec;
@@ -45,6 +46,7 @@ import spdcoop.server.Carried;
 import spdcoop.server.FloorNews;
 import spdcoop.server.GameServer;
 import spdcoop.server.Globals;
+import spdcoop.server.Listing;
 import spdcoop.server.Lobby;
 import spdcoop.server.Room;
 import spdcoop.server.Saves;
@@ -535,6 +537,40 @@ final class NetCheck {
 		now += 61_000;
 		Client later = join("eve", "sesame", Protocol.VERSION);
 		check.check("guessing the password has to wait", last != null && last.startsWith("Too many") && right != null && right.startsWith("Too many") && later.welcome != null, last + " / " + right + " / " + later.refused);
+		listed();
+	}
+
+	/** A game is only in the list if it wants to be, and one server also names the others beside it. */
+	private void listed() throws IOException, InterruptedException {
+		try (GameServer other = new GameServer(0, InetAddress.getLoopbackAddress(), "", 99)) {
+			other.list("Open dungeon");
+			List<Messages.Games.Game> none = look(other, false);
+			server.list("", other.port(), 1);
+			List<Messages.Games.Game> one = look(other, true);
+			server.list("Locked dungeon", other.port());
+			List<Messages.Games.Game> two = look(other, true);
+			check.check("a private game is not in the list, the public one beside it is", none.isEmpty()
+					&& one.equals(List.of(new Messages.Games.Game("Open dungeon", other.port(), 0, Lobby.MAX_PLAYERS, false))), none + ", " + one);
+			check.check("a public game with a password is in the list, and still wants it", two.size() == 2 && two.get(0).locked() && two.get(0).port() == server.port()
+					&& two.get(0).players() == lobbySize() && !two.get(1).locked() && "Wrong password".equals(join("fay", "", Protocol.VERSION).refused), two + "");
+		}
+	}
+
+	private int lobbySize() { return server.lobby().playerCount(); }
+
+	private List<Messages.Games.Game> look(GameServer other, boolean all) throws IOException, InterruptedException {
+		CompletableFuture<List<Messages.Games.Game>> answer = CompletableFuture.supplyAsync(() -> {
+			try {
+				return Listing.ask("127.0.0.1", server.port(), all, 8000);
+			} catch (IOException e) {
+				throw new java.io.UncheckedIOException(e);
+			}
+		});
+		until(4000, () -> {
+			other.beat(now);
+			return answer.isDone();
+		});
+		return answer.join();
 	}
 
 	/** Both players loot, wear, drop, throw and drink their own things, and nobody else's. */

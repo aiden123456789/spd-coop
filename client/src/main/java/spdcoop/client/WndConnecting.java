@@ -70,7 +70,7 @@ final class WndConnecting extends Window {
 		worker.start();
 	}
 
-	private static String explain(IOException e) {
+	static String explain(IOException e) {
 		if (e instanceof UnknownHostException) return "There is no computer with that address.";
 		if (e instanceof ConnectException) return "No game is running at that address.";
 		if (e instanceof SocketTimeoutException) return "The host did not answer.";

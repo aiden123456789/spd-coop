@@ -134,6 +134,10 @@ public final class GameServer implements AutoCloseable {
 	}
 
 	private final String password;
+	/** What this game is called in the list of games, or "" when it is private. */
+	private String title = "";
+	/** The other games that run beside this one, for whoever asks what there is. */
+	private Listing listing = new Listing();
 	private final WsServer socket;
 	private final Server server = new Server();
 	/** Something to show or play, the floor it happened on and the hero whose turn it was about. */
@@ -258,6 +262,16 @@ public final class GameServer implements AutoCloseable {
 		Stage.rewards = new QuestRewards(lobby);
 	}
 
+	/**
+	 * Puts this game in the list that anybody at this address can ask for; an empty name keeps it private.
+	 * {@code beside} are the ports of the other games on this computer that the list may name.
+	 */
+	public void list(String name, int... beside) {
+		title = name.strip();
+		listing.close();
+		listing = new Listing(beside);
+	}
+
 	public int port() { return socket.port(); }
 	public Lobby lobby() { return lobby; }
 
@@ -286,6 +300,7 @@ public final class GameServer implements AutoCloseable {
 
 	@Override public void close() {
 		save();
+		listing.close();
 		socket.close();
 		GLog.update.remove(log);
 		if (Stage.asker == questions) {
@@ -364,7 +379,14 @@ public final class GameServer implements AutoCloseable {
 	private void hello(WsConnection conn, byte[] frame, long now) {
 		Messages.Hello hello;
 		try {
-			if (!(Codec.decode(frame) instanceof Messages.Hello h)) throw new ProtocolException("expected hello");
+			Message first = Codec.decode(frame);
+			if (first instanceof Messages.Look x) {
+				List<Messages.Games.Game> own = title.isEmpty() ? List.of()
+						: List.of(new Messages.Games.Game(title, port(), lobby.playerCount(), Lobby.MAX_PLAYERS, !password.isEmpty()));
+				listing.answer(conn, own, x.all());
+				return;
+			}
+			if (!(first instanceof Messages.Hello h)) throw new ProtocolException("expected hello");
 			hello = h;
 		} catch (ProtocolException e) {
 			conn.close(WsFrame.CLOSE_PROTOCOL, "expected hello");

@@ -560,4 +560,14 @@ Not checked: two computers, the firewall prompt.
 - Checks: `net` +5 (a flood of orders and of chat, a silent connection, a message too long, guessing), `Allowance` is
   unit-tested.
 
+## A list of games. Done 2026-12-22
+
+- "List games" in the Multiplayer window asks the address which games may be seen there, shows how many play and
+  which want a password, and joins the one that is clicked. Every game is a server on a port of its own;
+  the one that is asked also asks the others beside it (`Look` 0x0D, `Games` 0x90).
+- A hosted game is private unless "Players" says "any computer, listed". A private one is joined by its address, as before.
+- This lists what runs on one computer. There is no central list, and no matchmaking. The public dungeon of the
+  other fork, whose items and bosses come back, is not built either: it is a rule of its own.
+- Checks: `net` +2; the list and the password question were seen in a window, against two servers on this computer.
+
 ## Next: the rest of Phase 5

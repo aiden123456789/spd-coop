@@ -18,6 +18,8 @@ public final class ServerMain {
 	public static final String READY = "SPDCOOP SERVER READY ";
 	private static final String FAILED = "Could not open port ";
 	public static final String PASSWORD = "SPDCOOP_PASSWORD";
+	/** What the game is called in the list of games. Without it the game is private. */
+	public static final String ROOM = "SPDCOOP_ROOM";
 	public static final int DEFAULT_PORT = 25570;
 
 	private ServerMain() {}
@@ -32,6 +34,8 @@ public final class ServerMain {
 			GameServer server = new GameServer(port, open ? null : InetAddress.getLoopbackAddress(),
 					System.getenv(PASSWORD), Long.getLong("spdcoop.seed", DungeonSeed.randomSeed()),
 					Path.of(System.getProperty("spdcoop.save", "saves/multiplayer.dat")), !Boolean.getBoolean("spdcoop.new"));
+			String room = System.getenv(ROOM);
+			if (room != null) server.list(room);
 			if (Boolean.getBoolean("spdcoop.child")) stopWithParent(server);
 			System.out.println(READY + server.port());
 			server.run();

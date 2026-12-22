@@ -4,8 +4,8 @@ import spdcoop.api.AttackMode;
 import java.util.List;
 
 /**
- * Every message on the wire, as a record. Client-to-server types are 0x01 to 0x0C;
- * server-to-client types are 0x81 to 0x8F, so the high bit of the type byte says the
+ * Every message on the wire, as a record. Client-to-server types are 0x01 to 0x0D;
+ * server-to-client types are 0x81 to 0x90, so the high bit of the type byte says the
  * direction and one {@code decode} serves both ends. The byte-level layout of each payload
  * is in {@code docs/04-protocol.md}; the codec must match it exactly.
  *
@@ -64,6 +64,14 @@ public final class Messages {
 	/** A chat line. */
 	public record Chat(String text) implements Message {
 		public static final int TYPE = 0x08;
+	}
+
+	/**
+	 * Sent instead of a {@link Hello}: which games may be seen here? With {@code all} the server also asks
+	 * the others that run beside it; without, it speaks for itself only.
+	 */
+	public record Look(boolean all) implements Message {
+		public static final int TYPE = 0x0D;
 	}
 
 	/** Milliseconds since the epoch, for the round-trip time echo. */
@@ -196,6 +204,14 @@ public final class Messages {
 		/** {@code armorTier} is what their portrait wears. {@code expMax} is what the next level takes. */
 		public record Member(int playerId, int heroId, String name, String heroClass, int armorTier, int hp, int hpMax, int level, int exp, int expMax,
 				int depth, boolean alive) {}
+	}
+
+	/** The answer to a {@link Look}, after which the server closes the connection. */
+	public record Games(List<Game> games) implements Message {
+		public static final int TYPE = 0x90;
+
+		/** One game at the address that was asked. {@code locked} means that it wants a password. */
+		public record Game(String name, int port, int players, int most, boolean locked) {}
 	}
 
 	/** Respawn countdown in milliseconds; 0 means the timer is off. */

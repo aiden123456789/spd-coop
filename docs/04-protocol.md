@@ -1,4 +1,4 @@
-# Protocol 3
+# Protocol 5
 
 The wire format for multiplayer. Compact binary, one message per WebSocket **binary**
 frame. WebSocket is the transport from the start because browsers can use it later;
@@ -33,9 +33,9 @@ no endianness beyond the varint rules.
 ```
 
 The type byte's high bit gives the direction: clear for client-to-server (types
-`0x01`–`0x0C`), set for server-to-client (types `0x81`–`0x8D`). One `decode` call
+`0x01`–`0x0D`), set for server-to-client (types `0x81`–`0x90`). One `decode` call
 serves both ends; anything else is an unknown type and invalid. Type `0x00`, the gaps
-(`0x0D`–`0x7F`, `0x80`, `0x8E` and above) and any byte not listed below are invalid.
+(`0x0E`–`0x7F`, `0x80`, `0x91` and above) and any byte not listed below are invalid.
 
 ## 3. Client to server
 
@@ -53,6 +53,11 @@ serves both ends; anything else is an unknown type and invalid. Type `0x00`, the
 | `0x0A` | `Act` | zigzag x · zigzag y |
 | `0x0B` | `Order` | u8 what · string name |
 | `0x0C` | `Slot` | zigzag slot · zigzag itemId (`0` empties it) |
+| `0x0D` | `Look` | bool all |
+
+`Look` takes the place of `Hello` when a window only wants to know which games there are. The server answers
+with `Games` and closes the connection. A private game is not in the list; `locked` ones want a password. With
+`all` the server also asks the other games of the same installation, which are on ports of their own.
 
 `Hello` is always the first message a joiner sends. `proto` is `Protocol.VERSION`.
 `token` is a secret that each installation makes up once (at most 64 characters): the first to join under a name
@@ -92,6 +97,7 @@ class ability whose action button is of class `name`, `5` this window now shows 
 | `0x8D` | `Self` | bytes save |
 | `0x8E` | `Floor` | bytes save |
 | `0x8F` | `Ended` | string name of who won the run · bool surface (else the Amulet's own ending) · varint nextMs until the next run |
+| `0x90` | `Games` | varint count · count × (string name · zigzag port · zigzag players · zigzag most · bool locked) |
 
 **Snapshot**: `floor` and `hero` are gzip-compressed saves in the game's own Bundle
 format (about 2.6 KB and 0.7 KB). Only the ends that hold the game classes parse them;

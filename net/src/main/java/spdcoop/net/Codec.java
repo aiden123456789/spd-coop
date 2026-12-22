@@ -156,6 +156,23 @@ public final class Codec {
         } else if (m instanceof Messages.Respawn x) {
             w.u8(Messages.Respawn.TYPE);
             w.varint(x.timerMs());
+        } else if (m instanceof Messages.Look x) {
+            w.u8(Messages.Look.TYPE);
+            w.bool(x.all());
+        } else if (m instanceof Messages.Games x) {
+            w.u8(Messages.Games.TYPE);
+            List<Messages.Games.Game> gs = list(x.games());
+            w.varint(gs.size());
+            for (Messages.Games.Game g : gs) {
+                if (g == null) {
+                    throw new ProtocolException("null game");
+                }
+                w.string(g.name());
+                w.zig(g.port());
+                w.zig(g.players());
+                w.zig(g.most());
+                w.bool(g.locked());
+            }
         } else if (m instanceof Messages.Ended x) {
             w.u8(Messages.Ended.TYPE);
             w.string(x.name());
@@ -207,6 +224,7 @@ public final class Codec {
             case 0x0A -> new Messages.Act(r.zig(), r.zig());
             case 0x0B -> new Messages.Order(order(r.u8()), r.string());
             case 0x0C -> new Messages.Slot(r.zig(), r.zig());
+            case 0x0D -> new Messages.Look(r.bool());
             case 0x81 -> new Messages.Welcome(r.zig(), r.proto(), r.zig());
             case 0x82 -> new Messages.Refuse(r.string());
             case 0x83 -> new Messages.Snapshot(r.zig(), r.varint(), r.bytes(), r.bytes());
@@ -222,6 +240,7 @@ public final class Codec {
             case 0x8D -> new Messages.Self(r.bytes());
             case 0x8E -> new Messages.Floor(r.bytes());
             case 0x8F -> new Messages.Ended(r.string(), r.bool(), r.varint());
+            case 0x90 -> r.games();
             default -> throw new ProtocolException("rule 2: unknown type 0x" + Integer.toHexString(type));
         };
         if (r.i != data.length) {
@@ -515,6 +534,18 @@ public final class Codec {
                 out.add(new Messages.Party.Member(zig(), zig(), string(), string(), zig(), zig(), zig(), zig(), zig(), zig(), zig(), bool()));
             }
             return new Messages.Party(out);
+        }
+
+        Messages.Games games() {
+            long n = varint();
+            if (n < 0L || n > (d.length - i) / 5L) {
+                throw new ProtocolException("rule 3: truncated games");
+            }
+            List<Messages.Games.Game> out = new ArrayList<>((int) n);
+            for (long k = 0; k < n; k++) {
+                out.add(new Messages.Games.Game(string(), zig(), zig(), zig(), bool()));
+            }
+            return new Messages.Games(out);
         }
 
         Messages.GameEvent event() {
