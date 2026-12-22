@@ -28,6 +28,7 @@ import java.io.IOException;
 import java.lang.reflect.Field;
 import java.net.InetAddress;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -89,6 +90,7 @@ final class NetCheck {
 		/** The host says this player's hero is in a fight. */
 		boolean fighting;
 		int foeTurns;
+		final Map<Integer, Integer> turns = new HashMap<>();
 		float foeTurn;
 		/** The cells the last search was shown on. */
 		List<Integer> searched = List.of();
@@ -232,6 +234,7 @@ final class NetCheck {
 				case Delta.KIND_STATE -> {
 					if (c.entityId() == welcome.heroId()) fighting = (c.payload()[0] & Delta.STATE_FIGHTING) != 0;
 				}
+				case Delta.KIND_TURN -> turns.merge(c.entityId(), 1, Integer::sum);
 				case Delta.KIND_FOE_TURN -> {
 					if (c.entityId() == welcome.heroId()) { foeTurns++; foeTurn = Deltas.readFoeTurn(c.payload())[0]; }
 				}
@@ -413,6 +416,10 @@ final class NetCheck {
 		check.check("both players are told when their hero is in a fight", calm && a.fighting && b.fighting, calm + " " + a.fighting + " " + b.fighting);
 		check.check("each player is told of the turns of the enemy they face", a.foeTurns > quiet + 2 && b.foeTurns > 2 && Math.abs(a.foeTurn - 0.75f) < 0.06f && Math.abs(b.foeTurn - 0.75f) < 0.06f,
 				String.format("%d and %d turns, of %.2f and %.2f s", a.foeTurns - quiet, b.foeTurns, a.foeTurn, b.foeTurn));
+		int[] ids = {ha.id(), hb.id(), rats[0].id(), rats[1].id()};
+		boolean all = true;
+		for (int id : ids) all &= a.turns.getOrDefault(id, 0) > 0 && a.turns.get(id).equals(b.turns.get(id));
+		check.check("each player is told of everyone's turns in the fight", all, a.turns + " and " + b.turns + ", heroes " + ids[0] + " " + ids[1] + ", rats " + ids[2] + " " + ids[3]);
 		da = differs(a);
 		db = differs(b);
 		check.check("two players fight on one floor", hurt && untouched == 0 && a.swings > swings && da == null && db == null,

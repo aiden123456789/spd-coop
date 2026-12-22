@@ -111,6 +111,7 @@ on the kind:
 | `6` | foe's turn | on a hero: the enemy they face began a turn. Exactly two u8 in steps of 20 ms: how long the turn lasts, and how much of it is left, never more than the first. Two zeros: no enemy is awake |
 | `7` | items on a cell | the heap as a gzip-compressed Bundle, or empty when nothing lies there. `entityId` is the cell, x + y × width |
 | `8` | changed | as `5`. Its effects, armour or what it is up to are new; its place and hit points are not in question |
+| `9` | turn | anyone who takes part in a fight began a turn. As `6`, but never zeros |
 
 For kinds 1 and 2 the payload is not a fixed length: it is *exactly* the canonical
 varint encoding of those values, so validating means parsing the payload as varints in

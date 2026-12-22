@@ -34,7 +34,7 @@ public final class Pace {
 	}
 
 	/** Whether this creature takes part in a hero's fight. */
-	static boolean byTurns(Mob m) {
+	public static boolean byTurns(Mob m) {
 		for (Hero h : RealTime.heroes()) if (h.isAlive() && (sees(h, m) || after(m, h)) && fighting(h)) return true;
 		return false;
 	}

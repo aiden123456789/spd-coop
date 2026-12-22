@@ -151,6 +151,12 @@ public final class Messages {
 		 */
 		public static final int KIND_CHANGED = 8;
 
+		/**
+		 * A creature or hero who takes part in a fight began a turn. The payload is the same as for
+		 * {@link #KIND_FOE_TURN}, and never zeros.
+		 */
+		public static final int KIND_TURN = 9;
+
 		public record Change(int entityId, int kind, byte[] payload) {}
 	}
 

@@ -61,6 +61,7 @@ import spdcoop.realtime.Heal;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.RtHero;
 import spdcoop.realtime.Settings;
+import spdcoop.realtime.ui.TurnTrack;
 import spdcoop.realtime.mixin.ActorStatics;
 import spdcoop.server.Carried;
 import spdcoop.server.FloorNews;
@@ -625,6 +626,11 @@ public final class NetGame {
 				float until = RealTime.replicaTime + t[1];
 				if (t[0] > 0) RealTime.replicaFoe.set(until - t[0], until);
 				else RealTime.replicaFoe.clear();
+			}
+			case Delta.KIND_TURN -> {
+				float[] t = Deltas.readFoeTurn(d.payload());
+				float until = RealTime.replicaTime + t[1];
+				TurnTrack.LOG.add(d.entityId(), until - t[0], until);
 			}
 			case Delta.KIND_HP -> health(c, Deltas.readHp(d.payload()));
 			case Delta.KIND_CHANGED -> {

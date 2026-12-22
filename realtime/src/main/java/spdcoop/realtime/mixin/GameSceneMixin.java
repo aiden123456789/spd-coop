@@ -31,6 +31,7 @@ import spdcoop.realtime.Settings;
 import spdcoop.realtime.ui.AttackModeButton;
 import spdcoop.realtime.ui.CombatBorder;
 import spdcoop.realtime.ui.TurnCircle;
+import spdcoop.realtime.ui.TurnTrack;
 
 @Mixin(GameScene.class)
 public abstract class GameSceneMixin extends PixelScene {
@@ -87,6 +88,12 @@ public abstract class GameSceneMixin extends PixelScene {
 		spdcoop$modeButton.setRect(menu.left(), menu.top() + 22, AttackModeButton.WIDTH, AttackModeButton.HEIGHT);
 		spdcoop$modeButton.visible = spdcoop$modeButton.active = on;
 		add(spdcoop$modeButton);
+
+		TurnTrack track = new TurnTrack();
+		track.camera = uiCamera;
+		// Below the enemy count, which is 16 high.
+		track.setRect(menu.left() + AttackModeButton.WIDTH - TurnTrack.WIDTH, menu.top() + 21 + AttackModeButton.HEIGHT + 1 + 16 + 2, TurnTrack.WIDTH, 0);
+		add(track);
 
 		CombatBorder border = new CombatBorder();
 		border.camera = uiCamera;

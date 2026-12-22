@@ -20,6 +20,7 @@ import spdcoop.net.Deltas;
 import spdcoop.net.Messages.Delta;
 import spdcoop.realtime.Pace;
 import spdcoop.realtime.RealTime;
+import spdcoop.realtime.RtHero;
 import spdcoop.realtime.RtMob;
 import spdcoop.realtime.logic.TurnMeter;
 
@@ -30,7 +31,7 @@ import spdcoop.realtime.logic.TurnMeter;
 final class Broadcaster {
 	/** The enemy a hero faces and when its turn began, or -1. */
 	private record Beat(int foe, float from) {}
-	private record Seen(int pos, int hp, int state, Beat beat, String sig) {}
+	private record Seen(int pos, int hp, int state, Beat beat, float turn, String sig) {}
 
 	private static final Beat NONE = new Beat(-1, 0);
 
@@ -47,17 +48,21 @@ final class Broadcaster {
 			int id = c.id();
 			Mob foe = c instanceof Hero h ? Pace.foe(h) : null;
 			TurnMeter turn = foe == null ? null : ((RtMob) foe).spdcoop$turn();
-			Seen is = new Seen(c.pos, c.HP, state(c), foe == null ? NONE : new Beat(foe.id(), turn.from()), sig(c)), was = last.get(id);
+			Seen is = new Seen(c.pos, c.HP, state(c), foe == null ? NONE : new Beat(foe.id(), turn.from()), turn(c), sig(c)), was = last.get(id);
 			now.put(id, is);
 			if (was == null) {
 				out.add(add(c));
-				now.put(id, new Seen(c.pos, c.HP, 0, NONE, is.sig())); // an arrival says nothing about its status; the next look does
+				now.put(id, new Seen(c.pos, c.HP, 0, NONE, 0, is.sig())); // an arrival says nothing about its status; the next look does
 				continue;
 			}
 			if (was.pos != is.pos) out.add(new Delta.Change(id, Delta.KIND_MOVE, Deltas.move(c.pos % w, c.pos / w)));
 			if (was.hp != is.hp) out.add(new Delta.Change(id, Delta.KIND_HP, Deltas.hp(c.HP)));
 			if (was.state != is.state) out.add(new Delta.Change(id, Delta.KIND_STATE, new byte[] {(byte) is.state}));
 			if (!was.sig().equals(is.sig())) out.add(new Delta.Change(id, Delta.KIND_CHANGED, Saves.actor(c, Carried.fields(c))));
+			if (is.turn > 0 && was.turn != is.turn) {
+				byte[] t = turnOf(c);
+				if (t[0] != 0) out.add(new Delta.Change(id, Delta.KIND_TURN, t)); // too short to tell is too short to show
+			}
 			if (!was.beat.equals(is.beat)) out.add(new Delta.Change(id, Delta.KIND_FOE_TURN, turn == null ? Deltas.foeTurn(0, 0)
 					: Deltas.foeTurn((turn.until() - turn.from()) * RealTime.turnSeconds(), (turn.until() - RealTime.world()) * RealTime.turnSeconds())));
 		}
@@ -89,6 +94,20 @@ final class Broadcaster {
 			if (!now.containsKey(cell)) out.add(new Delta.Change(cell, Delta.KIND_HEAP, new byte[0]));
 		}
 		heaps = now;
+	}
+
+	/** When the turn of someone who takes part in a fight began, or 0 if they are not taking one. */
+	private static float turn(Char c) {
+		if (c instanceof Hero h) return h.isAlive() && Pace.fighting(h) && ((RtHero) h).spdcoop$turn().until() > RealTime.real() ? ((RtHero) h).spdcoop$turn().from() : 0;
+		TurnMeter t = ((RtMob) c).spdcoop$turn();
+		return t.until() > RealTime.world() && Pace.byTurns((Mob) c) ? t.from() : 0;
+	}
+
+	/** A hero's turn is in seconds, an enemy's in turns of the floor's clock. */
+	private static byte[] turnOf(Char c) {
+		if (c instanceof RtHero h) return Deltas.foeTurn(h.spdcoop$turn().until() - h.spdcoop$turn().from(), h.spdcoop$turn().until() - RealTime.real());
+		TurnMeter t = ((RtMob) c).spdcoop$turn();
+		return Deltas.foeTurn((t.until() - t.from()) * RealTime.turnSeconds(), (t.until() - RealTime.world()) * RealTime.turnSeconds());
 	}
 
 	private static int state(Char c) {

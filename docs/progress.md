@@ -474,4 +474,16 @@ Not checked: two computers, the firewall prompt.
   apart are one try, so a tap never counts double.
 - Stairs part: two more checks, one step asks nothing and holding on asks after about half a second.
 
+## Everyone's turns, side by side. Done 2026-12-22
+
+- In a fight on Normal, `TurnTrack` under the enemy count shows a row for the player, then friends, then the
+  closest enemies in sight, six at most. Turns run from right to left through a line that stands for
+  now: over ones fade out behind it, the ones to come wait, faded, ahead. Quick enemies show short turns.
+- Someone who lets a beat pass is shown with a faint one, so it is plain that enemies go on without them.
+- What comes next is a guess: turns as long as the last one. `TurnLog` keeps the turns and is unit-tested.
+- A window in a network game only knew the turns of the enemy its hero faces. The host now tells of every
+  turn in a fight, two bytes each: `Delta` kind 9, protocol 5. Enemies out of sight are never drawn.
+- Net part: one more check, that both players hear of the same turns, 25 there now. Watched in two
+  windows.
+
 ## Next: the rest of Phase 5

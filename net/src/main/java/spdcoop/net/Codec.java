@@ -565,9 +565,9 @@ public final class Codec {
                 if (p.length != 0) {
                     throw new ProtocolException("rule 8: bad remove payload");
                 }
-            } else if (kind == Messages.Delta.KIND_FOE_TURN) {
-                if (p.length != 2 || (p[1] & 0xFF) > (p[0] & 0xFF)) {
-                    throw new ProtocolException("rule 8: bad foe turn payload");
+            } else if (kind == Messages.Delta.KIND_FOE_TURN || kind == Messages.Delta.KIND_TURN) {
+                if (p.length != 2 || (p[1] & 0xFF) > (p[0] & 0xFF) || kind == Messages.Delta.KIND_TURN && p[0] == 0) {
+                    throw new ProtocolException("rule 8: bad turn payload");
                 }
             } else if (kind == Messages.Delta.KIND_ADD || kind == Messages.Delta.KIND_CHANGED) {
                 if (p.length == 0) {
