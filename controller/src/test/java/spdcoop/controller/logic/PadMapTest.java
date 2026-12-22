@@ -42,8 +42,8 @@ class PadMapTest {
 		PadMap m = new PadMap(true);
 		assertFalse(m.assign(PadAction.ABILITY, 0, "b0").done());
 		assertFalse(m.clear(PadAction.SELECT, 0));
-		assertTrue(m.clear(PadAction.WAIT, 0));
-		assertEquals(List.of(), m.inputs(PadAction.WAIT));
+		assertTrue(m.clear(PadAction.ATTACK, 0));
+		assertEquals(List.of(), m.inputs(PadAction.ATTACK));
 	}
 
 	@Test void whateverIsAssignedItStaysSoundAndCanBeReadBack() {
@@ -68,7 +68,7 @@ class PadMapTest {
 
 	@Test void badTextFallsBackToTheDefaults() {
 		String fresh = new PadMap(true).write();
-		for (String s : new String[] {null, "", "junk", "SELECT=", "SELECT=zz", "NOPE=b1;=;;", "SELECT=b999999"}) assertEquals(fresh, PadMap.read(s, true).write(), "" + s);
+		for (String s : new String[] {null, "", "junk", "WAIT=b7;EXAMINE=b4", "SELECT=", "SELECT=zz", "NOPE=b1;=;;", "SELECT=b999999"}) assertEquals(fresh, PadMap.read(s, true).write(), "" + s);
 		assertEquals(List.of("b5"), PadMap.read("SELECT=b5,b5", true).inputs(PadAction.SELECT));
 	}
 }

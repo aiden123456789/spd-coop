@@ -243,9 +243,8 @@ final class PadDriver {
 			Char c = Foes.next(foe);
 			if (c != null && aiming) PadCursor.to(c); // Select fires there
 		}
-		for (PadAction a : new PadAction[] {PadAction.ATTACK, PadAction.WAIT, PadAction.EXAMINE, PadAction.ABILITY, PadAction.JOURNAL, PadAction.ZOOM_IN, PadAction.ZOOM_OUT})
+		for (PadAction a : new PadAction[] {PadAction.ATTACK, PadAction.ABILITY, PadAction.JOURNAL, PadAction.ZOOM_IN, PadAction.ZOOM_OUT})
 			if (pad.pressed(a)) hold(a);
-		if (pad.pressed(PadAction.EXAMINE)) PadCursor.to(aimAt()); // it asks for a place to look at
 		HeroControl control = HeroControls.get();
 		if (pad.pressed(PadAction.MODE) && control != null && control.realTime())
 			control.attackMode(control.attackMode() == AttackMode.AUTO ? AttackMode.MANUAL : AttackMode.AUTO);
@@ -260,8 +259,6 @@ final class PadDriver {
 	private static GameAction gameAction(PadAction a) {
 		return switch (a) {
 			case ATTACK -> SPDAction.TAG_ATTACK;
-			case WAIT -> SPDAction.WAIT_OR_PICKUP;
-			case EXAMINE -> SPDAction.EXAMINE;
 			case ABILITY -> SPDAction.TAG_ACTION;
 			case JOURNAL -> SPDAction.JOURNAL;
 			case ZOOM_IN -> SPDAction.ZOOM_IN;

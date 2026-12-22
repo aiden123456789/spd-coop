@@ -29,8 +29,6 @@ public enum PadAction {
 	ATTACK("Attack", Page.MORE, "b2", "b2"),
 	TARGET_LEFT("Previous enemy", Page.MORE, "a4+", "b6"),
 	TARGET_RIGHT("Next enemy", Page.MORE, "a5+", "b7"),
-	WAIT("Wait / pick up", Page.MORE, "b7", "b10"),
-	EXAMINE("Examine / search", Page.MORE, "b4", "b8"),
 	MODE("Auto / manual", Page.MORE, "b8", "b11"),
 	ABILITY("Class ability", Page.MORE, "", ""),
 	JOURNAL("Journal", Page.MORE, "", ""),
