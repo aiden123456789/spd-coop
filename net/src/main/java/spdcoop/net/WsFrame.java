@@ -208,11 +208,15 @@ public final class WsFrame {
 			}
 			append(data, off, n);
 			List<Frame> out = new ArrayList<>();
-			Frame f;
-			while ((f = next()) != null) {
-				out.add(f);
+			while (true) {
+				int before = len;
+				Frame f = next();
+				if (f != null) {
+					out.add(f);
+				} else if (len == before) {
+					return out; // nothing whole left; an unfinished message's fragment does use bytes
+				}
 			}
-			return out;
 		}
 
 		private void append(byte[] data, int off, int n) {

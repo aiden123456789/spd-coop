@@ -208,6 +208,18 @@ final class WsFrameTest {
 		assertThrows(ProtocolException.class, () -> feed(new WsFrame.Parser(false), fatControl));
 	}
 
+	/** A whole fragmented message may arrive in one read, and must come out of that same read. */
+	@Test
+	void fragmentsInOneReadComeOutAtOnce() {
+		byte[] a = frag(0x01, utf("Hel"));
+		byte[] b = WsFrame.encode(WsFrame.OP_CONT, utf("lo"), false);
+		byte[] both = java.util.Arrays.copyOf(a, a.length + b.length);
+		System.arraycopy(b, 0, both, a.length, b.length);
+		var out = feed(new WsFrame.Parser(false), both);
+		assertEquals(1, out.size());
+		assertEquals("Hello", new String(out.get(0).payload(), java.nio.charset.StandardCharsets.UTF_8));
+	}
+
 	/** Rules 16 and 17: stray continuation, and a data frame inside an open message. */
 	@Test
 	void rejectsBadFragmentation() {
