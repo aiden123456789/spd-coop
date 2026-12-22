@@ -486,4 +486,15 @@ Not checked: two computers, the firewall prompt.
 - Net part: one more check, that both players hear of the same turns, 25 there now. Watched in two
   windows.
 
+## Portraits of the other players. Done 2026-12-22
+
+- `PartyPortraits`, top left (under the player's own pane where that is at the top): for each friend their
+  face in the armour they wear, a health and an experience bar in the style of the game's pane, and
+  their name, with the floor if it is another one. A gold compass needle goes round the face and points at
+  them, or at the stairs towards their floor once those have been seen. Whoever has fallen is a skull.
+- `Party` now carries class, armour, level and experience, and goes out whenever something in it
+  changes, five times a second at most, instead of only when players come, go, fall or change floors. That
+  covers every floor, which experience in `KIND_CHANGED`, as planned at first, would not have.
+- Net part: one more check, friends hear of each other's health and experience, 26 there now.
+
 ## Next: the rest of Phase 5

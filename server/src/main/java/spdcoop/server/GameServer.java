@@ -74,8 +74,14 @@ public final class GameServer implements AutoCloseable {
 	/** How long after the last hero fell the next run starts. */
 	static final long OVER_MS = 10_000;
 	static final long SAVE_MS = 60_000;
+	/** Least time between two looks at how everyone is. */
+	private static final long PARTY_MS = 200;
 	/** Heroes kept for players who left. The one who left first is forgotten first. */
 	static final int MAX_AWAY = 50;
+
+	private long partyAt;
+	/** What everyone was last told about the party. */
+	private List<Messages.Party.Member> party = List.of();
 
 	private static final class Player {
 		final Session session;
@@ -301,6 +307,7 @@ public final class GameServer implements AutoCloseable {
 		events.clear();
 		travel(now);
 		rise(now);
+		party(false);
 		broadcasters.keySet().retainAll(lobby.rooms());
 		greet(now);
 		over(now);
@@ -684,16 +691,23 @@ public final class GameServer implements AutoCloseable {
 		saveSoon();
 	}
 
-	/** Tells everyone who is playing, and on which floor. */
-	private void party() {
+	/** Tells everyone who is playing, how they are, and on which floor. */
+	private void party() { party(true); }
+
+	/** Without {@code always} only if something is new, and not too often. */
+	private void party(boolean always) {
+		if (!always && time - partyAt < PARTY_MS) return;
+		partyAt = time;
 		List<Messages.Party.Member> all = new ArrayList<>();
 		for (Lobby.Slot slot : lobby.slots()) {
 			for (Session s : slot.players()) {
 				Hero h = slot.heroOf(s);
-				all.add(new Messages.Party.Member(s.id(), s.name(), h.HP, h.HT, slot.room().depth(), h.isAlive()));
+				all.add(new Messages.Party.Member(s.id(), h.id(), s.name(), h.heroClass.name(), h.tier(), h.HP, h.HT, h.lvl, h.exp, h.maxExp(), slot.room().depth(), h.isAlive()));
 			}
 		}
 		all.sort(Comparator.comparingInt(Messages.Party.Member::playerId));
+		if (!always && all.equals(party)) return;
+		party = all;
 		for (Session s : lobby.players()) send(s, new Messages.Party(all));
 	}
 

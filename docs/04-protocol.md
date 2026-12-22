@@ -149,7 +149,9 @@ every hero alike. Both are gzip-compressed Bundles, written and read by `spdcoop
 fire, decoration, whether a boss has locked it. A gzip-compressed Bundle, written and read by
 `spdcoop.server.FloorNews`. It comes before the `Delta` of the same moment.
 
-**Party member** — `[zigzag playerId][string name][zigzag hp][zigzag hpMax][zigzag depth][bool alive]`.
+**Party member** — `[zigzag playerId][zigzag heroId][string name][string heroClass][zigzag armorTier][zigzag hp]
+[zigzag hpMax][zigzag level][zigzag exp][zigzag expMax][zigzag depth][bool alive]`. `heroClass` is the name of
+the game's hero class, as in `Hello`. Everyone hears of everyone, on every floor, at most five times a second.
 
 ## 5. Event payloads
 

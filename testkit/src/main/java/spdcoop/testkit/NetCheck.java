@@ -90,6 +90,7 @@ final class NetCheck {
 		/** The host says this player's hero is in a fight. */
 		boolean fighting;
 		int foeTurns;
+		List<Messages.Party.Member> members = List.of();
 		final Map<Integer, Integer> turns = new HashMap<>();
 		float foeTurn;
 		/** The cells the last search was shown on. */
@@ -131,6 +132,7 @@ final class NetCheck {
 				else if (m instanceof Messages.Respawn x) respawn = x.timerMs();
 				else if (m instanceof Messages.Party x) {
 					party = x.members().size();
+					members = x.members();
 					where = x.members().stream().map(p -> p.name() + " " + p.depth()).collect(java.util.stream.Collectors.joining(", "));
 				}
 				else if (m instanceof Delta x) for (Delta.Change c : x.changes()) change(c);
@@ -413,6 +415,10 @@ final class NetCheck {
 		boolean hurt = until(4000, () -> rats[0].HP < rats[0].HT && rats[1].HP < rats[1].HT);
 		b.send(new Messages.Attack(false));
 		until(40, () -> false);
+		hb.exp += 3;
+		boolean known = until(40, () -> a.members.stream().anyMatch(m -> m.heroId() == hb.id() && m.level() == hb.lvl && m.exp() == hb.exp && m.expMax() == hb.maxExp()
+				&& m.hp() == hb.HP && m.heroClass().equals(hb.heroClass.name())));
+		check.check("friends are told of each other's health and experience", known, a.members + "");
 		check.check("both players are told when their hero is in a fight", calm && a.fighting && b.fighting, calm + " " + a.fighting + " " + b.fighting);
 		check.check("each player is told of the turns of the enemy they face", a.foeTurns > quiet + 2 && b.foeTurns > 2 && Math.abs(a.foeTurn - 0.75f) < 0.06f && Math.abs(b.foeTurn - 0.75f) < 0.06f,
 				String.format("%d and %d turns, of %.2f and %.2f s", a.foeTurns - quiet, b.foeTurns, a.foeTurn, b.foeTurn));

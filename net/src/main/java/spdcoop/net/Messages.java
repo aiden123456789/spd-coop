@@ -184,11 +184,16 @@ public final class Messages {
 		public static final int TYPE = 0x87;
 	}
 
-	/** Who is in the party right now. */
+	/**
+	 * Who is in the party right now, on whichever floor. Sent again when anything in it changes, but not
+	 * more than a few times a second.
+	 */
 	public record Party(List<Member> members) implements Message {
 		public static final int TYPE = 0x88;
 
-		public record Member(int playerId, String name, int hp, int hpMax, int depth, boolean alive) {}
+		/** {@code armorTier} is what their portrait wears. {@code expMax} is what the next level takes. */
+		public record Member(int playerId, int heroId, String name, String heroClass, int armorTier, int hp, int hpMax, int level, int exp, int expMax,
+				int depth, boolean alive) {}
 	}
 
 	/** Respawn countdown in milliseconds; 0 means the timer is off. */

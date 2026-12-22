@@ -34,7 +34,7 @@ final class WndConnecting extends Window {
 	private final List<String> greetings;
 	private final Thread worker;
 	private boolean done;
-	private int heroId;
+	private int playerId, heroId;
 	private boolean welcomed;
 	private long since;
 	/** Written by the worker, read by the drawing thread. */
@@ -98,10 +98,11 @@ final class WndConnecting extends Window {
 				}
 				if (m instanceof Messages.Welcome w) {
 					heroId = w.heroId();
+					playerId = w.playerId();
 					welcomed = true;
 				} else if (m instanceof Messages.Snapshot s && welcomed) {
 					done = true;
-					NetGame.start(c, heroId, s, cls, new ArrayList<>(greetings));
+					NetGame.start(c, playerId, heroId, s, cls, new ArrayList<>(greetings));
 					return;
 				}
 			}

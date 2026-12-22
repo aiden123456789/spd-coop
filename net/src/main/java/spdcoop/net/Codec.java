@@ -140,9 +140,15 @@ public final class Codec {
                     throw new ProtocolException("null member");
                 }
                 w.zig(p.playerId());
+                w.zig(p.heroId());
                 w.string(p.name());
+                w.string(p.heroClass());
+                w.zig(p.armorTier());
                 w.zig(p.hp());
                 w.zig(p.hpMax());
+                w.zig(p.level());
+                w.zig(p.exp());
+                w.zig(p.expMax());
                 w.zig(p.depth());
                 w.bool(p.alive());
             }
@@ -494,12 +500,12 @@ public final class Codec {
 
         Messages.Party party() {
             long n = varint();
-            if (n < 0L || n > (d.length - i) / 6L) {
+            if (n < 0L || n > (d.length - i) / 12L) {
                 throw new ProtocolException("rule 3: truncated members");
             }
             List<Messages.Party.Member> out = new ArrayList<>((int) n);
             for (long k = 0; k < n; k++) {
-                out.add(new Messages.Party.Member(zig(), string(), zig(), zig(), zig(), bool()));
+                out.add(new Messages.Party.Member(zig(), zig(), string(), string(), zig(), zig(), zig(), zig(), zig(), zig(), zig(), bool()));
             }
             return new Messages.Party(out);
         }

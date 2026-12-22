@@ -105,6 +105,9 @@ public final class NetGame {
 	private int deepest;
 	/** The last list of players on the screen, so that it is only said again when it changes. */
 	private String party = "";
+	/** Everyone playing, as the host last told. */
+	private List<Messages.Party.Member> members = List.of();
+	private final int playerId;
 	/** When the host gets this fallen hero up, in milliseconds since the epoch, or 0 for not by itself. */
 	private long riseAt;
 	/** What a fallen player reads in the middle of the screen, or null. */
@@ -126,7 +129,7 @@ public final class NetGame {
 	}
 
 	/** Shows the floor in {@code s} and starts playing on it. */
-	static void start(WsConnection conn, int heroId, Messages.Snapshot s, HeroClass cls, List<String> greetings) throws IOException {
+	static void start(WsConnection conn, int playerId, int heroId, Messages.Snapshot s, HeroClass cls, List<String> greetings) throws IOException {
 		leave();
 		// Anything solo play still had to write goes out now; nothing is written until this game ends.
 		Badges.saveGlobal();
@@ -141,14 +144,15 @@ public final class NetGame {
 			Saves.load(s.depth(), s.floor(), s.hero());
 			Dungeon.challenges = 0;
 			if (Dungeon.hero.id() != heroId) throw new IOException("the host sent someone else's hero");
-			current = new NetGame(conn, heroId, slot, greetings);
+			current = new NetGame(conn, playerId, slot, greetings);
 		} finally {
 			if (current == null) GamesInProgress.curSlot = slot;
 		}
 	}
 
-	private NetGame(WsConnection conn, int heroId, int slot, List<String> greetings) {
+	private NetGame(WsConnection conn, int playerId, int slot, List<String> greetings) {
 		this.conn = conn;
+		this.playerId = playerId;
 		this.slot = slot;
 		this.greetings = new ArrayList<>(greetings);
 		InterlevelScene.mode = InterlevelScene.Mode.NONE;
@@ -283,6 +287,19 @@ public final class NetGame {
 	/** One of the orders in {@link Messages.Order}. */
 	public static void order(int what, String name) {
 		if (current != null) current.send(new Messages.Order(what, name));
+	}
+
+	/** Everyone playing but the player at this window. */
+	static List<Messages.Party.Member> friends() {
+		return current == null ? List.of() : current.members.stream().filter(m -> m.playerId() != current.playerId).toList();
+	}
+
+	/** The cell where they are, or the stairs that lead closer to them, or -1. */
+	static int wayTo(Messages.Party.Member m) {
+		if (current == null) return -1;
+		if (m.depth() == Dungeon.depth) return current.creatures.get(m.heroId()) instanceof Hero h ? h.pos : -1;
+		int cell = m.depth() > Dungeon.depth ? Dungeon.level.exit() : Dungeon.level.entrance();
+		return cell > 0 && (Dungeon.level.visited[cell] || Dungeon.level.mapped[cell]) ? cell : -1; // no telling where it is
 	}
 
 	// ---- every frame ----
@@ -428,6 +445,7 @@ public final class NetGame {
 		else if (m instanceof Messages.ChatMessage c) GLog.i("%s: %s", c.name(), c.text());
 		else if (m instanceof Messages.Respawn r) riseAt = r.timerMs() == 0 ? 0 : System.currentTimeMillis() + r.timerMs();
 		else if (m instanceof Messages.Party p) {
+			members = p.members();
 			String line = p.members().stream().map(x -> x.name() + " (floor " + x.depth() + (x.alive() ? ")" : ", fallen)")).collect(Collectors.joining(", "));
 			if (!line.equals(party)) GLog.i("Playing: %s", party = line);
 		}
