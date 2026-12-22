@@ -2,13 +2,13 @@
 
 Where the project stands: **Phase 4 (first connection) is done.** Two Windows players can fight
 on one floor: one hosts from the title screen, the other joins by address. Next is phase 5,
-which turns that one floor into a whole co-op run; its steps 1 to 5 are done (fair start, items,
-choices, floor changes, stairs), and death and rejoining are left.
+which turns that one floor into a whole co-op run; its six planned steps are done (fair start, items,
+choices, floor changes, stairs, falling and rejoining). The rest of the phase is listed below.
 
 - Version 0.3.0. Releases so far: 1 (0.2.0, solo real time, Windows), 2 (0.3.0, controller).
 - The plan lives in `docs/03-java-mod-plan.md` §8; the per-phase log of what was checked and
   what was learned is `docs/progress.md`. This file is the summary and the to-do list.
-- Last updated 2026-12-22, after "Phase 4 (part 7): two Windows players on one floor".
+- Last updated 2026-12-22, after "Phase 5, step 6: falling, getting up and coming back".
 
 ## Plan and status of each phase
 
@@ -19,7 +19,7 @@ choices, floor changes, stairs), and death and rejoining are left.
 | 2 | 1 real-time | Real-time complete: per-second enemy counters, bosses, item timing | Bots finish runs with every class | Done 2026-12-20 — **Release 1 (0.2.0)** |
 | 3 | 2 controller | Pad-only menus and windows, stick click as the Auto/Manual switch, highlight nav | A full run needs no mouse in all three modes | Done — **Release 2 (0.3.0)** |
 | 4 | 3 multiplayer | First connection: protocol, codec, transport, rooms, lobby, replica | **Two Windows players fight on one floor** | Done 2026-12-22; not released on its own |
-| 5 | 3 multiplayer | Full multiplayer: many floors, rejoin, saves, command checks, public dungeon, playable monsters, lobby/chat/party screens | Five players split up, drop, rejoin and finish | Under way, steps 1 to 4 of 6 done — **Release 3** planned here (multiplayer + dedicated server, Windows) |
+| 5 | 3 multiplayer | Full multiplayer: many floors, rejoin, saves, command checks, public dungeon, playable monsters, lobby/chat/party screens | Five players split up, drop, rejoin and finish | Under way: the co-op run (six steps) is done — **Release 3** planned here (multiplayer + dedicated server, Windows) |
 | 6 | — | macOS and Linux: launch and runtime differences, controller drivers, packaging | All three systems share a room | Not started (no Mac to test on) |
 | 7 | 4 web | TeaVM build, browser graphics and sound, touch layout | A phone, a browser and a desktop finish a floor together | Not started — **Release 4** planned here |
 
@@ -53,15 +53,17 @@ doors and grass, dying, leaving, passwords, and a clear message when the host cl
 Solo saves, the journal and badges are not touched by a network game.
 
 Since then, in phase 5: items, searching, resting, talents, shops and quests, levels, and everything
-that changes about the floor or shows on a creature, and every way from one floor to another.
+that changes about the floor or shows on a creature, and every way from one floor to another. A fallen
+hero gets up again, players who leave get their hero back, and the run is saved.
 
 Not yet, all phase 5:
 - Alchemy, and the end of the game: taking the amulet's ending or leaving to the surface with it.
-- A dead hero stays dead, and a player who drops out cannot take their hero back.
+- A fallen player cannot look around or follow somebody else's view.
+- A name is all that a hero is kept under, so anyone with the password can take an absent player's.
 
 ## After phase 4
 
-- **Phase 5** (Release 3): the "not yet" list above, rejoin, saves, command checks, public dungeon,
+- **Phase 5** (Release 3): the "not yet" list above, command checks, public dungeon,
   playable monsters; lobby, chat and party screens; server config and console; one co-op rule
   at a time.
 - **Phase 6**: macOS and Linux launch and runtime differences, controller drivers, packaging
@@ -118,5 +120,6 @@ From `docs/progress.md`, still open:
 | `tools/try-windows.ps1 -Game <folder>` | Starts that download and checks the window |
 | `tools/two-windows.ps1 -Game <jar> -Steps "..."` | Plays host and joiner in two real windows, with pictures |
 
-`./gradlew headlessCheck -Ponly=<part>` runs one part: `rules`, `net`, `floor`, `choices`, `solo` or `engine`.
+`./gradlew headlessCheck -Ponly=<part>` runs one part: `rules`, `net`, `floor`, `choices`,
+`stairs`, `fall`, `solo` or `engine`.
 For a repeatable floor in a window check, set `JAVA_TOOL_OPTIONS=-Dspdcoop.seed=4242` first.

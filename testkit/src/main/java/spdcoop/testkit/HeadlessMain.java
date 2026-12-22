@@ -67,6 +67,7 @@ public final class HeadlessMain {
 		part("floor", () -> FloorCheck.run(HeadlessMain::check));
 		part("choices", () -> ChoiceCheck.run(HeadlessMain::check));
 		part("stairs", () -> StairsCheck.run(HeadlessMain::check));
+		part("fall", () -> FallCheck.run(HeadlessMain::check));
 		part("solo", () -> {
 			DropCheck.run(HeadlessMain::check, () -> room(77, 2, 1, 1000).get(0));
 			weapons();
@@ -92,7 +93,7 @@ public final class HeadlessMain {
 
 	private static void check(String name, boolean ok, String detail) {
 		if (!ok) failures++;
-		System.out.printf("%-4s %s%s%n", ok ? "ok" : "FAIL", name, detail.isEmpty() ? "" : " (" + detail + ")");
+		System.out.printf("%-4s %s%s%n", ok ? "ok" : "FAIL", name, detail == null || detail.isEmpty() ? "" : " (" + detail + ")");
 	}
 
 	private static void floors() {

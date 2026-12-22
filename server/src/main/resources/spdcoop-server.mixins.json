@@ -9,6 +9,7 @@
     "CurseJokeMixin",
     "GameSceneMixin",
     "GameStageMixin",
+    "HeroFallsMixin",
     "MagicMissileMixin",
     "SampleMixin"
   ],

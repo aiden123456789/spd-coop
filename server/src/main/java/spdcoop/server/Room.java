@@ -8,9 +8,11 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.AscensionChallenge;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Light;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.LostInventory;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
+import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.items.Honeypot;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.DriedRose;
@@ -19,13 +21,16 @@ import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.shatteredpixel.shatteredpixeldungeon.levels.features.Chasm;
 import com.shatteredpixel.shatteredpixeldungeon.levels.features.LevelTransition;
 import com.shatteredpixel.shatteredpixeldungeon.plants.Plant;
+import com.watabou.utils.Bundle;
 import com.watabou.utils.PathFinder;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 import spdcoop.realtime.HeroInput;
 import spdcoop.realtime.RealTime;
+import spdcoop.realtime.RtActor;
 import spdcoop.realtime.RtHero;
 import spdcoop.server.headless.Stage;
 
@@ -114,7 +119,8 @@ public final class Room {
 		this.branch = branch;
 		this.level = level;
 		this.sink = sink;
-		heroes = new ArrayList<>(List.of(hero));
+		heroes = new ArrayList<>();
+		if (hero != null) heroes.add(hero);
 		clock = RealTime.Clock.room(() -> heroes, this::turnOf);
 		// Claimed last, so that it captures the actors Actor.init() has just registered.
 		globals = new Globals(depth, branch, level, hero);
@@ -143,25 +149,19 @@ public final class Room {
 	public Hero addHero(HeroClass cls) {
 		globals.install();
 		try {
-			Hero h = hero(cls);
-			h.pos = freeCell(heroes.get(0).pos);
+			kept = null;
+			Hero h = hero(cls), beside = null;
+			for (Hero x : heroes) if (beside == null || !beside.isAlive()) beside = x;
+			h.pos = freeCell(beside == null ? spawn(level) : beside.pos);
 			h.fieldOfView = new boolean[level.length()];
 			Actor.add(h);
 			heroes.add(h);
+			if (beside == null) globals.hero(h);
 			Stands.standIn(h);
 			return h;
 		} finally {
 			globals.harvest();
 		}
-	}
-
-	/** Takes a hero whose player left off this floor. */
-	public void removeHero(Hero h) {
-		withHero(h, () -> {
-			if (!heroes.remove(h)) return;
-			Actor.remove(h);
-			if (!heroes.isEmpty()) globals.hero(heroes.get(0));
-		});
 	}
 
 	/**
@@ -196,10 +196,18 @@ public final class Room {
 
 	/** Puts a hero on this floor who left another by {@code trip}, and whoever came along. */
 	void arrive(Hero h, Trip trip) {
+		kept = null;
 		if (!heroes.contains(h)) heroes.add(h);
 		h.fieldOfView = new boolean[level.length()];
 		withHero(h, () -> {
 			globals.hero(h);
+			if (!h.isAlive()) {
+				// They lie where they fell, and take no turns.
+				Globals.take(h);
+				h.pos = trip.arrival(level);
+				Stands.standIn(h);
+				return;
+			}
 			Hero friend = null;
 			for (Hero x : heroes) if (x != h && x.isAlive()) friend = x;
 			// A boss closes the way in behind the first hero. Whoever comes later joins them inside.
@@ -216,16 +224,180 @@ public final class Room {
 			Actor.add(h);
 			for (Mob m : level.mobs) Actor.add(m);
 			Stands.standIns(level);
-
-			Light light = h.buff(Light.class);
-			h.viewDistance = light == null ? level.viewDistance : Math.max(Light.DISTANCE, level.viewDistance);
-			h.curAction = h.lastAction = null;
-			h.ready = false; // its first turn here makes it ready
-			((RtHero) h).spdcoop$resetClocks();
-			((RtHero) h).spdcoop$tapped(-1);
 			if (trip.fall()) Buff.affect(h, Chasm.Falling.class);
-			Dungeon.observe();
+			settle(h);
 		});
+	}
+
+	/** Starts the current hero off where they stand now. */
+	private void settle(Hero h) {
+		Light light = h.buff(Light.class);
+		h.viewDistance = light == null ? level.viewDistance : Math.max(Light.DISTANCE, level.viewDistance);
+		h.curAction = h.lastAction = null;
+		h.ready = false; // its first turn here makes it ready
+		((RtHero) h).spdcoop$resetClocks();
+		((RtHero) h).spdcoop$tapped(-1);
+		Dungeon.observe();
+	}
+
+	/** The ways a fallen hero gets up. */
+	enum Rise {
+		/** By themselves, at the stairs. */
+		STAIRS,
+		/** A friend helped them, where they fell. */
+		HELPED,
+		/** By an ankh, whose window has marked what they keep. */
+		ANKH
+	}
+
+	/**
+	 * Gets a fallen hero of this floor back on their feet. What they do not keep waits in a backpack
+	 * where they fell, which works as after an ankh in the original.
+	 *
+	 * @param out whether an earlier backpack of theirs is still lying somewhere
+	 * @param pack made if this fall leaves one, and returned then
+	 */
+	Backpack raise(Hero h, Rise how, boolean keepAll, boolean out, Backpack pack) {
+		Backpack[] left = {null};
+		withHero(h, () -> {
+			int fell = h.pos;
+			boolean all = how == Rise.HELPED || how == Rise.STAIRS && keepAll;
+			for (Item i : h.belongings) {
+				if (i != null && (all && !out || how == Rise.STAIRS && (i == h.belongings.weapon || i == h.belongings.armor))) i.keptThoughLostInvent = true;
+			}
+			for (Buff b : h.buffs()) ((RtActor) b).spdcoop$rtTime(0);
+			((RtActor) h).spdcoop$rtTime(0);
+			((RtActor) h).spdcoop$parked(false);
+			h.resurrect();
+			if (all && !out) {
+				Buff lost = h.buff(LostInventory.class);
+				if (lost != null) lost.detach();
+				for (Item i : h.belongings) if (i != null) i.keptThoughLostInvent = false;
+				h.updateHT(false);
+			} else if (!all) {
+				level.drop(left[0] = pack, fell);
+			}
+			if (how != Rise.ANKH) h.HP = Math.max(1, h.HT / (how == Rise.HELPED ? 4 : 2));
+			LevelTransition stairs = level.getTransition(null);
+			// Behind a boss's locked door there is no way back in from the stairs.
+			h.pos = -1;
+			h.pos = freeCell(how == Rise.HELPED || level.locked || stairs == null ? fell : stairs.cell());
+			h.fieldOfView = new boolean[level.length()];
+			level.heroFOV = h.fieldOfView;
+			Actor.add(h);
+			Stands.standIns(level);
+			settle(h);
+		});
+		return left[0];
+	}
+
+	/** Takes this hero's backpack off the floor, and says whether there was one. */
+	boolean dropPack(Hero h, boolean remove) {
+		for (Heap heap : level.heaps.valueList()) {
+			for (Item i : new ArrayList<>(heap.items)) {
+				if (!(i instanceof Backpack b) || !b.of(h)) continue;
+				if (remove) {
+					kept = null;
+					withGlobals(() -> heap.remove(i));
+				}
+				return true;
+			}
+		}
+		return false;
+	}
+
+	// ---- saving ----
+
+	private static final String FLOOR = "floor", GOLD = "gold", ENERGY = "energy";
+	/** The save of a floor nobody is on. It stays right until somebody comes. */
+	private byte[] kept;
+
+	byte[] save() {
+		if (kept != null) return kept;
+		byte[][] out = {null};
+		withGlobals(() -> {
+			Bundle b = new Bundle();
+			b.put(FLOOR, level);
+			out[0] = Saves.bytes(b);
+		});
+		if (heroes.isEmpty()) kept = out[0];
+		return out[0];
+	}
+
+	/** This floor's clock, which its creatures' times count from. */
+	float now() {
+		float[] out = {0};
+		withGlobals(() -> out[0] = Actor.now());
+		return out[0];
+	}
+
+	/** A floor from a save, with nobody on it yet. */
+	static Room restore(int depth, int branch, float now, byte[] data, Stands.Sink sink) throws IOException {
+		Dungeon.depth = depth;
+		Dungeon.branch = branch;
+		Dungeon.level = null;
+		Dungeon.hero = null;
+		Globals.fresh();
+		if (!(Saves.read(data).get(FLOOR) instanceof Level level)) throw new IOException("The saved game lacks a floor");
+		Stands.enter(level);
+		level.heroFOV = new boolean[level.length()];
+		Globals.now(now);
+		List<Actor> all = new ArrayList<>(level.mobs);
+		all.addAll(level.blobs.values());
+		for (Actor a : all) {
+			a.clearTime(); // joining the queue adds the clock's time again
+			Actor.add(a);
+		}
+		for (Mob m : level.mobs) m.restoreEnemy();
+		level.addRespawner();
+		Room room = new Room(depth, branch, level, null, sink);
+		room.withGlobals(() -> Stands.standIns(level));
+		return room;
+	}
+
+	/** Writes a hero and what only they own. {@code room} is the floor they are on, or null when they are away. */
+	static void pack(Hero h, Room room, Bundle b) {
+		Purse purse = PURSES.get(h);
+		Runnable write = () -> {
+			// Away heroes keep times without a clock in them, and so does the save.
+			List<RtActor> parts = new ArrayList<>();
+			parts.add((RtActor) h);
+			for (Buff x : h.buffs()) parts.add((RtActor) x);
+			float now = room == null ? 0 : Actor.now();
+			for (RtActor a : parts) a.spdcoop$rtTime(a.spdcoop$rtTime() - now);
+			QuickSlot slots = Dungeon.quickslot;
+			Dungeon.quickslot = purse.slots;
+			try {
+				b.put(Saves.ACTOR, h);
+				purse.slots.storePlaceholders(b);
+			} finally {
+				Dungeon.quickslot = slots;
+				for (RtActor a : parts) a.spdcoop$rtTime(a.spdcoop$rtTime() + now);
+			}
+		};
+		if (room == null) write.run();
+		else room.withGlobals(write);
+		b.put(GOLD, purse.gold);
+		b.put(ENERGY, purse.energy);
+	}
+
+	static Hero unpack(Bundle b) throws IOException {
+		Globals.fresh();
+		Dungeon.hero = null;
+		QuickSlot slots = Dungeon.quickslot;
+		Purse purse = new Purse();
+		Dungeon.quickslot = purse.slots;
+		try {
+			purse.slots.restorePlaceholders(b);
+			if (!(b.get(Saves.ACTOR) instanceof Hero h)) throw new IOException("The saved game lacks a hero");
+			purse.gold = b.getInt(GOLD);
+			purse.energy = b.getInt(ENERGY);
+			PURSES.put(h, purse);
+			((RtHero) h).spdcoop$input(new HeroInput());
+			return h;
+		} finally {
+			Dungeon.quickslot = slots;
+		}
 	}
 
 	/** What was dropped down a chasm onto this floor lands, whether or not someone comes down after it. */
@@ -292,14 +464,26 @@ public final class Room {
 		globals.install();
 		RealTime.Clock before = RealTime.use(clock);
 		Stage.sink = sink;
+		Stage.turn = this::turn;
 		try {
 			if (!heroes.isEmpty()) about(heroes.get(0));
 			what.run();
 		} finally {
 			putAway();
 			Stage.sink = null;
+			Stage.turn = null;
 			RealTime.use(before);
 			globals.harvest();
+		}
+	}
+
+	private void turn(Hero h, Runnable what) {
+		Hero was = Dungeon.hero;
+		about(h);
+		try {
+			what.run();
+		} finally {
+			about(was);
 		}
 	}
 

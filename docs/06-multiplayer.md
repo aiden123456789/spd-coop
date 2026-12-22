@@ -74,6 +74,11 @@ later delta refers to.
 
 The lobby is small on purpose: everyone plays one run, and a newcomer starts beside whoever is
 highest up. Each floor is a room; one with no players on it waits as it was left.
+
+A player who leaves or loses the connection leaves their hero in a `Seat`, under their name. The run
+waits when everyone has left, and joining under the same name goes on with the same hero. While a name is
+in use nobody else gets it, unless its connection has been silent for 5 seconds.
+
 Party screens, chat rooms and password-protected public dungeons are phase 5.
 
 ## What the host sends
@@ -125,6 +130,31 @@ instead of two.
 - The password goes over in an environment variable, since other programs can read a command line.
 - Traffic is not encrypted. The password keeps strangers out of a game on a home network; it is
   not protection on the open internet.
+
+## Falling and getting up
+
+A hero with no health left lies where they fell. They are out of the turn order, so they block nobody.
+
+- After 10 seconds they get up at the stairs with half their health, up to 3 times in a run. On Normal
+  they keep their weapon and armour, and the rest waits in a backpack that only they can pick up. On Easy
+  they keep everything.
+- A living hero who stays beside them for 3 seconds helps them up on the spot: a quarter of their health,
+  everything kept, and no return used.
+- On a boss floor, or with no returns left, only a friend can help.
+- A blessed ankh works at once, and a plain one asks what to keep, as in the original.
+- When everybody has fallen and nobody can get up, the run is lost. Its save is deleted, and 10 seconds
+  later a new dungeon starts with new heroes. An absent player's living hero keeps the run open.
+
+## Saves
+
+`RunSave` writes the whole run into one file: what the floors share, every floor, every hero. It does so
+every minute, when somebody changes floor, gets up or leaves, and when the host closes. The new file is
+written beside the old one and then takes its place. A damaged file, or one from another version, is
+refused with a message and left alone.
+
+A window that hosts keeps its run in `multiplayer.dat` beside the player's own saves, and asks whether to
+continue it. A server run by hand uses `saves/multiplayer.dat`; `-Dspdcoop.save=<file>` changes that, and
+`-Dspdcoop.new=true` starts over.
 
 ## The dedicated server
 

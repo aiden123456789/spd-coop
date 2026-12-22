@@ -57,6 +57,8 @@ serves both ends; anything else is an unknown type and invalid. Type `0x00`, the
 `Hello` is always the first message a joiner sends. `proto` is `Protocol.VERSION`.
 The codec stays dumb about limits (`Protocol.NAME_MAX`, `CHAT_MAX`): the server checks them.
 `heroClass` is the name of the game's own class constant, such as `WARRIOR`; an unknown one is refused.
+`name` is also what a hero is kept under: whoever joins under the name of a player who left gets that hero,
+whatever `heroClass` says. Upper and lower case count as the same. A name in use is refused.
 
 `Act` means "act on this cell", as a click on it would. The server decides whether that is
 walking, attacking or opening a door.
@@ -81,7 +83,7 @@ class ability whose action button is of class `name`, `5` this window now shows 
 | `0x86` | `Question` | zigzag questionId · u8 kind · string prompt · varint choiceCount · choiceCount × string · varint usableCount · usableCount × zigzag · varint timeoutMs |
 | `0x87` | `Result` | zigzag questionId · zigzag choice |
 | `0x88` | `Party` | varint count · count × member |
-| `0x89` | `Respawn` | varint timerMs (`0` off) |
+| `0x89` | `Respawn` | varint timerMs until a fallen hero gets up (`0`: only a friend can help, or up again) |
 | `0x8A` | `Pong` | varint serverTime · varint echo |
 | `0x8B` | `ChatMessage` | zigzag playerId · string name · string text |
 | `0x8C` | `Bag` | bytes save |

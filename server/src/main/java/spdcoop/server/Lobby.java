@@ -8,15 +8,15 @@ import java.util.List;
 /**
  * Puts players on floors. A {@link Slot} is one room and the sessions in it. Everyone plays one run:
  * {@link #join} puts a player beside the others, {@link #travel} moves one to another floor, and
- * {@link #drop} removes one. A floor nobody is on stays as it was left, and is not stepped. When the
- * last player leaves, the run is over and every floor closes.
+ * {@link #drop} removes one. A floor nobody is on stays as it was left, and is not stepped. The run
+ * waits like that when everyone has left.
  *
  * <p>Everything here runs on the host thread and only there. Reader threads enqueue; they never
  * join or leave, because a room's globals are swapped in and out around the step and a second
  * thread putting a hero on a floor mid-step would corrupt them.
  *
  * <p>A player who leaves takes their hero along, so that enemies do not keep fighting a hero
- * nobody plays. Keeping the hero for a rejoin is phase 5 work, with saves.
+ * nobody plays. {@link GameServer} keeps it for when they come back.
  */
 public final class Lobby {
 
@@ -76,6 +76,8 @@ public final class Lobby {
 		for (Slot each : slots) {
 			if (each.size() > 0 && (slot == null || each.room.depth() < slot.room.depth())) slot = each;
 		}
+		// With nobody else playing, a new hero starts at the top of the run.
+		if (slot == null) slot = at(START_DEPTH, 0);
 		if (slot == null) {
 			Room room = server.open(START_DEPTH, 0, cls, sink);
 			slot = new Slot(room);
@@ -99,8 +101,12 @@ public final class Lobby {
 		from.players.remove(i);
 		from.heroes.remove(i);
 		from.room.depart(h, trip.alone());
-		Slot to = null;
-		for (Slot each : slots) if (each.room.depth() == trip.depth() && each.room.branch() == trip.branch()) to = each;
+		return enter(s, h, trip);
+	}
+
+	/** Puts a player and the hero they already have on a floor, which opens if there is none yet. */
+	Slot enter(Session s, Hero h, Trip trip) {
+		Slot to = at(trip.depth(), trip.branch());
 		if (to == null) {
 			to = new Slot(server.open(trip.depth(), trip.branch(), h, sink));
 			slots.add(to);
@@ -111,13 +117,31 @@ public final class Lobby {
 		return to;
 	}
 
+	private Slot at(int depth, int branch) {
+		for (Slot each : slots) if (each.room.depth() == depth && each.room.branch() == branch) return each;
+		return null;
+	}
+
+	/** Ends the run: every floor closes, and the next player to join opens a new dungeon. */
+	void restart() {
+		slots.clear();
+		server.restart();
+	}
+
+	/** Goes on with a saved run. */
+	void resume(List<Room> rooms) {
+		slots.clear();
+		server.resume(rooms);
+		for (Room r : rooms) slots.add(new Slot(r));
+	}
+
 	/** Closes a floor whose rules broke, once its players are gone. Going there again makes it anew. */
 	void close(Slot slot) {
 		if (slots.remove(slot)) server.close(slot.room);
 	}
 
 	/**
-	 * Removes a player and, when they were the last, ends the run. A player who is not in the
+	 * Takes a player and their hero off their floor. A player who is not in the
 	 * lobby is ignored rather than an error: dropping happens from several places and racing to
 	 * drop the same session twice is normal.
 	 */
@@ -127,12 +151,9 @@ public final class Lobby {
 			if (i < 0) continue;
 			slot.players.remove(i);
 			Hero gone = slot.heroes.remove(i);
-			slot.room.removeHero(gone);
+			// Their allies stay and fight on for the others.
+			slot.room.depart(gone, true);
 			break;
-		}
-		if (!slots.isEmpty() && playerCount() == 0) {
-			slots.clear();
-			server.restart();
 		}
 	}
 

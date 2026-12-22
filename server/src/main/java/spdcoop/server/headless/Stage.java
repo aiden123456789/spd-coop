@@ -63,6 +63,19 @@ public final class Stage {
 	/** Who answers for the current hero, or null when nobody does: then nothing is chosen. */
 	public static Asker asker;
 
+	/** Hears about heroes who run out of health. Without one, death works as in solo play. */
+	public interface Mourner {
+		void fallen(Hero h, Object cause);
+		/** The hero has an ankh, and the rules have just asked what they want to keep. */
+		void dying(Hero h);
+		/** Whether this hero is down already. */
+		boolean down(Hero h);
+	}
+
+	public static Mourner mourner;
+	/** Runs something with another hero of the current floor as the one it is about. */
+	public static java.util.function.BiConsumer<Hero, Runnable> turn;
+
 	/** Told which screen the rules want to open in place of the dungeon, about the current hero. */
 	public static java.util.function.Consumer<Class<?>> door;
 

@@ -1,5 +1,7 @@
 package spdcoop.client;
 
+import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
@@ -91,6 +93,10 @@ public final class NetGame {
 	private int deepest;
 	/** The last list of players on the screen, so that it is only said again when it changes. */
 	private String party = "";
+	/** When the host gets this fallen hero up, in milliseconds since the epoch, or 0 for not by itself. */
+	private long riseAt;
+	/** What a fallen player reads in the middle of the screen, or null. */
+	private RenderedTextBlock fallen;
 	/** The quickslots as the host knows them. */
 	private final Item[] slots = new Item[QuickSlot.SIZE];
 	/** The question on the screen, or null. */
@@ -286,7 +292,7 @@ public final class NetGame {
 			return;
 		}
 		if (closed) {
-			end(conn.closeReason().isEmpty() ? "The connection to the host was lost" : conn.closeReason());
+			end(conn.closeReason().isEmpty() ? "The connection to the host was lost. Join again under the same name to go on with your hero." : conn.closeReason());
 			return;
 		}
 		while (!greetings.isEmpty()) GLog.p(greetings.remove(0));
@@ -299,6 +305,7 @@ public final class NetGame {
 			AttackIndicator.updateState();
 		}
 		if (changed) for (Char c : creatures.values()) if (c != h && c.sprite != null) c.sprite.visible = Dungeon.level.heroFOV[c.pos];
+		fallen(h);
 		AttackMode mode = Settings.attackMode();
 		for (int i = 0; i < slots.length; i++) {
 			Item now = Dungeon.quickslot.getItem(i);
@@ -309,6 +316,27 @@ public final class NetGame {
 		}
 		if (mode != sentMode) send(new Messages.Mode(sentMode = mode));
 		if (Combat.held != sentHeld) send(new Messages.Attack(sentHeld = Combat.held));
+	}
+
+	private void fallen(Hero h) {
+		if (h.isAlive()) {
+			if (fallen != null) fallen.killAndErase();
+			fallen = null;
+			return;
+		}
+		long left = riseAt - System.currentTimeMillis();
+		String text = "You have fallen.\n" + (riseAt == 0 ? "" : "Back at the stairs in " + Math.max(0, (left + 999) / 1000) + " s.\n") + "A friend beside you can help you up.";
+		if (fallen == null || fallen.parent == null) {
+			fallen = PixelScene.renderTextBlock(8);
+			fallen.camera = PixelScene.uiCamera;
+			fallen.maxWidth(150);
+			fallen.align(RenderedTextBlock.CENTER_ALIGN);
+			Game.scene().add(fallen);
+		}
+		if (text.equals(fallen.text())) return;
+		fallen.text(text);
+		fallen.setPos((PixelScene.uiCamera.width - fallen.width()) / 2, PixelScene.uiCamera.height / 5f);
+		PixelScene.align(fallen);
 	}
 
 	/** The title screen does the leaving: this screen still needs its hero until it is gone. */
@@ -357,8 +385,9 @@ public final class NetGame {
 			if (question != null && question.questionId() == r.questionId()) close();
 		} else if (m instanceof Messages.Event e) event(e.event());
 		else if (m instanceof Messages.ChatMessage c) GLog.i("%s: %s", c.name(), c.text());
+		else if (m instanceof Messages.Respawn r) riseAt = r.timerMs() == 0 ? 0 : System.currentTimeMillis() + r.timerMs();
 		else if (m instanceof Messages.Party p) {
-			String line = p.members().stream().map(x -> x.name() + " (floor " + x.depth() + ")").collect(Collectors.joining(", "));
+			String line = p.members().stream().map(x -> x.name() + " (floor " + x.depth() + (x.alive() ? ")" : ", fallen)")).collect(Collectors.joining(", "));
 			if (!line.equals(party)) GLog.i("Playing: %s", party = line);
 		}
 		return false;
@@ -579,10 +608,7 @@ public final class NetGame {
 		// The damage numbers and the hit sound arrive from the host as Status and Sound events; the
 		// flash stays local because the host's own copy of the sprite never reports it.
 		if (lost > 0) s.flash();
-		if (lived && hp <= 0 && c instanceof Hero) {
-			s.die();
-			if (c == Dungeon.hero) GLog.n("You died. Open the menu to leave the game.");
-		}
+		if (lived && hp <= 0 && c instanceof Hero) s.die();
 	}
 
 	private static void remove(Char c) {
@@ -605,6 +631,7 @@ public final class NetGame {
 		// The game listens for clicks on the floor once the hero's first turn comes, and here none ever does.
 		GameScene.ready();
 		for (Char c : current.creatures.values()) if (c instanceof Hero h && h != Dungeon.hero) show(h);
+		if (!Dungeon.hero.isAlive()) Dungeon.hero.sprite.die();
 		if (current.question != null) current.ask(current.question);
 	}
 
@@ -614,6 +641,7 @@ public final class NetGame {
 		GameSceneParts.addMobSprite(s);
 		s.place(h.pos);
 		s.visible = Dungeon.level.heroFOV[h.pos];
+		if (!h.isAlive()) s.die();
 	}
 
 	/** The pad and any other input mod end up here instead of at the local rules. */

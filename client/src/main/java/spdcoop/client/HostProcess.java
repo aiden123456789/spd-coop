@@ -1,5 +1,6 @@
 package spdcoop.client;
 
+import com.watabou.utils.FileUtils;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
@@ -28,19 +29,29 @@ import spdcoop.server.ServerMain;
 final class HostProcess {
 	private static final int START_SECONDS = 60;
 	private static Process process;
+	/** The last server that was told to stop. */
+	private static Process ending;
 
 	private HostProcess() {}
 
 	/** Starts the server and returns the port once players can connect. Blocks; not for the drawing thread. */
-	static int start(int port, String password, boolean open) throws IOException {
+	static int start(int port, String password, boolean open, boolean fresh) throws IOException {
+		Process before;
+		synchronized (HostProcess.class) { before = ending; }
 		stop();
+		try {
+			// The last game may still be writing its save.
+			if (before != null) before.waitFor(10, TimeUnit.SECONDS);
+		} catch (InterruptedException e) {
+			throw new IOException("Cancelled");
+		}
 		String game = System.getProperty("spdcoop.game");
 		if (game == null) throw new IOException("Cannot find the game to host with");
 		String java = Path.of(System.getProperty("java.home"), "bin", File.separatorChar == '\\' ? "java.exe" : "java").toString();
 		String classPath = Stream.of(System.getProperty("java.class.path").split(File.pathSeparator))
 				.map(p -> Path.of(p).toAbsolutePath().toString()).collect(Collectors.joining(File.pathSeparator));
 		ProcessBuilder b = new ProcessBuilder(java, "-Xmx512m", "-Dspdcoop.port=" + port, "-Dspdcoop.open=" + open,
-				"-Dspdcoop.child=true", "-Dspdcoop.difficulty=" + Settings.chosenDifficulty().name(), "-cp", classPath, "spdcoop.loader.Main",
+				"-Dspdcoop.child=true", "-Dspdcoop.new=" + fresh, "-Dspdcoop.save=" + save(), "-Dspdcoop.difficulty=" + Settings.chosenDifficulty().name(), "-cp", classPath, "spdcoop.loader.Main",
 				"--game", game, "--headless", "spdcoop.server.ServerMain");
 		b.environment().put(ServerMain.PASSWORD, password);
 		b.redirectErrorStream(true);
@@ -64,6 +75,9 @@ final class HostProcess {
 		}
 	}
 
+	/** Where the hosted run is saved, among this player's own saves. */
+	static Path save() { return FileUtils.getFileHandle("multiplayer.dat").file().toPath().toAbsolutePath(); }
+
 	/** Copies the server's output to a file, for bug reports, and watches for the ready line. */
 	private static void read(Process p, CompletableFuture<Integer> ready) {
 		String last = "";
@@ -74,7 +88,7 @@ final class HostProcess {
 				for (String line; (line = in.readLine()) != null; ) {
 					log.println(line);
 					if (line.startsWith(ServerMain.READY)) ready.complete(Integer.parseInt(line.substring(ServerMain.READY.length()).trim()));
-					else if (line.startsWith("Could not open port")) last = line;
+					else if (line.startsWith("Could not open port") || line.startsWith("The saved game")) last = line;
 				}
 			}
 		} catch (IOException e) {
@@ -85,7 +99,7 @@ final class HostProcess {
 
 	static synchronized void stop() {
 		if (process == null) return;
-		Process p = process;
+		Process p = ending = process;
 		process = null;
 		try {
 			p.getOutputStream().close(); // the server ends itself when its input does

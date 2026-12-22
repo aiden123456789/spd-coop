@@ -59,6 +59,9 @@ final class Broadcaster {
 		return out;
 	}
 
+	/** Makes the next look see this creature arrive. For a fallen hero who is back on their feet. */
+	void forget(int id) { last.remove(id); }
+
 	private void heaps(Room room, List<Delta.Change> out) {
 		Map<Integer, List<Object>> now = new HashMap<>();
 		for (Heap h : room.level().heaps.valueList()) {

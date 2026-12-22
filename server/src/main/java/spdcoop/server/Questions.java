@@ -132,6 +132,13 @@ final class Questions implements Stage.Asker {
 		if (all != null) for (Window w : all) w.destroy();
 	}
 
+	/** Takes whatever the hero has open off their screen, unanswered. */
+	void close(Hero h) {
+		Open q = open.get(h);
+		forget(h);
+		if (q != null) send.accept(h, new Messages.Result(q.id, -1));
+	}
+
 	void time(long now) { this.now = now; }
 
 	private void give(Hero h, Open q, int choice) {
@@ -140,7 +147,7 @@ final class Questions implements Stage.Asker {
 			if (q.listener instanceof CellSelector.Listener l) {
 				l.onSelect(h.isAlive() && choice >= 0 && choice < Dungeon.level.length() ? choice : null);
 			} else if (q.listener instanceof WndBag.ItemSelector s) {
-				Item item = choice <= 0 || !h.isAlive() ? null : Carried.find(h, choice);
+				Item item = choice <= 0 ? null : Carried.find(h, choice);
 				s.onSelect(item != null && s.itemSelectable(item) ? item : null);
 			} else if (q.listener instanceof WindowText t) {
 				List<Window> all = windows.getOrDefault(h, List.of());

@@ -217,8 +217,8 @@ public final class StairsCheck {
 		int left = server.lobby().roomCount();
 		NetCheck.Client d = join("dan", "WARRIOR");
 		until(20, () -> false);
-		check.check("when everyone has left, the next player starts a new run", left == 0 && server.lobby().roomCount() == 1 && d.snapshot.depth() == 1
-				&& d.level.heaps.get(mark) == null && differs(d) == null, left + " floors left open, dan: " + differs(d));
+		check.check("the run waits when everyone has left, and a new player starts at its top", left > 1 && server.lobby().roomCount() == left && d.snapshot.depth() == 1
+				&& d.level.heaps.get(mark) != null && differs(d) == null, left + " floors, dan: " + differs(d));
 	}
 
 	/** Every floor there is, with the quest areas beside them: the hero arrives, and the window shows it. */
@@ -284,7 +284,7 @@ public final class StairsCheck {
 		return d;
 	}
 
-	private static void calm(Room room) {
+	static void calm(Room room) {
 		room.withGlobals(() -> {
 			for (Mob m : new ArrayList<>(room.level().mobs)) Actor.remove(m);
 			room.level().mobs.clear();

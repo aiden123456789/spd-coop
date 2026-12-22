@@ -58,6 +58,8 @@ final class NetCheck {
 		Messages.Snapshot snapshot;
 		String refused;
 		int swings, party, floors;
+		/** The last countdown the host sent, or -1. */
+		long respawn = -1;
 		/** Everyone's name and floor. */
 		String where = "";
 		final List<String> sounds = new ArrayList<>();
@@ -106,6 +108,7 @@ final class NetCheck {
 				else if (m instanceof Messages.Bag x) mine(() -> { Carried.readBag(own, x.save(), known); gold = Dungeon.gold; bags++; });
 				else if (m instanceof Messages.Self x) mine(() -> Carried.readSelf(own, x.save()));
 				else if (m instanceof Messages.Floor x) { if (watchFloor) floor(() -> FloorNews.read(x.save(), level)); }
+				else if (m instanceof Messages.Respawn x) respawn = x.timerMs();
 				else if (m instanceof Messages.Party x) {
 					party = x.members().size();
 					where = x.members().stream().map(p -> p.name() + " " + p.depth()).collect(java.util.stream.Collectors.joining(", "));
@@ -413,7 +416,9 @@ final class NetCheck {
 		// Silence for too long ends the connection, and an empty floor closes.
 		now += 60_000;
 		boolean dropped = until(2000, b.conn::closed);
-		check.check("a silent player is dropped and the floor closes", dropped && server.lobby().roomCount() == 0, b.conn.closeReason());
+		float stopped = room.clock();
+		until(80, () -> false);
+		check.check("a silent player is dropped, and the floor waits", dropped && server.lobby().playerCount() == 0 && room.heroes().isEmpty() && room.clock() == stopped, b.conn.closeReason());
 	}
 
 	/** Both players loot, wear, drop, throw and drink their own things, and nobody else's. */
@@ -515,7 +520,7 @@ final class NetCheck {
 
 	private static String bags(Room room, Hero h, Client c) { return "host " + list(h) + ", player " + list(c.own); }
 
-	private static List<String> list(Hero h) {
+	static List<String> list(Hero h) {
 		List<String> all = new ArrayList<>();
 		for (Item i : h.belongings) if (i != null) all.add(i.getClass().getSimpleName() + (i.isEquipped(h) ? " worn" : "") + " x" + i.quantity() + " +" + i.level());
 		all.sort(null);

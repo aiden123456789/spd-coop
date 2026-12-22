@@ -229,6 +229,7 @@ public final class Carried {
 		b.put(BUFFS, new ArrayList<Buff>());
 		Globals.now(b.getFloat(NOW));
 		int pos = h.pos, hp = h.HP;
+		int[] s = b.getIntArray(STATE);
 		// Reading an actor gives it a new id if its own is taken, and here the owner is itself.
 		Globals.apart(() -> {
 			Belongings own = h.belongings;
@@ -240,9 +241,8 @@ public final class Carried {
 			}
 			h.pos = pos;
 			h.HP = hp;
-			mergeBuffs(h, buffs);
+			mergeBuffs(h, buffs, s[3]);
 		});
-		int[] s = b.getIntArray(STATE);
 		h.paralysed = s[0];
 		h.rooted = s[1] != 0;
 		h.flying = s[2] != 0;
@@ -281,9 +281,9 @@ public final class Carried {
 				c.restoreFromBundle(one);
 				c.pos = pos;
 				c.HP = hp;
-				mergeBuffs(c, buffs);
-				// After the buffs: some count themselves in when they attach, and the host's count has them already.
 				int[] f = b.getIntArray(Saves.FIELDS);
+				mergeBuffs(c, buffs, f != null && f.length == 5 ? f[3] : c.invisible);
+				// After the buffs: some count themselves in when they attach, and the host's count has them already.
 				if (f != null && f.length == 5) {
 					c.paralysed = f[0];
 					c.rooted = f[1] != 0;
@@ -298,8 +298,13 @@ public final class Carried {
 		}
 	}
 
-	/** Brings {@code c}'s buffs to the save's: one of the same class keeps its object, a new one attaches, the rest drop off. */
-	private static void mergeBuffs(Char c, Bundle[] buffs) {
+	/**
+	 * Brings {@code c}'s buffs to the save's: one of the same class keeps its object, a new one attaches,
+	 * the rest drop off.
+	 *
+	 * @param invisible how many things hide {@code c} now; one that ends shows it again only at 0
+	 */
+	private static void mergeBuffs(Char c, Bundle[] buffs, int invisible) {
 		Map<String, Deque<Buff>> before = new HashMap<>();
 		for (Buff x : c.buffs()) {
 			if (!inner(x.getClass())) before.computeIfAbsent(x.getClass().getName(), k -> new ArrayDeque<>()).add(x);
@@ -315,6 +320,7 @@ public final class Carried {
 				x.target = c;
 			}
 		}
+		c.invisible = invisible;
 		for (Deque<Buff> gone : before.values()) for (Buff x : gone) drop(c, x);
 	}
 

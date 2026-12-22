@@ -6,6 +6,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Fire;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.HeroDisguise;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Invisibility;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Paralysis;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM100;
@@ -214,6 +215,17 @@ final class FloorCheck {
 		same("a disguise shows on the others' screens", right && during == null && off && a.creatures.get(hb.id()) == bob,
 				"on " + on + ", the same one " + right + ", off " + off + (during == null ? "" : ", meanwhile " + during));
 
+		// The game shows a creature again only if nothing else hides it, so the count has to be right by then.
+		bob.sprite = hb.sprite;
+		b.own.sprite = hb.sprite;
+		room.withHero(hb, () -> Buff.affect(hb, Hidden.class, 100f));
+		on = until(100, () -> bob.invisible == 1 && b.own.invisible == 1);
+		Hidden.left.clear();
+		room.withHero(hb, () -> hb.buff(Hidden.class).detach());
+		off = until(100, () -> bob.invisible == 0 && b.own.invisible == 0);
+		bob.sprite = b.own.sprite = null;
+		same("who was invisible is seen again in every window", on && off && Hidden.left.equals(List.of(0, 0, 0)), "hidden " + on + ", over " + off + ", still hidden by " + Hidden.left);
+
 		Rat rat = NetCheck.rat(room, ha);
 		until(100, () -> a.creatures.containsKey(rat.id()) && b.creatures.containsKey(rat.id()));
 		room.withHero(ha, () -> Buff.affect(rat, Paralysis.class, 3f));
@@ -265,6 +277,13 @@ final class FloorCheck {
 		}
 		check.check("special attacks land without a window to animate them", idle.isEmpty() && room.abandoned().isEmpty(),
 				"never hit: " + idle + ", left waiting: " + room.abandoned());
+	}
+
+	/** Notes how many things still hide its creature when it ends. Public, as the game's saves need it. */
+	public static class Hidden extends Invisibility {
+		static final List<Integer> left = new ArrayList<>();
+
+		@Override public void fx(boolean on) { if (!on) left.add(target.invisible); }
 	}
 
 	/** A free cell two steps from this one in a straight line. */
@@ -319,7 +338,7 @@ final class FloorCheck {
 		return null;
 	}
 
-	private static Map<String, Object> floor(Level l) {
+	static Map<String, Object> floor(Level l) {
 		Map<String, Object> out = new TreeMap<>();
 		out.put("terrain", Arrays.stream(l.map).boxed().toList());
 		out.put("passable", bits(l.passable));
@@ -358,6 +377,8 @@ final class FloorCheck {
 		List<String> buffs = new ArrayList<>();
 		// A worn item's own effect belongs to the item, and is not sent as a buff.
 		for (Buff b : c.buffs()) if (!b.getClass().isMemberClass() || Modifier.isStatic(b.getClass().getModifiers())) buffs.add(b.getClass().getSimpleName());
+		// Dying strips them all, and a window puts those of worn armour back. Getting up does so for real.
+		if (!c.isAlive()) buffs.clear();
 		buffs.sort(null);
 		return "HT " + c.HT + " " + c.alignment + " paralysed " + c.paralysed + " rooted " + c.rooted + " flying " + c.flying + " invisible " + c.invisible
 				+ (c instanceof Mob m && m.state != null ? " " + m.state.getClass().getSimpleName() : "") + " " + buffs;

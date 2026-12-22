@@ -211,4 +211,23 @@ Not checked: two computers, the firewall prompt.
   whole game as a joke; on the host it now closes only its window (`CurseJokeMixin`).
 - The game's window over a chasm takes no answer until it has been drawn for 0.2 s. The host draws nothing.
 
+## Phase 5, step 6: falling, getting up and coming back. Done 2026-12-22
+
+- A fallen hero gets up at the stairs, or where they lie with a friend's help. Players who leave get their
+  hero back by name. The run is saved, and the host can continue it. Rules: `docs/06-multiplayer.md`.
+- The host catches the original's `Hero.die` (`HeroFallsMixin`), so no run ends or is ranked there.
+- Checks: `FallCheck` (`-Ponly=fall`), 18 of its own. Eight deliberate breaks were tried; the one it missed
+  got a check. In two real windows: falling, the countdown, a friend helping, the return with a backpack,
+  closing the host, and Continue with both heroes back.
+- Not seen in a window: the ankh, picking the backpack up, a lost run, falling on a boss floor.
+
+### Things learned
+
+- The window ended effects before it knew how many still hide a creature, so whoever had been invisible
+  stayed faded. The game asks for that count while an effect ends; `Carried` now sets it first.
+- `HeroSprite.updateArmor` asks `Dungeon.hero` whether to stand or lie, and for the armour. Other players'
+  sprites followed the window's own hero, until a fallen player saw a living friend as a skull.
+- The game's own save code needs a hero with talents set up, even for the parts all floors share.
+- Getting up runs the original's `resurrect`, which also hides the hero for 3 turns.
+
 ## Next: the rest of Phase 5

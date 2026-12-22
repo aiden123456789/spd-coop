@@ -30,10 +30,17 @@ public final class Server {
 		Dungeon.init();
 	}
 
-	/** Forgets every floor and starts the same dungeon again from the top. */
+	/** Forgets every floor and starts the next dungeon from the top. */
 	void restart() {
 		rooms.clear();
-		start(seed);
+		start(seed + 1);
+	}
+
+	/** Goes on with floors read from a save. */
+	void resume(List<Room> saved) {
+		rooms.clear();
+		rooms.addAll(saved);
+		seed = Dungeon.seed;
 	}
 
 	/** Opens a floor for a fresh hero of the given class. */
