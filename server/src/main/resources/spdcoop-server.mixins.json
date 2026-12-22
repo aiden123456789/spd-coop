@@ -6,8 +6,12 @@
   "compatibilityLevel": "JAVA_17",
   "mixins": [
     "BlankedClasses",
+    "CurseJokeMixin",
     "GameSceneMixin",
-    "GameStageMixin"
+    "GameStageMixin",
+    "HeroFallsMixin",
+    "MagicMissileMixin",
+    "SampleMixin"
   ],
   "injectors": {
     "defaultRequire": 1

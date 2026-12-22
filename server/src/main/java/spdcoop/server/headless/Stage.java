@@ -3,6 +3,7 @@ package spdcoop.server.headless;
 import com.badlogic.gdx.Application;
 import com.badlogic.gdx.Files;
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Graphics;
 import com.badlogic.gdx.Preferences;
 import com.badlogic.gdx.files.FileHandle;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
@@ -10,12 +11,21 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM100;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM300;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Eye;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Spinner;
 import com.shatteredpixel.shatteredpixeldungeon.effects.BlobEmitter;
 import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
+import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
+import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.CellSelector;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSprite;
+import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndBag;
 import com.watabou.noosa.Game;
 import com.watabou.noosa.Gizmo;
 import com.watabou.noosa.Group;
@@ -43,9 +53,49 @@ import com.shatteredpixel.shatteredpixeldungeon.sprites.RatSprite;
 public final class Stage {
 	private Stage() {}
 
+	/** Puts the choices the rules ask for to a player. */
+	public interface Asker {
+		void cell(CellSelector.Listener listener);
+		void item(WndBag.ItemSelector selector);
+		void window(Window window);
+	}
+
+	/** Who answers for the current hero, or null when nobody does: then nothing is chosen. */
+	public static Asker asker;
+
+	/** Hears about heroes who run out of health. Without one, death works as in solo play. */
+	public interface Mourner {
+		void fallen(Hero h, Object cause);
+		/** The hero has an ankh, and the rules have just asked what they want to keep. */
+		void dying(Hero h);
+		/** Whether this hero is down already. */
+		boolean down(Hero h);
+	}
+
+	public static Mourner mourner;
+	/** Runs something with another hero of the current floor as the one it is about. */
+	public static java.util.function.BiConsumer<Hero, Runnable> turn;
+
+	/** Told which screen the rules want to open in place of the dungeon, about the current hero. */
+	public static java.util.function.Consumer<Class<?>> door;
+
+	public static void leave(Class<?> scene) {
+		if (door != null) door.accept(scene);
+	}
+
+	/** Work meant for the drawing thread is mostly a window to open. With nobody to see it, it is left out. */
+	public static void later(Callback what) {
+		if (asker != null && what != null) what.call();
+	}
+
 	/** Brings the game up with no window: fake app, files, settings and camera. Idempotent enough for one test run. */
 	public static void boot() {
 		Gdx.app = proxy(Application.class);
+		// A screen of one pixel, for the text that measures itself against it.
+		Gdx.graphics = (Graphics) Proxy.newProxyInstance(Stage.class.getClassLoader(), new Class<?>[] {Graphics.class}, (p, m, a) -> {
+			Class<?> r = m.getReturnType();
+			return r == int.class ? (Object) 1 : r == float.class ? (Object) 1f : r == boolean.class ? (Object) false : r == long.class ? (Object) 0L : null;
+		});
 		Gdx.files = (Files) Proxy.newProxyInstance(Stage.class.getClassLoader(), new Class<?>[] {Files.class}, (p, m, a) -> {
 			if (m.getName().equals("absolute")) return new FileHandle(new File((String) a[0]));
 			if (m.getReturnType() == FileHandle.class) return new JarFile((String) a[0]);
@@ -58,6 +108,13 @@ public final class Stage {
 		Game.version = "4.0.4";
 		// Teleports and pulls move the main camera to follow the hero.
 		com.watabou.noosa.Camera.main = new com.watabou.noosa.Camera(0, 0, 256, 256, 1f);
+		// The rules build their windows even here; see WindowText.
+		com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene.uiCamera = new com.watabou.noosa.Camera(0, 0, 256, 256, 1f);
+		com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene.defaultZoom = 1;
+		com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene.pixelFont = com.watabou.noosa.BitmapText.Font.colorMarked(
+				com.watabou.gltextures.TextureCache.get(com.shatteredpixel.shatteredpixeldungeon.Assets.Fonts.PIXELFONT), 0x00000000,
+				com.watabou.noosa.BitmapText.Font.LATIN_FULL);
+		Game.platform = new NoScreen();
 	}
 
 	public static void enter(Level level) {
@@ -195,11 +252,56 @@ public final class Stage {
 	/** Told about each swing by a creature dressed here. A room points it at its own sink. */
 	public static spdcoop.server.Stands.Sink sink;
 
+	/** A bolt of the game's own {@code type} leaves this sprite for a cell. */
+	public static void bolt(int type, Object from, int to) {
+		if (sink != null && from instanceof CharSprite s && s.ch != null) sink.bolt(type, s.ch, to);
+	}
+
+	/** An item flies from one place to another; each is a cell, a creature's sprite, or something not worth telling. */
+	public static void thrown(Object from, Object to, Object item) {
+		if (sink == null || !(item instanceof Item i)) return;
+		int a = cell(from), b = cell(to);
+		if (a >= 0 && b >= 0) sink.thrown(i.image(), a, b);
+	}
+
+	private static int cell(Object place) {
+		return place instanceof Integer i ? i : place instanceof CharSprite s && s.ch != null ? s.ch.pos : -1;
+	}
+
+	/** Text a creature's sprite was asked to show above itself. */
+	public static void status(Object sprite, int color, String text, int icon, Object[] args) {
+		if (sink == null || text == null || !(sprite instanceof CharSprite s) || s.ch == null) return;
+		sink.record("status");
+		sink.status(s.ch, color, args.length > 0 ? Messages.format(text, args) : text, icon);
+	}
+
+	/** Any other thing a creature's sprite was asked to show. */
+	public static void pose(Object sprite, String name, int[] args) {
+		if (!(sprite instanceof CharSprite s) || s.ch == null) return;
+		if (sink != null) sink.pose(s.ch, name, args);
+		// In a window the blow lands when these animations end.
+		if (name.equals("pumpAttack")) s.ch.onAttackComplete();
+		else if (name.equals("slam") && s.ch instanceof DM300 d) d.onSlamComplete();
+	}
+
+	public static void sound(Object name, float volume, float pitch) {
+		if (sink != null && name instanceof String s) sink.sound(s, volume, pitch);
+	}
+
+	public static void warning(int cell, float delay) {
+		if (sink != null) sink.warning(cell, delay);
+	}
+
 	/** Called by every patched sprite method that would animate and then report back. */
 	public static void spriteAction(Object sprite, String name, int cell, Callback done) {
 		if (name.equals("attack") && sprite instanceof CharSprite s) {
 			ATTACKS.merge(s, 1, Integer::sum);
-			if (sink != null && s.ch != null) sink.swing(s.ch, cell);
+			if (sink != null && s.ch != null) {
+				sink.record(name);
+				sink.swing(s.ch, cell);
+			}
+		} else if (cell >= 0) {
+			pose(sprite, name, new int[] {cell});
 		}
 		if (done != null) {
 			done.call();
@@ -222,10 +324,18 @@ public final class Stage {
 
 	/** Each original sprite calls its own creature's method when the bolt lands. */
 	private static void zapLanded(Char ch) {
-		String landed = ch.getClass().getSimpleName().equals("Spinner") ? "shootWeb" : "onZapComplete";
+		if (ch instanceof Spinner s) {
+			s.shootWeb();
+			return;
+		}
+		if (ch instanceof Eye e) e.deathGaze();
+		if (ch instanceof Eye || ch instanceof DM100) {
+			ch.next();
+			return;
+		}
 		for (Class<?> k = ch.getClass(); k != null; k = k.getSuperclass()) {
 			try {
-				Method m = k.getDeclaredMethod(landed);
+				Method m = k.getDeclaredMethod("onZapComplete");
 				m.setAccessible(true);
 				m.invoke(ch);
 				return;

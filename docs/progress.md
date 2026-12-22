@@ -198,4 +198,83 @@ Not checked: two computers, the firewall prompt.
 - Comparing a client with the server straight after a beat is a race on a busy computer. The check
   reads on for up to a second without stepping the server, so a lost change still fails it.
 
-## Next: Phase 5, full multiplayer
+## Phase 5, step 4: the floor changes for everyone. Done 2026-12-22
+
+- Doors, grass, traps, plants, gas, fire, decoration and boss locks reach every window (`Floor`, written
+  and read by `FloorNews`). So do a creature's effects, armour and mood (`Delta` kind 7), the text above
+  it, its own animations, sounds and warnings.
+- Checks: `FloorCheck` compares each client's whole floor and creatures with the host's after a door, a
+  trap, a plant, a drop, a lock, a fire, a late arrival, a disguise, paralysis and Goo pumping up. In two
+  real windows: a click through a door and back, a throw, a zap.
+- Not seen in a window: traps, plants, fire, bosses, and bolts in flight (the pictures came too late).
+
+### Things learned
+
+- An attack that lands when its animation ends never landed on the host, which animates nothing: Goo's
+  big hit, the Evil Eye's beam, DM-300's rocks; a DM-100 paused 3 s after each bolt. `Stage` now ends them, and
+  `RealTime.abandoned` names any creature left waiting; the soaks expect none.
+- The other way round, a window that shows such an animation must not run the attack too
+  (`AttackEndsMixin` and the ones like it).
+- Clicking the floor did nothing in a network game until the first throw: the game starts listening at
+  the hero's first turn, which a window that runs no turns never has. Earlier window checks used keys.
+- What an answer to a question caused was cleared before it was sent. Events now last until reported.
+
+## Phase 5, step 5: stairs and many floors. Done 2026-12-22
+
+- One run, many floors. A hero leaves alone, by stairs, chasm, beacon, scroll or quest: the original ends
+  them all in `Game.switchScene(InterlevelScene.class)`, so the host catches that one call (`Trip`).
+- Allies go with the hero they are nearest to, and the rose's ghost with whoever carries the rose.
+- A floor nobody is on stays in memory and is not stepped. When the last player leaves the game, all floors
+  close and the next player starts the same dungeon from the top.
+- Someone who comes to a boss floor after the fight has locked it arrives beside the others.
+- Monsters now come back over time on the host as in solo play. It never did that before.
+- Chat and the list of players cover every floor.
+- Checks: `StairsCheck` (`-Ponly=stairs`), which ends with an arrival on all 33 floors, quest areas included.
+  In two real windows: down, up, and a jump into a chasm.
+- Not seen in a window: allies on the stairs, boss floors, quest areas. New monsters keep their distance
+  from the first hero on a floor only, so one may appear near another player.
+
+### Things learned
+
+- `Actor.remove` ends every effect a creature has. A hero who only changes floors needs `Globals.take`.
+- Setting every cell of a map again is not harmless: the edge of the map lost its solid flag in the
+  window. `FloorNews.read` skips cells that already match.
+- A click can be on its way while the host moves the hero. The host ignores clicks until the window says
+  it shows the new floor (`Order` 5).
+- A window swaps floors between two dungeon screens (`beforeCreate`), as the old one holds the old hero.
+- The random item check had two rare false alarms: a curse that turns the hero to stone for 100 s, and one
+  that opens the floor under them. Repeating that spell 900 times also showed a curse that closes the
+  whole game as a joke; on the host it now closes only its window (`CurseJokeMixin`).
+- The game's window over a chasm takes no answer until it has been drawn for 0.2 s. The host draws nothing.
+
+## Phase 5, step 6: falling, getting up and coming back. Done 2026-12-22
+
+- A fallen hero gets up at the stairs, or where they lie with a friend's help. Players who leave get their
+  hero back by name. The run is saved, and the host can continue it. Rules: `docs/06-multiplayer.md`.
+- The host catches the original's `Hero.die` (`HeroFallsMixin`), so no run ends or is ranked there.
+- Checks: `FallCheck` (`-Ponly=fall`), 18 of its own. Eight deliberate breaks were tried; the one it missed
+  got a check. In two real windows: falling, the countdown, a friend helping, the return with a backpack,
+  closing the host, and Continue with both heroes back.
+- Not seen in a window: the ankh, picking the backpack up, a lost run, falling on a boss floor.
+
+### Things learned
+
+- The window ended effects before it knew how many still hide a creature, so whoever had been invisible
+  stayed faded. The game asks for that count while an effect ends; `Carried` now sets it first.
+- `HeroSprite.updateArmor` asks `Dungeon.hero` whether to stand or lie, and for the armour. Other players'
+  sprites followed the window's own hero, until a fallen player saw a living friend as a skull.
+- The game's own save code needs a hero with talents set up, even for the parts all floors share.
+- Getting up runs the original's `resurrect`, which also hides the hero for 3 turns.
+
+## Merged with main, and reviving as in pull request 4. Done 2026-12-22
+
+- The co-op run and `main` (one beat in fights, turn circle, controllers) are one again. Both had given delta
+  kind 6 a meaning: the enemy's turn keeps it, items on a cell are 7 and a changed creature is 8. Protocol 4.
+- Helping someone up now follows Aiden's rules instead of standing beside them for 3 seconds. A fallen hero
+  waits while a friend is on the floor; the countdown to the stairs starts when none is.
+- Hunger and the effects that outlast death stay with a fallen hero. Before, falling ended them all.
+- Checks: `FallCheck`, now 20 of its own, with six deliberate breaks. In two real windows: a fight with the
+  turn circle, leaving it by another floor, "Clear the room first", and being helped up on the stairs.
+- Not in a network game yet: going down at the first step onto the stairs with enemies near (`Stairs`).
+
+## Next: the rest of Phase 5

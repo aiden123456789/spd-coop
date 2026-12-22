@@ -12,6 +12,8 @@ import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import spdcoop.api.Balance;
@@ -50,6 +52,7 @@ public final class RealTime {
 		private float lastNow = Float.NaN;
 		private int turns;
 		private int loopTrips;
+		private final Set<String> abandoned = new TreeSet<>();
 		private final Supplier<List<Hero>> heroes;
 		private final Function<Actor, Hero> heroFor;
 
@@ -73,6 +76,9 @@ public final class RealTime {
 		public int turns() { return turns; }
 		/** How often a creature had to be stopped for acting too often. */
 		public int loopTrips() { return loopTrips; }
+
+		/** The kinds of creature that waited for an animation nobody finished. */
+		public Set<String> abandoned() { return abandoned; }
 
 		private void hero(Hero h) {
 			if (heroFor != null) Dungeon.hero = heroFor.apply(h);
@@ -147,6 +153,8 @@ public final class RealTime {
 	public static Actor acting() { return acting; }
 	/** How often a creature had to be stopped for acting too often. Tests expect zero. */
 	public static int loopTrips() { return clock.loopTrips; }
+	/** The kinds of creature that waited for an animation nobody finished, and lost what it would have done. Tests expect none. */
+	public static Set<String> abandoned() { return clock.abandoned; }
 
 	/** Called when a floor is shown. Turns the clock on if the player wants real time. */
 	public static void start(boolean on) {
@@ -226,6 +234,7 @@ public final class RealTime {
 			if (r.spdcoop$parked()) {
 				boolean idleHero = a instanceof Hero h && h.ready;
 				if (idleHero || real - r.spdcoop$parkedAt() < STUCK_AFTER) continue;
+				clock.abandoned.add(a.getClass().getSimpleName());
 				r.spdcoop$parked(false); // an animation never reported back; carry on without it
 			}
 			float t = r.spdcoop$rtTime();

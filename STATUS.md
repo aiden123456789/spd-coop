@@ -2,12 +2,13 @@
 
 Where the project stands: **Phase 4 (first connection) is done.** Two Windows players can fight
 on one floor: one hosts from the title screen, the other joins by address. Next is phase 5,
-which turns that one floor into a whole co-op run.
+which turns that one floor into a whole co-op run; its six planned steps are done (fair start, items,
+choices, floor changes, stairs, falling and rejoining). The rest of the phase is listed below.
 
 - Version 0.3.0. Releases so far: 1 (0.2.0, solo real time, Windows), 2 (0.3.0, controller).
 - The plan lives in `docs/03-java-mod-plan.md` §8; the per-phase log of what was checked and
   what was learned is `docs/progress.md`. This file is the summary and the to-do list.
-- Last updated 2026-12-22, after "Phase 4 (part 7): two Windows players on one floor".
+- Last updated 2026-12-22, after merging `main` into phase 5 and taking over the revive rules of pull request 4.
 
 ## Plan and status of each phase
 
@@ -18,7 +19,7 @@ which turns that one floor into a whole co-op run.
 | 2 | 1 real-time | Real-time complete: per-second enemy counters, bosses, item timing | Bots finish runs with every class | Done 2026-12-20 — **Release 1 (0.2.0)** |
 | 3 | 2 controller | Pad-only menus and windows, stick click as the Auto/Manual switch, highlight nav | A full run needs no mouse in all three modes | Done — **Release 2 (0.3.0)** |
 | 4 | 3 multiplayer | First connection: protocol, codec, transport, rooms, lobby, replica | **Two Windows players fight on one floor** | Done 2026-12-22; not released on its own |
-| 5 | 3 multiplayer | Full multiplayer: many floors, rejoin, saves, command checks, public dungeon, playable monsters, lobby/chat/party screens | Five players split up, drop, rejoin and finish | Not started — **Release 3** planned here (multiplayer + dedicated server, Windows) |
+| 5 | 3 multiplayer | Full multiplayer: many floors, rejoin, saves, command checks, public dungeon, playable monsters, lobby/chat/party screens | Five players split up, drop, rejoin and finish | Under way: the co-op run (six steps) is done — **Release 3** planned here (multiplayer + dedicated server, Windows) |
 | 6 | — | macOS and Linux: launch and runtime differences, controller drivers, packaging | All three systems share a room | Not started (no Mac to test on) |
 | 7 | 4 web | TeaVM build, browser graphics and sound, touch layout | A phone, a browser and a desktop finish a floor together | Not started — **Release 4** planned here |
 
@@ -36,7 +37,7 @@ which turns that one floor into a whole co-op run.
   - `server/ws/WsConnection`, `server/ws/WsServer` — one socket and reader thread per player;
     accept and handshake, 27 tests.
   - `server/Session`, `server/Lobby` — one player's id/name/socket/inbox; join by name into a
-    slot of at most 4, drop closes an empty floor, 7 tests.
+    slot of at most 5, drop closes an empty floor, 7 tests.
 - **Part 4 — protocol 2**: arrivals (`Delta` ADD), `Act` on a cell, the hero class in `Hello`.
 - **Part 5 — rooms on the real-time engine**: every room has its own clock, and every player
   their own attack mode and attack button.
@@ -47,22 +48,22 @@ which turns that one floor into a whole co-op run.
 
 ### What works, and what does not yet
 
-Works: up to four players on floor 1, walking, fighting in each player's own attack mode,
+Works: up to five players on floor 1, walking, fighting in each player's own attack mode,
 doors and grass, dying, leaving, passwords, and a clear message when the host closes the game.
 Solo saves, the journal and badges are not touched by a network game.
 
+Since then, in phase 5: items, searching, resting, talents, shops and quests, levels, and everything
+that changes about the floor or shows on a creature, and every way from one floor to another. A fallen
+hero gets up again, players who leave get their hero back, and the run is saved.
+
 Not yet, all phase 5:
-- Items, searching, resting, abilities and talents. Their buttons say so.
-- Stairs: the game stays on the first floor.
-- Drops, sprung traps, keys and other changes to the floor are not shown to the players.
-- Experience, levels and maximum health are not sent, so those numbers stay still.
-- Difficulty: a network game always runs on Normal, whatever the host picked for solo play.
-- Enemies gather on the players within seconds of the start, which kills idle heroes. Not yet looked into.
-- A dead hero stays dead, and a player who drops out cannot take their hero back.
+- Alchemy, and the end of the game: taking the amulet's ending or leaving to the surface with it.
+- A fallen player cannot look around or follow somebody else's view.
+- A name is all that a hero is kept under, so anyone with the password can take an absent player's.
 
 ## After phase 4
 
-- **Phase 5** (Release 3): the "not yet" list above, many floors, rejoin, saves, command checks, public dungeon,
+- **Phase 5** (Release 3): the "not yet" list above, command checks, public dungeon,
   playable monsters; lobby, chat and party screens; server config and console; one co-op rule
   at a time.
 - **Phase 6**: macOS and Linux launch and runtime differences, controller drivers, packaging
@@ -82,7 +83,7 @@ Not yet, all phase 5:
 | `realtime/` | The 40-steps-a-second clock, walking, attack modes | Done (phases 1–2) |
 | `controller/` | SDL 3 input, a button map the player can change, quickslots, bags, pad-only menus and windows | Done, not tried with a real controller yet |
 | `shopkeeper/` | Shopkeepers throw monsters out of the shop, and can be fought: stats and spells drawn from the region's own creatures. Checked headless in `ShopkeeperCheck` | Rules done; the menu button, sprites and spell effects have not been watched in a window |
-| `net/` | Protocol 2, message records, wire codec, WebSocket frame layer and handshake, delta payloads; browser-safe | Done for phase 4 |
+| `net/` | Protocol 4, message records, wire codec, WebSocket frame layer and handshake, delta payloads; browser-safe | Done for phase 4 |
 | `server/` | Room runtime, WebSocket transport (`ws/`), `Session`, `Lobby`, `GameServer`, `ServerMain`, the no-window patches (`headless/`) | Done for phase 4 |
 | `client/` | Multiplayer window, hosting, and the picture of the host's floor | Done for phase 4 |
 | `testkit/` | Headless game with bots; not shipped | Done; two players over real sockets added in part 6 |
@@ -119,4 +120,6 @@ From `docs/progress.md`, still open:
 | `tools/try-windows.ps1 -Game <folder>` | Starts that download and checks the window |
 | `tools/two-windows.ps1 -Game <jar> -Steps "..."` | Plays host and joiner in two real windows, with pictures |
 
-`./gradlew headlessCheck -Ponly=net` runs only the two-player network check.
+`./gradlew headlessCheck -Ponly=<part>` runs one part: `rules`, `net`, `floor`, `choices`,
+`stairs`, `fall`, `solo` or `engine`.
+For a repeatable floor in a window check, set `JAVA_TOOL_OPTIONS=-Dspdcoop.seed=4242` first.

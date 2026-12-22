@@ -22,6 +22,17 @@ final class GuestSprite extends HeroSprite {
 		}
 	}
 
+	/** The game asks {@code Dungeon.hero} which armour to draw, and whether to stand or lie. */
+	@Override public void updateArmor() {
+		Hero own = Dungeon.hero;
+		if (ch instanceof Hero h) Dungeon.hero = h; // not yet known while of() makes this
+		try {
+			super.updateArmor();
+		} finally {
+			Dungeon.hero = own;
+		}
+	}
+
 	private static void keepCamera(float intensity) {
 		if (Dungeon.hero.sprite != null) Camera.main.panFollow(Dungeon.hero.sprite, intensity);
 	}

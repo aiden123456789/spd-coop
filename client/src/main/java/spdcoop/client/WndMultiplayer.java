@@ -1,5 +1,7 @@
 package spdcoop.client;
 
+import spdcoop.server.RunSave;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndOptions;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
@@ -13,7 +15,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import spdcoop.api.Difficulty;
 import spdcoop.net.Protocol;
+import spdcoop.realtime.Settings;
 import spdcoop.server.ServerMain;
 import spdcoop.server.ws.WsConnection;
 
@@ -50,7 +54,9 @@ public final class WndMultiplayer extends Window {
 			}
 		});
 		row(() -> "Players: " + (open() ? "any computer" : "this computer only"), b -> GameSettings.put(OPEN, !open()));
-		row(() -> "Host game", b -> host());
+		row(() -> "Difficulty: " + (Settings.chosenDifficulty() == Difficulty.EASY ? "easy" : "normal"), b ->
+				Settings.chooseDifficulty(Settings.chosenDifficulty() == Difficulty.EASY ? Difficulty.NORMAL : Difficulty.EASY));
+		row(() -> "Host game", b -> chooseRun());
 		y += GAP;
 		text("Address", WndMultiplayer::address, 100, v -> GameSettings.put(ADDRESS, v));
 		row(() -> "Join game", b -> join());
@@ -88,13 +94,28 @@ public final class WndMultiplayer extends Window {
 	private static boolean open() { return GameSettings.getBoolean(OPEN, false); }
 	private static String address() { return GameSettings.getString(ADDRESS, "localhost"); }
 
-	private static HeroClass heroClass() {
+	static HeroClass heroClass() {
 		String saved = GameSettings.getString(CLASS, HeroClass.WARRIOR.name());
 		for (HeroClass c : HeroClass.values()) if (c.name().equals(saved)) return c;
 		return HeroClass.WARRIOR;
 	}
 
-	private void host() {
+	/** Hosting goes on with the last run or replaces it, and which of them is the player's choice. */
+	private void chooseRun() {
+		String saved = RunSave.summary(HostProcess.save());
+		if (saved == null) {
+			host(true);
+			return;
+		}
+		ShatteredPixelDungeon.scene().addToFront(new WndOptions("Saved game", saved + "\n\nPlayers get their heroes back by joining under the same name. A new game replaces this one.",
+				"Continue", "Start a new game", "Cancel") {
+			@Override protected void onSelect(int i) {
+				if (i < 2) host(i == 1);
+			}
+		});
+	}
+
+	private void host(boolean fresh) {
 		int port = port();
 		boolean open = open();
 		String pass = password;
@@ -106,7 +127,7 @@ public final class WndMultiplayer extends Window {
 		} else {
 			greetings.add("Hosting for this computer only, port " + port + ".");
 		}
-		connect("Starting the game...", () -> WsConnection.connect("127.0.0.1", HostProcess.start(port, pass, open), 10_000), greetings);
+		connect("Starting the game...", () -> WsConnection.connect("127.0.0.1", HostProcess.start(port, pass, open, fresh), 10_000), greetings);
 	}
 
 	private void join() {

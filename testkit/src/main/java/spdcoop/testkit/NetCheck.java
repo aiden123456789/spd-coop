@@ -4,11 +4,23 @@ import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.QuickSlot;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Hunger;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
+import com.shatteredpixel.shatteredpixeldungeon.items.EquipableItem;
+import com.shatteredpixel.shatteredpixeldungeon.items.Gold;
+import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.items.armor.LeatherArmor;
+import com.shatteredpixel.shatteredpixeldungeon.items.food.Food;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHealing;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MagesStaff;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.ThrowingStone;
+import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.watabou.utils.Bundle;
 import com.watabou.utils.PathFinder;
 import java.io.IOException;
@@ -25,6 +37,8 @@ import spdcoop.net.Message;
 import spdcoop.net.Messages;
 import spdcoop.net.Messages.Delta;
 import spdcoop.net.Protocol;
+import spdcoop.server.Carried;
+import spdcoop.server.FloorNews;
 import spdcoop.server.GameServer;
 import spdcoop.server.Globals;
 import spdcoop.server.Lobby;
@@ -38,12 +52,26 @@ final class NetCheck {
 	interface Check { void check(String name, boolean ok, String detail); }
 
 	/** A player's end: only what the messages said, never a look at the server's state. */
-	private static final class Client {
+	static final class Client {
 		final WsConnection conn;
 		Messages.Welcome welcome;
 		Messages.Snapshot snapshot;
 		String refused;
-		int swings, party;
+		int swings, party, floors;
+		/** The last countdown the host sent, or -1. */
+		long respawn = -1;
+		/** Everyone's name and floor. */
+		String where = "";
+		final List<String> sounds = new ArrayList<>();
+		/** This player's own hero as their window would show it, kept up to date by Bag and Self. */
+		Hero own;
+		final QuickSlot slots = new QuickSlot();
+		Carried.Known known = new Carried.Known();
+		int gold, bags;
+		Messages.Question question;
+		final List<String> lines = new ArrayList<>(), chat = new ArrayList<>();
+		/** Cell to how many items lie there, from the changes alone. */
+		final Map<Integer, Integer> heaps = new TreeMap<>();
 		boolean orphan;
 		/** The host says this player's hero is in a fight. */
 		boolean fighting;
@@ -53,6 +81,10 @@ final class NetCheck {
 		boolean slotsTaken;
 		/** Actor id to {x, y, hp}, built from the snapshot and the deltas alone. */
 		final Map<Integer, int[]> world = new TreeMap<>();
+		/** Set this before joining to keep a copy of the floor and its creatures as well. */
+		boolean watchFloor;
+		Level level;
+		final Map<Integer, Char> creatures = new TreeMap<>();
 
 		Client(int port, String name, String password, int proto, String cls) throws IOException {
 			conn = WsConnection.connect("127.0.0.1", port, 5000);
@@ -70,13 +102,69 @@ final class NetCheck {
 				else if (m instanceof Messages.Refuse x) refused = x.reason();
 				else if (m instanceof Messages.Snapshot x) snapshot(x);
 				else if (m instanceof Messages.Event x && x.event() instanceof Messages.Swing) swings++;
-				else if (m instanceof Messages.Party x) party = x.members().size();
+				else if (m instanceof Messages.Event x && x.event() instanceof Messages.Sound s) sounds.add(s.name());
+				else if (m instanceof Messages.Event x && x.event() instanceof Messages.Text t) lines.add(t.text());
+				else if (m instanceof Messages.ChatMessage x) chat.add(x.text());
+				else if (m instanceof Messages.Question x) question = x;
+				else if (m instanceof Messages.Result x) { if (question != null && question.questionId() == x.questionId()) question = null; }
+				else if (m instanceof Messages.Bag x) mine(() -> { Carried.readBag(own, x.save(), known); gold = Dungeon.gold; bags++; });
+				else if (m instanceof Messages.Self x) mine(() -> Carried.readSelf(own, x.save()));
+				else if (m instanceof Messages.Floor x) { if (watchFloor) floor(() -> FloorNews.read(x.save(), level)); }
+				else if (m instanceof Messages.Respawn x) respawn = x.timerMs();
+				else if (m instanceof Messages.Party x) {
+					party = x.members().size();
+					where = x.members().stream().map(p -> p.name() + " " + p.depth()).collect(java.util.stream.Collectors.joining(", "));
+				}
 				else if (m instanceof Delta x) for (Delta.Change c : x.changes()) change(c);
 			}
 		}
 
+		interface Read { void run() throws IOException; }
+
+		/** Reads news about the own hero with this player's statics in place, as in a window of their own. */
+		private void mine(Read what) {
+			Hero hero = Dungeon.hero;
+			QuickSlot q = Dungeon.quickslot;
+			Dungeon.hero = own;
+			Dungeon.quickslot = slots;
+			try {
+				what.run();
+			} catch (IOException e) {
+				throw new IllegalStateException(e);
+			} finally {
+				Dungeon.hero = hero;
+				Dungeon.quickslot = q;
+			}
+		}
+
+		/** Reads news about the floor with this player's own copy of it in place. */
+		private void floor(Read what) {
+			Level was = Dungeon.level;
+			Dungeon.level = level;
+			try {
+				mine(what);
+			} finally {
+				Dungeon.level = was;
+			}
+		}
+
+		<T extends Item> T item(Class<T> type) { return own.belongings.getItem(type); }
+
+		void use(Item item, String action, int amount) throws IOException { send(new Messages.UseItem(known.id(item), action, amount)); }
+
+		void answer(int choice) throws IOException {
+			send(new Messages.Choose(question.questionId(), choice));
+			question = null;
+		}
+
 		private void snapshot(Messages.Snapshot s) {
 			snapshot = s;
+			world.clear();
+			creatures.clear();
+			heaps.clear();
+			known = new Carried.Known();
+			question = null;
+			fighting = false;
 			// A real client has a game to itself. Here the server's floor shares these statics, so
 			// give the load its own instead of letting it clear the server's.
 			Bundle ids = new Bundle();
@@ -89,11 +177,31 @@ final class NetCheck {
 				throw new IllegalStateException(e);
 			}
 			Actor.restoreNextID(ids);
+			own = Dungeon.hero;
+			level = Dungeon.level;
+			for (Mob m : level.mobs) creatures.put(m.id(), m);
 			put(Dungeon.hero);
 			for (Mob m : Dungeon.level.mobs) put(m);
+			if (++floors == 1) return;
+			try {
+				send(new Messages.Order(Messages.Order.ARRIVED, ""));
+			} catch (IOException e) {
+				// the connection is gone, and whoever reads next finds out
+			}
 		}
 
 		private void change(Delta.Change c) {
+			if (c.kind() == Delta.KIND_HEAP) {
+				try {
+					Heap heap = c.payload().length == 0 ? null : Saves.readHeap(c.payload());
+					heaps.put(c.entityId(), heap == null ? 0 : heap.size());
+					if (heap == null) level.heaps.remove(c.entityId());
+					else level.heaps.put(c.entityId(), heap);
+				} catch (IOException e) {
+					throw new IllegalStateException(e);
+				}
+				return;
+			}
 			int[] at = world.get(c.entityId());
 			if (at == null && c.kind() != Delta.KIND_ADD) {
 				orphan = true;
@@ -101,20 +209,28 @@ final class NetCheck {
 			}
 			switch (c.kind()) {
 				case Delta.KIND_MOVE -> { int[] xy = Deltas.readMove(c.payload()); at[0] = xy[0]; at[1] = xy[1]; }
-				case Delta.KIND_HP -> at[2] = Deltas.readHp(c.payload());
+				case Delta.KIND_HP -> {
+					at[2] = Deltas.readHp(c.payload());
+					if (creatures.get(c.entityId()) != null) creatures.get(c.entityId()).HP = at[2];
+				}
 				case Delta.KIND_STATE -> {
 					if (c.entityId() == welcome.heroId()) fighting = (c.payload()[0] & Delta.STATE_FIGHTING) != 0;
 				}
 				case Delta.KIND_FOE_TURN -> {
 					if (c.entityId() == welcome.heroId()) { foeTurns++; foeTurn = Deltas.readFoeTurn(c.payload())[0]; }
 				}
-				case Delta.KIND_REMOVE -> world.remove(c.entityId());
+				case Delta.KIND_REMOVE -> { world.remove(c.entityId()); creatures.remove(c.entityId()); }
+				case Delta.KIND_CHANGED -> {
+					Char who = creatures.get(c.entityId());
+					if (watchFloor && who != null) floor(() -> Carried.merge(who, c.payload()));
+				}
 				case Delta.KIND_ADD -> {
 					try {
 						QuickSlot mine = Dungeon.quickslot;
 						Item first = mine.getItem(0), second = mine.getItem(1);
 						Char ch = Saves.readActor(c.payload());
 						slotsTaken |= Dungeon.quickslot != mine || mine.getItem(0) != first || mine.getItem(1) != second;
+						creatures.put(c.entityId(), ch);
 						world.put(c.entityId(), new int[] {ch.pos % width(), ch.pos / width(), ch.HP});
 					} catch (IOException e) {
 						throw new IllegalStateException(e);
@@ -254,9 +370,11 @@ final class NetCheck {
 		int before = ha.pos;
 		a.send(new Messages.Act(-5, 100_000));
 		a.send(new Messages.Target(987654));
-		a.send(new Messages.UseItem(99, 1, 1));
+		a.send(new Messages.UseItem(99, "THROW", 1));
 		until(80, () -> false);
 		check.check("nonsense from a player is ignored", ha.pos == before && !a.conn.closed(), "");
+
+		items(room, ha, hb, a, b);
 
 		boolean calm = !a.fighting && !b.fighting;
 		int quiet = a.foeTurns;
@@ -309,10 +427,118 @@ final class NetCheck {
 		// Silence for too long ends the connection, and an empty floor closes.
 		now += 60_000;
 		boolean dropped = until(2000, b.conn::closed);
-		check.check("a silent player is dropped and the floor closes", dropped && server.lobby().roomCount() == 0, b.conn.closeReason());
+		float stopped = room.clock();
+		until(80, () -> false);
+		check.check("a silent player is dropped, and the floor waits", dropped && server.lobby().playerCount() == 0 && room.heroes().isEmpty() && room.clock() == stopped, b.conn.closeReason());
 	}
 
-	private static Rat rat(Room room, Hero h) {
+	/** Both players loot, wear, drop, throw and drink their own things, and nobody else's. */
+	private void items(Room room, Hero ha, Hero hb, Client a, Client b) throws IOException, InterruptedException {
+		int w = room.level().width();
+		boolean start = until(200, () -> a.item(Food.class) != null && b.item(MagesStaff.class) != null);
+		check.check("each player is told what they carry", start && sameBag(room, ha, a) && sameBag(room, hb, b), bags(room, ha, a));
+
+		int here = ha.pos + step(room, ha);
+		PotionOfHealing healing = new PotionOfHealing();
+		room.withHero(ha, () -> {
+			healing.quantity(3);
+			room.level().drop(new Gold(50), here);
+			room.level().drop(healing, here);
+			room.level().drop(new LeatherArmor(), here);
+		});
+		boolean shown = until(400, () -> a.heaps.getOrDefault(here, 0) == 3 && b.heaps.getOrDefault(here, 0) == 3);
+		a.send(new Messages.Act(here % w, here / w));
+		boolean looted = until(4000, () -> a.item(LeatherArmor.class) != null && a.item(PotionOfHealing.class) != null && a.gold == 50
+				&& a.heaps.get(here) == 0 && b.heaps.get(here) == 0);
+		check.check("a player loots a pile, and it is theirs alone", shown && looted && b.gold == 0 && b.item(LeatherArmor.class) == null
+				&& a.lines.stream().anyMatch(l -> l.contains("leather armor")) && b.lines.stream().noneMatch(l -> l.contains("leather armor")),
+				"shown " + shown + ", gold " + a.gold + " and " + b.gold + ", " + a.lines);
+
+		// Wearing something new, and the same item object staying the same through every update.
+		LeatherArmor armor = a.item(LeatherArmor.class);
+		a.use(armor, EquipableItem.AC_EQUIP, 0);
+		// A warrior is asked about the seal on the old armour; the other player hears nothing of it.
+		boolean seal = until(4000, () -> a.question != null);
+		Messages.Question q = a.question;
+		if (seal) a.answer(0);
+		// The armour goes on before the question, so the seal is what arrives last.
+		boolean worn = until(4000, () -> a.own.belongings.armor == armor && armor.checkSeal() != null && ha.belongings.armor instanceof LeatherArmor);
+		check.check("a player puts on armour", seal && b.question == null && worn && sameBag(room, ha, a), "asked " + seal + ", worn " + worn + ", armour " + a.own.belongings.armor + " on the host " + ha.belongings.armor);
+
+		// A quickslot is the player's own choice, and the host remembers it.
+		a.send(new Messages.Slot(3, a.known.id(a.item(PotionOfHealing.class))));
+		boolean slotted = until(400, () -> a.slots.getItem(3) instanceof PotionOfHealing);
+		check.check("a player fills a quickslot", slotted && !(b.slots.getItem(3) instanceof PotionOfHealing), "slot 4 holds " + a.slots.getItem(3));
+
+		int feet = ha.pos;
+		a.use(a.item(PotionOfHealing.class), Item.AC_DROP, 2);
+		boolean dropped = until(2000, () -> a.item(PotionOfHealing.class).quantity() == 1 && b.heaps.getOrDefault(feet, 0) == 1);
+		check.check("a player drops part of a stack", dropped, "kept " + a.item(PotionOfHealing.class));
+
+		room.withGlobals(() -> ha.HP = 10);
+		int most = ha.HT;
+		a.use(a.item(PotionOfHealing.class), Potion.AC_DRINK, 0);
+		boolean drunk = until(4000, () -> a.item(PotionOfHealing.class) == null && a.me()[2] > 10);
+		check.check("a player drinks a potion", drunk && ha.HT == most && a.own.HT == most, "HP " + a.me()[2] + " of " + a.own.HT);
+
+		// Throwing asks where. Both players are asked at once, and each answer goes with its own item.
+		room.withHero(hb, () -> new ThrowingStone().quantity(2).collect());
+		until(400, () -> b.item(ThrowingStone.class) != null);
+		int stones = a.item(ThrowingStone.class).quantity();
+		a.use(a.item(ThrowingStone.class), Item.AC_THROW, 0);
+		b.use(b.item(ThrowingStone.class), Item.AC_THROW, 0);
+		boolean asked = until(2000, () -> a.question != null && b.question != null);
+		int ta = ha.pos + step(room, ha), tb = hb.pos + step(room, hb);
+		if (asked) {
+			a.answer(ta);
+			b.answer(tb);
+		}
+		boolean thrown = until(4000, () -> a.item(ThrowingStone.class) != null && a.item(ThrowingStone.class).quantity() == stones - 1
+				&& b.item(ThrowingStone.class) != null && b.item(ThrowingStone.class).quantity() == 1);
+		until(40, () -> false);
+		check.check("two players throw at the same time", asked && thrown && a.heaps.getOrDefault(ta, 0) > 0 && b.heaps.getOrDefault(tb, 0) > 0,
+				"asked " + asked + ", thrown " + thrown + ", landed " + a.heaps.get(ta) + " and " + b.heaps.get(tb));
+
+		// A question can be left open, and backed out of.
+		a.use(a.item(ThrowingStone.class), Item.AC_THROW, 0);
+		until(2000, () -> a.question != null);
+		a.answer(-1);
+		until(80, () -> false);
+		check.check("backing out of a throw keeps the item", a.item(ThrowingStone.class).quantity() == stones - 1, "");
+
+		// Searching takes the hero's time and costs hunger, like in a window.
+		int hunger = ha.buff(Hunger.class).hunger();
+		a.send(new Messages.Order(Messages.Order.SEARCH, ""));
+		boolean busy = until(400, () -> ha.buff(Hunger.class).hunger() > hunger);
+		boolean done = until(2000, () -> ha.ready);
+
+		// Talents: one point per level, and not one more.
+		room.withHero(ha, () -> ha.earnExp(ha.maxExp(), getClass()));
+		boolean level = until(400, () -> a.own.lvl == 2);
+		Talent t = ha.talents.get(0).keySet().iterator().next();
+		for (int i = 0; i < 5; i++) a.send(new Messages.Order(Messages.Order.TALENT, t.name()));
+		boolean learnt = until(400, () -> a.own.pointsInTalent(t) > 0);
+		until(40, () -> false);
+		int spent = ha.pointsInTalent(t), left = ha.talentPointsAvailable(1);
+		check.check("searching, levels and talents", busy && done && level && learnt && spent + left <= 2 && left == 0 || busy && done && level && learnt && spent == t.maxPoints(),
+				"busy " + busy + ", done " + done + ", level " + a.own.lvl + ", points " + spent + ", left " + left);
+		check.check("after all that both bags still match, and no order broke a rule", server.failures() == 0 && sameBag(room, ha, a) && sameBag(room, hb, b), bags(room, ha, a) + " / " + bags(room, hb, b));
+	}
+
+	private boolean sameBag(Room room, Hero h, Client c) throws IOException, InterruptedException {
+		return until(200, () -> list(h).equals(list(c.own)));
+	}
+
+	private static String bags(Room room, Hero h, Client c) { return "host " + list(h) + ", player " + list(c.own); }
+
+	static List<String> list(Hero h) {
+		List<String> all = new ArrayList<>();
+		for (Item i : h.belongings) if (i != null) all.add(i.getClass().getSimpleName() + (i.isEquipped(h) ? " worn" : "") + " x" + i.quantity() + " +" + i.level());
+		all.sort(null);
+		return all;
+	}
+
+	static Rat rat(Room room, Hero h) {
 		Rat rat = new Rat();
 		rat.HP = rat.HT = 100_000;
 		room.withGlobals(() -> {
@@ -329,7 +555,7 @@ final class NetCheck {
 	}
 
 	/** A cell some steps away with nothing on it that a click would do instead of walking. */
-	private static int far(Room room, Hero h) {
+	static int far(Room room, Hero h) {
 		int[] best = {h.pos};
 		room.withGlobals(() -> {
 			// The game only finds paths over cells the players have seen.
@@ -353,7 +579,7 @@ final class NetCheck {
 	}
 
 	/** The offset of a free cell beside the hero. */
-	private static int step(Room room, Hero h) {
+	static int step(Room room, Hero h) {
 		int[] out = {0};
 		room.withGlobals(() -> { for (int o : PathFinder.NEIGHBOURS8) if (plain(room, h.pos + o)) out[0] = o; });
 		return out[0];

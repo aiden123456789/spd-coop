@@ -11,6 +11,7 @@
   "depends": {
     "shatteredpd": "4.0.4",
     "spdcoop-api": "*",
+    "spdcoop-dropamount": "*",
     "spdcoop-net": "*",
     "spdcoop-realtime": "*"
   }

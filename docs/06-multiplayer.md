@@ -62,7 +62,7 @@ would buy nothing here and cost a great deal of debugging.
 
 ```
 connect -> HTTP upgrade -> Hello -> Welcome | Refuse
-                               -> Snapshot (once)
+                               -> Snapshot (again on every new floor)
         -> Delta / Event / Party ... forever
 Move / Act / Attack / Target / UseItem / Choose / Chat / Ping  <- the player
 ```
@@ -72,7 +72,13 @@ with a reason it can show rather than desynchronised. `Welcome` answers with the
 and the actor id its hero has on the floor, which is the number every later message and every
 later delta refers to.
 
-The lobby is small on purpose: join by name into a room that has space, or start a new one.
+The lobby is small on purpose: everyone plays one run, and a newcomer starts beside whoever is
+highest up. Each floor is a room; one with no players on it waits as it was left.
+
+A player who leaves or loses the connection leaves their hero in a `Seat`, under their name. The run
+waits when everyone has left, and joining under the same name goes on with the same hero. While a name is
+in use nobody else gets it, unless its connection has been silent for 5 seconds.
+
 Party screens, chat rooms and password-protected public dungeons are phase 5.
 
 ## What the host sends
@@ -89,8 +95,7 @@ Party screens, chat rooms and password-protected public dungeons are phase 5.
 - **Event** - a swing, a hit, a bolt, a sound, a line of text. Worth having for feel; the
   done-when does not depend on it, and HP deltas already prove the fight is landing.
 
-Level edits - a door opened, a trap sprung, an item dropped - are deliberately out of scope
-for phase 4. They are phase 5 saves work.
+- **Floor** - level edits: a door opened, a trap sprung, gas, fire. See `FloorNews`.
 
 ## The client
 
@@ -125,6 +130,35 @@ instead of two.
 - The password goes over in an environment variable, since other programs can read a command line.
 - Traffic is not encrypted. The password keeps strangers out of a game on a home network; it is
   not protection on the open internet.
+
+## Falling and getting up
+
+A hero with no health left lies where they fell. They are out of the turn order, so they block nobody.
+
+- A friend helps them up by stepping onto them on purpose, with a click or a key. It takes one turn, and
+  they get up beside that cell, away from fire and gas, with a third of their health, everything they had
+  and the hunger they had. It does not work while an enemy is in the room, even asleep, nor while a boss
+  fight has the floor locked. These are the rules of Aiden's revive mod (pull request 4), in `Reviving`.
+- They wait as long as a living friend is on their floor. When none is, a countdown of 10 seconds starts,
+  and then they are back at the stairs with half their health, up to 3 times in a run. On Normal they keep
+  their weapon and armour, and the rest waits in a backpack that only they can pick up. On Easy they keep
+  everything.
+- On a boss floor, or with no returns left, only a friend can help.
+- A body moves to the nearest floor when the ground under it falls in or becomes a wall.
+- A blessed ankh works at once, and a plain one asks what to keep, as in the original.
+- When everybody has fallen and nobody can get up, the run is lost. Its save is deleted, and 10 seconds
+  later a new dungeon starts with new heroes. An absent player's living hero keeps the run open.
+
+## Saves
+
+`RunSave` writes the whole run into one file: what the floors share, every floor, every hero. It does so
+every minute, when somebody changes floor, gets up or leaves, and when the host closes. The new file is
+written beside the old one and then takes its place. A damaged file, or one from another version, is
+refused with a message and left alone.
+
+A window that hosts keeps its run in `multiplayer.dat` beside the player's own saves, and asks whether to
+continue it. A server run by hand uses `saves/multiplayer.dat`; `-Dspdcoop.save=<file>` changes that, and
+`-Dspdcoop.new=true` starts over.
 
 ## The dedicated server
 

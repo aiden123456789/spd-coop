@@ -16,7 +16,12 @@ public final class HeadlessPlugin implements IMixinConfigPlugin {
 	/** Classes where only these methods are emptied; every other listed class loses all of them. */
 	private static final Map<String, Set<String>> ONLY = Map.of(
 			"com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene", Set.of("shake", "showBadge"),
-			"com.watabou.noosa.Game", Set.of("runOnRenderThread", "switchScene", "resetScene"));
+			// Badges belong to a player's own profile, and a network game leaves those alone.
+			"com.shatteredpixel.shatteredpixeldungeon.Badges", Set.of("displayBadge"),
+			"com.watabou.noosa.Game", Set.of("resetScene"),
+			// One player's death is not the end of the run, and the host has a save of its own.
+			"com.shatteredpixel.shatteredpixeldungeon.Dungeon", Set.of("saveAll", "deleteGame", "fail"),
+			"com.shatteredpixel.shatteredpixeldungeon.Bones", Set.of("leave"));
 
 	@Override
 	public void preApply(String target, ClassNode node, String mixin, IMixinInfo info) {

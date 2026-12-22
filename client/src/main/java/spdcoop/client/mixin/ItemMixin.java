@@ -12,9 +12,8 @@ import spdcoop.client.NetGame;
 @Mixin(Item.class)
 abstract class ItemMixin {
 	@Inject(method = "execute(Lcom/shatteredpixel/shatteredpixeldungeon/actors/hero/Hero;)V", at = @At("HEAD"), cancellable = true)
-	private void spdcoop$notYet(Hero hero, CallbackInfo ci) {
-		if (!NetGame.active()) return;
-		NetGame.notYet();
-		ci.cancel();
+	private void spdcoop$ask(Hero hero, CallbackInfo ci) {
+		Item self = (Item) (Object) this;
+		if (NetGame.active() && NetGame.use(self, self.defaultAction())) ci.cancel();
 	}
 }

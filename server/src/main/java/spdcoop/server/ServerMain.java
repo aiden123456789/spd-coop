@@ -3,6 +3,9 @@ package spdcoop.server;
 import com.shatteredpixel.shatteredpixeldungeon.utils.DungeonSeed;
 import java.io.IOException;
 import java.net.InetAddress;
+import java.nio.file.Path;
+import spdcoop.api.Difficulty;
+import spdcoop.realtime.Settings;
 import spdcoop.server.headless.Stage;
 
 /**
@@ -13,6 +16,7 @@ import spdcoop.server.headless.Stage;
 public final class ServerMain {
 	/** Printed with the port once players can connect. */
 	public static final String READY = "SPDCOOP SERVER READY ";
+	private static final String FAILED = "Could not open port ";
 	public static final String PASSWORD = "SPDCOOP_PASSWORD";
 	public static final int DEFAULT_PORT = 25570;
 
@@ -23,15 +27,18 @@ public final class ServerMain {
 		// Only this computer can connect unless the player asked to be reachable.
 		boolean open = Boolean.getBoolean("spdcoop.open");
 		Stage.boot();
+		if ("EASY".equals(System.getProperty("spdcoop.difficulty"))) Settings.chooseDifficulty(Difficulty.EASY);
 		try {
 			GameServer server = new GameServer(port, open ? null : InetAddress.getLoopbackAddress(),
-					System.getenv(PASSWORD), DungeonSeed.randomSeed());
+					System.getenv(PASSWORD), Long.getLong("spdcoop.seed", DungeonSeed.randomSeed()),
+					Path.of(System.getProperty("spdcoop.save", "saves/multiplayer.dat")), !Boolean.getBoolean("spdcoop.new"));
 			if (Boolean.getBoolean("spdcoop.child")) stopWithParent(server);
 			System.out.println(READY + server.port());
 			server.run();
 			System.exit(0);
 		} catch (IOException e) {
-			System.err.println("Could not open port " + port + ": " + e.getMessage());
+			boolean save = e.getMessage() != null && e.getMessage().startsWith("The saved game");
+			System.err.println(save ? e.getMessage() : FAILED + port + ": " + e.getMessage());
 			System.exit(3);
 		}
 	}

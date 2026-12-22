@@ -4,8 +4,10 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.zip.ZipEntry;
@@ -17,6 +19,7 @@ import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.InsnList;
 import org.objectweb.asm.tree.InsnNode;
+import org.objectweb.asm.tree.IntInsnNode;
 import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
@@ -30,18 +33,22 @@ import org.objectweb.asm.tree.VarInsnNode;
  * classes. Those classes draw, load textures and wait for animations. Here every method of the
  * base creature sprite and its subclasses does nothing, except that anything given a completion
  * callback, and attack, zap and operate, ask the stage to finish at once. Points and emitters
- * come back as harmless objects. The stage creates the objects without running their
- * constructors. A game window never gets this patch: it only runs with {@code --headless}.
+ * come back as harmless objects. What the rules want the creature to show - text above it, a mood,
+ * an animation of its own - is reported to the stage, for the players who can see it. The stage
+ * creates the objects without running their constructors. A game window never gets this patch: it only runs with {@code --headless}.
  */
 final class HeadlessSprites extends GamePatch {
 	static final String PACKAGE = "com/shatteredpixel/shatteredpixeldungeon/sprites/";
 	static final String BASE = PACKAGE + "CharSprite";
 	/** Effect sprites that rules wait on through a callback (a thrown dart, for example). */
-	static final java.util.Set<String> EXTRA = java.util.Set.of(PACKAGE + "MissileSprite");
+	static final Set<String> EXTRA = Set.of(PACKAGE + "MissileSprite");
 	static final String CALLBACK = "Lcom/watabou/utils/Callback;";
 	/** Called instead of attack, zap and operate: (sprite, action name, target cell, callback or null). */
 	static final String HOOK_OWNER = "spdcoop/server/headless/Stage";
 	static final String HOOK_DESC = "(Ljava/lang/Object;Ljava/lang/String;I" + CALLBACK + ")V";
+	/** What the base class shows on request. Its other methods move and draw, which the players' windows do by themselves. */
+	static final Set<String> MOODS = Set.of("showAlert", "hideAlert", "showInvestigate", "hideInvestigate", "showLost", "hideLost",
+			"hideEmo", "burst", "aura", "clearAura", "turnTo", "jump");
 
 	@Override
 	public void process(FabricLauncher launcher, Function<String, ClassNode> classSource, Consumer<ClassNode> classEmitter) {
@@ -51,9 +58,19 @@ final class HeadlessSprites extends GamePatch {
 			ClassNode node = classSource.apply(name.replace('/', '.'));
 			if (node != null) nodes.put(node.name, node);
 		}
+		Set<String> base = new HashSet<>();
+		for (String s = PACKAGE + "MobSprite"; s != null && !s.equals("java/lang/Object"); ) {
+			ClassNode node = nodes.containsKey(s) ? nodes.get(s) : classSource.apply(s.replace('/', '.'));
+			if (node == null) break;
+			for (MethodNode m : node.methods) base.add(m.name);
+			s = node.superName;
+		}
+		base.removeAll(MOODS);
+		base.add("updateArmor"); // the hero's, which goes by what the hero wears
+		base.remove("fall");
 		for (ClassNode node : nodes.values()) {
 			if (!node.name.equals(BASE) && !EXTRA.contains(node.name) && !extendsBase(node, nodes, classSource)) continue;
-			for (MethodNode m : node.methods) stub(m);
+			for (MethodNode m : node.methods) stub(m, base);
 			classEmitter.accept(node);
 		}
 	}
@@ -81,7 +98,7 @@ final class HeadlessSprites extends GamePatch {
 		return false;
 	}
 
-	static void stub(MethodNode m) {
+	static void stub(MethodNode m, Set<String> base) {
 		if ((m.access & (Opcodes.ACC_ABSTRACT | Opcodes.ACC_NATIVE | Opcodes.ACC_STATIC)) != 0) return;
 		if (m.name.startsWith("<")) return; // constructors never run; static setup is harmless
 		InsnList code = new InsnList();
@@ -92,6 +109,7 @@ final class HeadlessSprites extends GamePatch {
 		for (int i = 0, slot = 1; i < args.length; slot += args[i].getSize(), i++) {
 			if (args[i].getDescriptor().equals(CALLBACK)) callbackSlot = slot;
 		}
+		int stack = report(m, args, base, code);
 		if (action || callbackSlot > 0) {
 			code.add(new VarInsnNode(Opcodes.ALOAD, 0));
 			code.add(new LdcInsnNode(m.name));
@@ -124,7 +142,58 @@ final class HeadlessSprites extends GamePatch {
 		m.localVariables = null;
 		m.visibleLocalVariableAnnotations = null;
 		m.invisibleLocalVariableAnnotations = null;
-		m.maxStack = 4;
+		m.maxStack = Math.max(4, stack);
 		// maxLocals stays: arguments still occupy their slots.
+	}
+
+	/** Adds a call that tells the stage what this method would have shown, if it is worth telling. Returns the stack it needs. */
+	private static int report(MethodNode m, Type[] args, Set<String> base, InsnList code) {
+		if (m.name.equals("showStatus") || m.name.equals("showStatusWithIcon")) {
+			boolean icon = args.length == 4;
+			code.add(new VarInsnNode(Opcodes.ALOAD, 0));
+			code.add(new VarInsnNode(Opcodes.ILOAD, 1));
+			code.add(new VarInsnNode(Opcodes.ALOAD, 2));
+			if (icon) code.add(new VarInsnNode(Opcodes.ILOAD, 3)); else code.add(new InsnNode(Opcodes.ICONST_M1));
+			code.add(new VarInsnNode(Opcodes.ALOAD, icon ? 4 : 3));
+			code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, HOOK_OWNER, "status", "(Ljava/lang/Object;ILjava/lang/String;I[Ljava/lang/Object;)V", false));
+			return 5;
+		}
+		if (m.name.equals("reset") && args.length == 4 && args[2].getInternalName().endsWith("/items/Item")) {
+			for (int i = 0; i < 3; i++) {
+				if (args[i].getSort() == Type.INT) {
+					code.add(new VarInsnNode(Opcodes.ILOAD, i + 1));
+					code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "java/lang/Integer", "valueOf", "(I)Ljava/lang/Integer;", false));
+				} else {
+					code.add(new VarInsnNode(Opcodes.ALOAD, i + 1));
+				}
+			}
+			code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, HOOK_OWNER, "thrown", "(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V", false));
+			return 3;
+		}
+		if ((m.access & Opcodes.ACC_PUBLIC) == 0 || (m.access & Opcodes.ACC_SYNTHETIC) != 0 || base.contains(m.name)
+				|| Type.getReturnType(m.desc) != Type.VOID_TYPE) return 0;
+		int count = 0;
+		for (Type t : args) {
+			if (t.getSort() == Type.INT || t.getSort() == Type.BOOLEAN || t.getSort() == Type.FLOAT) count++;
+			else if (!t.getDescriptor().equals(CALLBACK)) return 0;
+		}
+		code.add(new VarInsnNode(Opcodes.ALOAD, 0));
+		code.add(new LdcInsnNode(m.name));
+		code.add(new IntInsnNode(Opcodes.BIPUSH, count));
+		code.add(new IntInsnNode(Opcodes.NEWARRAY, Opcodes.T_INT));
+		for (int i = 0, slot = 1, at = 0; i < args.length; slot += args[i].getSize(), i++) {
+			if (args[i].getDescriptor().equals(CALLBACK)) continue;
+			code.add(new InsnNode(Opcodes.DUP));
+			code.add(new IntInsnNode(Opcodes.BIPUSH, at++));
+			if (args[i].getSort() == Type.FLOAT) {
+				code.add(new VarInsnNode(Opcodes.FLOAD, slot));
+				code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "java/lang/Float", "floatToRawIntBits", "(F)I", false));
+			} else {
+				code.add(new VarInsnNode(Opcodes.ILOAD, slot));
+			}
+			code.add(new InsnNode(Opcodes.IASTORE));
+		}
+		code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, HOOK_OWNER, "pose", "(Ljava/lang/Object;Ljava/lang/String;[I)V", false));
+		return 6;
 	}
 }

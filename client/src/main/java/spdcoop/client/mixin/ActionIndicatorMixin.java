@@ -6,14 +6,15 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import spdcoop.client.NetGame;
+import spdcoop.net.Messages;
 
-/** Class abilities would run rules in this window. */
+/** The class ability button. */
 @Mixin(ActionIndicator.class)
 abstract class ActionIndicatorMixin {
 	@Inject(method = "onClick", at = @At("HEAD"), cancellable = true)
-	private void spdcoop$notYet(CallbackInfo ci) {
+	private void spdcoop$ask(CallbackInfo ci) {
 		if (!NetGame.active()) return;
-		NetGame.notYet();
+		if (ActionIndicator.action != null) NetGame.order(Messages.Order.ABILITY, ActionIndicator.action.getClass().getName());
 		ci.cancel();
 	}
 }

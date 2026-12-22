@@ -1,5 +1,6 @@
 package spdcoop.server;
 
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.GamesInProgress;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
@@ -8,16 +9,25 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroAction;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.InterlevelScene;
+import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.watabou.noosa.Game;
+import com.watabou.utils.Bundle;
+import com.watabou.utils.Signal;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import spdcoop.api.Difficulty;
 import spdcoop.net.Codec;
 import spdcoop.net.Message;
 import spdcoop.net.Messages;
@@ -27,6 +37,8 @@ import spdcoop.net.WsFrame;
 import spdcoop.realtime.HeroInput;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.RtHero;
+import spdcoop.realtime.Settings;
+import spdcoop.server.headless.Stage;
 import spdcoop.server.ws.WsConnection;
 import spdcoop.server.ws.WsServer;
 
@@ -47,19 +59,52 @@ public final class GameServer implements AutoCloseable {
 	static final int MAX_WAITING = 16;
 	/** Messages one player may send in one beat. */
 	static final int MAX_PER_BEAT = 64;
+	/** Beats between looks at what each player carries: about seven looks a second. */
+	static final int NEWS_BEATS = 6;
+
+	/** After this long without a word from a connection, someone of the same name may take over. */
+	static final long GONE_MS = 5_000;
+	private static final String NOT_SAVED = "The host cannot save this run.";
+	private static final String NOT_YET = "That does not work in multiplayer yet.";
 
 	private record Waiting(WsConnection conn, long since) {}
 
+	/** How long a fallen hero lies there before they get up at the stairs. */
+	static final long RESPAWN_MS = 10_000;
+	/** How long after the last hero fell the next run starts. */
+	static final long OVER_MS = 10_000;
+	static final long SAVE_MS = 60_000;
+	/** Heroes kept for players who left. The one who left first is forgotten first. */
+	static final int MAX_AWAY = 50;
+
 	private static final class Player {
 		final Session session;
-		final Hero hero;
-		/** The cell the player last asked to act on, or -1. Carried out once the hero is free. */
-		int wish = -1;
+		final Seat seat;
+		Hero hero;
+		/** The hero has no health left and is out of the floor's play. */
+		boolean down;
+		/** The hero has an ankh, and is being asked what to keep. */
+		boolean dying;
+		/** Whether the fallen hero may get up by themselves once nobody on the floor can help. */
+		boolean alone;
+		/** When they do, or 0 while that is not under way. */
+		long riseAt;
+		/** The fallen friend this player is on the way to, to help them up, or null. */
+		Player helps;
+		/** What the player last asked for, or null. Carried out once the hero is free. */
+		Message wish;
 		long heard;
+		/** What the player was last told they carry and are. */
+		String bag = "", self = "";
+		/** Whether the last news could not be made. Said once, not on every beat. */
+		boolean stale;
+		/** Whether the window may still show the floor the hero just left, so that a click in it means nothing. */
+		boolean away;
 
-		Player(Session session, Hero hero, long now) {
+		Player(Session session, Seat seat, long now) {
 			this.session = session;
-			this.hero = hero;
+			this.seat = seat;
+			hero = seat.hero;
 			heard = now;
 		}
 	}
@@ -67,28 +112,91 @@ public final class GameServer implements AutoCloseable {
 	private final String password;
 	private final WsServer socket;
 	private final Server server = new Server();
-	private final List<Messages.GameEvent> events = new ArrayList<>();
+	/** Something to show or play, the floor it happened on and the hero whose turn it was about. */
+	private record Shown(Messages.GameEvent event, Level floor, Hero about) {}
+	/** What happened since the last report. Orders and answers cause some of it before a floor's own step. */
+	private final List<Shown> events = new ArrayList<>();
 	private final Lobby lobby;
 	private final ConcurrentLinkedQueue<WsConnection> arrivals = new ConcurrentLinkedQueue<>();
 	private final List<Waiting> waiting = new ArrayList<>();
 	private final Map<Session, Player> players = new HashMap<>();
 	private final Map<Room, Broadcaster> broadcasters = new HashMap<>();
+	private final Questions questions = new Questions(this::tell);
+	/** The rules' own lines go to the player whose hero they are about. */
+	private final Signal.Listener<String> log = line -> {
+		if (Dungeon.hero != null && !line.equals(GLog.NEW_LINE)) tell(Dungeon.hero, new Messages.Event(new Messages.Text(line)));
+		return false;
+	};
+	/** Heroes the rules sent to another floor since the last look. */
+	private final Map<Hero, Trip> trips = new LinkedHashMap<>();
+	/** The heroes of players who left, by name. */
+	private final Map<String, Seat> away = new LinkedHashMap<>();
+	/** Heroes whose ankh window has been answered. */
+	private final List<Hero> risen = new ArrayList<>();
+	/** Where the run is saved, or null when it is not. */
+	private final Path file;
+	private long time, savedAt;
+	/** When the next run starts because everyone has fallen, or 0. */
+	private long overAt;
+	private boolean saveDue, saveFailed;
+	private int beats, failures;
 	private volatile boolean stopped;
 
 	/** Listens on {@code address}, or on every network interface when it is null. */
 	public GameServer(int port, InetAddress address, String password, long seed) throws IOException {
+		this(port, address, password, seed, null, false);
+	}
+
+	/** The run is saved in {@code file}, and goes on from there if {@code resume} is set and there is one. */
+	public GameServer(int port, InetAddress address, String password, long seed, Path file, boolean resume) throws IOException {
+		this.file = file;
 		this.password = password == null ? "" : password;
 		if (GamesInProgress.selectedClass == null) GamesInProgress.selectedClass = HeroClass.WARRIOR;
 		server.start(seed);
-		lobby = new Lobby(server, new Stands.Sink() {
+		Stands.Sink sink = new Stands.Sink() {
 			@Override public void record(String what) {}
 			@Override public void swing(Char who, int cell) {
-				int w = com.shatteredpixel.shatteredpixeldungeon.Dungeon.level.width();
-				events.add(new Messages.Swing(who.id(), cell % w, cell / w));
+				int w = Dungeon.level.width();
+				show(new Messages.Swing(who.id(), cell % w, cell / w));
 			}
-		});
+			@Override public void bolt(int type, Char who, int cell) {
+				int w = Dungeon.level.width();
+				show(new Messages.Bolt(type, who.pos % w, who.pos / w, cell % w, cell / w));
+			}
+			@Override public void thrown(int image, int from, int to) {
+				int w = Dungeon.level.width();
+				show(new Messages.Bolt(-1 - image, from % w, from / w, to % w, to / w));
+			}
+			@Override public void status(Char who, int color, String text, int icon) {
+				show(new Messages.Status(who.id(), color, text, icon));
+			}
+			@Override public void pose(Char who, String name, int[] args) {
+				List<Integer> boxed = new ArrayList<>();
+				for (int a : args) boxed.add(a);
+				show(new Messages.Pose(who.id(), name, boxed));
+			}
+			@Override public void sound(String name, float volume, float pitch) {
+				show(new Messages.Sound(name, (int) (volume * 100), (int) (pitch * 100)));
+			}
+			@Override public void warning(int cell, float delay) {
+				int w = Dungeon.level.width();
+				show(new Messages.Warning(cell % w, cell / w, (int) (delay * RealTime.turnSeconds() * 1000)));
+			}
+		};
+		lobby = new Lobby(server, sink);
+		if (resume && file != null && Files.exists(file)) {
+			List<Room> rooms = new ArrayList<>();
+			List<Seat> seats = new ArrayList<>();
+			RunSave.read(file, sink, rooms, seats);
+			lobby.resume(rooms);
+			for (Seat s : seats) away.put(Seat.key(s.name), s);
+		}
 		socket = new WsServer(port, address);
 		socket.start(arrivals::add);
+		GLog.update.add(log);
+		Stage.asker = questions;
+		Stage.door = this::leaving;
+		Stage.mourner = mourner;
 	}
 
 	public int port() { return socket.port(); }
@@ -117,19 +225,37 @@ public final class GameServer implements AutoCloseable {
 	/** Asks {@link #run} to end. Safe from any thread. */
 	public void stop() { stopped = true; }
 
-	@Override public void close() { socket.close(); }
+	@Override public void close() {
+		save();
+		socket.close();
+		GLog.update.remove(log);
+		if (Stage.asker == questions) {
+			Stage.asker = null;
+			Stage.door = null;
+			Stage.mourner = null;
+		}
+	}
 
 	/** One step of everything: listen, act, advance, report, then let newcomers in. */
 	public void beat(long now) {
+		beats++;
+		time = now;
+		questions.time(now);
 		dropLost(now);
 		for (Player p : new ArrayList<>(players.values())) listen(p, now);
 		for (Lobby.Slot slot : lobby.slots()) {
+			if (slot.size() == 0) continue; // a floor without players waits for the next one
 			Room room = slot.room();
-			events.clear();
 			try {
 				for (Session s : slot.players()) {
 					Player p = players.get(s);
-					room.withHero(p.hero, () -> act(p));
+					room.withHero(p.hero, () -> attempt(p, () -> {
+						if (questions.late(p.hero)) {
+							if (p.dying) fall(p); // no answer about the ankh: like anyone without one
+							else questions.cancel(p.hero);
+						}
+						act(p);
+					}));
 				}
 				room.step();
 				report(slot);
@@ -138,9 +264,16 @@ public final class GameServer implements AutoCloseable {
 				Game.reportException(e);
 				e.printStackTrace();
 				for (Session s : slot.players()) leave(s, WsFrame.CLOSE_GOING_AWAY, "The game on this floor broke");
+				lobby.close(slot);
 			}
 		}
+		events.clear();
+		travel(now);
+		rise(now);
+		broadcasters.keySet().retainAll(lobby.rooms());
 		greet(now);
+		over(now);
+		if (saveDue || now - savedAt >= SAVE_MS && !players.isEmpty()) save();
 	}
 
 	// ---- joining and leaving ----
@@ -181,7 +314,13 @@ public final class GameServer implements AutoCloseable {
 		else if (name.isEmpty() || name.length() > Protocol.NAME_MAX || name.chars().anyMatch(Character::isISOControl))
 			no = "Choose a name of 1 to " + Protocol.NAME_MAX + " characters";
 		else if (cls == null) no = "Unknown hero class";
-		else if (lobby.playerCount() >= Lobby.MAX_PLAYERS) no = "This game is full";
+		else {
+			Player same = playing(name);
+			// Their old connection may take a while to be missed.
+			if (same != null && now - same.heard > GONE_MS) leave(same.session, WsFrame.CLOSE_NORMAL, "You joined again");
+			else if (same != null) no = "Someone called " + same.session.name() + " is already playing. Choose another name";
+			if (no == null && lobby.playerCount() >= Lobby.MAX_PLAYERS) no = "This game is full";
+		}
 		if (no != null) {
 			try {
 				conn.send(Codec.encode(new Messages.Refuse(no)));
@@ -192,7 +331,33 @@ public final class GameServer implements AutoCloseable {
 			return;
 		}
 		Session s = new Session(lobby.nextId(), name, conn);
-		Lobby.Slot slot = lobby.join(s, cls);
+		Seat seat = away.remove(Seat.key(name));
+		boolean back = seat != null;
+		Lobby.Slot slot;
+		if (back) {
+			slot = lobby.enter(s, seat.hero, new Trip(seat.depth, seat.branch, null, seat.hero.pos, false, false, true));
+		} else {
+			slot = lobby.join(s, cls);
+			seat = new Seat(name, cls, slot.heroOf(s));
+		}
+		Player p = new Player(s, seat, now);
+		players.put(s, p);
+		if (saveFailed) say(p, GLog.WARNING + NOT_SAVED);
+		send(s, new Messages.Welcome(s.id(), Protocol.VERSION, p.hero.id()));
+		show(s, slot, now);
+		if (back) say(p, GLog.POSITIVE + "Welcome back, " + seat.name + ".");
+		// They left while they lay there, so they fall again, ankh and all.
+		if (!p.hero.isAlive()) slot.room().withHero(p.hero, () -> attempt(p, () -> p.hero.die(null)));
+		party();
+	}
+
+	private Player playing(String name) {
+		for (Player p : players.values()) if (Seat.key(p.seat.name).equals(Seat.key(name))) return p;
+		return null;
+	}
+
+	/** Shows a player the floor they have just come to, and shows them to the others on it. */
+	private void show(Session s, Lobby.Slot slot, long now) {
 		Hero hero = slot.heroOf(s);
 		Room room = slot.room();
 		Broadcaster b = broadcasters.computeIfAbsent(room, r -> new Broadcaster());
@@ -200,13 +365,259 @@ public final class GameServer implements AutoCloseable {
 			// Bring the others up to date first, so that this player starts level with them.
 			List<Messages.Delta.Change> news = b.changes(room);
 			for (Session other : slot.players()) if (other != s && !news.isEmpty()) send(other, new Messages.Delta(news));
-			send(s, new Messages.Welcome(s.id(), Protocol.VERSION, hero.id()));
 			send(s, new Messages.Snapshot(room.depth(), now, Saves.floor(room.level()), Saves.actor(hero)));
+			// The floor as it is now, over and above whatever the snapshot's save carried.
+			send(s, new Messages.Floor(room.news().full(room.level())));
 			List<Messages.Delta.Change> others = Broadcaster.others(room, hero);
 			if (!others.isEmpty()) send(s, new Messages.Delta(others));
 		});
-		players.put(s, new Player(s, hero, now));
-		party(slot);
+	}
+
+	// ---- from floor to floor ----
+
+	/** The rules want to show the current hero another screen. The one between two floors is a trip. */
+	private void leaving(Class<?> scene) {
+		Hero h = Dungeon.hero;
+		if (scene == InterlevelScene.class && InterlevelScene.mode == InterlevelScene.Mode.RESURRECT) {
+			risen.add(h);
+			return;
+		}
+		Trip t = scene == InterlevelScene.class ? Trip.asked() : null;
+		if (t != null) {
+			trips.put(h, t);
+			return;
+		}
+		tell(h, new Messages.Event(new Messages.Text(GLog.WARNING + NOT_YET)));
+		// The rules think the hero is on that screen by now. They are not, and can do something else.
+		h.curAction = null;
+		if (!h.ready) h.next();
+	}
+
+	/** Moves everyone who took a way off their floor. Floors are between steps now, so they can be swapped. */
+	private void travel(long now) {
+		if (trips.isEmpty()) return;
+		Map<Hero, Trip> all = new LinkedHashMap<>(trips);
+		trips.clear();
+		boolean moved = false;
+		for (Player p : new ArrayList<>(players.values())) {
+			Trip t = all.get(p.hero);
+			if (t == null || !p.hero.isAlive()) continue;
+			moved = true;
+			questions.forget(p.hero);
+			startOver(p);
+			try {
+				show(p.session, lobby.travel(p.session, t), now);
+			} catch (RuntimeException e) {
+				failures++;
+				Game.reportException(e);
+				e.printStackTrace();
+				leave(p.session, WsFrame.CLOSE_GOING_AWAY, "The way to the next floor broke");
+			}
+		}
+		if (moved) {
+			party();
+			saveSoon();
+		}
+	}
+
+	/** The window starts over with a new floor, and has to be told everything again. */
+	private static void startOver(Player p) {
+		p.wish = null;
+		p.away = true;
+		p.bag = p.self = "";
+	}
+
+	// ---- falling and getting up ----
+
+	private Player player(Hero h) {
+		for (Player p : players.values()) if (p.hero == h) return p;
+		return null;
+	}
+
+	/** What the rules say when a hero has no health left. Runs in the middle of a step. */
+	private final Stage.Mourner mourner = new Stage.Mourner() {
+		@Override public void fallen(Hero h, Object cause) {
+			Player p = player(h);
+			if (p == null) return;
+			if (cause instanceof Hero.Doom d) d.onDeath(); // says what it was
+			fall(p);
+		}
+
+		@Override public void dying(Hero h) {
+			Player p = player(h);
+			if (p == null) return;
+			p.down = p.dying = true;
+			p.wish = null;
+			Reviving.fall(h);
+		}
+
+		@Override public boolean down(Hero h) {
+			Player p = player(h);
+			return p != null && p.down;
+		}
+	};
+
+	/** The hero lies there now. Call it on their floor. */
+	private void fall(Player p) {
+		boolean boss = Dungeon.bossLevel() || Dungeon.level.locked;
+		questions.close(p.hero);
+		p.down = true;
+		p.dying = false;
+		p.wish = null;
+		p.helps = null;
+		p.riseAt = 0;
+		p.alone = !boss && p.seat.respawns < Seat.RESPAWNS;
+		send(p.session, new Messages.Respawn(0));
+		say(p, GLog.NEGATIVE + "You have fallen. A friend can help you up." + (p.alone ? "" : boss ? " Nobody gets up alone on a boss floor." : " You have no returns left."));
+		for (Player x : players.values()) if (x != p) say(x, GLog.WARNING + p.seat.name + " has fallen. Clear the room, then step onto them to help them up.");
+		party();
+	}
+
+	/** Gets everyone up whose time has come. Floors are between steps now. */
+	private void rise(long now) {
+		for (Player p : new ArrayList<>(players.values())) {
+			if (!p.down) {
+				help(p, now);
+				continue;
+			}
+			Lobby.Slot slot = lobby.slotOf(p.session);
+			if (!p.dying) slot.room().rest(p.hero);
+			if (risen.remove(p.hero)) raise(p, slot, Room.Rise.ANKH, now);
+			else if (p.riseAt > 0 && now >= p.riseAt) raise(p, slot, Room.Rise.STAIRS, now);
+			else if (p.alone && !p.dying && p.riseAt == 0 && !Reviving.friendStanding(slot.heroes(), p.hero)) {
+				p.riseAt = now + RESPAWN_MS;
+				send(p.session, new Messages.Respawn(RESPAWN_MS));
+				say(p, GLog.WARNING + "Nobody on this floor can help you, so you will be back at the stairs soon. Returns left: " + (Seat.RESPAWNS - p.seat.respawns) + ".");
+			}
+		}
+		risen.clear();
+	}
+
+	/** Whoever lies on this cell of the current floor and can be helped up, or null. */
+	private Player fallenAt(int cell) {
+		for (Player p : players.values()) {
+			if (p.down && !p.dying && p.hero.pos == cell && lobby.slotOf(p.session).room().level() == Dungeon.level) return p;
+		}
+		return null;
+	}
+
+	/** Helps up the friend this player went to, once they stand on them. */
+	private void help(Player p, long now) {
+		Player friend = p.helps;
+		if (friend == null || !p.hero.ready || p.hero.curAction != null || p.wish != null) return;
+		p.helps = null; // there, or stopped on the way
+		Lobby.Slot slot = lobby.slotOf(p.session);
+		if (!friend.down || friend.dying || lobby.slotOf(friend.session) != slot || friend.hero.pos != p.hero.pos) return;
+		String why = slot.room().blocked(p.hero.pos);
+		if (why != null) {
+			say(p, GLog.WARNING + why);
+			return;
+		}
+		slot.room().withHero(p.hero, () -> p.hero.spendAndNext(Reviving.TURNS));
+		say(p, GLog.POSITIVE + friend.seat.name + " is back up!");
+		raise(friend, slot, Room.Rise.HELPED, now);
+	}
+
+	private void raise(Player p, Lobby.Slot slot, Room.Rise how, long now) {
+		questions.forget(p.hero);
+		p.down = p.dying = false;
+		p.riseAt = 0;
+		if (how == Room.Rise.STAIRS) p.seat.respawns++;
+		boolean easy = Settings.difficulty() == Difficulty.EASY;
+		boolean leaves = how == Room.Rise.ANKH || how == Room.Rise.STAIRS && !easy;
+		try {
+			boolean out = false;
+			for (Room r : lobby.rooms()) out |= r.dropPack(p.hero, leaves);
+			Backpack pack = slot.room().raise(p.hero, how, easy, out, new Backpack(p.hero, p.seat.name));
+			broadcasters.get(slot.room()).forget(p.hero.id());
+			startOver(p);
+			show(p.session, slot, now);
+			send(p.session, new Messages.Respawn(0));
+			say(p, GLog.POSITIVE + "You are back on your feet." + (pack == null ? "" : " The rest of your things are in your backpack, where you fell."));
+		} catch (RuntimeException e) {
+			failures++;
+			Game.reportException(e);
+			e.printStackTrace();
+			leave(p.session, WsFrame.CLOSE_GOING_AWAY, "Getting back up broke");
+		}
+		party();
+		saveSoon();
+	}
+
+	/** When nobody is left who could go on or help, the run is lost and the next one starts. */
+	private void over(long now) {
+		boolean lost = !players.isEmpty();
+		for (Player p : players.values()) lost &= p.down && !p.dying && p.riseAt == 0;
+		for (Seat s : away.values()) lost &= !s.hero.isAlive();
+		if (!lost) {
+			overAt = 0;
+			return;
+		}
+		if (overAt == 0) {
+			overAt = now + OVER_MS;
+			for (Player p : players.values()) say(p, GLog.NEGATIVE + "Everyone has fallen, and the run is lost. A new one starts in " + OVER_MS / 1000 + " seconds.");
+			forgetSave();
+		} else if (now >= overAt) {
+			overAt = 0;
+			lobby.restart();
+			broadcasters.clear();
+			away.clear();
+			for (Player p : new ArrayList<>(players.values())) {
+				questions.forget(p.hero);
+				Lobby.Slot slot = lobby.join(p.session, p.seat.cls);
+				Player again = new Player(p.session, new Seat(p.seat.name, p.seat.cls, slot.heroOf(p.session)), now);
+				startOver(again);
+				players.put(p.session, again);
+				show(p.session, slot, now);
+				say(again, GLog.POSITIVE + "A new run begins.");
+			}
+			party();
+			saveSoon();
+		}
+	}
+
+	private void say(Player p, String line) { send(p.session, new Messages.Event(new Messages.Text(line))); }
+
+	// ---- saving ----
+
+	private void saveSoon() { saveDue = true; }
+
+	private void where(Player p) {
+		Lobby.Slot slot = lobby.slotOf(p.session);
+		if (slot == null) return;
+		p.seat.depth = slot.room().depth();
+		p.seat.branch = slot.room().branch();
+	}
+
+	/** Writes the whole run down, unless it is lost or nobody has played yet. */
+	private void save() {
+		savedAt = time;
+		saveDue = false;
+		if (file == null || overAt > 0) return;
+		List<Seat> seats = new ArrayList<>(away.values());
+		for (Player p : players.values()) {
+			where(p);
+			seats.add(p.seat);
+		}
+		if (seats.isEmpty()) return;
+		try {
+			RunSave.write(file, lobby.rooms(), seats);
+			saveFailed = false;
+		} catch (IOException | RuntimeException e) {
+			Game.reportException(e);
+			e.printStackTrace();
+			if (!saveFailed) for (Player p : players.values()) say(p, GLog.WARNING + NOT_SAVED);
+			saveFailed = true;
+		}
+	}
+
+	private void forgetSave() {
+		if (file == null) return;
+		try {
+			Files.deleteIfExists(file);
+		} catch (IOException e) {
+			Game.reportException(e);
+		}
 	}
 
 	private void dropLost(long now) {
@@ -217,22 +628,36 @@ public final class GameServer implements AutoCloseable {
 	}
 
 	private void leave(Session s, int code, String reason) {
-		if (players.remove(s) == null) return;
+		Player gone = players.remove(s);
+		if (gone == null) return;
 		s.close(code, reason);
-		Lobby.Slot slot = lobby.slotOf(s);
-		lobby.drop(s);
-		if (slot == null) return;
-		if (slot.size() == 0) broadcasters.remove(slot.room());
-		else party(slot);
+		questions.forget(gone.hero);
+		trips.remove(gone.hero);
+		risen.remove(gone.hero);
+		where(gone);
+		try {
+			lobby.drop(s);
+		} catch (RuntimeException e) {
+			Game.reportException(e); // their floor broke; the hero is still theirs
+			e.printStackTrace();
+		}
+		away.put(Seat.key(gone.seat.name), gone.seat);
+		while (away.size() > MAX_AWAY) away.remove(away.keySet().iterator().next());
+		party();
+		saveSoon();
 	}
 
-	private void party(Lobby.Slot slot) {
+	/** Tells everyone who is playing, and on which floor. */
+	private void party() {
 		List<Messages.Party.Member> all = new ArrayList<>();
-		for (Session s : slot.players()) {
-			Hero h = slot.heroOf(s);
-			all.add(new Messages.Party.Member(s.id(), s.name(), h.HP, h.HT, slot.room().depth(), h.isAlive()));
+		for (Lobby.Slot slot : lobby.slots()) {
+			for (Session s : slot.players()) {
+				Hero h = slot.heroOf(s);
+				all.add(new Messages.Party.Member(s.id(), s.name(), h.HP, h.HT, slot.room().depth(), h.isAlive()));
+			}
 		}
-		for (Session s : slot.players()) send(s, new Messages.Party(all));
+		all.sort(Comparator.comparingInt(Messages.Party.Member::playerId));
+		for (Session s : lobby.players()) send(s, new Messages.Party(all));
 	}
 
 	// ---- playing ----
@@ -249,20 +674,47 @@ public final class GameServer implements AutoCloseable {
 		Room room = slot.room();
 		for (Message m : in) {
 			if (m instanceof Messages.Ping x) send(p.session, new Messages.Pong(now, x.clientTime()));
-			else if (m instanceof Messages.Chat x) chat(slot, p.session, x.text());
-			else room.withHero(p.hero, () -> input(p, room.level(), m));
+			else if (m instanceof Messages.Chat x) chat(p.session, x.text());
+			else room.withHero(p.hero, () -> attempt(p, () -> input(p, room.level(), m)));
 		}
 	}
 
-	private static void input(Player p, Level level, Message m) {
+	/** Carries out what one player asked for. If a rule breaks over it, only that order is lost. */
+	private void attempt(Player p, Runnable what) {
+		try {
+			what.run();
+		} catch (RuntimeException e) {
+			failures++;
+			Game.reportException(e);
+			e.printStackTrace();
+			questions.forget(p.hero);
+			send(p.session, new Messages.Event(new Messages.Text(GLog.WARNING + "That went wrong on the host's side.")));
+		}
+	}
+
+	/** Orders lost to a broken rule so far. */
+	public int failures() { return failures; }
+
+	private void input(Player p, Level level, Message m) {
 		Hero h = p.hero;
 		RtHero r = (RtHero) h;
 		HeroInput in = r.spdcoop$input();
 		int w = level.width();
+		if (p.away && (m instanceof Messages.Move || m instanceof Messages.Act)) return;
 		if (m instanceof Messages.Move x) {
-			p.wish = cell(level, h.pos % w + Integer.signum(x.dx()), h.pos / w + Integer.signum(x.dy()));
+			p.wish = new Messages.Act(h.pos % w + Integer.signum(x.dx()), h.pos / w + Integer.signum(x.dy()));
 		} else if (m instanceof Messages.Act x) {
-			p.wish = cell(level, x.x(), x.y());
+			p.wish = x;
+		} else if (m instanceof Messages.Order x && x.what() == Messages.Order.ARRIVED) {
+			p.away = false;
+		} else if (m instanceof Messages.UseItem || m instanceof Messages.Order o && o.what() != Messages.Order.TALENT) {
+			p.wish = m;
+		} else if (m instanceof Messages.Order x) {
+			Orders.talent(h, x.name());
+		} else if (m instanceof Messages.Slot x) {
+			Orders.slot(h, x.slot(), x.itemId());
+		} else if (m instanceof Messages.Choose x) {
+			questions.answer(h, x.questionId(), x.choice());
 		} else if (m instanceof Messages.Attack x) {
 			in.held = x.pressed();
 			if (x.pressed()) r.spdcoop$presses().press(RealTime.world(), r.spdcoop$tapped());
@@ -271,7 +723,7 @@ public final class GameServer implements AutoCloseable {
 		} else if (m instanceof Messages.Mode x) {
 			in.mode = x.mode();
 		}
-		// Everything else - items, questions - is phase 5, and a server-only message is ignored.
+		// Anything else is a message only a server sends, and is ignored.
 	}
 
 	private static int cell(Level level, int x, int y) {
@@ -281,9 +733,9 @@ public final class GameServer implements AutoCloseable {
 	/** Starts what the player asked for, as soon as the hero can do something new. */
 	private void act(Player p) {
 		Hero h = p.hero;
-		if (p.wish < 0) return;
+		if (p.wish == null) return;
 		if (!h.isAlive()) {
-			p.wish = -1;
+			p.wish = null;
 			return;
 		}
 		if (!h.ready) {
@@ -291,14 +743,36 @@ public final class GameServer implements AutoCloseable {
 			if (h.curAction != null) h.interrupt();
 			return;
 		}
-		int cell = p.wish;
-		p.wish = -1;
+		Message wish = p.wish;
+		p.wish = null;
+		p.helps = null;
+		if (wish instanceof Messages.UseItem x) {
+			questions.cancel(h);
+			Orders.use(h, x);
+			return;
+		}
+		if (wish instanceof Messages.Order x) {
+			questions.cancel(h);
+			Orders.order(h, x);
+			return;
+		}
+		Messages.Act at = (Messages.Act) wish;
+		int cell = cell(Dungeon.level, at.x(), at.y());
+		if (cell < 0) return;
+		p.helps = Actor.findChar(cell) instanceof Mob ? null : fallenAt(cell);
+		if (p.helps != null) {
+			// Rather than what else is there: stairs they fell on, or things they lie on.
+			if (cell == h.pos) return;
+			h.curAction = new HeroAction.Move(cell);
+			h.lastAction = null;
+			h.next();
+			return;
+		}
 		if (!h.handle(cell)) return;
-		if (h.curAction instanceof HeroAction.LvlTransition || h.curAction instanceof HeroAction.Alchemy
-				|| h.curAction instanceof HeroAction.Buy) {
-			// These open another scene or a window, which a server has none of.
+		if (h.curAction instanceof HeroAction.Alchemy) {
+			// This opens another scene, which a server has none of.
 			h.curAction = null;
-			send(p.session, new Messages.Event(new Messages.Text("That does not work in multiplayer yet.")));
+			send(p.session, new Messages.Event(new Messages.Text(GLog.WARNING + NOT_YET)));
 			return;
 		}
 		h.next();
@@ -307,17 +781,65 @@ public final class GameServer implements AutoCloseable {
 	private void report(Lobby.Slot slot) {
 		Room room = slot.room();
 		List<Messages.Delta.Change> news = new ArrayList<>();
-		room.withGlobals(() -> news.addAll(broadcasters.get(room).changes(room)));
+		byte[][] floor = new byte[1][];
+		room.withGlobals(() -> {
+			news.addAll(broadcasters.get(room).changes(room));
+			floor[0] = room.news().changes(room.level());
+		});
 		for (Session s : slot.players()) {
-			for (Messages.GameEvent e : events) send(s, new Messages.Event(e));
+			for (Shown e : events) {
+				if (e.floor() != room.level() || e.event() instanceof Messages.Sound && !sees(slot.heroOf(s), e.about())) continue;
+				send(s, new Messages.Event(e.event()));
+			}
+			if (floor[0] != null) send(s, new Messages.Floor(floor[0]));
 			if (!news.isEmpty()) send(s, new Messages.Delta(news));
+			if (beats % NEWS_BEATS == 0) room.withHero(slot.heroOf(s), () -> news(players.get(s)));
 		}
 	}
 
-	private void chat(Lobby.Slot slot, Session from, String text) {
+	private void show(Messages.GameEvent e) { events.add(new Shown(e, Dungeon.level, Dungeon.hero)); }
+
+	private static boolean sees(Hero h, Hero about) {
+		return h == about || about == null || h.fieldOfView != null && about.pos < h.fieldOfView.length && h.fieldOfView[about.pos];
+	}
+
+	/** Something that cannot be saved spoils one player's news, not the game of everyone on the floor. */
+	private void news(Player p) {
+		try {
+			own(p);
+			p.stale = false;
+		} catch (RuntimeException e) {
+			if (p.stale) return;
+			p.stale = true;
+			attempt(p, () -> { throw e; });
+		}
+	}
+
+	/** Tells a player what changed about their own hero. Call it with that hero current. */
+	private void own(Player p) {
+		Bundle bag = Carried.bag(p.hero);
+		String is = bag.toString();
+		if (!is.equals(p.bag)) {
+			p.bag = is;
+			send(p.session, new Messages.Bag(Saves.bytes(bag)));
+		}
+		Bundle self = Carried.self(p.hero);
+		is = self.toString();
+		if (!is.equals(p.self)) {
+			p.self = is;
+			send(p.session, new Messages.Self(Carried.stamped(self)));
+		}
+	}
+
+	/** To the player of this hero, if it has one. */
+	private void tell(Hero h, Message m) {
+		for (Player p : players.values()) if (p.hero == h) send(p.session, m);
+	}
+
+	private void chat(Session from, String text) {
 		String line = text.strip();
 		if (line.isEmpty() || line.length() > Protocol.CHAT_MAX) return;
-		for (Session s : slot.players()) send(s, new Messages.ChatMessage(from.id(), from.name(), line));
+		for (Session s : lobby.players()) send(s, new Messages.ChatMessage(from.id(), from.name(), line));
 	}
 
 	/** A failed send marks the session lost; {@link #dropLost} cleans up on the next beat. */

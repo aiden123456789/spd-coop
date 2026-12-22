@@ -1,29 +1,46 @@
 package spdcoop.client;
 
+import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.GamesInProgress;
+import com.shatteredpixel.shatteredpixeldungeon.QuickSlot;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
+import com.shatteredpixel.shatteredpixeldungeon.Statistics;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
-import com.shatteredpixel.shatteredpixeldungeon.effects.FloatingText;
+import com.shatteredpixel.shatteredpixeldungeon.effects.MagicMissile;
+import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
+import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.items.bags.Bag;
 import com.shatteredpixel.shatteredpixeldungeon.journal.Journal;
-import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
-import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
-import com.shatteredpixel.shatteredpixeldungeon.levels.features.Door;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.CellSelector;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.InterlevelScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.TitleScene;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
+import com.shatteredpixel.shatteredpixeldungeon.sprites.HeroSprite;
+import com.shatteredpixel.shatteredpixeldungeon.sprites.MissileSprite;
+import com.shatteredpixel.shatteredpixeldungeon.tiles.CustomTilemap;
 import com.shatteredpixel.shatteredpixeldungeon.ui.AttackIndicator;
+import com.shatteredpixel.shatteredpixeldungeon.ui.BuffIndicator;
+import com.shatteredpixel.shatteredpixeldungeon.ui.StatusPane;
+import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndBag;
+import com.watabou.noosa.Game;
 import com.watabou.noosa.audio.Sample;
+import com.watabou.utils.Callback;
 import java.io.IOException;
+import java.lang.reflect.Method;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,6 +49,7 @@ import spdcoop.api.AttackMode;
 import spdcoop.api.Balance;
 import spdcoop.api.HeroControl;
 import spdcoop.api.HeroControls;
+import spdcoop.dropamount.DropAmount;
 import spdcoop.net.Codec;
 import spdcoop.net.Deltas;
 import spdcoop.net.Message;
@@ -42,6 +60,9 @@ import spdcoop.realtime.Combat;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.RtHero;
 import spdcoop.realtime.Settings;
+import spdcoop.realtime.mixin.ActorStatics;
+import spdcoop.server.Carried;
+import spdcoop.server.FloorNews;
 import spdcoop.server.Saves;
 import spdcoop.server.ws.WsConnection;
 
@@ -65,11 +86,30 @@ public final class NetGame {
 	private AttackMode sentMode;
 	private boolean sentHeld;
 	private boolean ended;
+	private Carried.Known known = new Carried.Known();
+	/** What the host said that this window has not acted on yet. */
+	private final Deque<byte[]> inbox = new ArrayDeque<>();
+	/** The next floor, from when the host sends it until the dungeon screen shows it. */
+	private Messages.Snapshot next;
+	/** The lowest floor so far, which decides whether the game says "descend" or "return". */
+	private int deepest;
+	/** The last list of players on the screen, so that it is only said again when it changes. */
+	private String party = "";
+	/** When the host gets this fallen hero up, in milliseconds since the epoch, or 0 for not by itself. */
+	private long riseAt;
+	/** What a fallen player reads in the middle of the screen, or null. */
+	private RenderedTextBlock fallen;
+	/** The quickslots as the host knows them. */
+	private final Item[] slots = new Item[QuickSlot.SIZE];
+	/** The question on the screen, or null. */
+	private Messages.Question question;
+	/** The window it is in, or null when it is about a cell or in the side panel. */
+	private Window asking;
 
 	/** Whether this window is showing a network game. */
 	public static boolean active() { return current != null; }
 
-	static String takeNotice() {
+	public static String takeNotice() {
 		String n = notice;
 		notice = null;
 		return n;
@@ -101,21 +141,60 @@ public final class NetGame {
 		this.conn = conn;
 		this.slot = slot;
 		this.greetings = new ArrayList<>(greetings);
-		creatures.put(heroId, Dungeon.hero);
-		for (Mob m : Dungeon.level.mobs) creatures.put(m.id(), m);
-		Hero h = Dungeon.hero;
-		h.fieldOfView = Dungeon.level.heroFOV;
-		h.viewDistance = Dungeon.level.viewDistance;
 		InterlevelScene.mode = InterlevelScene.Mode.NONE;
+		loaded();
 		RealTime.replica = this::frame;
-		RealTime.replicaFighting = false;
-		RealTime.replicaFoe.clear();
 		HeroControls.set(new NetControl());
 		Thread t = new Thread(this::ping, "net-ping");
 		t.setDaemon(true);
 		t.start();
-		Dungeon.observe();
 		ShatteredPixelDungeon.switchScene(GameScene.class);
+	}
+
+	/** A floor has just been read: these are its creatures. */
+	private void loaded() {
+		Hero h = Dungeon.hero;
+		creatures.clear();
+		creatures.put(h.id(), h);
+		for (Mob m : Dungeon.level.mobs) creatures.put(m.id(), m);
+		h.fieldOfView = Dungeon.level.heroFOV;
+		h.viewDistance = Dungeon.level.viewDistance;
+		RealTime.replicaFighting = false;
+		RealTime.replicaFoe.clear();
+		deepest = Math.max(deepest, Dungeon.depth);
+		Statistics.deepestFloor = deepest;
+		Dungeon.observe();
+	}
+
+	/**
+	 * The hero went to another floor. The one on the screen is swapped for it between the old dungeon
+	 * screen and the new, since nothing in the old one could cope with a new hero.
+	 */
+	private void travel() {
+		Game.switchScene(GameScene.class, new Game.SceneChangeCallback() {
+			@Override public void beforeCreate() {
+				Messages.Snapshot s = next;
+				next = null;
+				if (s == null || current != NetGame.this) return;
+				int from = Dungeon.depth;
+				try {
+					Saves.load(s.depth(), s.floor(), s.hero());
+				} catch (IOException | RuntimeException e) {
+					Game.reportException(e);
+					notice = "The next floor could not be shown";
+					Dungeon.hero = null; // the dungeon screen then goes to the title screen by itself
+					return;
+				}
+				Dungeon.challenges = 0;
+				known = new Carried.Known();
+				loaded();
+				for (int i = 0; i < slots.length; i++) slots[i] = Dungeon.quickslot.getItem(i);
+				// With this set, the dungeon screen says where the hero is and what the floor is like.
+				InterlevelScene.mode = Dungeon.depth > from ? InterlevelScene.Mode.DESCEND : InterlevelScene.Mode.ASCEND;
+				send(new Messages.Order(Messages.Order.ARRIVED, ""));
+			}
+			@Override public void afterCreate() {}
+		});
 	}
 
 	/** Ends the network game, if there is one, and hands the window back to solo play. */
@@ -166,24 +245,56 @@ public final class NetGame {
 		current.send(new Messages.Act(cell % w, cell / w));
 	}
 
-	/** Says that something is not possible yet, for the controls that would need the rules here. */
-	public static void notYet() { GLog.w("That does not work in multiplayer yet."); }
+	/**
+	 * Asks the host to do something with an item. False for what this window can do by itself, which
+	 * is to look into a bag.
+	 */
+	public static boolean use(Item item, String action) {
+		if (current == null || item instanceof Bag && Bag.AC_OPEN.equals(action)) return false;
+		// A stack asks how many first, and that window comes back through drop().
+		if (action != null && !(Item.AC_DROP.equals(action) && DropAmount.ask(Dungeon.hero, item))) current.use(item, action, 0);
+		return true;
+	}
+
+	public static void drop(Item item, int amount) {
+		if (current != null) current.use(item, Item.AC_DROP, amount);
+	}
+
+	private void use(Item item, String action, int amount) {
+		int id = known.id(item);
+		if (id != 0) send(new Messages.UseItem(id, action, amount));
+	}
+
+	/** One of the orders in {@link Messages.Order}. */
+	public static void order(int what, String name) {
+		if (current != null) current.send(new Messages.Order(what, name));
+	}
 
 	// ---- every frame ----
 
 	private void frame() {
+		// Nothing ticks actors in this window, but animations and warnings still time against the
+		// clock, so advance it by this frame's share of real time.
+		ActorStatics.spdcoop$rtNow(Actor.now() + Game.elapsed);
 		boolean closed = conn.closed(); // looked at first, so that the last messages still count
 		List<byte[]> in = new ArrayList<>();
 		conn.drain(in);
+		inbox.addAll(in);
 		boolean changed = false;
 		try {
-			for (byte[] b : in) changed |= apply(Codec.decode(b));
+			// What comes after a new floor is about that floor, and waits until it is there.
+			while (next == null && !inbox.isEmpty()) changed |= apply(Codec.decode(inbox.poll()));
 		} catch (ProtocolException | IOException e) {
 			end("The host sent something this version does not understand");
 			return;
 		}
+		if (next != null) {
+			// Asked again on every frame it takes: a resize in between would forget it.
+			travel();
+			return;
+		}
 		if (closed) {
-			end(conn.closeReason().isEmpty() ? "The connection to the host was lost" : conn.closeReason());
+			end(conn.closeReason().isEmpty() ? "The connection to the host was lost. Join again under the same name to go on with your hero." : conn.closeReason());
 			return;
 		}
 		while (!greetings.isEmpty()) GLog.p(greetings.remove(0));
@@ -196,9 +307,38 @@ public final class NetGame {
 			AttackIndicator.updateState();
 		}
 		if (changed) for (Char c : creatures.values()) if (c != h && c.sprite != null) c.sprite.visible = Dungeon.level.heroFOV[c.pos];
+		fallen(h);
 		AttackMode mode = Settings.attackMode();
+		for (int i = 0; i < slots.length; i++) {
+			Item now = Dungeon.quickslot.getItem(i);
+			if (now == slots[i]) continue;
+			slots[i] = now;
+			int id = now == null ? 0 : known.id(now);
+			if (now == null || id != 0) send(new Messages.Slot(i, id));
+		}
 		if (mode != sentMode) send(new Messages.Mode(sentMode = mode));
 		if (Combat.held != sentHeld) send(new Messages.Attack(sentHeld = Combat.held));
+	}
+
+	private void fallen(Hero h) {
+		if (h.isAlive()) {
+			if (fallen != null) fallen.killAndErase();
+			fallen = null;
+			return;
+		}
+		long left = riseAt - System.currentTimeMillis();
+		String text = "You have fallen.\n" + (riseAt == 0 ? "" : "Back at the stairs in " + Math.max(0, (left + 999) / 1000) + " s.\n") + "A friend can clear the room and step onto you to help you up.";
+		if (fallen == null || fallen.parent == null) {
+			fallen = PixelScene.renderTextBlock(8);
+			fallen.camera = PixelScene.uiCamera;
+			fallen.maxWidth(150);
+			fallen.align(RenderedTextBlock.CENTER_ALIGN);
+			Game.scene().add(fallen);
+		}
+		if (text.equals(fallen.text())) return;
+		fallen.text(text);
+		fallen.setPos((PixelScene.uiCamera.width - fallen.width()) / 2, PixelScene.uiCamera.height / 5f);
+		PixelScene.align(fallen);
 	}
 
 	/** The title screen does the leaving: this screen still needs its hero until it is gone. */
@@ -215,16 +355,62 @@ public final class NetGame {
 			for (Delta.Change c : d.changes()) change(c);
 			return true;
 		}
-		if (m instanceof Messages.Event e) event(e.event());
+		if (m instanceof Messages.Floor f) {
+			floor(f.save());
+			return true;
+		}
+		if (m instanceof Messages.Snapshot s) {
+			close();
+			next = s;
+			return false;
+		}
+		if (m instanceof Messages.Bag b) {
+			Carried.readBag(Dungeon.hero, b.save(), known);
+			for (int i = 0; i < slots.length; i++) slots[i] = Dungeon.quickslot.getItem(i);
+			if (Dungeon.hero.sprite instanceof HeroSprite s) s.updateArmor();
+			Item.updateQuickslot();
+			GameScene.updateKeyDisplay();
+			return false;
+		}
+		if (m instanceof Messages.Self s) {
+			int level = Dungeon.hero.lvl;
+			Carried.readSelf(Dungeon.hero, s.save());
+			if (Dungeon.hero.lvl > level && level > 0) {
+				Sample.INSTANCE.play(Assets.Sounds.LEVELUP);
+				StatusPane.talentBlink = 10f;
+			}
+			BuffIndicator.refreshHero();
+			return true; // what the hero can see may depend on it
+		}
+		if (m instanceof Messages.Question q) ask(q);
+		else if (m instanceof Messages.Result r) {
+			if (question != null && question.questionId() == r.questionId()) close();
+		} else if (m instanceof Messages.Event e) event(e.event());
 		else if (m instanceof Messages.ChatMessage c) GLog.i("%s: %s", c.name(), c.text());
-		else if (m instanceof Messages.Party p)
-			GLog.i("Playing: %s", p.members().stream().map(Messages.Party.Member::name).collect(Collectors.joining(", ")));
+		else if (m instanceof Messages.Respawn r) riseAt = r.timerMs() == 0 ? 0 : System.currentTimeMillis() + r.timerMs();
+		else if (m instanceof Messages.Party p) {
+			String line = p.members().stream().map(x -> x.name() + " (floor " + x.depth() + (x.alive() ? ")" : ", fallen)")).collect(Collectors.joining(", "));
+			if (!line.equals(party)) GLog.i("Playing: %s", party = line);
+		}
 		return false;
 	}
 
 	private void event(Messages.GameEvent e) {
-		if (e instanceof Messages.Text t) GLog.w("%s", t.text());
-		if (!(e instanceof Messages.Swing s)) return;
+		if (e instanceof Messages.Text t) GLog.i("%s", t.text());
+		else if (e instanceof Messages.Swing s) swing(s);
+		else if (e instanceof Messages.Bolt b) bolt(b);
+		else if (e instanceof Messages.Sound snd) Sample.INSTANCE.play(snd.name(), snd.volume() / 100f, snd.pitch() / 100f);
+		else if (e instanceof Messages.Status st) status(st);
+		else if (e instanceof Messages.Pose p) pose(p);
+		else if (e instanceof Messages.Warning w) {
+			int cell = w.x() + w.y() * Dungeon.level.width();
+			if (sees(cell)) GameScene.targetedCell(cell, w.inMs() / 1000f);
+		}
+	}
+
+	private static boolean sees(int cell) { return cell >= 0 && cell < Dungeon.level.length() && Dungeon.level.heroFOV[cell]; }
+
+	private void swing(Messages.Swing s) {
 		Char c = creatures.get(s.actorId());
 		if (c != null && c.sprite != null && c.isAlive()) {
 			CharSprite sprite = c.sprite;
@@ -234,7 +420,133 @@ public final class NetGame {
 		}
 	}
 
+	private void bolt(Messages.Bolt b) {
+		int width = Dungeon.level.width();
+		int from = b.fromX() + b.fromY() * width;
+		int to = b.toX() + b.toY() * width;
+		if (!sees(from) && !sees(to)) return;
+		if (b.look() >= 0) {
+			MagicMissile m = (MagicMissile) Game.scene().recycle(MagicMissile.class);
+			m.reset(b.look(), from, to, null);
+		} else {
+			// A thrown item: the host sent its image, so this sprite has something to draw.
+			Item it = new Item();
+			it.image = -1 - b.look();
+			MissileSprite m = (MissileSprite) Game.scene().recycle(MissileSprite.class);
+			m.reset(from, to, it, null);
+		}
+	}
+
+	private void status(Messages.Status st) {
+		Char c = creatures.get(st.actorId());
+		if (c == null || c.sprite == null) return;
+		CharSprite s = c.sprite;
+		if (st.icon() != -1) s.showStatusWithIcon(st.color(), st.text(), st.icon());
+		else s.showStatus(st.color(), st.text());
+	}
+
+	/** Runs the sprite method the host's copy of the game called, by name and packed arguments. */
+	private void pose(Messages.Pose p) {
+		Char c = creatures.get(p.actorId());
+		if (c == null || c.sprite == null) return;
+		List<Integer> args = p.args();
+		for (Method m : c.sprite.getClass().getMethods()) {
+			// The headless game names a sprite method and packs its int-shaped arguments; find it again.
+			if (!m.getName().equals(p.name()) || m.getReturnType() != Void.TYPE) continue;
+			Class<?>[] types = m.getParameterTypes();
+			Object[] call = new Object[types.length];
+			int at = 0;
+			boolean fits = true;
+			for (int i = 0; i < types.length; i++) {
+				Class<?> t = types[i];
+				if (t == Callback.class) call[i] = null; // the host never sends one
+				else if (at >= args.size()) { fits = false; break; }
+				else if (t == int.class) call[i] = args.get(at++);
+				else if (t == boolean.class) call[i] = args.get(at++) != 0;
+				else if (t == float.class) call[i] = Float.intBitsToFloat(args.get(at++));
+				else { fits = false; break; } // a shape the host's report never packs
+			}
+			if (!fits || at != args.size()) continue;
+			try {
+				m.invoke(c.sprite, call);
+				return;
+			} catch (ReflectiveOperationException e) {
+				// A pose this window cannot run is not worth stopping for.
+			}
+		}
+	}
+
+	/** Puts a question on the screen. Its answer goes out once, however the screen is left. */
+	private void ask(Messages.Question q) {
+		close();
+		question = q;
+		if (!GameSceneParts.showing()) return; // sceneReady asks it
+		if (q.kind() == Messages.Question.KIND_CELL) {
+			GameScene.selectCell(new CellSelector.Listener() {
+				@Override public void onSelect(Integer cell) { answer(q, cell == null ? -1 : cell); }
+				@Override public String prompt() { return q.prompt(); }
+			});
+		} else if (q.kind() == Messages.Question.KIND_ITEM) {
+			asking = GameScene.selectItem(new WndBag.ItemSelector() {
+				@Override public String textPrompt() { return q.prompt(); }
+				@Override public boolean itemSelectable(Item item) { return q.usable().contains(known.id(item)); }
+				@Override public void onSelect(Item item) { answer(q, item == null ? -1 : known.id(item)); }
+			});
+		} else {
+			asking = new WndQuestion(q.prompt(), q.choices(), q.usable(), choice -> answer(q, choice));
+			GameScene.show(asking);
+		}
+	}
+
+	/** Takes the question off the screen without answering it. */
+	private void close() {
+		Messages.Question q = question;
+		question = null;
+		Window w = asking;
+		asking = null;
+		if (w != null && w.parent != null) w.hide();
+		else if (q != null && q.kind() != Messages.Question.KIND_BUTTON) GameScene.cancelCellSelector();
+	}
+
+	private void answer(Messages.Question q, int choice) {
+		if (question != q) return;
+		question = null;
+		send(new Messages.Choose(q.questionId(), choice));
+	}
+
+	private void heap(int cell, byte[] save) throws IOException {
+		if (!inside(cell)) throw new IOException("bad heap");
+		Heap old = Dungeon.level.heaps.get(cell);
+		if (old != null) old.destroy();
+		if (save.length == 0) return;
+		Heap heap = Saves.readHeap(save);
+		heap.pos = cell;
+		heap.seen = old != null && old.seen;
+		if (heap.isEmpty()) return;
+		Dungeon.level.heaps.put(cell, heap);
+		if (!GameSceneParts.showing()) return;
+		GameScene.add(heap);
+		if (old == null) heap.sprite.drop();
+	}
+
+	/** The floor itself moved under this one: doors, traps, plants, gas, fire and custom tiles. */
+	private void floor(byte[] save) throws IOException {
+		FloorNews.Changes ch = FloorNews.read(save, Dungeon.level);
+		if (!GameSceneParts.showing()) return;
+		// A quarter of the floor or more changed: redraw everything; otherwise just the cells.
+		if (ch.cells().size() * 4 > Dungeon.level.length()) GameScene.resetMap();
+		else for (int cell : ch.cells()) GameScene.updateMap(cell);
+		for (CustomTilemap t : ch.newTiles()) GameScene.add(t, false);
+		for (CustomTilemap t : ch.newWalls()) GameScene.add(t, true);
+		// Tiles the host no longer has keep drawing here until a whole-map redraw; the level data
+		// itself is already right.
+	}
+
 	private void change(Delta.Change d) throws IOException {
+		if (d.kind() == Delta.KIND_HEAP) {
+			heap(d.entityId(), d.payload());
+			return;
+		}
 		Char c = creatures.get(d.entityId());
 		if (d.kind() == Delta.KIND_ADD) {
 			if (c != null) remove(c);
@@ -268,6 +580,13 @@ public final class NetGame {
 				else RealTime.replicaFoe.clear();
 			}
 			case Delta.KIND_HP -> health(c, Deltas.readHp(d.payload()));
+			case Delta.KIND_CHANGED -> {
+				// The local hero's own fields arrive through the Self message instead.
+				if (c != Dungeon.hero) {
+					Carried.merge(c, d.payload());
+					if (c instanceof Hero h && h.sprite instanceof HeroSprite hs) hs.updateArmor();
+				}
+			}
 			case Delta.KIND_REMOVE -> {
 				creatures.remove(d.entityId());
 				remove(c);
@@ -286,18 +605,9 @@ public final class NetGame {
 	private static void move(Char c, int to) {
 		int from = c.pos;
 		boolean step = Dungeon.level.adjacent(from, to);
-		// The host's doors and tall grass change under whoever walks; do the same to this copy.
-		if (Dungeon.level.map[from] == Terrain.OPEN_DOOR) Door.leave(from);
+		// What walking changes on the floor - doors, tall grass - arrives in Floor messages, not here.
 		c.pos = to;
 		if (c == Dungeon.hero && step) turn(1 / c.speed());
-		if (!c.flying) {
-			int t = Dungeon.level.map[to];
-			if (t == Terrain.DOOR) Door.enter(to);
-			else if (t == Terrain.HIGH_GRASS || t == Terrain.FURROWED_GRASS) {
-				Level.set(to, Terrain.GRASS);
-				GameScene.updateMap(to);
-			}
-		}
 		if (c.sprite == null) return;
 		c.sprite.interruptMotion();
 		if (step) c.sprite.move(from, to);
@@ -311,17 +621,10 @@ public final class NetGame {
 		if (hp > c.HT) c.HT = hp;
 		CharSprite s = c.sprite;
 		if (s == null) return;
-		if (lost > 0) {
-			s.showStatusWithIcon(CharSprite.NEGATIVE, Integer.toString(lost), FloatingText.PHYS_DMG);
-			s.flash();
-			if (s.visible) Sample.INSTANCE.play(Assets.Sounds.HIT);
-		} else if (lost < 0) {
-			s.showStatusWithIcon(CharSprite.POSITIVE, Integer.toString(-lost), FloatingText.HEALING);
-		}
-		if (lived && hp <= 0 && c instanceof Hero) {
-			s.die();
-			if (c == Dungeon.hero) GLog.n("You died. Open the menu to leave the game.");
-		}
+		// The damage numbers and the hit sound arrive from the host as Status and Sound events; the
+		// flash stays local because the host's own copy of the sprite never reports it.
+		if (lost > 0) s.flash();
+		if (lived && hp <= 0 && c instanceof Hero) s.die();
 	}
 
 	private static void remove(Char c) {
@@ -340,8 +643,12 @@ public final class NetGame {
 
 	/** The dungeon screen was built, or rebuilt after a resize: put the other players back on it. */
 	public static void sceneReady() {
-		if (current == null) return;
+		if (current == null || Dungeon.hero == null || Dungeon.level == null) return;
+		// The game listens for clicks on the floor once the hero's first turn comes, and here none ever does.
+		GameScene.ready();
 		for (Char c : current.creatures.values()) if (c instanceof Hero h && h != Dungeon.hero) show(h);
+		if (!Dungeon.hero.isAlive()) Dungeon.hero.sprite.die();
+		if (current.question != null) current.ask(current.question);
 	}
 
 	private static void show(Hero h) {
@@ -350,6 +657,7 @@ public final class NetGame {
 		GameSceneParts.addMobSprite(s);
 		s.place(h.pos);
 		s.visible = Dungeon.level.heroFOV[h.pos];
+		if (!h.isAlive()) s.die();
 	}
 
 	/** The pad and any other input mod end up here instead of at the local rules. */

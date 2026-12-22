@@ -4,8 +4,8 @@ import spdcoop.api.AttackMode;
 import java.util.List;
 
 /**
- * Every message on the wire, as a record. Client-to-server types are 0x01 to 0x0A;
- * server-to-client types are 0x81 to 0x8B, so the high bit of the type byte says the
+ * Every message on the wire, as a record. Client-to-server types are 0x01 to 0x0C;
+ * server-to-client types are 0x81 to 0x8D, so the high bit of the type byte says the
  * direction and one {@code decode} serves both ends. The byte-level layout of each payload
  * is in {@code docs/04-protocol.md}; the codec must match it exactly.
  *
@@ -45,12 +45,16 @@ public final class Messages {
 		public static final int TYPE = 0x05;
 	}
 
-	/** Use the item in inventory {@code slot} on cell (x, y). The server checks it all. */
-	public record UseItem(int slot, int x, int y) implements Message {
+	/**
+	 * Do {@code action} (the game's own action name, "THROW" for example) with the item the server
+	 * calls {@code itemId}; see {@link Bag}. {@code amount} is how many of a stack to drop, and 0
+	 * for everything else. The server checks it all.
+	 */
+	public record UseItem(int itemId, String action, int amount) implements Message {
 		public static final int TYPE = 0x06;
 	}
 
-	/** The answer to a {@link Question}; -1 means none, cancelled or timed out. */
+	/** The answer to a {@link Question}, in the terms of its kind; -1 means none or cancelled. */
 	public record Choose(int questionId, int choice) implements Message {
 		public static final int TYPE = 0x07;
 	}
@@ -71,6 +75,26 @@ public final class Messages {
 	 */
 	public record Act(int x, int y) implements Message {
 		public static final int TYPE = 0x0A;
+	}
+
+	/** An order that needs neither an item nor a cell. {@code name} is empty where unused. */
+	public record Order(int what, String name) implements Message {
+		public static final int TYPE = 0x0B;
+		/** Search the surroundings. */
+		public static final int SEARCH = 1;
+		/** Wait one turn. */
+		public static final int WAIT = 2;
+		/** Put a point in the talent called {@code name}. */
+		public static final int TALENT = 3;
+		/** Use the class ability the action button offers; {@code name} is its class. */
+		public static final int ABILITY = 4;
+		/** The window shows the floor of the last {@link Snapshot} now, so what follows is about that one. */
+		public static final int ARRIVED = 5;
+	}
+
+	/** Put an item in a quickslot; item 0 empties the slot. */
+	public record Slot(int slot, int itemId) implements Message {
+		public static final int TYPE = 0x0C;
 	}
 
 	// ---------------------------------------------------------------- server to client
@@ -116,6 +140,16 @@ public final class Messages {
 		 * that is left, in steps of 20 ms. Two zeros mean that no enemy is awake.
 		 */
 		public static final int KIND_FOE_TURN = 6;
+		/**
+		 * The items lying on a cell: {@code entityId} is the cell, x + y * width. The payload is the
+		 * heap as a gzip-compressed Bundle, or empty when nothing lies there any more.
+		 */
+		public static final int KIND_HEAP = 7;
+		/**
+		 * Something about a creature besides its place and hit points is new: what it is up to, its
+		 * effects, its armour. The payload is the whole creature again, as for {@link #KIND_ADD}.
+		 */
+		public static final int KIND_CHANGED = 8;
 
 		public record Change(int entityId, int kind, byte[] payload) {}
 	}
@@ -125,12 +159,21 @@ public final class Messages {
 		public static final int TYPE = 0x85;
 	}
 
-	/** A question the rules need an answer to, such as which target to hit. */
-	public record Question(int questionId, String prompt, List<String> choices, long timeoutMs) implements Message {
+	/**
+	 * A question the rules need this player to answer. What {@link Choose#choice()} means depends on
+	 * {@code kind}. {@code usable} lists the choices that may be picked, by the same numbers.
+	 */
+	public record Question(int questionId, int kind, String prompt, List<String> choices, List<Integer> usable, long timeoutMs) implements Message {
 		public static final int TYPE = 0x86;
+		/** Pick a cell: the choice is x + y * width. {@code choices} and {@code usable} are empty. */
+		public static final int KIND_CELL = 1;
+		/** Pick an item: the choice is an item id out of {@code usable}. */
+		public static final int KIND_ITEM = 2;
+		/** Press a button: {@code prompt} is the window's text and the choice an index in {@code choices}. */
+		public static final int KIND_BUTTON = 3;
 	}
 
-	/** How a {@link Question} was answered, broadcast so everyone sees the same outcome. */
+	/** A {@link Question} is over without this player's answer, because time ran out or the rules moved on. */
 	public record Result(int questionId, int choice) implements Message {
 		public static final int TYPE = 0x87;
 	}
@@ -157,6 +200,28 @@ public final class Messages {
 		public static final int TYPE = 0x8B;
 	}
 
+	/**
+	 * What the receiver's own hero carries, sent whenever it changes: a gzip-compressed Bundle with
+	 * the items, quickslots, gold, keys and what the party has identified. Every item in it has a
+	 * number that stays the same for as long as the item exists; {@link UseItem} refers to it.
+	 */
+	public record Bag(byte[] save) implements Message {
+		public static final int TYPE = 0x8C;
+	}
+
+	/** The receiver's own hero apart from what they carry: level, strength, talents and buffs. */
+	public record Self(byte[] save) implements Message {
+		public static final int TYPE = 0x8D;
+	}
+
+	/**
+	 * What changed about the floor itself: doors, grass, traps, plants, gas and fire. A
+	 * gzip-compressed Bundle that holds only the changes.
+	 */
+	public record Floor(byte[] save) implements Message {
+		public static final int TYPE = 0x8E;
+	}
+
 	// ---------------------------------------------------------------- event payloads
 
 	/** The payload of an {@link Event}; each record names its own subtype byte. */
@@ -176,14 +241,17 @@ public final class Messages {
 		@Override public int subtype() { return SUBTYPE; }
 	}
 
-	/** A ranged effect travelling between two cells. */
-	public record Bolt(int fromX, int fromY, int toX, int toY) implements GameEvent {
+	/**
+	 * A ranged effect travelling between two cells. {@code look} is one of the game's own bolt types,
+	 * or, when negative, the picture of a thrown item: -1 minus its place on the item sheet.
+	 */
+	public record Bolt(int look, int fromX, int fromY, int toX, int toY) implements GameEvent {
 		public static final int SUBTYPE = 3;
 		@Override public int subtype() { return SUBTYPE; }
 	}
 
-	/** A named game sound, played at the listener. */
-	public record Sound(String name) implements GameEvent {
+	/** A named game sound, played at the listener. Volume and pitch are in percent of the usual. */
+	public record Sound(String name, int volume, int pitch) implements GameEvent {
 		public static final int SUBTYPE = 4;
 		@Override public int subtype() { return SUBTYPE; }
 	}
@@ -191,6 +259,24 @@ public final class Messages {
 	/** A line of game text, such as the combat log. */
 	public record Text(String text) implements GameEvent {
 		public static final int SUBTYPE = 5;
+		@Override public int subtype() { return SUBTYPE; }
+	}
+
+	/** Text that floats up from a creature, such as damage. {@code icon} is the game's own number, -1 for none. */
+	public record Status(int actorId, int color, String text, int icon) implements GameEvent {
+		public static final int SUBTYPE = 6;
+		@Override public int subtype() { return SUBTYPE; }
+	}
+
+	/** A creature shows one of its own animations or moods, by the name the game gives it. */
+	public record Pose(int actorId, String name, List<Integer> args) implements GameEvent {
+		public static final int SUBTYPE = 7;
+		@Override public int subtype() { return SUBTYPE; }
+	}
+
+	/** Something is about to happen to a cell, {@code inMs} from now. */
+	public record Warning(int x, int y, int inMs) implements GameEvent {
+		public static final int SUBTYPE = 8;
 		@Override public int subtype() { return SUBTYPE; }
 	}
 }

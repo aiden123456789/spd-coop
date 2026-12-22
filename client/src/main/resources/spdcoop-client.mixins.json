@@ -5,14 +5,20 @@
   "compatibilityLevel": "JAVA_17",
   "client": [
     "ActionIndicatorMixin",
+    "AttackEndsMixin",
+    "BeamEndsMixin",
+    "DropAmountMixin",
     "DungeonMixin",
     "GameSceneMixin",
     "HeroMixin",
-    "ItemActionsMixin",
+    "ItemButtonsMixin",
     "ItemMixin",
     "LeaveMixin",
     "ProgressMixin",
-    "TitleSceneMixin"
+    "SlamEndsMixin",
+    "TitleSceneMixin",
+    "WebEndsMixin",
+    "ZapEndsMixin"
   ],
   "injectors": {
     "defaultRequire": 1

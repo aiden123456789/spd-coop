@@ -3,6 +3,7 @@
 dependencies {
     compileOnly files(rootProject.gameJar)
     compileOnly project(':api')
+    compileOnly project(':dropamount')
     compileOnly project(':net')
     compileOnly project(':realtime')
     compileOnly "net.fabricmc:fabric-loader:$fabric_loader"

@@ -1,6 +1,7 @@
 package spdcoop.server;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import java.util.ArrayList;
 import java.util.List;
@@ -16,6 +17,7 @@ import java.util.List;
 public final class Server {
 
 	private final List<Room> rooms = new ArrayList<>();
+	private long seed;
 
 	/**
 	 * Starts a run. Every room this server opens shares the run-level state that {@code init}
@@ -23,13 +25,32 @@ public final class Server {
 	 * out the same actor id.
 	 */
 	public void start(long seed) {
+		this.seed = seed;
 		Dungeon.seed = seed;
 		Dungeon.init();
 	}
 
+	/** Forgets every floor and starts the next dungeon from the top. */
+	void restart() {
+		rooms.clear();
+		start(seed + 1);
+	}
+
+	/** Goes on with floors read from a save. */
+	void resume(List<Room> saved) {
+		rooms.clear();
+		rooms.addAll(saved);
+		seed = Dungeon.seed;
+	}
+
 	/** Opens a floor for a fresh hero of the given class. */
 	public Room open(int depth, int branch, HeroClass cls, Stands.Sink sink) {
-		Room room = Room.create(depth, branch, Room.hero(cls), sink);
+		return open(depth, branch, Room.hero(cls), sink);
+	}
+
+	/** Opens a floor for a hero who may have come from another one. */
+	Room open(int depth, int branch, Hero hero, Stands.Sink sink) {
+		Room room = Room.create(depth, branch, hero, sink);
 		rooms.add(room);
 		return room;
 	}

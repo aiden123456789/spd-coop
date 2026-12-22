@@ -19,7 +19,7 @@ public final class Stairs {
 
 	/** The hero just took a step. */
 	public static void stepped(Hero h) {
-		// A network game has one floor for now. With the Amulet the way is up.
+		// Not in a network game yet. With the Amulet the way is up.
 		if (!RealTime.active() || RealTime.inRoom() || h != Dungeon.hero || !h.isAlive() || Statistics.amuletObtained) return;
 		LevelTransition stairs = Dungeon.level.getTransition(h.pos);
 		if (stairs == null || stairs.type != LevelTransition.Type.REGULAR_EXIT) return;
