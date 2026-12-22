@@ -54,6 +54,8 @@ public final class HeadlessMain {
 		weapons();
 		QolCheck.run(HeadlessMain::check, depth -> room(6100 + depth, depth, 1, 500).get(0));
 		engine();
+		ShopkeeperCheck.run(HeadlessMain::check, HeadlessMain::shopFloor, RealTime::tick);
+		RealTime.start(false);
 		System.out.println(failures == 0 ? "HEADLESS CHECK PASSED" : "HEADLESS CHECK FAILED: " + failures);
 		System.exit(failures == 0 ? 0 : 1);
 	}
@@ -292,6 +294,14 @@ public final class HeadlessMain {
 		rat.aggro(hero);
 		RealTime.start(true);
 		return rat;
+	}
+
+	/** A quiet floor with one sturdy hero, for the shopkeeper checks. */
+	private static Hero shopFloor(int depth) {
+		Hero hero = room(4200 + depth, depth, 1, 100_000).get(0);
+		Settings.attackMode(AttackMode.OFF);
+		RealTime.start(true);
+		return hero;
 	}
 
 	private static void run(float seconds) {

@@ -13,6 +13,7 @@
     "spdcoop-api": "*",
     "spdcoop-base": "*",
     "spdcoop-realtime": "*",
-    "spdcoop-controller": "*"
+    "spdcoop-controller": "*",
+    "spdcoop-shopkeeper": "*"
   }
 }
