@@ -55,7 +55,7 @@ abstract class TitleSceneMixin extends PixelScene {
 		spdcoop$multiplayer = b;
 		spdcoop$versionX = version.x;
 		spdcoop$versionY = version.y;
-		if (GameSettings.getBoolean("spdcoop_check_mod_updates", true)) UpdateCheck.startOnce();
+		if (GameSettings.getBoolean("spdcoop_check_mod_updates", true)) UpdateCheck.daily();
 		spdcoop$stack();
 		String notice = NetGame.takeNotice();
 		if (notice != null) addToFront(new WndMessage(notice));

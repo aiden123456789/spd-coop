@@ -68,16 +68,14 @@ public final class WndMods extends Window {
 
 	/** What the rows say now. Called once at the start and after every check. */
 	private void refresh() {
-		boolean any = false;
 		for (int i = 0; i < entries.size(); i++) {
 			Mods.Entry e = entries.get(i);
 			boolean out = UpdateCheck.out(e), known = UpdateCheck.known(e);
-			any |= known;
 			news[i].text(e.repo == null ? "No Update Page" : out ? "v" + UpdateCheck.latest(e) + " Is Out" : known ? "Up To Date" : "Not Checked");
 			news[i].hardlight(out ? TITLE_COLOR : known ? GREEN : GREY);
 			getIt[i].visible = getIt[i].active = out && e.page != null;
 		}
-		footer.text((any ? "Checked today." : "Not checked yet.") + " Get It opens the download page.");
+		footer.text((UpdateCheck.checkedToday() ? "Checked today." : "Not checked today.") + " Get It opens the download page.");
 	}
 
 	private RenderedTextBlock text(String s, float x, float y, float high, int color) {

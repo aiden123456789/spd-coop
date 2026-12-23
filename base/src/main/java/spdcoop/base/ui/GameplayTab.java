@@ -48,7 +48,7 @@ public final class GameplayTab extends Component {
 		});
 		add(checkUpdates = box("Check For Updates", GameSettings.getBoolean(CHECK, true), on -> {
 			GameSettings.put(CHECK, on);
-			if (on) UpdateCheck.start();
+			if (on) UpdateCheck.daily();
 		}));
 		RealTimeToggle t = RealTimeToggles.get();
 		if (t == null) return; // without the real-time mod there is nothing to choose

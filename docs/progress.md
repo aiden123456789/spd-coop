@@ -811,7 +811,8 @@ Not checked: two computers, the firewall prompt.
   settings' width, title line, `Heading` and `Choice`; `Divider`, whose lines never showed, is gone.
 - The Mods window had no Check Now button, cut names short and wrote its footer over the frame. Fabric Loader
   and MixinExtras are no longer counted as mods. "Up To Date" is only said of a page that answered.
-- Mod updates: one question per page, and by itself only once while the game runs. It was one per mod each time
+- Mod updates: one question per page, and by itself only once a day; after that Check Now asks again. What was
+  found is kept in the settings, so an update still shows after a restart. It was one per mod each time
   the title screen opened, which used up GitHub's 60 an hour.
 - Title screen: the version lines are small, grey, and "N Mods Installed" is white.
 - Smaller: the swords on the Gameplay tab, words on tabs in the middle, the wheel says "Pick a slot for it" and
