@@ -12,7 +12,7 @@ the other co-op rules come first, then people playing it; see the unchecked item
   published downloads. The first published release is planned at Release 3.
 - The plan lives in `docs/03-java-mod-plan.md` §8; the per-phase log of what was checked and
   what was learned is `docs/progress.md`. This file is the summary and the to-do list.
-- Last updated 2026-12-23, with the reworked interface (branch `ui-rework`), quickslots and AFK.
+- Last updated 2026-12-23, with the reworked interface, quickslots and AFK.
 
 ## Plan and status of each phase
 
