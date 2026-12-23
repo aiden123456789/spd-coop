@@ -673,7 +673,8 @@ Not checked: two computers, the firewall prompt.
 
 ## Better soundtrack: doors, and everybody's steps. Built 2026-12-23
 
-- Doors have a sound for opening, one for shutting and one for being unlocked (chests keep the game's).
+- Doors have a sound for opening, one for shutting and one for being unlocked. Opening a chest and eating have
+  their own as well, since the batch after; the piano and the opening door were recorded again.
 - `FloorEar` compares the floor with how it was a frame ago: doors, tall grass and plants are heard whoever goes through them,
   hero, creature or another player, if the hero sees it. Windows of a network game need no message for it.
 - Short grass is only the game's own step again. `Waders`: water is heard for others while they walk in it, fish left out.
