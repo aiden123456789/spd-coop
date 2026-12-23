@@ -94,6 +94,8 @@ final class NetCheck {
 		/** Cell to how many items lie there, from the changes alone. */
 		final Map<Integer, Integer> heaps = new TreeMap<>();
 		boolean orphan;
+		/** Nobody is in the dungeon yet, says the host. */
+		boolean waiting;
 		/** The host says this player's hero is in a fight. */
 		boolean fighting;
 		int foeTurns;
@@ -119,10 +121,10 @@ final class NetCheck {
 		Client(int port, String name, String password, int proto, String cls, String token) throws IOException {
 			conn = WsConnection.connect("127.0.0.1", port, 5000);
 			send(new Messages.Hello(proto, "4.0.4", name, password, cls, token));
-			if (!name.equals("gil") && !name.equals("hal")) enter();
+			if (!List.of("gil", "hal", "ida").contains(name)) enter();
 		}
 
-		/** Everybody goes straight down, but for gil and hal, who wait in the lobby first. */
+		/** Everybody goes straight down, but for gil, hal and ida, who wait in the lobby first. */
 		void enter() throws IOException { send(new Messages.Order(Messages.Order.ENTER, "")); }
 
 		void send(Message m) throws IOException { conn.send(Codec.encode(m)); }
@@ -149,6 +151,7 @@ final class NetCheck {
 				else if (m instanceof Messages.Ended x) ended = x;
 				else if (m instanceof Messages.Party x) {
 					party = x.members().size();
+					waiting = x.waiting();
 					members = x.members();
 					where = x.members().stream().map(p -> p.name() + " " + p.depth()).collect(java.util.stream.Collectors.joining(", "));
 				}

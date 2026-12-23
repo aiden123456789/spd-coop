@@ -138,11 +138,13 @@ public final class GameServer implements AutoCloseable {
 		}
 	}
 
-	/** Somebody who has been let in and looks at who is there before they go down. Their name is taken. */
+	/** Somebody who has been let in and is not in the dungeon yet. Their name is taken. */
 	private static final class Guest {
 		final Session session;
 		final HeroClass cls;
 		final String token;
+		/** Whether the game may start as far as they are concerned. */
+		boolean ready;
 		long heard;
 		final Allowance orders, lines;
 
@@ -483,9 +485,16 @@ public final class GameServer implements AutoCloseable {
 		party();
 	}
 
-	/** Everyone in the lobby: they may chat, and go down when they like. */
+	/** Whether the lobby waits for its first player to start the game, as nobody is in the dungeon. */
+	private boolean gathering() { return players.isEmpty(); }
+
+	/**
+	 * Everyone in the lobby: they may chat, and go down when they like if somebody is there already.
+	 * Otherwise they say when they are ready, and go down together.
+	 */
 	private void lobby(long now) {
 		for (Guest g : new ArrayList<>(guests)) {
+			if (!guests.contains(g)) continue; // gone down with the others just now
 			boolean enter = false;
 			List<Message> in = g.session.take();
 			if (!in.isEmpty()) g.heard = now;
@@ -496,11 +505,27 @@ public final class GameServer implements AutoCloseable {
 				else if (m instanceof Messages.Order x && x.what() == Messages.Order.ENTER) {
 					enter = true;
 					break; // they send nothing else until they are there
+				} else if (m instanceof Messages.Order x && (x.what() == Messages.Order.READY || x.what() == Messages.Order.NOT_READY)) {
+					g.ready = x.what() == Messages.Order.READY;
+					party();
 				}
 			}
 			if (g.session.lost() || in.size() > MAX_PER_BEAT || now - g.heard > SILENT_MS) dismiss(g, "Timed out");
+			else if (enter && gathering()) start(g, now);
 			else if (enter) enter(g, now);
 		}
+	}
+
+	/** Sends everyone in the lobby down, if {@code by} is the first of them and the others are ready. */
+	private void start(Guest by, long now) {
+		if (guests.get(0) != by || guests.stream().anyMatch(g -> g != by && !g.ready)) {
+			party(); // somebody came or changed their mind meanwhile
+			return;
+		}
+		List<Guest> all = new ArrayList<>(guests);
+		// Those who go on with a hero first, so that a new hero comes to where they are.
+		all.sort(Comparator.comparing(g -> !away.containsKey(Seat.key(g.session.name()))));
+		lobby.together(all.size(), () -> { for (Guest g : all) enter(g, now); });
 	}
 
 	private void dismiss(Guest g, String why) {
@@ -804,23 +829,28 @@ public final class GameServer implements AutoCloseable {
 			won = false;
 			trips.clear();
 			risen.clear();
-			lobby.restart(players.size());
+			lobby.restart();
 			broadcasters.clear();
 			away.clear();
-			for (Player p : new ArrayList<>(players.values())) {
-				questions.forget(p.hero);
-				Lobby.Slot slot = lobby.join(p.session, p.seat.cls);
-				Seat seat = new Seat(p.seat.name, p.seat.cls, slot.heroOf(p.session));
-				seat.owner = p.seat.owner;
-				Player again = new Player(p.session, seat, now);
-				startOver(again);
-				players.put(p.session, again);
-				show(p.session, slot, now);
-				say(again, GLog.POSITIVE + "A new run begins.");
-			}
+			lobby.together(players.size(), () -> {
+				for (Player p : new ArrayList<>(players.values())) again(p, now);
+			});
 			party();
 			saveSoon();
 		}
+	}
+
+	/** Gives a player of the last run a new hero of the same class in the next one. */
+	private void again(Player p, long now) {
+		questions.forget(p.hero);
+		Lobby.Slot slot = lobby.join(p.session, p.seat.cls);
+		Seat seat = new Seat(p.seat.name, p.seat.cls, slot.heroOf(p.session));
+		seat.owner = p.seat.owner;
+		Player again = new Player(p.session, seat, now);
+		startOver(again);
+		players.put(p.session, again);
+		show(p.session, slot, now);
+		say(again, GLog.POSITIVE + "A new run begins.");
 	}
 
 	private void say(Player p, String line) { send(p.session, new Messages.Event(new Messages.Text(line))); }
@@ -957,14 +987,14 @@ public final class GameServer implements AutoCloseable {
 		for (Lobby.Slot slot : lobby.slots()) {
 			for (Session s : slot.players()) {
 				Hero h = slot.heroOf(s);
-				all.add(new Messages.Party.Member(s.id(), h.id(), s.name(), h.heroClass.name(), h.tier(), h.HP, h.HT, h.lvl, h.exp, h.maxExp(), slot.room().depth(), h.isAlive(), players.get(s).afk));
+				all.add(new Messages.Party.Member(s.id(), h.id(), s.name(), h.heroClass.name(), h.tier(), h.HP, h.HT, h.lvl, h.exp, h.maxExp(), slot.room().depth(), h.isAlive(), players.get(s).afk, false));
 			}
 		}
-		for (Guest g : guests) all.add(new Messages.Party.Member(g.session.id(), 0, g.session.name(), g.cls.name(), 0, 0, 0, 0, 0, 0, 0, true, false));
+		for (Guest g : guests) all.add(new Messages.Party.Member(g.session.id(), 0, g.session.name(), g.cls.name(), 0, 0, 0, 0, 0, 0, 0, true, false, g.ready));
 		all.sort(Comparator.comparingInt(Messages.Party.Member::playerId));
 		if (!always && all.equals(party)) return;
 		party = all;
-		everyone(new Messages.Party(all));
+		everyone(new Messages.Party(gathering(), all));
 	}
 
 	// ---- playing ----
@@ -1008,6 +1038,8 @@ public final class GameServer implements AutoCloseable {
 		RtHero r = (RtHero) h;
 		HeroInput in = r.spdcoop$input();
 		int w = level.width();
+		// Said in the lobby, just before the game started.
+		if (m instanceof Messages.Order o && (o.what() == Messages.Order.ENTER || o.what() == Messages.Order.READY || o.what() == Messages.Order.NOT_READY)) return;
 		if (p.away && (m instanceof Messages.Move || m instanceof Messages.Act)) return;
 		if (p.afk && (m instanceof Messages.Move || m instanceof Messages.Act || m instanceof Messages.UseItem
 				|| m instanceof Messages.Attack a && a.pressed() || m instanceof Messages.Order o && o.what() != Messages.Order.TALENT)) {

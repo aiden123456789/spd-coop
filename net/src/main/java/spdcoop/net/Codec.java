@@ -134,6 +134,7 @@ public final class Codec {
             w.zig(x.choice());
         } else if (m instanceof Messages.Party x) {
             w.u8(Messages.Party.TYPE);
+            w.bool(x.waiting());
             List<Messages.Party.Member> ms = list(x.members());
             w.varint(ms.size());
             for (Messages.Party.Member p : ms) {
@@ -153,6 +154,7 @@ public final class Codec {
                 w.zig(p.depth());
                 w.bool(p.alive());
                 w.bool(p.afk());
+                w.bool(p.ready());
             }
         } else if (m instanceof Messages.Respawn x) {
             w.u8(Messages.Respawn.TYPE);
@@ -318,7 +320,7 @@ public final class Codec {
     }
 
     private static int order(int v) {
-        if (v < Messages.Order.SEARCH || v > Messages.Order.AFK) {
+        if (v < Messages.Order.SEARCH || v > Messages.Order.NOT_READY) {
             throw new ProtocolException("rule 7: bad order");
         }
         return v;
@@ -526,15 +528,16 @@ public final class Codec {
         }
 
         Messages.Party party() {
+            boolean waiting = bool();
             long n = varint();
-            if (n < 0L || n > (d.length - i) / 12L) {
+            if (n < 0L || n > (d.length - i) / 14L) {
                 throw new ProtocolException("rule 3: truncated members");
             }
             List<Messages.Party.Member> out = new ArrayList<>((int) n);
             for (long k = 0; k < n; k++) {
-                out.add(new Messages.Party.Member(zig(), zig(), string(), string(), zig(), zig(), zig(), zig(), zig(), zig(), zig(), bool(), bool()));
+                out.add(new Messages.Party.Member(zig(), zig(), string(), string(), zig(), zig(), zig(), zig(), zig(), zig(), zig(), bool(), bool(), bool()));
             }
-            return new Messages.Party(out);
+            return new Messages.Party(waiting, out);
         }
 
         Messages.Games games() {

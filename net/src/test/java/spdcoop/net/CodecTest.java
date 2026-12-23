@@ -38,7 +38,7 @@ public final class CodecTest {
         add("rule 8", new byte[] {(byte) 0x84, 0x01, 0x05, 0x05, 0x00});
         add("rule 3", new byte[] {0x0A, 0x00});
         add("rule 7", new byte[] {0x0B, 0x00, 0x00});
-        add("rule 7", new byte[] {0x0B, 0x08, 0x00});
+        add("rule 7", new byte[] {0x0B, 0x0A, 0x00});
         add("rule 7", new byte[] {(byte) 0x86, 0x02, 0x04, 0x00, 0x00, 0x00, 0x00});
         add("rule 3", new byte[] {(byte) 0x86, 0x02, 0x01, 0x00, 0x00, 0x64, 0x00});
         add("rule 8", new byte[] {(byte) 0x84, 0x01, 0x05, 0x01, 0x01, 0x02});
@@ -90,6 +90,8 @@ public final class CodecTest {
         f.add(new Messages.Order(Messages.Order.ARRIVED, ""));
         f.add(new Messages.Order(Messages.Order.ENTER, ""));
         f.add(new Messages.Order(Messages.Order.AFK, ""));
+        f.add(new Messages.Order(Messages.Order.READY, ""));
+        f.add(new Messages.Order(Messages.Order.NOT_READY, ""));
         f.add(new Messages.Slot(5, 0));
         f.add(new Messages.Bag(new byte[] {1, 2}));
         f.add(new Messages.Self(new byte[0]));
@@ -128,7 +130,7 @@ public final class CodecTest {
         f.add(new Messages.Question(5, Messages.Question.KIND_CELL, "Where?", List.of(), List.of(), 0L));
         f.add(new Messages.Result(4, 0));
         f.add(new Messages.Result(4, -1));
-        f.add(new Messages.Party(List.of()));
+        f.add(new Messages.Party(true, List.of()));
         f.add(twoMembers());
         f.add(new Messages.Respawn(0L));
         f.add(new Messages.Respawn(15000L));
@@ -150,8 +152,8 @@ public final class CodecTest {
                 new Messages.Delta.Change(3, Messages.Delta.KIND_REMOVE, new byte[0])));
     }
     private static Messages.Party twoMembers() {
-        return new Messages.Party(List.of(new Messages.Party.Member(1, 11, "Ada", "MAGE", 1, 10, 20, 3, 4, 25, -1, false, false),
-                new Messages.Party.Member(2, 12, "Bo", "ROGUE", 0, 20, 20, 1, 0, 10, 3, true, true)));
+        return new Messages.Party(true, List.of(new Messages.Party.Member(1, 11, "Ada", "MAGE", 1, 10, 20, 3, 4, 25, -1, false, false, true),
+                new Messages.Party.Member(2, 12, "Bo", "ROGUE", 0, 20, 20, 1, 0, 10, 3, true, true, false)));
     }
     private static String mixedText() {
         StringBuilder sb = new StringBuilder();
@@ -304,8 +306,8 @@ public final class CodecTest {
         assertArrayEquals(Codec.encode(new Messages.Delta(List.of())), Codec.encode(new Messages.Delta(new ArrayList<>())));
         List<Messages.Delta.Change> one = List.of(new Messages.Delta.Change(1, Messages.Delta.KIND_STATE, new byte[] {7}));
         assertArrayEquals(Codec.encode(new Messages.Delta(one)), Codec.encode(new Messages.Delta(new ArrayList<>(one))));
-        List<Messages.Party.Member> members = List.of(new Messages.Party.Member(1, 11, "Ada", "MAGE", 1, 10, 20, 3, 4, 25, -1, false, false));
-        assertArrayEquals(Codec.encode(new Messages.Party(members)), Codec.encode(new Messages.Party(new ArrayList<>(members))));
+        List<Messages.Party.Member> members = List.of(new Messages.Party.Member(1, 11, "Ada", "MAGE", 1, 10, 20, 3, 4, 25, -1, false, false, true));
+        assertArrayEquals(Codec.encode(new Messages.Party(true, members)), Codec.encode(new Messages.Party(true, new ArrayList<>(members))));
         List<String> choices = List.of("a", "bb");
         assertArrayEquals(Codec.encode(new Messages.Question(1, 3, "p", choices, List.of(), 5L)), Codec.encode(new Messages.Question(1, 3, "p", new ArrayList<>(choices), List.of(), 5L)));
     }
@@ -343,8 +345,8 @@ public final class CodecTest {
         assertThrows(ProtocolException.class, () -> Codec.encode(new Messages.Snapshot(0, 0L, new byte[0], null)));
         assertThrows(ProtocolException.class, () -> Codec.encode(new Messages.Delta(null)));
         assertThrows(ProtocolException.class, () -> Codec.encode(new Messages.Delta(List.of(new Messages.Delta.Change(1, Messages.Delta.KIND_STATE, null)))));
-        assertThrows(ProtocolException.class, () -> Codec.encode(new Messages.Party(null)));
-        assertThrows(ProtocolException.class, () -> Codec.encode(new Messages.Party(List.of(new Messages.Party.Member(1, 2, null, "MAGE", 1, 1, 2, 1, 0, 10, 3, true, true)))));
+        assertThrows(ProtocolException.class, () -> Codec.encode(new Messages.Party(true, null)));
+        assertThrows(ProtocolException.class, () -> Codec.encode(new Messages.Party(true, List.of(new Messages.Party.Member(1, 2, null, "MAGE", 1, 1, 2, 1, 0, 10, 3, true, true, false)))));
         assertThrows(ProtocolException.class, () -> Codec.encode(new Messages.Event(null)));
         assertThrows(ProtocolException.class, () -> Codec.encode(new Messages.Mode(null)));
     }
@@ -423,6 +425,7 @@ public final class CodecTest {
             assertEquals(m.choice(), ((Messages.Result) actual).choice());
         } else if (expected instanceof Messages.Party m) {
             Messages.Party a = (Messages.Party) actual;
+            assertEquals(m.waiting(), a.waiting());
             assertEquals(m.members().size(), a.members().size(), "party member count differs");
             for (int i = 0; i < m.members().size(); i++) {
                 assertEquals(m.members().get(i), a.members().get(i));

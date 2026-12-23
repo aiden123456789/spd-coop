@@ -73,7 +73,11 @@ with a reason it can show rather than desynchronised. `Welcome` answers with the
 and the actor id its hero has on the floor, which is the number every later message and every
 later delta refers to.
 
-The lobby is small on purpose: it shows who is there and carries their chat until the player goes down. Everyone plays one run, and a newcomer starts beside whoever is
+The lobby is small on purpose: it shows who is there and carries their chat until the player goes down.
+While nobody is in the dungeon it is a waiting room (`GameServer.gathering`): the others say when they are ready, and the
+first who came starts the game, or the next one if they leave. Everyone then goes down in the same beat
+(`Lobby.together`), so a floor that has to be made is made for all of them. That goes for a saved run as well, and for a
+server everybody had left. Everyone plays one run, and a newcomer starts beside whoever is
 highest up. Each floor is a room; one with no players on it waits as it was left.
 
 A player who leaves or loses the connection leaves their hero in a `Seat`, under their name. The run

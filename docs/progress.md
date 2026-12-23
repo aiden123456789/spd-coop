@@ -894,6 +894,16 @@ Not checked: two computers, the firewall prompt.
 - Checks: `SlotBarTest`; `rules` and `net` for the loot; in windows, on both interface sizes: wand and knife from the row,
   the wheel and the inventory, twice in a row while walking, aimed by hand, and from the second row.
 
+### Waiting for players
+
+- An empty server shows "Waiting For Players" instead of sending the first player straight down. The others press Ready,
+  and the first player, usually the host, has Start Game, which works once all of them are. If they leave it goes to the next.
+- Everyone goes down together, and the first floor is stocked for as many heroes as start. It was made for the first alone.
+- It is the same for a saved game and for a server everybody had left. A game that is on is joined as before.
+- The address for friends is in the chat there; it was only shown in the dungeon.
+- Protocol 8: `Party` says whether the lobby waits and who is ready. Everyone has to update together.
+- Checks: `WaitCheck` (part `wait`).
+
 ### To try with a real controller
 
 1. Inventory: L2 and R2 go between quick items, worn and bag; L1 and R1 change the bag.

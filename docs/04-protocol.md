@@ -76,7 +76,8 @@ server does it only if that hero carries the item and the item offers the action
 
 `Order.what`: `1` search, `2` wait a turn, `3` put a point in the talent called `name`, `4` use the
 class ability whose action button is of class `name`, `5` this window now shows the floor of the last
-`Snapshot`, `6` go down into the dungeon, `7` go away from the keyboard or come back.
+`Snapshot`, `6` go down into the dungeon, `7` go away from the keyboard or come back,
+`8` ready for the game to start, `9` not ready after all.
 Order 7 is refused with a line of text while an enemy is in the hero's sight or after them; walking,
 acting, attacking, using an item or any other order but a talent ends it too. `Member.afk` tells everyone. Any other value is invalid.
 
@@ -91,7 +92,7 @@ acting, attacking, using an item or any other order but a talent ends it too. `M
 | `0x85` | `Event` | u8 subtype · payload (section 5) |
 | `0x86` | `Question` | zigzag questionId · u8 kind · string prompt · varint choiceCount · choiceCount × string · varint usableCount · usableCount × zigzag · varint timeoutMs |
 | `0x87` | `Result` | zigzag questionId · zigzag choice |
-| `0x88` | `Party` | varint count · count × member |
+| `0x88` | `Party` | bool waiting · varint count · count × member |
 | `0x89` | `Respawn` | varint timerMs until a fallen hero gets up at the stairs (`0`: no countdown, so a friend has to help, or up again) |
 | `0x8A` | `Pong` | varint serverTime · varint echo |
 | `0x8B` | `ChatMessage` | zigzag playerId · string name · string text |
@@ -163,7 +164,7 @@ fire, decoration, whether a boss has locked it. A gzip-compressed Bundle, writte
 `spdcoop.server.FloorNews`. It comes before the `Delta` of the same moment.
 
 **Party member** — `[zigzag playerId][zigzag heroId][string name][string heroClass][zigzag armorTier][zigzag hp]
-[zigzag hpMax][zigzag level][zigzag exp][zigzag expMax][zigzag depth][bool alive][bool afk]`. `heroClass` is the name of
+[zigzag hpMax][zigzag level][zigzag exp][zigzag expMax][zigzag depth][bool alive][bool afk][bool ready]`. `heroClass` is the name of
 the game's hero class, as in `Hello`. Everyone hears of everyone, on every floor, at most five times a second.
 
 ## 5. Event payloads
@@ -201,7 +202,7 @@ else with `ProtocolException`:
 4. Trailing bytes after the last field of the one message.
 5. A bool byte other than `0` or `1`.
 6. A varint that overflows: more than ten bytes, or a tenth byte of `0x02` or more.
-7. A mode byte above `2`; a delta kind outside `1`–`11`; an order outside `1`–`7`; a question kind outside `1`–`3`; an event subtype outside `1`–`8`;
+7. A mode byte above `2`; a delta kind outside `1`–`11`; an order outside `1`–`9`; a question kind outside `1`–`3`; an event subtype outside `1`–`8`;
    a `proto` field whose varint does not fit in an `int`, so that `4294967297` cannot
    arrive looking like protocol `1`.
 8. A delta payload that does not match its kind exactly (section 4).
@@ -216,7 +217,8 @@ varint form, so the same message always encodes to the same bytes. A `null` fiel
 joiner                                    host
 Hello(proto, ver, name, password, class, token) -->
                        Party | Refuse    <--    (in the lobby: Chat and Ping work, and who is there is told)
-Order(ENTER) -->
+Order(READY) -->                                (only while Party.waiting: nobody is in the dungeon)
+Order(ENTER) -->                                (then only from the first member, and it brings everyone a Welcome)
                        Welcome | Refuse  <--
 Snapshot(depth, time, floor, hero) <--          (right after Welcome, and on every new floor)
 ... Bag / Self / Delta / Event / Question / Result / Party / Respawn / Ended / ChatMessage / Pong ...

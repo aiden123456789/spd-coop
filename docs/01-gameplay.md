@@ -136,8 +136,9 @@ they do in the fork:
   number of them on each floor.
 - **The rest of the dungeon stays as the seed has it.** The extras are laid after the floor is
   made, from random numbers of their own, and do not use up the game's supply of kinds.
-- **Five people starting together** enter one after another, so the very first floor is made
-  for the first of them alone. When a lost run starts over, its first floor is made for everyone.
+- **People starting together** wait for each other before the first floor is made, so it is made for all
+  of them. The first who came starts the game once the others are ready. Who joins later is not counted on
+  floors that are there already. When a lost run starts over, its first floor is made for everyone.
 - **Not scaled:** quest areas (the mine and the vault), boss floors (nothing lies there), and
   extra finds from a Ring of Wealth or a lucky weapon.
 - **Healing** may also be among the random extra potions, on top of its own share.

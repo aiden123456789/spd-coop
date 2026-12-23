@@ -37,8 +37,9 @@ Or build the player download with `./gradlew distWindows` - a runtime plus the m
 files - and launch it against your own copy of the game.
 
 To play together, click **Multiplayer** on the title screen. One player hosts with "Players: any
-computer" and a password; the others enter the address the host is shown, and see in the lobby who is
-there before they go down. Up to five players share one run, from the first floor to the Amulet. The
+computer" and a password; the others enter the address the host is shown, and wait
+there until everyone is ready and the first player starts the game. Who comes later sees in the lobby who is there and
+goes down when they like. Up to five players share one run, from the first floor to the Amulet. The
 connection is not encrypted, so use a network you trust.
 
 To run games on a computer nobody plays on, build the server download with `./gradlew distWindowsServer`

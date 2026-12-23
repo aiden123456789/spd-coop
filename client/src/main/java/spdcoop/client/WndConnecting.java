@@ -9,8 +9,7 @@ import com.shatteredpixel.shatteredpixeldungeon.windows.WndMessage;
 import java.util.Locale;
 
 /**
- * Waits for the host to let the player in. With nobody else there they go straight down into the dungeon,
- * otherwise {@link WndLobby} takes over. Closing the window gives up. When the host turns the player away
+ * Waits for the host to let the player in, and then {@link WndLobby} takes over. Closing the window gives up. When the host turns the player away
  * because of the password, {@link Retry} is asked for another try instead of only showing the problem.
  */
 final class WndConnecting extends Window {
@@ -45,14 +44,10 @@ final class WndConnecting extends Window {
 		super.update();
 		if (arrival.update()) {
 			failed(this, arrival, retry);
-		} else if (arrival.party() != null && !arrival.entering()) {
-			if (arrival.party().stream().allMatch(arrival::isMe)) {
-				arrival.enter();
-			} else {
-				hide();
-				if (joined != null) joined.run();
-				ShatteredPixelDungeon.scene().addToFront(new WndLobby(arrival));
-			}
+		} else if (arrival.party() != null) {
+			hide();
+			if (joined != null) joined.run();
+			ShatteredPixelDungeon.scene().addToFront(new WndLobby(arrival));
 		}
 	}
 
