@@ -24,6 +24,8 @@ public final class RepoRules {
 	private static final Pattern GAME_PACKAGE = Pattern.compile("(?m)^\\s*package\\s+com\\.(shatteredpixel|watabou)\\b");
 	private static final Pattern BANNED_FILE =
 			Pattern.compile("(?i).*\\.(png|jpe?g|gif|ogg|mp3|wav|ttf|otf|fnt|class|jar|zip|dex|apk|wasm)");
+	/** Recordings the players made themselves. They are still compared with the game's files. */
+	private static final Pattern OWN_MUSIC = Pattern.compile("soundtrack/src/main/resources/spdcoop/soundtrack/[a-z_]+\\.ogg");
 	private static final String WRAPPER = "gradle/wrapper/gradle-wrapper.jar";
 	/** Packages that must also compile for the web version. */
 	private static final Set<String> BROWSER_SAFE = Set.of("spdcoop/api/", "spdcoop/net/");
@@ -70,7 +72,7 @@ public final class RepoRules {
 
 	static List<String> checkFile(String name, byte[] data, Map<String, String> game) {
 		List<String> out = new ArrayList<>();
-		if (!name.equals(WRAPPER) && BANNED_FILE.matcher(name).matches()) out.add(name + " is a binary or asset file");
+		if (!name.equals(WRAPPER) && !OWN_MUSIC.matcher(name).matches() && BANNED_FILE.matcher(name).matches()) out.add(name + " is a binary or asset file");
 		String same = game.get(hash(data));
 		if (same != null) out.add(name + " is the game's " + same);
 		if (name.endsWith(".java") && GAME_PACKAGE.matcher(new String(data, StandardCharsets.UTF_8)).find())
