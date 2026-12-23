@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import spdcoop.api.HeroControl;
 import spdcoop.api.HeroControls;
+import spdcoop.api.TargetStep;
 import spdcoop.controller.logic.TargetCycle;
 
 /** The enemies in sight, and which of them the player means. */
@@ -23,12 +24,12 @@ public final class Foes {
 	}
 
 	/** Visible living enemies, as offsets from the hero. */
-	public static List<TargetCycle.Foe> all() {
-		List<TargetCycle.Foe> out = new ArrayList<>();
+	public static List<TargetStep.Foe> all() {
+		List<TargetStep.Foe> out = new ArrayList<>();
 		if (Dungeon.level == null || Dungeon.hero == null) return out;
 		int w = Dungeon.level.width(), at = Dungeon.hero.pos;
 		for (Mob m : new ArrayList<>(Dungeon.level.mobs))
-			if (inSight(m)) out.add(new TargetCycle.Foe(m.id(), m.pos % w - at % w, m.pos / w - at / w));
+			if (inSight(m)) out.add(new TargetStep.Foe(m.id(), m.pos % w - at % w, m.pos / w - at / w));
 		return out;
 	}
 
@@ -54,8 +55,18 @@ public final class Foes {
 	}
 
 	/** Picks the next enemy in that direction, or returns null if there is none. */
-	static Char next(int dir) {
-		int id = TargetCycle.step(all(), picked, dir);
+	static Char next(int dir) { return pick(TargetCycle.step(all(), picked, dir)); }
+
+	/** Picks the nearest enemy that way from the hero. */
+	static Char first(float x, float y) { return pick(TargetStep.first(all(), x, y)); }
+
+	/** Goes on that way from the enemy that is aimed at. */
+	static Char toward(float x, float y) {
+		Char now = best();
+		return pick(TargetStep.next(all(), now == null ? -1 : now.id(), x, y));
+	}
+
+	private static Char pick(int id) {
 		if (id < 0 || !(Actor.findById(id) instanceof Char c)) return null;
 		picked = id;
 		QuickSlotButton.target(c);

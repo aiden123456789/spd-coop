@@ -22,6 +22,7 @@ import java.util.List;
 import spdcoop.api.AttackMode;
 import spdcoop.api.HeroControl;
 import spdcoop.api.HeroControls;
+import spdcoop.api.RangedMenu;
 import spdcoop.controller.logic.PadAction;
 import spdcoop.controller.logic.PadNames;
 import spdcoop.controller.logic.PadTips;
@@ -135,6 +136,7 @@ public final class GlyphStrip extends Group {
 	private static PadTips.Place place() {
 		Window w = PadDriver.topWindow(Game.scene());
 		if (w instanceof ItemWheel i) return i.putting() ? PadTips.Place.PUTTING : PadTips.Place.WHEEL;
+		if (w instanceof RangedMenu) return PadTips.Place.RANGED;
 		if (w instanceof RadialMenu) return PadTips.Place.HEALING;
 		if (w instanceof WndBag b) return ((WndBagAccess) b).spdcoop$selector() == null ? PadTips.Place.BAG : PadTips.Place.TABS;
 		if (w != null) return w instanceof WndTabbed ? PadTips.Place.TABS : PadTips.Place.WINDOW;

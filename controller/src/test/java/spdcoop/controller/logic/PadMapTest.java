@@ -50,7 +50,7 @@ class PadMapTest {
 	}
 
 	/** As every version before this one wrote it. */
-	private static String old(PadMap m) { return m.write().replace("version=2;", ""); }
+	private static String old(PadMap m) { return m.write().replace("version=3;", ""); }
 
 	@Test void anOlderMapGetsTheNewButtonsWhereItStillHadTheOldOnes() {
 		String usual = old(new PadMap(true)).replace(";QUICK=;", ";QUICK=b17;").replace("QUICKSWAP=b2", "QUICKSWAP=b18");
@@ -70,6 +70,34 @@ class PadMapTest {
 		sound(m, "an older map with its own buttons");
 	}
 
+	/** As the version before the ranged button wrote it. */
+	private static String second(PadMap m) {
+		return m.write().replace("version=3", "version=2").replaceAll(";RANGED=[^;]*", "").replaceAll(";TARGET_LEFT=[^;]*", ";TARGET_LEFT=b18").replaceAll(";TARGET_RIGHT=[^;]*", ";TARGET_RIGHT=a5+");
+	}
+
+	@Test void theRangedButtonTakesItsTriggerFromNextEnemy() {
+		PadMap m = PadMap.read(second(new PadMap(true)), true);
+		assertEquals(new PadMap(true).write(), m.write());
+		assertEquals(List.of("a5+"), m.inputs(PadAction.RANGED));
+		assertEquals(List.of("b18"), m.inputs(PadAction.TARGET_RIGHT));
+		assertEquals(List.of(), m.inputs(PadAction.TARGET_LEFT));
+		String other = new PadMap(false).write().replace("version=3", "version=2").replaceAll(";RANGED=[^;]*", "").replace("TARGET_RIGHT=", "TARGET_RIGHT=b7");
+		assertEquals(new PadMap(false).write(), PadMap.read(other, false).write());
+	}
+
+	@Test void theRangedButtonLeavesWhatThePlayerSet() {
+		PadMap moved = PadMap.read(second(new PadMap(true)).replace("TARGET_RIGHT=a5+", "TARGET_RIGHT=b17").replace("BAG_RIGHT=a5+", "BAG_RIGHT=b5").replace("ABILITY=", "ABILITY=a5+"), true);
+		assertEquals(List.of("a5+"), moved.inputs(PadAction.ABILITY));
+		assertEquals(List.of("b17"), moved.inputs(PadAction.TARGET_RIGHT));
+		assertEquals(List.of("b18"), moved.inputs(PadAction.TARGET_LEFT));
+		assertEquals(List.of(), moved.inputs(PadAction.RANGED));
+		sound(moved, "a trigger that was given away");
+		PadMap left = PadMap.read(second(new PadMap(true)).replace("TARGET_LEFT=b18", "TARGET_LEFT=b17"), true);
+		assertEquals(List.of("b17"), left.inputs(PadAction.TARGET_LEFT));
+		assertEquals(List.of("a5+"), left.inputs(PadAction.RANGED));
+		sound(left, "another button for the previous enemy");
+	}
+
 	@Test void theQuickMenuCanHaveItsOldButtonBack() {
 		PadMap m = new PadMap(true);
 		assertTrue(m.assign(PadAction.QUICK, 0, "b17").done());
@@ -78,7 +106,7 @@ class PadMapTest {
 
 	/** Whoever changed their buttons before healing had one keeps every button where it was. */
 	@Test void healingTakesNoButtonFromAnOlderMap() {
-		String older = new PadMap(true).write().replaceAll(";HEAL=[^;]*", "").replace("TARGET_LEFT=b18", "TARGET_LEFT=a4+");
+		String older = new PadMap(true).write().replaceAll(";HEAL=[^;]*", "").replace("TARGET_LEFT=", "TARGET_LEFT=a4+");
 		PadMap m = PadMap.read(older, true);
 		assertEquals(List.of("a4+"), m.inputs(PadAction.TARGET_LEFT));
 		assertEquals(List.of(), m.inputs(PadAction.HEAL));

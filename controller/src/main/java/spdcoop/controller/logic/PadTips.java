@@ -6,7 +6,7 @@ import java.util.List;
 /** What the buttons do right now, most useful first: the text of the row along the bottom of the screen. */
 public final class PadTips {
 	/** What the controller is busy with. */
-	public enum Place { WINDOW, TABS, BAG, WHEEL, HEALING, PUTTING, FALLEN, AIMING, EXAMINING, PANE, CHOOSING, SLOT, CURSOR, WALKING }
+	public enum Place { WINDOW, TABS, BAG, WHEEL, HEALING, RANGED, PUTTING, FALLEN, AIMING, EXAMINING, PANE, CHOOSING, SLOT, CURSOR, WALKING }
 
 	/** One or two buttons and what they do. {@code off}: nothing right now. */
 	public record Tip(String label, List<PadAction> buttons, boolean off) {
@@ -73,14 +73,20 @@ public final class PadTips {
 				out.add(new Tip("Set as quick heal", PadAction.ATTACK));
 				out.add(new Tip("Cancel", PadAction.BACK));
 			}
+			case RANGED -> {
+				out.add(new Tip("Aim", PadAction.SELECT));
+				out.add(new Tip("Set as ranged item", PadAction.ATTACK));
+				out.add(new Tip("Cancel", PadAction.BACK));
+			}
 			case FALLEN -> {
 				out.add(new Tip("Select", PadAction.SELECT));
 				out.add(new Tip("Menu", PadAction.PAUSE));
 			}
 			case AIMING -> {
-				out.add(new Tip("Fire", PadAction.SELECT));
+				out.add(new Tip("Throw", PadAction.SELECT, PadAction.RANGED));
+				if (foe) out.add(new Tip("Target", PadAction.MOVE_LEFT, PadAction.MOVE_RIGHT));
+				out.add(new Tip("Aim by hand", PadAction.CURSOR_LEFT, PadAction.CURSOR_RIGHT));
 				out.add(new Tip("Cancel", PadAction.BACK));
-				if (foe) out.add(new Tip("Enemy", PadAction.TARGET_LEFT, PadAction.TARGET_RIGHT));
 			}
 			case PANE -> {
 				out.add(new Tip(pane.row() && !pane.item() ? "Choose item" : "Use", PadAction.SELECT));
@@ -108,6 +114,7 @@ public final class PadTips {
 					out.add(new Tip("Attack", PadAction.ATTACK));
 					out.add(new Tip("Enemy", PadAction.TARGET_LEFT, PadAction.TARGET_RIGHT));
 				}
+				out.add(new Tip("Ranged, hold: Choose", PadAction.RANGED));
 				out.add(new Tip("Heal, hold: Choose", PadAction.HEAL));
 				out.add(new Tip("Quickslots", PadAction.SLOT_LEFT, PadAction.SLOT_RIGHT));
 				out.add(new Tip("Inventory, hold: Quick menu", PadAction.INVENTORY));

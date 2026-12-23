@@ -3,15 +3,13 @@ package spdcoop.controller.logic;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import spdcoop.api.TargetStep.Foe;
 
 /**
  * "Switch target" cycling: orders foes clockwise around the hero starting at north
  * and returns the id of the next (+1) or previous (-1) foe.
  */
 public final class TargetCycle {
-
-    /** Offset of a foe from the hero in tiles; y grows downwards. */
-    public record Foe(int id, int dx, int dy) {}
 
     private static final double TWO_PI = 2.0 * Math.PI;
     private static final double ANGLE_EPS = 1e-9;

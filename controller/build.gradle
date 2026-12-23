@@ -11,6 +11,7 @@ dependencies {
     sdlWindows "org.lwjgl:lwjgl-sdl:$lwjgl_sdl:natives-windows@jar"
     sdlLinux "org.lwjgl:lwjgl-sdl:$lwjgl_sdl:natives-linux@jar"
     testImplementation files(rootProject.gameJar)
+    testImplementation project(':api')
 }
 processResources {
     ['windows-x64': configurations.sdlWindows, 'linux-x64': configurations.sdlLinux].each { dir, jars ->

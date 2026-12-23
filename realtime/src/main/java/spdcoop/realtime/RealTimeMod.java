@@ -12,6 +12,7 @@ public final class RealTimeMod implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		Heal.register();
+		Ranged.register();
 		HeroControls.set(new SoloControl());
 		RealTimeToggles.set(new RealTimeToggle() {
 			@Override public boolean realTime() { return Settings.realTime(); }

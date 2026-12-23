@@ -10,7 +10,7 @@ import java.util.Set;
 /** Which inputs do what on one kind of controller. Can be written as a line of text and read back. */
 public final class PadMap {
 	/** Marks text written since the quick menu gave up its button. Older versions skip it. */
-	private static final String VERSION = "version=2";
+	private static final String VERSION = "version=3";
 	private final boolean known;
 	private final Map<PadAction, List<String>> inputs = new EnumMap<>(PadAction.class);
 
@@ -104,7 +104,11 @@ public final class PadMap {
 				chosen.add(a);
 			}
 		}
-		if (!(text == null ? "" : text).contains(VERSION)) m.renew(chosen);
+		String from = text == null ? "" : text;
+		if (!from.contains(VERSION)) {
+			if (!from.contains("version=2")) m.renew(chosen);
+			m.ranged(chosen);
+		}
 		// An action newer than the text gets its usual button only if the player has not given that away.
 		for (PadAction a : PadAction.values()) {
 			if (chosen.contains(a) || a.essential()) continue;
@@ -119,6 +123,17 @@ public final class PadMap {
 		if (!chosen.contains(PadAction.QUICKSWAP) || !inputs.get(PadAction.QUICKSWAP).equals(known ? List.of("b18") : List.of())) return;
 		for (PadAction o : chosen) if (o != PadAction.QUICKSWAP && !PadAction.QUICKSWAP.shares(o) && inputs.get(o).contains("b2")) return;
 		inputs.put(PadAction.QUICKSWAP, new ArrayList<>(List.of("b2")));
+	}
+
+	/**
+	 * Before the ranged button its trigger went to the next enemy, and that has the previous one's button now. Only
+	 * where both are still as they were, and always so that what the player set stays.
+	 */
+	private void ranged(Set<PadAction> chosen) {
+		if (!chosen.contains(PadAction.TARGET_RIGHT) || !inputs.get(PadAction.TARGET_RIGHT).equals(List.of(known ? "a5+" : "b7"))) return;
+		boolean both = chosen.contains(PadAction.TARGET_LEFT) && inputs.get(PadAction.TARGET_LEFT).equals(known ? List.of("b18") : List.of());
+		inputs.put(PadAction.TARGET_RIGHT, new ArrayList<>(both ? PadAction.TARGET_RIGHT.defaults(known) : List.of()));
+		if (both) inputs.get(PadAction.TARGET_LEFT).clear();
 	}
 
 	static boolean valid(String input) { return input.matches("b\\d{1,3}|a\\d{1,2}[+-]|h\\d[udlr]"); }

@@ -15,6 +15,8 @@ public final class QuickKeys {
 	static final float REMEMBER = 2;
 	/** Stands for the healing button, which waits its turn like a quickslot. */
 	public static final int HEAL = 100;
+	/** The same for the ranged button. */
+	public static final int RANGED = 101;
 
 	private static int slot = -1;
 	private static float left;

@@ -25,7 +25,8 @@
     "MissileOwnerMixin",
     "LevelDropMixin",
     "ShopMenuMixin",
-    "WindowSize"
+    "WindowSize",
+    "StaffAccess"
   ],
   "client": [
     "HeroSelectMixin",
@@ -44,7 +45,9 @@
     "SteadyBarMixin",
     "ButtonPress",
     "ItemSlotMixin",
-    "HealWheelAccess"
+    "HealWheelAccess",
+    "SelectorAccess",
+    "CrossAccess"
   ],
   "injectors": {
     "defaultRequire": 1

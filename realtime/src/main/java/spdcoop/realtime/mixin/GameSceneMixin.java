@@ -17,6 +17,7 @@ import com.watabou.input.KeyBindings;
 import com.watabou.input.KeyEvent;
 import com.watabou.noosa.Game;
 import com.watabou.noosa.Group;
+import com.watabou.utils.Point;
 import com.watabou.utils.Signal;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -25,16 +26,21 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import spdcoop.api.HeroControls;
 import spdcoop.realtime.Combat;
 import spdcoop.realtime.Heal;
-import spdcoop.realtime.HealKey;
+import spdcoop.realtime.HoldKey;
+import spdcoop.realtime.Lock;
 import spdcoop.realtime.NextInput;
 import spdcoop.realtime.QuickKeys;
+import spdcoop.realtime.Ranged;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.Settings;
 import spdcoop.realtime.ui.AttackModeButton;
 import spdcoop.realtime.ui.CombatBorder;
 import spdcoop.realtime.ui.HealBox;
+import spdcoop.realtime.ui.LockMark;
+import spdcoop.realtime.ui.RangedBox;
 import spdcoop.realtime.ui.TurnCircle;
 import spdcoop.realtime.ui.TurnList;
 import spdcoop.realtime.ui.TurnTrack;
@@ -53,7 +59,9 @@ public abstract class GameSceneMixin extends PixelScene {
 	/** In real time the clock runs on the render thread; the original actor thread is never started. */
 	@Redirect(method = "update", at = @At(value = "INVOKE", target = "Lcom/shatteredpixel/shatteredpixeldungeon/actors/Actor;processing()Z"))
 	private boolean spdcoop$drive() {
-		HealKey.frame(Game.elapsed);
+		HoldKey.HEAL.frame(Game.elapsed);
+		HoldKey.RANGED.frame(Game.elapsed);
+		Ranged.frame(Game.elapsed);
 		if (RealTime.replica != null) {
 			RealTime.replicaTime += Game.elapsed;
 			RealTime.replica.run();
@@ -71,6 +79,10 @@ public abstract class GameSceneMixin extends PixelScene {
 	private static void spdcoop$useSlot(int n) {
 		if (n == QuickKeys.HEAL) {
 			Heal.again();
+			return;
+		}
+		if (n == QuickKeys.RANGED) {
+			Ranged.start();
 			return;
 		}
 		QuickSlotButton b = QuickSlotButtonAccess.spdcoop$quickslots()[n];
@@ -133,12 +145,18 @@ public abstract class GameSceneMixin extends PixelScene {
 		border.setRect(0, 0, uiCamera.width, uiCamera.height);
 		add(border);
 		overFogEffects.add(new TurnCircle());
+		overFogEffects.add(new LockMark());
 		QuickKeys.clear();
-		HealKey.forget();
+		HoldKey.HEAL.forget();
+		HoldKey.RANGED.forget();
+		Ranged.forget();
 
 		HealBox heal = new HealBox(status, inventory);
 		heal.camera = uiCamera;
 		add(heal);
+		RangedBox ranged = new RangedBox(status, inventory);
+		ranged.camera = uiCamera;
+		add(ranged);
 
 		AttackModeButton button = spdcoop$modeButton;
 		KeyEvent.addKeyListener(spdcoop$keys = event -> {
@@ -148,12 +166,47 @@ public abstract class GameSceneMixin extends PixelScene {
 				button.refresh();
 			}
 			if (KeyBindings.getActionForKey(event) == Heal.ACTION && !GameScene.interfaceBlockingHero()) {
-				HealKey.key(event.pressed);
+				HoldKey.HEAL.key(event.pressed);
 				return true;
+			}
+			if (KeyBindings.getActionForKey(event) == Ranged.ACTION && !GameScene.interfaceBlockingHero()) {
+				spdcoop$ranged(event.pressed);
+				return true;
+			}
+			if (event.pressed && Ranged.aims() && Lock.target() != null) {
+				Point way = spdcoop$way(KeyBindings.getActionForKey(event));
+				if (way != null) {
+					Lock.step(way.x, way.y);
+					return true;
+				}
 			}
 			int slot = spdcoop$slotFor(KeyBindings.getActionForKey(event));
 			return slot >= 0 && spdcoop$there(slot) && RealTime.active() && !GameScene.showingWindow() && QuickKeys.key(slot, event.pressed);
 		});
+	}
+
+	/** While a throw is going on the key counts as it goes down, and then no more until it comes up. */
+	@Unique private boolean spdcoop$thrown;
+
+	@Unique
+	private void spdcoop$ranged(boolean pressed) {
+		if (pressed && spdcoop$thrown) return; // a held key may repeat
+		if (pressed) spdcoop$thrown = !HoldKey.RANGED.down() && HeroControls.get().rangedAgain();
+		if (!spdcoop$thrown) HoldKey.RANGED.key(pressed);
+		if (!pressed) spdcoop$thrown = false;
+	}
+
+	/** Where a movement key points, or null for any other. */
+	@Unique
+	private static Point spdcoop$way(GameAction a) {
+		if (a == SPDAction.N) return new Point(0, -1);
+		if (a == SPDAction.NE) return new Point(1, -1);
+		if (a == SPDAction.E) return new Point(1, 0);
+		if (a == SPDAction.SE) return new Point(1, 1);
+		if (a == SPDAction.S) return new Point(0, 1);
+		if (a == SPDAction.SW) return new Point(-1, 1);
+		if (a == SPDAction.W) return new Point(-1, 0);
+		return a == SPDAction.NW ? new Point(-1, -1) : null;
 	}
 
 	@Inject(method = "destroy", at = @At("HEAD"))
