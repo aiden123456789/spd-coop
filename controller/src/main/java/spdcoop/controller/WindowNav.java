@@ -1,12 +1,15 @@
 package spdcoop.controller;
 
 import com.shatteredpixel.shatteredpixeldungeon.ui.Button;
+import com.shatteredpixel.shatteredpixeldungeon.ui.InventorySlot;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RedButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndBag;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndUseItem;
 import com.watabou.input.ControllerHandler;
 import com.watabou.input.KeyEvent;
 import com.watabou.noosa.Game;
+import com.watabou.noosa.Gizmo;
 import com.watabou.noosa.Group;
 import com.watabou.utils.Signal;
 import java.util.ArrayList;
@@ -15,7 +18,9 @@ import java.util.Map;
 import java.util.WeakHashMap;
 import spdcoop.controller.logic.HighlightNav;
 import spdcoop.controller.mixin.ButtonTextAccess;
+import spdcoop.controller.mixin.GroupAccess;
 import spdcoop.controller.mixin.TextColourAccess;
+import spdcoop.controller.mixin.WndTabbedAccess;
 
 /**
  * Highlight movement in a window: the D-pad moves a frame between what can be used in it and A
@@ -37,7 +42,8 @@ public final class WindowNav implements Signal.Listener<KeyEvent> {
 
 	public WindowNav(Window window) {
 		this.window = window;
-		focus = new Focus(window, all -> all, window instanceof WndUseItem ? WindowNav::mainAction : all -> all);
+		focus = new Focus(window, window instanceof WndBag ? this::noTabs : all -> all, window instanceof WndUseItem ? WindowNav::mainAction : all -> all,
+				window instanceof WndBag ? this::section : (all, from) -> all);
 		ALL.put(window, this);
 	}
 
@@ -52,6 +58,31 @@ public final class WindowNav implements Signal.Listener<KeyEvent> {
 		if (!out.isEmpty() || actions.isEmpty()) return out;
 		// Some have none, like armour. Drop and Throw always come first, and nobody should drop it by accident.
 		return List.of(actions.get(Math.min(2, actions.size() - 1)));
+	}
+
+	/** The tabs of the bag window are the other bags, which L1 and R1 are for. */
+	private List<Spot> noTabs(List<Spot> all) {
+		List<?> tabs = ((WndTabbedAccess) window).spdcoop$tabs();
+		List<Spot> out = new ArrayList<>(all);
+		out.removeIf(s -> tabs.contains(s.item()));
+		return out;
+	}
+
+	/** In the bag as a window: what the hero wears, or what is in the bag, whichever the frame is in. */
+	private List<Spot> section(List<Spot> all, Spot from) {
+		if (!PadSettings.stay() || !(from.item() instanceof InventorySlot)) return all;
+		float top = wornRow(window);
+		boolean worn = from.item().top() <= top;
+		List<Spot> out = new ArrayList<>(all);
+		out.removeIf(s -> !(s.item() instanceof InventorySlot) || s.item().top() <= top != worn);
+		return out;
+	}
+
+	/** Where the top row of a bag is, which is what the hero wears. Slots that cannot be used now count too. */
+	static float wornRow(Window bag) {
+		float top = Float.MAX_VALUE;
+		for (Gizmo g : ((GroupAccess) bag).spdcoop$members()) if (g instanceof InventorySlot s && s.visible) top = Math.min(top, s.top());
+		return top;
 	}
 
 	static void startOn(int button) { start = button; }

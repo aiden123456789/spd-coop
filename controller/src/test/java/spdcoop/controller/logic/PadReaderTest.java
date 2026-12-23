@@ -39,6 +39,16 @@ class PadReaderTest {
 		assertEquals(1, r.axis(PadAction.MOVE_LEFT, PadAction.MOVE_RIGHT), 1e-4f);
 	}
 
+	@Test void theDPadAndTheStickCanBeToldApart() {
+		r.update(Map.of("a0-", 0.9f), map, 0.02f);
+		assertEquals(0, r.buttons().step(PadAction.MOVE_LEFT, PadAction.MOVE_RIGHT));
+		assertEquals(-0.9f, r.stick(PadAction.MOVE_LEFT, PadAction.MOVE_RIGHT), 1e-4f);
+		r.update(Map.of("a1-", 0.9f, "b14", 1f), map, 0.02f);
+		assertEquals(1, r.buttons().step(PadAction.MOVE_LEFT, PadAction.MOVE_RIGHT));
+		assertEquals(0, r.stick(PadAction.MOVE_LEFT, PadAction.MOVE_RIGHT), 1e-4f);
+		assertEquals(-0.9f, r.stick(PadAction.MOVE_UP, PadAction.MOVE_DOWN), 1e-4f);
+	}
+
 	@Test void aHeldDirectionRepeatsInMenus() {
 		int steps = 0;
 		for (int i = 0; i < 60; i++) {

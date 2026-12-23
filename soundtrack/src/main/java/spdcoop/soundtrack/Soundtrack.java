@@ -136,6 +136,10 @@ public final class Soundtrack {
 				Sample.INSTANCE.play(id, loudness, right, pitch);
 				letThrough = false;
 			});
+			if (id.equals(Assets.Sounds.ITEM)) { // picked up: the same as putting it on
+				SPEAKERS.effect("equipping.ogg", volume);
+				return true;
+			}
 			if (id.equals(Assets.Sounds.DRINK)) {
 				SPEAKERS.effect("drinking.ogg", volume);
 				return true;
