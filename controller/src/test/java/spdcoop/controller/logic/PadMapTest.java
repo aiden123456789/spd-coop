@@ -38,19 +38,42 @@ class PadMapTest {
 		assertEquals(List.of("a4+"), m.inputs(PadAction.HEAL));
 	}
 
-	@Test void swapTakesAnEmptyButtonAndSharesWithTheEnemyButtons() {
-		assertEquals(List.of("b18"), new PadMap(true).inputs(PadAction.QUICKSWAP));
-		assertEquals(List.of(), new PadMap(false).inputs(PadAction.QUICKSWAP));
-		PadMap m = new PadMap(true);
-		assertEquals(List.of("b18"), m.inputs(PadAction.TARGET_LEFT));
-		m.clear(PadAction.TARGET_LEFT, 0);
-		assertTrue(m.assign(PadAction.TARGET_LEFT, 0, "b18").done());
-		assertEquals(List.of("b18"), m.inputs(PadAction.QUICKSWAP));
-		assertEquals(List.of("b18"), m.inputs(PadAction.TARGET_LEFT));
-		sound(m, "after sharing");
+	@Test void theQuickSlotButtonIsAlsoAttackAndTheQuickMenuHasNone() {
+		for (boolean known : new boolean[] {true, false}) {
+			assertEquals(List.of("b2"), new PadMap(known).inputs(PadAction.QUICKSWAP));
+			assertEquals(List.of("b2"), new PadMap(known).inputs(PadAction.ATTACK));
+			assertEquals(List.of(), new PadMap(known).inputs(PadAction.QUICK));
+		}
 		PadMap g = new PadMap(true);
-		assertTrue(g.assign(PadAction.MODE, 0, "b18").done());
+		assertTrue(g.assign(PadAction.MODE, 0, "b2").done());
 		assertEquals(List.of(), PadMap.read(g.write().replaceAll(";QUICKSWAP=[^;]*", ""), true).inputs(PadAction.QUICKSWAP));
+	}
+
+	/** As every version before this one wrote it. */
+	private static String old(PadMap m) { return m.write().replace("version=2;", ""); }
+
+	@Test void anOlderMapGetsTheNewButtonsWhereItStillHadTheOldOnes() {
+		String usual = old(new PadMap(true)).replace(";QUICK=;", ";QUICK=b17;").replace("QUICKSWAP=b2", "QUICKSWAP=b18");
+		PadMap m = PadMap.read(usual, true);
+		assertEquals(List.of(), m.inputs(PadAction.QUICK));
+		assertEquals(List.of("b2"), m.inputs(PadAction.QUICKSWAP));
+		assertEquals(new PadMap(true).write(), m.write());
+		assertEquals(List.of("b2"), PadMap.read(old(new PadMap(false)).replace("QUICKSWAP=b2", "QUICKSWAP="), false).inputs(PadAction.QUICKSWAP));
+	}
+
+	@Test void anOlderMapKeepsWhatThePlayerChose() {
+		String chosen = old(new PadMap(true)).replace(";QUICK=;", ";QUICK=b5;").replace("QUICKSWAP=b2", "QUICKSWAP=b18").replace("ABILITY=", "ABILITY=b2").replace("ATTACK=b2", "ATTACK=b17");
+		PadMap m = PadMap.read(chosen, true);
+		assertEquals(List.of("b5"), m.inputs(PadAction.QUICK));
+		assertEquals(List.of("b17"), m.inputs(PadAction.ATTACK));
+		assertEquals(List.of("b18"), m.inputs(PadAction.QUICKSWAP)); // X is taken
+		sound(m, "an older map with its own buttons");
+	}
+
+	@Test void theQuickMenuCanHaveItsOldButtonBack() {
+		PadMap m = new PadMap(true);
+		assertTrue(m.assign(PadAction.QUICK, 0, "b17").done());
+		assertEquals(List.of("b17"), PadMap.read(m.write(), true).inputs(PadAction.QUICK));
 	}
 
 	/** Whoever changed their buttons before healing had one keeps every button where it was. */

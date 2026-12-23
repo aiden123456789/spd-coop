@@ -16,6 +16,7 @@ do. The game's files are only read.
 | `net/` | Messages between players and host. Must stay browser-safe |
 | `server/` | Runs floors with no window and sends them to the players |
 | `client/` | The Multiplayer window, lobby and chat, hosting and joining |
+| `quickslots/` | Twelve quickslots in two rows |
 | `shopkeeper/` | Shopkeepers throw monsters out of the shop, and can be fought; beat one and his stock is free |
 | `soundtrack/` | "Better soundtrack" in the settings Audio tab: a second soundtrack, recorded by a player |
 | `testkit/` | Plays the real rules with no window. Not shipped to players |

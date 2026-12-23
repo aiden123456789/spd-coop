@@ -32,7 +32,7 @@ abstract class HeroMixin {
 	@Inject(method = "rest", at = @At("HEAD"), cancellable = true)
 	private void spdcoop$rest(boolean full, CallbackInfo ci) {
 		if (!NetGame.active()) return;
-		NetGame.order(Messages.Order.WAIT, "");
+		NetGame.rest((Hero) (Object) this);
 		ci.cancel();
 	}
 

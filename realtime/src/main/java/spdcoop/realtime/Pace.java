@@ -86,7 +86,8 @@ public final class Pace {
 	}
 
 	/** Whether an enemy is in this hero's line of sight, or after them from anywhere. Either one is enough. */
-	private static boolean threatened(Hero h) {
+	public static boolean threatened(Hero h) {
+		if (((RtHero) h).spdcoop$afk()) return false;
 		for (Mob m : Dungeon.level.mobs) if (after(m, h) || threat(m) && sees(h, m)) return true;
 		return false;
 	}

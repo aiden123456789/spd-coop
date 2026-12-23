@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import spdcoop.soundtrack.SoundtrackBox;
 
-/** Adds "Better soundtrack" below the settings Audio tab's own rows. */
+/** Adds "Better Soundtrack" below the settings Audio tab's own rows. */
 @Mixin(targets = "com.shatteredpixel.shatteredpixeldungeon.windows.WndSettings$AudioTab")
 abstract class AudioTabMixin extends Component {
 	@Unique private CheckBox spdcoop$box;
@@ -19,7 +19,7 @@ abstract class AudioTabMixin extends Component {
 
 	@Inject(method = "layout", at = @At("TAIL"))
 	private void spdcoop$place(CallbackInfo ci) {
-		spdcoop$box.setRect(0, height + 2, width, 16);
+		spdcoop$box.setRect(0, height + 1, width, 16);
 		height = spdcoop$box.bottom();
 	}
 }

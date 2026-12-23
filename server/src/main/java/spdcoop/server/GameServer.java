@@ -1,5 +1,6 @@
 package spdcoop.server;
 
+import spdcoop.realtime.Pace;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.GamesInProgress;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
@@ -106,6 +107,8 @@ public final class GameServer implements AutoCloseable {
 		Hero hero;
 		/** The hero has no health left and is out of the floor's play. */
 		boolean down;
+		/** Away from the keyboard; the hero knows it too. */
+		boolean afk;
 		/** The hero has an ankh, and is being asked what to keep. */
 		boolean dying;
 		/** Whether the fallen hero may get up by themselves once nobody on the floor can help. */
@@ -160,6 +163,8 @@ public final class GameServer implements AutoCloseable {
 	private int most = Lobby.MAX_PLAYERS;
 	/** For a server that somebody runs by hand, or null. */
 	private Console console;
+	/** A difficulty that has yet to be set, or null. */
+	private volatile Difficulty picked;
 	private final ConcurrentLinkedQueue<String> commands = new ConcurrentLinkedQueue<>();
 	/** The other games that run beside this one, for whoever asks what there is. */
 	private Listing listing = new Listing();
@@ -275,7 +280,7 @@ public final class GameServer implements AutoCloseable {
 			for (Hero other : slot.heroes()) {
 				if (other == h) continue;
 				Player o = player(other);
-				if (o == null || !other.isAlive() || o.down) continue;
+				if (o == null || !other.isAlive() || o.down || o.afk) continue;
 				if (other.pos / width <= row) return false;
 			}
 			return true;
@@ -305,6 +310,9 @@ public final class GameServer implements AutoCloseable {
 
 	/** One line that was typed there. Safe from any thread. */
 	public void command(String line) { commands.add(line); }
+
+	/** The host picked another difficulty. Everyone is told, and it counts from now on. Safe from any thread. */
+	public void difficulty(Difficulty d) { picked = d; }
 
 	private void tell(String news) { if (console != null) console.tell(news); }
 
@@ -390,6 +398,14 @@ public final class GameServer implements AutoCloseable {
 		greet(now);
 		lobby(now);
 		over(now);
+		Difficulty d = picked;
+		if (d != null) {
+			picked = null;
+			if (d != Settings.difficulty()) {
+				Settings.difficulty(d);
+				announce("The difficulty is now " + (d == Difficulty.EASY ? "Easy." : "Normal."));
+			}
+		}
 		if (console != null) for (String line; (line = commands.poll()) != null; ) console.run(line);
 		if (saveDue || now - savedAt >= SAVE_MS && !players.isEmpty()) save();
 	}
@@ -620,6 +636,7 @@ public final class GameServer implements AutoCloseable {
 			Trip t = all.get(p.hero);
 			if (t == null || !p.hero.isAlive()) continue;
 			moved = true;
+			if (p.afk) back(p);
 			questions.forget(p.hero);
 			startOver(p);
 			try {
@@ -912,6 +929,7 @@ public final class GameServer implements AutoCloseable {
 		if (gone == null) return;
 		s.close(code, reason);
 		tell(gone.seat.name + " has left (" + reason + ").");
+		((RtHero) gone.hero).spdcoop$afk(false);
 		questions.forget(gone.hero);
 		trips.remove(gone.hero);
 		risen.remove(gone.hero);
@@ -939,10 +957,10 @@ public final class GameServer implements AutoCloseable {
 		for (Lobby.Slot slot : lobby.slots()) {
 			for (Session s : slot.players()) {
 				Hero h = slot.heroOf(s);
-				all.add(new Messages.Party.Member(s.id(), h.id(), s.name(), h.heroClass.name(), h.tier(), h.HP, h.HT, h.lvl, h.exp, h.maxExp(), slot.room().depth(), h.isAlive()));
+				all.add(new Messages.Party.Member(s.id(), h.id(), s.name(), h.heroClass.name(), h.tier(), h.HP, h.HT, h.lvl, h.exp, h.maxExp(), slot.room().depth(), h.isAlive(), players.get(s).afk));
 			}
 		}
-		for (Guest g : guests) all.add(new Messages.Party.Member(g.session.id(), 0, g.session.name(), g.cls.name(), 0, 0, 0, 0, 0, 0, 0, true));
+		for (Guest g : guests) all.add(new Messages.Party.Member(g.session.id(), 0, g.session.name(), g.cls.name(), 0, 0, 0, 0, 0, 0, 0, true, false));
 		all.sort(Comparator.comparingInt(Messages.Party.Member::playerId));
 		if (!always && all.equals(party)) return;
 		party = all;
@@ -991,6 +1009,11 @@ public final class GameServer implements AutoCloseable {
 		HeroInput in = r.spdcoop$input();
 		int w = level.width();
 		if (p.away && (m instanceof Messages.Move || m instanceof Messages.Act)) return;
+		if (p.afk && (m instanceof Messages.Move || m instanceof Messages.Act || m instanceof Messages.UseItem
+				|| m instanceof Messages.Attack a && a.pressed() || m instanceof Messages.Order o && o.what() != Messages.Order.TALENT)) {
+			back(p);
+			if (m instanceof Messages.Order o && o.what() == Messages.Order.AFK) return;
+		}
 		if (m instanceof Messages.Move x) {
 			p.wish = new Messages.Act(h.pos % w + Integer.signum(x.dx()), h.pos / w + Integer.signum(x.dy()));
 		} else if (m instanceof Messages.Act x) {
@@ -1016,6 +1039,29 @@ public final class GameServer implements AutoCloseable {
 		// Anything else is a message only a server sends, and is ignored.
 	}
 
+	/** The player goes away from the keyboard, unless their hero is needed. Call it with that hero current. */
+	private void afk(Player p) {
+		if (p.down || Pace.threatened(p.hero)) {
+			say(p, GLog.WARNING + "Not while an enemy is near.");
+			return;
+		}
+		questions.cancel(p.hero);
+		p.afk = true;
+		((RtHero) p.hero).spdcoop$afk(true);
+		everyone(new Messages.Event(new Messages.Text(GLog.HIGHLIGHT + capital(p.seat.name) + " is AFK.")));
+		party();
+	}
+
+	private void back(Player p) {
+		p.afk = false;
+		((RtHero) p.hero).spdcoop$afk(false);
+		lobby.slotOf(p.session).room().back(p.hero);
+		everyone(new Messages.Event(new Messages.Text(GLog.POSITIVE + capital(p.seat.name) + " is back.")));
+		party();
+	}
+
+	private static String capital(String name) { return name.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + name.substring(1); }
+
 	private static int cell(Level level, int x, int y) {
 		return x < 0 || y < 0 || x >= level.width() || y >= level.height() ? -1 : x + y * level.width();
 	}
@@ -1040,6 +1086,10 @@ public final class GameServer implements AutoCloseable {
 		if (wish instanceof Messages.UseItem x) {
 			questions.cancel(h);
 			Orders.use(h, x);
+			return;
+		}
+		if (wish instanceof Messages.Order x && x.what() == Messages.Order.AFK) {
+			afk(p);
 			return;
 		}
 		if (wish instanceof Messages.Order x) {

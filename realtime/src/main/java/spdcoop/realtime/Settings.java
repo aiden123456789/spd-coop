@@ -4,6 +4,7 @@ import com.shatteredpixel.shatteredpixeldungeon.GamesInProgress;
 import com.watabou.utils.GameSettings;
 import spdcoop.api.AttackMode;
 import spdcoop.api.Difficulty;
+import spdcoop.api.TurnView;
 
 /** Player choices for real-time play, stored with the game's own settings. */
 public final class Settings {
@@ -12,7 +13,10 @@ public final class Settings {
 	private static final String DIFFICULTY = "spdcoop_difficulty";
 	private static final String PAUSE_IN_MENUS = "spdcoop_pause_in_menus";
 	private static final String TURN_CIRCLE = "spdcoop_turn_circle";
+	/** From before there was a choice of three. Off then is off now. */
 	private static final String TURN_TRACK = "spdcoop_turn_track";
+	private static final String TURN_VIEW = "spdcoop_turn_view";
+	private static final String TIMER_OPACITY = "spdcoop_timer_opacity";
 
 	private Settings() {}
 
@@ -69,10 +73,22 @@ public final class Settings {
 	public static void pauseInMenus(boolean on) { GameSettings.put(PAUSE_IN_MENUS, on); }
 
 	/** The turns of a fight fill a circle over the hero, and not a bar. */
-	public static boolean turnCircle() { return GameSettings.getBoolean(TURN_CIRCLE, true); }
+	public static boolean turnCircle() { return GameSettings.getBoolean(TURN_CIRCLE, false); }
 	public static void turnCircle(boolean on) { GameSettings.put(TURN_CIRCLE, on); }
 
-	/** Everyone's turns in a fight, and their damage, in the corner of the screen. */
-	public static boolean turnTrack() { return GameSettings.getBoolean(TURN_TRACK, true); }
-	public static void turnTrack(boolean on) { GameSettings.put(TURN_TRACK, on); }
+	/** How solid the bar or circle by the hero is, in percent. */
+	public static int timerOpacity() { return GameSettings.getInt(TIMER_OPACITY, 90, 10, 100); }
+	public static void timerOpacity(int percent) { GameSettings.put(TIMER_OPACITY, percent); }
+
+	/** How everyone's moves in a fight show. A list by default. */
+	public static TurnView turnView() {
+		TurnView otherwise = GameSettings.getBoolean(TURN_TRACK, true) ? TurnView.TEXT : TurnView.NONE;
+		try {
+			return TurnView.valueOf(GameSettings.getString(TURN_VIEW, otherwise.name()));
+		} catch (IllegalArgumentException e) {
+			return otherwise;
+		}
+	}
+
+	public static void turnView(TurnView v) { GameSettings.put(TURN_VIEW, v.name()); }
 }

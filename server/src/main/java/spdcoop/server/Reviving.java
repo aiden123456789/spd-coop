@@ -1,5 +1,6 @@
 package spdcoop.server;
 
+import spdcoop.realtime.RtHero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blob;
@@ -183,7 +184,7 @@ public final class Reviving {
 
 	/** Whether there is anyone on this floor who could help {@code down} up. */
 	static boolean friendStanding(Iterable<Hero> heroes, Hero down) {
-		for (Hero h : heroes) if (h != down && h.isAlive()) return true;
+		for (Hero h : heroes) if (h != down && h.isAlive() && !((RtHero) h).spdcoop$afk()) return true;
 		return false;
 	}
 }

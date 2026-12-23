@@ -20,8 +20,18 @@ public interface RealTimeToggle {
 
 	void setTurnCircle(boolean on);
 
-	/** Everyone's turns in a fight, and their damage, show in the corner of the screen. */
-	boolean turnTrack();
+	/** How solid the bar or circle is, from 10 to 100 percent. */
+	int timerOpacity();
 
-	void setTurnTrack(boolean on);
+	void setTimerOpacity(int percent);
+
+	/** How everyone's moves in a fight show. */
+	TurnView turnView();
+
+	void setTurnView(TurnView v);
+
+	/** Playing alone: time stands still while a window such as the bag is open. */
+	boolean pauseInMenus();
+
+	void setPauseInMenus(boolean on);
 }

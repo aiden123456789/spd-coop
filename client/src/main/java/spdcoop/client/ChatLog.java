@@ -14,7 +14,7 @@ final class ChatLog {
 
 	/** {@code who} is empty for something the host says. */
 	static void add(String who, String text) {
-		lines.add(who.isEmpty() ? text : who + ": " + text);
+		lines.add(who.isEmpty() ? text : com.shatteredpixel.shatteredpixeldungeon.messages.Messages.capitalize(who) + ": " + text);
 		if (lines.size() > MOST) lines.remove();
 		added++;
 	}

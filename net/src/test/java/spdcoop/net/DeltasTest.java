@@ -96,6 +96,17 @@ class DeltasTest {
 	}
 
 	@Test
+	void whatSomeoneDidComesBack() {
+		Deltas.Act a = new Deltas.Act(1, 300, 12, -1, "crimson potion");
+		assertEquals(a, Deltas.readAct(throughTheCodec(7, Messages.Delta.KIND_ACT, Deltas.act(a)).payload()));
+		String longest = "x".repeat(Protocol.ITEM_MAX);
+		assertEquals(longest, Deltas.readAct(Deltas.act(new Deltas.Act(1, 0, 0, 0, longest + "yz"))).item());
+		assertThrows(ProtocolException.class, () -> throughTheCodec(7, Messages.Delta.KIND_ACT, new byte[0]));
+		assertThrows(ProtocolException.class, () -> throughTheCodec(7, Messages.Delta.KIND_ACT, new byte[] {1, 0, 0, 0, 0, 0}));
+		assertThrows(ProtocolException.class, () -> throughTheCodec(7, Messages.Delta.KIND_ACT, new byte[] {1, 0, 0, 3, 0})); // icon -2
+	}
+
+	@Test
 	void severalChangesInOneDeltaKeepTheirsApart() {
 		Messages.Delta sent = new Messages.Delta(List.of(
 				new Messages.Delta.Change(1, Messages.Delta.KIND_MOVE, Deltas.move(4, -5)),

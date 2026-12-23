@@ -5,6 +5,7 @@ import spdcoop.api.Difficulty;
 import spdcoop.api.HeroControls;
 import spdcoop.api.RealTimeToggles;
 import spdcoop.api.RealTimeToggle;
+import spdcoop.api.TurnView;
 
 /** Installs solo input handling for other mods (the controller mod) to use. */
 public final class RealTimeMod implements ModInitializer {
@@ -19,8 +20,12 @@ public final class RealTimeMod implements ModInitializer {
 			@Override public void setDifficulty(Difficulty d) { Settings.difficulty(d); }
 			@Override public boolean turnCircle() { return Settings.turnCircle(); }
 			@Override public void setTurnCircle(boolean on) { Settings.turnCircle(on); }
-			@Override public boolean turnTrack() { return Settings.turnTrack(); }
-			@Override public void setTurnTrack(boolean on) { Settings.turnTrack(on); }
+			@Override public int timerOpacity() { return Settings.timerOpacity(); }
+			@Override public void setTimerOpacity(int percent) { Settings.timerOpacity(percent); }
+			@Override public TurnView turnView() { return Settings.turnView(); }
+			@Override public void setTurnView(TurnView v) { Settings.turnView(v); }
+			@Override public boolean pauseInMenus() { return Settings.pauseInMenus(); }
+			@Override public void setPauseInMenus(boolean on) { Settings.pauseInMenus(on); }
 		});
 	}
 }

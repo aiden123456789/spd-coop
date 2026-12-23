@@ -25,6 +25,7 @@
   ],
   "client": [
     "HeroSelectMixin",
+    "GameLogMixin",
     "GameSceneMixin",
     "MenuPaneMixin",
     "AttackIndicatorMixin",

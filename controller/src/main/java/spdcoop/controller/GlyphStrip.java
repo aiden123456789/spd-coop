@@ -10,6 +10,7 @@ import com.shatteredpixel.shatteredpixeldungeon.ui.RadialMenu;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
 import com.shatteredpixel.shatteredpixeldungeon.ui.StatusPane;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndBag;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndTabbed;
 import com.watabou.input.ControllerHandler;
 import com.watabou.noosa.ColorBlock;
@@ -28,6 +29,7 @@ import spdcoop.controller.mixin.GameSceneAccess;
 import spdcoop.controller.mixin.GameToolbarAccess;
 import spdcoop.controller.mixin.InventoryPaneAccess;
 import spdcoop.controller.mixin.StatusPaneAccess;
+import spdcoop.controller.mixin.WndBagAccess;
 import spdcoop.controller.sdl.PadDevice;
 
 /**
@@ -35,7 +37,7 @@ import spdcoop.controller.sdl.PadDevice;
  * the bottom of the screen to itself: the toolbar, the inventory and a status pane down there move up.
  */
 public final class GlyphStrip extends Group {
-	private static final float HEIGHT = 11, GAP = 6, EDGE = 3;
+	private static final float HEIGHT = 11, GAP = 6, EDGE = 3, OFF = 0.35f;
 	/** A controller has been used. Touching the mouse afterwards does not take the row away again. */
 	private static boolean used;
 
@@ -63,7 +65,7 @@ public final class GlyphStrip extends Group {
 		PadNames.Family family = Pads.family(d);
 		StringBuilder now = new StringBuilder(d.profile()).append(family);
 		for (PadTips.Tip t : tips) {
-			now.append('|').append(t.label());
+			now.append(t.off() ? '~' : '|').append(t.label());
 			for (PadAction a : t.buttons()) now.append(' ').append(Pads.input(a));
 		}
 		if (now.toString().equals(made)) return;
@@ -79,6 +81,7 @@ public final class GlyphStrip extends Group {
 		List<List<PadGlyph>> glyphs = new ArrayList<>();
 		List<RenderedTextBlock> labels = new ArrayList<>();
 		List<Float> widths = new ArrayList<>();
+		List<Boolean> off = new ArrayList<>();
 		for (PadTips.Tip t : tips) {
 			List<PadGlyph> row = new ArrayList<>();
 			float w = 0;
@@ -91,6 +94,7 @@ public final class GlyphStrip extends Group {
 			if (row.isEmpty()) continue; // no button does this
 			RenderedTextBlock label = PixelScene.renderTextBlock(t.label(), 6);
 			glyphs.add(row);
+			off.add(t.off());
 			labels.add(label);
 			widths.add(w + 1 + label.width());
 		}
@@ -102,7 +106,9 @@ public final class GlyphStrip extends Group {
 				label.destroy();
 				continue;
 			}
+			if (off.get(i)) label.alpha(OFF);
 			for (PadGlyph g : glyphs.get(i)) {
+				if (off.get(i)) g.alpha(OFF);
 				g.x = x;
 				g.y = bottom - HEIGHT + 1;
 				PixelScene.align(g);
@@ -120,18 +126,20 @@ public final class GlyphStrip extends Group {
 		Char foe = Foes.best();
 		HeroControl control = HeroControls.get();
 		Boolean auto = control != null && control.realTime() ? control.attackMode() == AttackMode.AUTO : null;
-		List<PadTips.Tip> tips = PadTips.list(place(), foe != null, foe != null && Dungeon.hero.canAttack(foe), auto);
+		List<PadTips.Tip> tips = PadTips.list(place(), foe != null, foe != null && Dungeon.hero.canAttack(foe), auto, Pads.driver().paneState());
 		if (!PadSettings.wheel()) return tips;
 		// Then there is no row of slots to go along.
-		return tips.stream().map(t -> t.buttons().contains(PadAction.SLOT_LEFT) ? new PadTips.Tip("Hold: items", List.of(PadAction.INVENTORY)) : t).toList();
+		return tips.stream().filter(t -> !t.label().equals("Quickslots")).toList();
 	}
 
 	private static PadTips.Place place() {
 		Window w = PadDriver.topWindow(Game.scene());
-		if (w instanceof RadialMenu) return PadTips.Place.WHEEL;
+		if (w instanceof RadialMenu) return w instanceof ItemWheel i && i.putting() ? PadTips.Place.PUTTING : PadTips.Place.WHEEL;
+		if (w instanceof WndBag b) return ((WndBagAccess) b).spdcoop$selector() == null ? PadTips.Place.BAG : PadTips.Place.TABS;
 		if (w != null) return w instanceof WndTabbed ? PadTips.Place.TABS : PadTips.Place.WINDOW;
 		if (!Dungeon.hero.isAlive()) return PadTips.Place.FALLEN;
-		if (GameSceneAccess.spdcoop$cellSelector() != null && PadDriver.aiming()) return PadTips.Place.AIMING;
+		if (GameSceneAccess.spdcoop$cellSelector() != null && PadDriver.aiming()) return PadDriver.examining() ? PadTips.Place.EXAMINING : PadTips.Place.AIMING;
+		if (Pads.driver().putting()) return PadTips.Place.PUTTING;
 		if (Pads.inPane()) {
 			InventoryPane pane = InventoryPaneAccess.spdcoop$instance();
 			return pane != null && pane.isSelecting() ? PadTips.Place.CHOOSING : PadTips.Place.PANE;

@@ -20,13 +20,13 @@ public enum PadAction {
 	SELECT("Select", Page.BUTTONS, "b0", "b0"),
 	BACK("Back", Page.BUTTONS, "b1", "b1"),
 	PAUSE("Pause", Page.BUTTONS, "b6", "b9"),
-	SLOT_LEFT("Quickslot left", Page.BUTTONS, "b9", "b4"),
-	SLOT_RIGHT("Quickslot right", Page.BUTTONS, "b10", "b5"),
+	SLOT_LEFT("Quickslot / bag left", Page.BUTTONS, "b9", "b4"),
+	SLOT_RIGHT("Quickslot / bag right", Page.BUTTONS, "b10", "b5"),
 	INVENTORY("Inventory", Page.BUTTONS, "b3", "b3"),
-	BAG_LEFT("Previous bag", Page.BUTTONS, "a4+", "b6"),
-	BAG_RIGHT("Next bag", Page.BUTTONS, "a5+", "b7"),
-	QUICK("Quick items", Page.BUTTONS, "b17", ""),
-	QUICKSWAP("Swap to quickslot", Page.BUTTONS, "b18", ""),
+	BAG_LEFT("Previous section", Page.BUTTONS, "a4+", "b6"),
+	BAG_RIGHT("Next section", Page.BUTTONS, "a5+", "b7"),
+	QUICK("Quick menu", Page.BUTTONS, "", ""),
+	QUICKSWAP("Quick slot on/off", Page.BUTTONS, "b2", "b2"),
 	HERO("Hero & talents", Page.BUTTONS, "b4,b19", "b8"),
 	SEARCH("Search", Page.BUTTONS, "b7,b16", "b10"),
 
@@ -34,7 +34,7 @@ public enum PadAction {
 	HEAL("Heal", Page.MORE, "a4+", "b6"),
 	TARGET_LEFT("Previous enemy", Page.MORE, "b18", ""),
 	TARGET_RIGHT("Next enemy", Page.MORE, "a5+", "b7"),
-	MODE("Auto / manual", Page.MORE, "b8", "b11"),
+	MODE("Auto / manual, wait", Page.MORE, "b8", "b11"),
 	ABILITY("Class ability", Page.MORE, "", ""),
 	JOURNAL("Journal", Page.MORE, "", ""),
 	ZOOM_IN("Zoom in", Page.MORE, "", ""),
@@ -71,7 +71,7 @@ public enum PadAction {
 	public boolean essential() { return this == SELECT || this == BACK || name().startsWith("MOVE_"); }
 
 	private boolean inventoryOnly() { return this == BAG_LEFT || this == BAG_RIGHT || this == QUICKSWAP; }
-	private boolean dungeonOnly() { return this == TARGET_LEFT || this == TARGET_RIGHT || this == HEAL; }
+	private boolean dungeonOnly() { return this == TARGET_LEFT || this == TARGET_RIGHT || this == HEAL || this == ATTACK; }
 
 	/** Whether one input can do both, because the two are never wanted at the same time. */
 	public boolean shares(PadAction o) {

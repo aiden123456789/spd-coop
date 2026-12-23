@@ -1,5 +1,9 @@
 package spdcoop.realtime.mixin;
 
+import spdcoop.realtime.RtHero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import org.spongepowered.asm.mixin.Final;
+import java.util.HashSet;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import org.spongepowered.asm.mixin.Mixin;
@@ -16,6 +20,27 @@ import spdcoop.realtime.RtActor;
 public abstract class ActorMixin implements RtActor {
 	@Shadow private float time;
 	@Shadow protected abstract boolean act();
+
+	@Shadow @Final private static HashSet<Char> chars;
+
+	/** Who is away from the keyboard is in nobody's way, and nobody's target. */
+	@Inject(method = "findChar", at = @At("RETURN"), cancellable = true)
+	private static void spdcoop$overlook(int pos, CallbackInfoReturnable<Char> cir) {
+		if (!spdcoop$away(cir.getReturnValue())) return;
+		for (Char c : chars) {
+			if (c.pos != pos || spdcoop$away(c)) continue;
+			cir.setReturnValue(c);
+			return;
+		}
+		cir.setReturnValue(null);
+	}
+
+	/** The game hands out a copy, so taking somebody out of it does no harm. */
+	@Inject(method = "chars", at = @At("RETURN"))
+	private static void spdcoop$leaveOut(CallbackInfoReturnable<HashSet<Char>> cir) { cir.getReturnValue().removeIf(ActorMixin::spdcoop$away); }
+
+	@Unique
+	private static boolean spdcoop$away(Char c) { return c instanceof RtHero h && h.spdcoop$afk(); }
 
 	@Unique private boolean spdcoop$parked;
 	@Unique private boolean spdcoop$nextCalled;

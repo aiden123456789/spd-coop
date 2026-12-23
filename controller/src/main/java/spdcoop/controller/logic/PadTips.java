@@ -6,11 +6,29 @@ import java.util.List;
 /** What the buttons do right now, most useful first: the text of the row along the bottom of the screen. */
 public final class PadTips {
 	/** What the controller is busy with. */
-	public enum Place { WINDOW, TABS, WHEEL, FALLEN, AIMING, PANE, CHOOSING, SLOT, CURSOR, WALKING }
+	public enum Place { WINDOW, TABS, BAG, WHEEL, PUTTING, FALLEN, AIMING, EXAMINING, PANE, CHOOSING, SLOT, CURSOR, WALKING }
 
-	/** One or two buttons and what they do. */
-	public record Tip(String label, List<PadAction> buttons) {
-		Tip(String label, PadAction... buttons) { this(label, List.of(buttons)); }
+	/** One or two buttons and what they do. {@code off}: nothing right now. */
+	public record Tip(String label, List<PadAction> buttons, boolean off) {
+		Tip(String label, PadAction... buttons) { this(label, List.of(buttons), false); }
+	}
+
+	/**
+	 * Where the cursor is in the inventory.
+	 *
+	 * @param row on a quickslot, and not on a slot of the inventory itself
+	 * @param item there is something in it
+	 * @param quick what is there is in a quickslot
+	 * @param fits it could go in one
+	 * @param canWait waiting does something now
+	 */
+	public record Pane(boolean row, boolean item, boolean quick, boolean fits, boolean canWait) {
+		public static final Pane NONE = new Pane(false, false, false, false, true);
+
+		/** What the quickslot button would do. */
+		private Tip swap() {
+			return new Tip(row ? quick ? "Take out" : "Choose item" : "Quick slot on/off", List.of(PadAction.QUICKSWAP), !quick && !row && !fits);
+		}
 	}
 
 	private PadTips() {}
@@ -19,14 +37,31 @@ public final class PadTips {
 	 * @param foe an enemy is in sight
 	 * @param near and within reach
 	 * @param auto whether the hero attacks by itself, or null in turn-based play
+	 * @param pane for the inventory
 	 */
-	public static List<Tip> list(Place place, boolean foe, boolean near, Boolean auto) {
+	public static List<Tip> list(Place place, boolean foe, boolean near, Boolean auto, Pane pane) {
 		List<Tip> out = new ArrayList<>();
 		switch (place) {
 			case WINDOW, TABS -> {
 				out.add(new Tip("Select", PadAction.SELECT));
 				out.add(new Tip("Back", PadAction.BACK));
 				if (place == Place.TABS) out.add(new Tip("Tab", PadAction.BAG_LEFT, PadAction.BAG_RIGHT));
+			}
+			case BAG -> {
+				out.add(new Tip("Select", PadAction.SELECT));
+				out.add(pane.swap());
+				out.add(new Tip("Section", PadAction.BAG_LEFT, PadAction.BAG_RIGHT));
+				out.add(new Tip("Bag", PadAction.SLOT_LEFT, PadAction.SLOT_RIGHT));
+				out.add(new Tip("Back", PadAction.BACK));
+			}
+			case PUTTING -> {
+				out.add(new Tip("Put here", PadAction.SELECT));
+				out.add(new Tip("Cancel", PadAction.BACK));
+			}
+			case EXAMINING -> {
+				out.add(new Tip("Examine", PadAction.SELECT));
+				out.add(new Tip("Search now", PadAction.SEARCH));
+				out.add(new Tip("Cancel", PadAction.BACK));
 			}
 			case WHEEL -> {
 				out.add(new Tip("Use", PadAction.SELECT));
@@ -42,11 +77,20 @@ public final class PadTips {
 				out.add(new Tip("Cancel", PadAction.BACK));
 				if (foe) out.add(new Tip("Enemy", PadAction.TARGET_LEFT, PadAction.TARGET_RIGHT));
 			}
-			case PANE, CHOOSING -> {
-				out.add(new Tip(place == Place.PANE ? "Use" : "Choose", PadAction.SELECT));
+			case PANE -> {
+				out.add(new Tip(pane.row() && !pane.item() ? "Choose item" : "Use", PadAction.SELECT));
+				out.add(pane.swap());
+				out.add(new Tip("Section", PadAction.BAG_LEFT, PadAction.BAG_RIGHT));
+				if (!pane.row()) out.add(new Tip("Bag", PadAction.SLOT_LEFT, PadAction.SLOT_RIGHT));
+				out.add(new Tip("Search", PadAction.SEARCH));
+				out.add(new Tip("Wait", List.of(PadAction.MODE), !pane.canWait()));
 				out.add(new Tip("Back", PadAction.BACK));
-				if (place == Place.PANE) out.add(new Tip("Quickslot / take off", PadAction.QUICKSWAP));
-				out.add(new Tip("Bag", PadAction.BAG_LEFT, PadAction.BAG_RIGHT));
+			}
+			case CHOOSING -> {
+				out.add(new Tip("Choose", PadAction.SELECT));
+				out.add(new Tip("Section", PadAction.BAG_LEFT, PadAction.BAG_RIGHT));
+				out.add(new Tip("Bag", PadAction.SLOT_LEFT, PadAction.SLOT_RIGHT));
+				out.add(new Tip("Back", PadAction.BACK));
 			}
 			default -> {
 				out.add(new Tip(switch (place) {
@@ -61,10 +105,10 @@ public final class PadTips {
 				}
 				out.add(new Tip("Heal", PadAction.HEAL));
 				out.add(new Tip("Quickslots", PadAction.SLOT_LEFT, PadAction.SLOT_RIGHT));
-				out.add(new Tip("Inventory", PadAction.INVENTORY));
+				out.add(new Tip("Inventory, hold: Quick menu", PadAction.INVENTORY));
 				out.add(new Tip("Search", PadAction.SEARCH));
 				if (auto != null) out.add(new Tip(auto ? "Set manual" : "Set auto", PadAction.MODE));
-				out.add(new Tip("Quick items", PadAction.QUICK));
+				out.add(new Tip("Quick menu", PadAction.QUICK));
 				out.add(new Tip("Hero", PadAction.HERO));
 				out.add(new Tip("Menu", PadAction.PAUSE));
 			}

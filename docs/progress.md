@@ -703,3 +703,165 @@ Not checked: two computers, the firewall prompt.
   whether the Wandmaker's reward was taken is forgotten when the host ends; the original's public dungeon, where
   things come back, is not built. What has not been tried by hand is listed in `STATUS.md`.
 - Phases 6 (macOS and Linux) and 7 (web) are not started.
+
+## UI rework (branch `ui-rework`). Started 2026-12-23
+
+### Hero timer, AUTO button and the list of moves
+
+- The bar (default) or circle sits to the upper right of the hero and no longer covers them. Its
+  opacity is a setting, 10 to 100 %, 90 % by default. A choice of circle or bar made before is kept.
+- The AUTO button is 14 high instead of 17; the word and the bar are inside its frame.
+- `TurnList` shows a fight as sentences: what was done, what happens now in white, and who is next.
+  It is at the top left, below the friends' portraits. `TurnTrack`, the timing bars, is still there
+  as a choice (`TurnView`), and so is none. Whoever had turned the bars off gets none.
+- `Acts` notes what everyone does and `MoveLog` turns that into lines. An item counts once it takes
+  time, since aiming can be called off. Only what the player can see gets into the list.
+- Protocol 7: `Delta` kind 11 tells the clients what was done, a party member has an AFK flag, and
+  there is an AFK order. **Everyone has to update together.**
+
+### The inventory on a controller
+
+- L2 and R2 go between the quick items, what is worn and the bag; L1 and R1 change the bag. The cursor
+  comes back to where it was in each. `PaneFrame` draws the part and the slot in the gaps between slots.
+- X puts an item in a quickslot or takes it out, on both the inventory and the row. With the row full,
+  or with the wheel only, the player picks the slot. It is faded for what cannot go in one.
+- The search button (L3) presses the toolbar's: once to examine, twice to search. R3 waits in the
+  inventory and stays Auto / Manual in the dungeon. Holding Y opens the wheel; L4 does nothing.
+- Buttons are only shown in the row at the bottom left, never on slots (`PadHints` is gone).
+- Saved button layouts carry a version. An older one loses L4 for the wheel and R5 for swapping, but
+  only where those were still as they came.
+- The wheel opened by a controller is always ours (`ItemWheel`), also with the row on the screen.
+- Checks: `PadMapTest`, `PadTipsTest`; seen in windows with keys in place of a controller
+  (`SPDCOOP_KEYS_AS_PAD`), at interface sizes 0 and 2. Not tried with a real controller, nor with a full row.
+
+### The settings window
+
+- A new last tab, crossed swords, "Gameplay Settings". Alone: Real Time and Pause In Menus,
+  Difficulty as two buttons (Easy, Normal), and under "In A Fight" the turn list, the hero
+  timer's shape and its opacity. Hosting keeps Difficulty but not the real-time switches, since
+  a network game is always real time. Joined players get a line that the host sets the game's
+  rules, and only the display options. `GameRules` (api) says who decides what is shown.
+- A difficulty change during a game reaches the host's server process: the client writes a
+  `DIFFICULTY` line to its stdin, the server applies it and tells the party in chat.
+- Every tab is tidied the same way: sliders above checkboxes, slider names small, Title Case,
+  and the greyed-out second Vibration in Interface is gone on desktop. The window is as high
+  as its fullest tab.
+- Input is now "Control Settings": Key Bindings and Hold To Move Sensitivity, then a Controller
+  section with Pointer Sensitivity, Stick Dead Zone (0 to 90 in steps of 5, so the stored
+  default of 35 can still be chosen), Vibration, Button Hints and Item Wheel Only.
+- Connectivity keeps only News, Game Updates and Beta Updates, under a "Check For" heading.
+- Audio gains Master and Ambient Volume sliders. Master multiplies Music and SFX. Mute Music
+  and Mute SFX sit side by side, and the soundtrack mod's line reads "Better Soundtrack".
+- Tab pictures in every tabbed window (settings, hero, journal, bag, rankings, changes,
+  multiplayer) use the window's own colour, and the icon is whole and centred.
+- Checks: seen in two real windows, hosting and joined, at the title screen and in a game;
+  clicking Easy on the host reached both windows' chat. Not checked at other interface sizes.
+- TODO: Ambient Volume has nothing to adjust yet. The game has no ambient sounds; the
+  soundtrack mod's silent_ambience and menu_ambience are played as music. Until ambience is
+  its own channel the slider is shown faded.
+### The mods list and update check
+
+- Every mod gets its own line: Co-op Multiplayer (client, server and net grouped), Real Time
+  Combat, Controller Support, Expanded Quick Slots, Better Soundtrack, Killable Shopkeeper,
+  Drop Amount. The game itself, api and base are not listed.
+- `Mods` reads each mod's fabric.mod.json for an `update_page` custom field; without one, the
+  window says "No Update Page". Our own mods point at the GitHub repo; third-party mods can
+  name any page.
+- `UpdateCheck` runs in the background at the title screen (if "Check For Updates" is on) and
+  looks at GitHub releases. A mod with a newer version out is shown in yellow on the title
+  screen and in the Mods window. The repo has no releases yet, so nothing is out until one is
+  published.
+- The Mods window shows each mod's name, version, and status ("Up To Date" green, "vX.Y.Z Is
+  Out" yellow). A "Get It" button opens the download page; nothing is installed. "Check Now"
+  runs the check again.
+- The title screen's bottom right now stacks: game version, "Co-op v0.3.0", then any mods with
+  an update out (yellow), then "N Mods Installed" (clickable, opens the Mods window).
+- Gameplay Settings tab has a "Mods" heading with [Mods And Versions] button and [Check For
+  Updates] checkbox (setting `spdcoop_check_mod_updates`, default on).
+- Checks: compile clean, all 11 headless parts green, `gradlew test repoRules`. Not seen in a
+  window yet: the two-window test had the game auto-join a session instead of showing the
+  title screen.
+
+### The multiplayer window
+
+- The window is a tabbed one now, Join and Host, like the concept pictures. The Join page remembers
+  the games joined before (name, address, port, when last played, newest first, at most eight): one
+  press joins them again, Edit renames, moves or forgets one. Below that, a new address to type in
+  with Join and List Games.
+- The Host page says who may join (This Computer, Anyone, Anyone, Listed), the difficulty (Easy,
+  Normal), the port and the password, and shows where others can join. Continue Saved Game carries
+  the saved run's names and depth ("Floor 4: Ann, Bob"); Start New Game begins again.
+- Fields are typed into where they are shown (FieldBox), one at a time. A password is kept in memory
+  only, never written down, and is asked for again when the host turns the player away for it.
+- The lobby is titled Lobby, counts "N of 5 players" at the top right, has a Chat divider, names
+  classes the way the game does (Title Case), and says Enter The Dungeon.
+- A page that is not on screen takes no presses either: hidden means not drawn and not active.
+- Checks: compile clean, all 11 headless parts green, `gradlew test repoRules`. Not seen in a window
+  yet: the two-window test had the game auto-join a session instead of showing the title screen.
+
+
+### Expanded Quick Slots, a mod of its own
+
+- New module `quickslots`: twelve slots in two rows, 1 to 6 on top and 7 to 12 below. Keys 7, 8, 9 and 0;
+  11 and 12 have none, as the game zooms with - and =, and can be given one in Key Bindings. The host needs
+  the mod too: it drops slots past its own count.
+- `QuickSlot.SIZE` is raised in the mod's entry point, before anything makes arrays of that size. The default
+  keys go into the game's private map by reflection, as `SPDAction.getDefaults()` hands out a copy.
+- Search, wait and inventory are as tall as both rows. `ButtonPiece` is the added background; it follows the
+  button's place and colour. The toolbar grows upwards, so the enemy tag and the log move up by themselves.
+- On the small interface the game numbers its slots from the right, and the second row does the same.
+  Where the screen fits fewer than six columns, the slots below the missing ones are reached by key only.
+- Controller: the wheel has twelve parts, the toolbar walk goes row by row, and with "Item Wheel Only" the
+  toolbar keeps the game's height. The wheel's button spreads its items wider once a slot past 6 is filled.
+- Fixed on the way: "N Mods Installed" on the title screen was drawn at the top left, not under the version.
+- Checks: `gradlew test repoRules`, all 11 headless parts, and seen in a window at interface sizes 0 and 2
+  and with the wheel; food put in slot 7 and eaten with key 7. The title screen and the Multiplayer window's
+  two pages were seen too. Not tried: a real controller, a guest with the mod on a host without it.
+
+### AFK, in a network game
+
+- The Wait button goes away from the keyboard and back while no enemy is near. Next to one it does
+  nothing and its clock, and the "Wait" hint of a controller, are faded; with Hold Fast or Patient Strike it still
+  waits there. Alone it is always Wait. The button looks like Wait throughout.
+- `RtHero.spdcoop$afk` is all the rules know of it. `Actor.findChar` and `Actor.chars` leave such a hero out, so
+  enemies, gas, bolts and friends pass as if nobody stood there; damage to them is dropped. They count
+  neither for loot nor for shared XP, hold no boss door, and are no friend who could help a fallen hero.
+- Anything the hero is told to do ends it. If somebody stands on their cell by then, they get up beside it.
+- "Bob is AFK." and "Bob is back." in the log, "AFK" over the head and beside the portrait's name.
+- The key that waits or picks up only picks up when something lies there.
+
+### The log and the chat
+
+- `FadingLog` draws the game's log, alone as well: one message to a line, the turn list's size and line height,
+  the newest three solid, two older ones fading as they slide up. On the large interface it keeps the same
+  distance from the portrait as the turn list has from the friends'. Long messages keep it to about seven lines.
+- In place of the long "Playing: ..." line: who joined, entered the dungeon, changed floor or left.
+- Checks: `LogFadeTest`, six AFK checks in `NetCheck` over real sockets, `gradlew test repoRules`, all 11
+  headless parts, and two players in real windows at interface sizes 0 and 2: AFK and back, and a fight.
+
+### Every window held against its picture
+
+- All pictures in `run/concepts` were compared with the build in real windows. Rebuilt to match: the Multiplayer
+  window's two pages, Edit Game, the lobby (as high as its party) and the Mods window. They share the
+  settings' width, title line, `Heading` and `Choice`; `Divider`, whose lines never showed, is gone.
+- The Mods window had no Check Now button, cut names short and wrote its footer over the frame. Fabric Loader
+  and MixinExtras are no longer counted as mods. "Up To Date" is only said of a page that answered.
+- Mod updates: one question per page, and by itself only once a day; after that Check Now asks again. What was
+  found is kept in the settings, so an update still shows after a restart. It was one per mod each time
+  the title screen opened, which used up GitHub's 60 an hour.
+- Title screen: the version lines are small, grey, and "N Mods Installed" is white.
+- Smaller: the swords on the Gameplay tab, words on tabs in the middle, the wheel says "Pick a slot for it" and
+  "Now: ..." while an item looks for a slot, X on an item in the bag is always "Quick slot on/off".
+- Master Volume also reaches the soundtrack's steps, doors and item sounds, which take the volume the game plays its own at.
+- Left different on purpose: the game's own window corners; Stick Dead Zone has steps of 5%, as its default is
+  35%; X is faded on gear that cannot go in a quick slot; Continue Saved Game is faded when there is none.
+
+### To try with a real controller
+
+1. Inventory: L2 and R2 go between quick items, worn and bag; L1 and R1 change the bag.
+2. X on a bag item: into the first free slot; on an item in a slot: out. With all twelve full: pick one to replace.
+3. The same with "Item Wheel Only": the wheel opens to pick a part, all twelve can be reached with the stick.
+4. Along the toolbar the cursor goes through the top row, then the lower one.
+5. Hold Y: quick menu. L4: nothing, unless it was given something. R3: Auto / Manual in the dungeon.
+6. L3 in the inventory: examine, again to search. R3 there: Wait, and in a network game AFK and back.
+7. Next to an enemy in a network game the "Wait" hint is faded.

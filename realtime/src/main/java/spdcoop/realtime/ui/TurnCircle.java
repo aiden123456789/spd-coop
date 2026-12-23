@@ -9,15 +9,15 @@ import spdcoop.realtime.RealTime;
 import spdcoop.realtime.Settings;
 
 /**
- * The rhythm of a fight, over the hero's head while the combat pace is on. It fills up with each turn,
+ * The rhythm of a fight, to the upper right of the hero while the combat pace is on. It fills up with each turn,
  * the hero's and the enemies' alike since they share one beat, and goes on while the hero stands
  * still. It follows where the hero is, not how they are animated. The original's counter and spinner
  * in the corner are hidden in real time. A bar like the one for experience, or a circle for those who
  * chose that.
  */
 public final class TurnCircle extends Group {
-	private static final float RADIUS = 3.5f, RIM = 1, ABOVE = 5;
-	private static final float BAR_WIDTH = 18, BAR_HEIGHT = 5;
+	private static final float RADIUS = 3.5f, RIM = 1, GAP = 1;
+	private static final float BAR_WIDTH = 14, BAR_HEIGHT = 4;
 
 	private final CircleArc back = arc(RADIUS + RIM, 0x000000, 0.6f), pie = arc(RADIUS, 0xFFFFFF, 1);
 	private final PaneBar bar = PaneBar.exp();
@@ -47,13 +47,17 @@ public final class TurnCircle extends Group {
 		back.visible = pie.visible = show && circle;
 		bar.visible = show && !circle;
 		if (!show) return;
+		float solid = Settings.timerOpacity() / 100f;
 		if (!circle) {
-			bar.setRect(s.x + (s.width() - BAR_WIDTH) / 2, s.y - BAR_HEIGHT - 1, BAR_WIDTH, BAR_HEIGHT);
+			bar.alpha(solid);
+			bar.setRect(s.x + s.width() + GAP, s.y, BAR_WIDTH, BAR_HEIGHT);
 			bar.level(RealTime.heroBeat());
 			return;
 		}
+		back.alpha(0.6f * solid);
+		pie.alpha(solid);
 		pie.setSweep(RealTime.heroBeat());
-		PointF over = new PointF(s.x + s.width() / 2, s.y - ABOVE);
+		PointF over = new PointF(s.x + s.width() + GAP + RADIUS + RIM, s.y + RADIUS);
 		back.point(over);
 		pie.point(over);
 	}

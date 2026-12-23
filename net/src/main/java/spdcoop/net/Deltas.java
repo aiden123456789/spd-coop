@@ -45,6 +45,37 @@ public final class Deltas {
 	}
 
 	/**
+	 * What someone did. {@code what} is a number of the real-time mod's {@code Move}, {@code target} the
+	 * creature it was done to, or 0, {@code icon} the one by the damage, or -1, and {@code item} what was
+	 * used, by the name its user sees, or empty.
+	 */
+	public record Act(int what, int target, int damage, int icon, String item) {}
+
+	/** A {@code KIND_ACT} payload: u8 what, zigzag target, varint damage, zigzag icon, string item. */
+	public static byte[] act(Act a) {
+		Codec.W w = new Codec.W(16);
+		w.u8(a.what);
+		w.zig(a.target);
+		w.varint(a.damage);
+		w.zig(a.icon);
+		String item = a.item;
+		if (item.length() > Protocol.ITEM_MAX) item = item.substring(0, Protocol.ITEM_MAX);
+		w.string(item);
+		return w.out();
+	}
+
+	/** Reads a {@code KIND_ACT} payload back; one that is not exactly that is refused. */
+	public static Act readAct(byte[] payload) {
+		Codec.R r = new Codec.R(payload == null ? new byte[0] : payload);
+		int what = r.u8(), target = r.zig();
+		long damage = r.varint();
+		int icon = r.zig();
+		String item = r.string();
+		if (!r.done() || damage < 0 || damage > Integer.MAX_VALUE || icon < -1 || item.length() > Protocol.ITEM_MAX) throw new ProtocolException("rule 8: bad act payload");
+		return new Act(what, target, (int) damage, icon, item);
+	}
+
+	/**
 	 * Reads a {@code KIND_MOVE} payload back. A payload that is not exactly two varints - too few,
 	 * or one with bytes left over - is a {@link ProtocolException}, because a change the client
 	 * cannot read exactly is worse than one it never got.

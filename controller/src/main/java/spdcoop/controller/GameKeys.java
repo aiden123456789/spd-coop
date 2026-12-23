@@ -20,9 +20,16 @@ final class GameKeys {
 
 	private GameKeys() {}
 
-	static GameAction slot(int n) { return SLOTS[n]; }
+	/** The action of a quickslot, or null when no such slot has one (the quickslots mod may be absent). */
+	static GameAction slot(int n) {
+		if (n >= 0 && n < SLOTS.length) return SLOTS[n];
+		String name = "quickslot_" + (n + 1);
+		for (GameAction action : GameAction.allActions()) if (action.name().equals(name)) return action;
+		return null;
+	}
 
 	static void send(GameAction action, boolean pressed) {
+		if (action == null) return;
 		int code = codes.computeIfAbsent(action, a -> {
 			int c = FIRST + codes.size();
 			KeyBindings.addHardBinding(c, a);

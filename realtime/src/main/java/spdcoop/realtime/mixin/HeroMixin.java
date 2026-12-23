@@ -14,6 +14,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import spdcoop.api.AttackMode;
+import spdcoop.realtime.Acts;
 import spdcoop.realtime.Beats;
 import spdcoop.realtime.Combat;
 import spdcoop.realtime.HeroInput;
@@ -47,6 +48,7 @@ public abstract class HeroMixin implements RtHero {
 	@Unique private float spdcoop$turns;
 	@Unique private boolean spdcoop$waiting;
 	@Unique private int spdcoop$stepFrom = -1;
+	@Unique private boolean spdcoop$stepping;
 	/** Rule time until which a step is waiting for the last swing. */
 	@Unique private float spdcoop$heldUntil;
 	@Unique private HeroAction spdcoop$asked;
@@ -70,6 +72,22 @@ public abstract class HeroMixin implements RtHero {
 	@Override public RestRegen spdcoop$rest() { return spdcoop$rest; }
 	@Override public HeroInput spdcoop$input() { return spdcoop$input; }
 	@Override public void spdcoop$input(HeroInput input) { spdcoop$input = input; }
+	@Unique private boolean spdcoop$afk;
+	/** Counted among what makes them invisible. A window that only shows this hero does not count. */
+	@Unique private boolean spdcoop$hidden;
+	@Override public boolean spdcoop$afk() { return spdcoop$afk; }
+
+	@Override
+	public void spdcoop$afk(boolean away) {
+		spdcoop$afk = away;
+		boolean hide = away && RealTime.inRoom();
+		if (hide != spdcoop$hidden) ((Hero) (Object) this).invisible += hide ? 1 : -1;
+		spdcoop$hidden = hide;
+	}
+
+	@Inject(method = "damage", at = @At("HEAD"), cancellable = true)
+	private void spdcoop$unhurt(int dmg, Object src, CallbackInfo ci) { if (spdcoop$afk) ci.cancel(); }
+
 	@Override public int spdcoop$tapped() { return spdcoop$tapped; }
 	@Override public void spdcoop$tapped(int id) { spdcoop$tapped = id; }
 	@Override public int spdcoop$current() { return spdcoop$current; }
@@ -106,7 +124,9 @@ public abstract class HeroMixin implements RtHero {
 
 	@Inject(method = "spendConstant", at = @At("RETURN"))
 	private void spdcoop$spent(float time, CallbackInfo ci) {
-		if (RealTime.active() && time > 0) Beats.spent((Hero) (Object) this, spdcoop$before, time);
+		if (!RealTime.active() || time <= 0) return;
+		Beats.spent((Hero) (Object) this, spdcoop$before, time);
+		if (!spdcoop$stepping) Acts.spent((Hero) (Object) this, spdcoop$waiting);
 	}
 
 	/** Hunger is paid for doing things. Standing still, resting and being paralysed are free. */
@@ -141,6 +161,7 @@ public abstract class HeroMixin implements RtHero {
 	private void spdcoop$finishSwing(int target, CallbackInfoReturnable<Boolean> cir) {
 		Hero self = (Hero) (Object) this;
 		spdcoop$stepFrom = self.pos;
+		spdcoop$stepping = true;
 		if (!RealTime.active() || target == self.pos || self.rooted) return;
 		float left = spdcoop$weapon.readyAt() - RealTime.world();
 		if (left <= 0 || !Pace.fighting(self)) return;
@@ -152,8 +173,13 @@ public abstract class HeroMixin implements RtHero {
 			spdcoop$waiting = false;
 		}
 		spdcoop$heldUntil = RealTime.world() + left;
+		spdcoop$stepping = false;
 		cir.setReturnValue(true); // the step is still wanted, and is tried again after the wait
 	}
+
+	/** A click on the floor is a new wish: an item that was being aimed is not used after all. */
+	@Inject(method = "handle", at = @At("HEAD"))
+	private void spdcoop$otherWish(int cell, CallbackInfoReturnable<Boolean> cir) { Acts.forget((Hero) (Object) this); }
 
 	/** What the player asked for begins now, and from here on goes by the usual rules. */
 	@Inject(method = "act", at = @At("HEAD"))
@@ -169,9 +195,11 @@ public abstract class HeroMixin implements RtHero {
 	/** Every step ends the fight, unless it was a step towards the enemy, and picks up what is there. */
 	@Inject(method = "getCloser", at = @At("RETURN"))
 	private void spdcoop$stepped(int target, CallbackInfoReturnable<Boolean> cir) {
+		spdcoop$stepping = false;
 		if (!RealTime.active() || !cir.getReturnValueZ() || ((Hero) (Object) this).pos == spdcoop$stepFrom) return;
 		spdcoop$current = spdcoop$tapped = -1;
 		spdcoop$presses.clear();
+		Acts.stepped((Hero) (Object) this);
 		PickUp.sweep((Hero) (Object) this);
 		Stairs.stepped((Hero) (Object) this);
 	}

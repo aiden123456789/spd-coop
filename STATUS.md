@@ -12,7 +12,7 @@ the other co-op rules come first, then people playing it; see the unchecked item
   published downloads. The first published release is planned at Release 3.
 - The plan lives in `docs/03-java-mod-plan.md` §8; the per-phase log of what was checked and
   what was learned is `docs/progress.md`. This file is the summary and the to-do list.
-- Last updated 2026-12-22, with shared XP and loot scaling.
+- Last updated 2026-12-23, with the reworked interface, quickslots and AFK.
 
 ## Plan and status of each phase
 
@@ -91,7 +91,8 @@ the Imp), mask and crown drops and boss scaling; rankings and badges for a run w
 | `controller/` | SDL 3 input, a button map the player can change, quickslots, bags, pad-only menus and windows | Done, not tried with a real controller yet. Since then button hints at the bottom of the screen and a wheel in place of the quickslots |
 | `shopkeeper/` | Shopkeepers throw monsters out of the shop, and can be fought: stats and spells drawn from the region's own creatures. Checked headless in `ShopkeeperCheck` | Rules done; the menu button, sprites and spell effects have not been watched in a window |
 | `soundtrack/` | "Better soundtrack" in the settings Audio tab, off by default. `Score` decides what plays, `BossWatch` follows a boss from what the window sees, `Speakers` plays several recordings at once | Rules unit-tested; not yet heard in the game |
-| `net/` | Protocol 6, message records, wire codec, WebSocket frame layer and handshake, delta payloads; browser-safe | Done for phase 5 |
+| `quickslots/` | Twelve quickslots in two rows, a mod of its own; the host needs it too | Done, not tried with a real controller |
+| `net/` | Protocol 7, message records, wire codec, WebSocket frame layer and handshake, delta payloads; browser-safe | Done for phase 5 |
 | `server/` | Room runtime, WebSocket transport (`ws/`), `Session`, `Lobby`, `GameServer`, `ServerMain`, the operator's `Console` and `Bans`, the no-window patches (`headless/`) | Done for phase 5, without playable monsters |
 | `client/` | Multiplayer window, list of games, lobby, chat, hosting, portraits, watching a friend, and the picture of the host's floor | Done for phase 5 |
 | `testkit/` | Headless game with bots; not shipped | Done; two players over real sockets added in part 6 |
@@ -115,6 +116,7 @@ From `docs/progress.md`, still open:
 - Multiplayer has been played by script in two windows on one computer. Two computers and the
   Windows firewall prompt have not been tried, neither for hosting nor for the dedicated server. The
   windows work by pad, but typing a name, password, address or chat line needs a keyboard.
+- The reworked interface has a list of things to try with a real controller at the end of `docs/progress.md`.
 - The button hints, the wheel and the healing button have been seen with a keyboard standing in for a
   controller, never with a real one.
 - Winning together is checked headless and its window was seen; nobody has carried the Amulet up through a whole dungeon.

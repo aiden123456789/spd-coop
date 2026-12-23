@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "spdcoop-quickslots",
+  "version": "${version}",
+  "name": "spd-coop expanded quick slots",
+  "description": "Twelve quickslots in two rows on the toolbar, with keys 7, 8, 9 and 0, and the search, wait and inventory buttons as tall as both rows.",
+  "license": "GPL-3.0-or-later",
+  "mixins": [
+    "spdcoop-quickslots.mixins.json"
+  ],
+  "depends": {
+    "shatteredpd": "4.0.4",
+    "spdcoop-api": "*",
+    "spdcoop-base": "*"
+  },
+  "entrypoints": {
+    "main": [
+      "spdcoop.quickslots.QuickSlotsMod"
+    ]
+  }
+}

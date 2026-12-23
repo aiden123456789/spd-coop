@@ -3,7 +3,6 @@ package spdcoop.soundtrack;
 import com.badlogic.gdx.Gdx;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
-import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
@@ -31,6 +30,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
+import spdcoop.soundtrack.mixin.SampleAccess;
 
 /**
  * The better soundtrack's switch, and its link to the game. While it is on, the game's own music player
@@ -85,7 +85,7 @@ public final class Soundtrack {
 		if (where == Score.Where.DUNGEON) boss = boss(ordinary); // also while off, to be right when switched on
 		else if (where == Score.Where.MENU) BOSSES.forget();
 		if (!on()) return;
-		float sounds = SPDSettings.SFXVol(), volumeOfSounds = SPDSettings.soundFx() ? sounds * sounds / 100f : 0;
+		float volumeOfSounds = Sample.INSTANCE.isEnabled() ? ((SampleAccess) (Object) Sample.INSTANCE).spdcoop$volume() : 0;
 		soundVolume = volumeOfSounds;
 		SPEAKERS.follow(music ? volume : 0, volumeOfSounds, paused);
 		if (paused) return;

@@ -1,5 +1,7 @@
 package spdcoop.client;
 
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
+import spdcoop.realtime.Pace;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
@@ -46,9 +48,10 @@ import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 import spdcoop.api.AttackMode;
 import spdcoop.api.Balance;
+import spdcoop.api.Difficulty;
+import spdcoop.api.GameRules;
 import spdcoop.api.HeroControl;
 import spdcoop.api.HeroControls;
 import spdcoop.dropamount.DropAmount;
@@ -60,9 +63,12 @@ import spdcoop.net.Messages.Delta;
 import spdcoop.net.ProtocolException;
 import spdcoop.realtime.Combat;
 import spdcoop.realtime.Heal;
+import spdcoop.realtime.Acts;
 import spdcoop.realtime.RealTime;
+import spdcoop.realtime.logic.Move;
 import spdcoop.realtime.RtHero;
 import spdcoop.realtime.Settings;
+import spdcoop.realtime.ui.TurnList;
 import spdcoop.realtime.ui.TurnTrack;
 import spdcoop.realtime.mixin.ActorStatics;
 import spdcoop.server.Carried;
@@ -107,9 +113,10 @@ public final class NetGame {
 	private Messages.Snapshot next;
 	/** The lowest floor so far, which decides whether the game says "descend" or "return". */
 	private int deepest;
-	/** The last list of players on the screen, so that it is only said again when it changes. */
-	private String party = "";
 	/** Everyone playing and in the lobby, as the host last told. */
+	/** So many small icons there are for texts such as a damage. */
+	private static final int TEXT_ICONS = 144;
+
 	private List<Messages.Party.Member> all = List.of();
 	/** Everyone playing. */
 	private List<Messages.Party.Member> members = List.of();
@@ -172,6 +179,12 @@ public final class NetGame {
 		loaded();
 		RealTime.replica = this::frame;
 		HeroControls.set(new NetControl());
+		boolean hosting = HostProcess.running();
+		if (hosting) Settings.newGame(); // the server was started with what was picked last
+		GameRules.set(new GameRules() {
+			@Override public Role role() { return hosting ? Role.HOSTING : Role.JOINED; }
+			@Override public void difficulty(Difficulty d) { HostProcess.difficulty(d); }
+		});
 		Thread t = new Thread(this::ping, "net-ping");
 		t.setDaemon(true);
 		t.start();
@@ -234,6 +247,7 @@ public final class NetGame {
 		current = null;
 		RealTime.replica = null;
 		HeroControls.set(g.solo);
+		GameRules.set(null);
 		GamesInProgress.curSlot = g.slot;
 		Combat.held = false;
 		Dungeon.hero = null;
@@ -305,9 +319,74 @@ public final class NetGame {
 		if (current != null) current.send(new Messages.Order(what, name));
 	}
 
+	/**
+	 * The Wait button. With no enemy about it goes away from the keyboard and back. In a fight a turn
+	 * without doing anything is only of use to those whom a talent rewards for it.
+	 */
+	public static void rest(Hero h) {
+		if (current == null) return;
+		if (h.waitOrPickup) {
+			// The key that also picks things up. The host has just been asked to do that, if there is anything.
+			h.waitOrPickup = false;
+			if (Dungeon.level.heaps.get(h.pos) != null || h.canSelfTrample()) return;
+		}
+		if (current.afk() || !current.threatened()) order(Messages.Order.AFK, "");
+		else if (rewarded(h)) order(Messages.Order.WAIT, "");
+	}
+
+	/** Whether {@link #rest} would do anything now. */
+	public static boolean canWait() {
+		Hero h = Dungeon.hero;
+		return current == null || h != null && h.isAlive() && (current.afk() || !current.threatened() || rewarded(h));
+	}
+
+	private static boolean rewarded(Hero h) { return h.hasTalent(Talent.HOLD_FAST) || h.hasTalent(Talent.PATIENT_STRIKE); }
+
+	private boolean threatened() { return RealTime.replicaFighting || Pace.threatened(Dungeon.hero); }
+
+	/** Whether the player at this window is away from the keyboard. */
+	private boolean afk() {
+		for (Messages.Party.Member m : members) if (m.playerId() == playerId) return m.afk();
+		return false;
+	}
+
+	/** The sprites of everyone on this floor who is away from the keyboard. */
+	static List<CharSprite> afkSprites() {
+		if (current == null) return List.of();
+		List<CharSprite> out = new ArrayList<>();
+		for (Messages.Party.Member m : current.members)
+			if (m.afk() && m.depth() == Dungeon.depth && current.creatures.get(m.heroId()) instanceof Hero h && h.sprite != null && h.sprite.visible) out.add(h.sprite);
+		return out;
+	}
+
+	private static String capital(String name) { return com.shatteredpixel.shatteredpixeldungeon.messages.Messages.capitalize(name); }
+
+	/** Says in the log what is new about the others. */
+	private void tellParty(List<Messages.Party.Member> now) {
+		Map<Integer, Messages.Party.Member> before = new HashMap<>();
+		for (Messages.Party.Member m : all) before.put(m.playerId(), m);
+		boolean first = all.isEmpty();
+		for (Messages.Party.Member m : now) {
+			Messages.Party.Member was = before.remove(m.playerId());
+			if (m.playerId() == playerId) continue;
+			String who = capital(m.name()), what = null;
+			if (was == null) what = !first ? " joined the game." : m.heroId() == 0 ? " is in the lobby." : " is on floor " + m.depth() + ".";
+			else if (was.heroId() == 0 && m.heroId() != 0) what = " entered the dungeon.";
+			else if (was.heroId() != 0 && was.depth() != m.depth()) what = " went to floor " + m.depth() + ".";
+			if (what != null) GLog.i("%s", who + what);
+		}
+		for (Messages.Party.Member m : before.values()) GLog.i("%s", capital(m.name()) + " left the game.");
+	}
+
 	/** Everyone playing but the player at this window. */
 	static List<Messages.Party.Member> friends() {
 		return current == null ? List.of() : current.members.stream().filter(m -> m.playerId() != current.playerId).toList();
+	}
+
+	/** What the player of this hero is called, or null for anything else. */
+	static String nameOf(Char c) {
+		if (current != null && c instanceof Hero) for (Messages.Party.Member m : current.members) if (m.heroId() == c.id()) return m.name();
+		return null;
 	}
 
 	/** Whether anybody would read what the player writes. */
@@ -375,6 +454,8 @@ public final class NetGame {
 			AttackIndicator.updateState();
 		}
 		if (changed) for (Char c : creatures.values()) if (c != h && c.sprite != null) c.sprite.visible = Dungeon.level.heroFOV[c.pos];
+		// A friend who is away is in nobody's way here either.
+		for (Messages.Party.Member m : members) if (creatures.get(m.heroId()) instanceof RtHero r && r != h) r.spdcoop$afk(m.afk());
 		stand();
 		fallen(h);
 		AttackMode mode = Settings.attackMode();
@@ -557,7 +638,7 @@ public final class NetGame {
 		} else if (m instanceof Messages.Event e) event(e.event());
 		else if (m instanceof Messages.ChatMessage c) {
 			ChatLog.add(c.name(), c.text());
-			GLog.i("%s: %s", c.name(), c.text());
+			GLog.i("%s: %s", capital(c.name()), c.text());
 		}
 		else if (m instanceof Messages.Respawn r) riseAt = r.timerMs() == 0 ? 0 : System.currentTimeMillis() + r.timerMs();
 		else if (m instanceof Messages.Ended x) {
@@ -565,10 +646,9 @@ public final class NetGame {
 			Music.INSTANCE.play(Assets.Music.THEME_FINALE, true); // until the next dungeon brings its own
 			GameScene.show(new WndEnded(x, members));
 		} else if (m instanceof Messages.Party p) {
+			tellParty(p.members());
 			all = p.members();
 			members = all.stream().filter(x -> x.heroId() != 0).toList();
-			String line = p.members().stream().map(x -> x.name() + (x.heroId() == 0 ? " (in the lobby)" : " (floor " + x.depth() + (x.alive() ? ")" : ", fallen)"))).collect(Collectors.joining(", "));
-			if (!line.equals(party)) GLog.i("Playing: %s", party = line);
 		}
 		return false;
 	}
@@ -772,6 +852,11 @@ public final class NetGame {
 				float until = RealTime.replicaTime + t[1];
 				TurnTrack.LOG.add(d.entityId(), until - t[0], until);
 			}
+			case Delta.KIND_ACT -> {
+				Deltas.Act a = Deltas.readAct(d.payload());
+				Move what = Move.of(a.what());
+				if (what != null) TurnList.add(new Acts.Act(c, what, creatures.get(a.target()), a.damage(), a.icon() < TEXT_ICONS ? a.icon() : -1, a.item()));
+			}
 			case Delta.KIND_HIT -> TurnTrack.LOG.hit(d.entityId(), RealTime.replicaTime, Deltas.readHp(d.payload()));
 			case Delta.KIND_HP -> health(c, Deltas.readHp(d.payload()));
 			case Delta.KIND_CHANGED -> {
@@ -875,5 +960,6 @@ public final class NetGame {
 		@Override public void attackMode(AttackMode mode) { Settings.attackMode(mode); }
 		@Override public AttackMode attackMode() { return Settings.attackMode(); }
 		@Override public boolean realTime() { return true; }
+		@Override public boolean canWait() { return NetGame.canWait(); }
 	}
 }
