@@ -680,6 +680,12 @@ Not checked: two computers, the firewall prompt.
 - Short grass is only the game's own step again. `Waders`: water is heard for others while they walk in it, fish left out.
 - Bass slide is among the quiet ones. Checks: `StepsTest`. Not heard in the game yet.
 
+## A held key fights on. Built 2026-12-23
+
+- With a movement key held towards an enemy, the hero stopped when it died, even if another took its place: the original gives
+  the order for a cell once per press. `HeldWay` lets the key count again when somebody else, or nobody, is in the cell.
+- Check: `rules` +1 (`TurnCheck`).
+
 ## What is left
 
 - Phase 5: playable monsters, and five people playing a run to its end. Everything else in the phase is built.

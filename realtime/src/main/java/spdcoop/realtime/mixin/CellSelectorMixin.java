@@ -15,6 +15,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import spdcoop.realtime.HeldWay;
 import spdcoop.realtime.NextInput;
 import spdcoop.realtime.QuickKeys;
 import spdcoop.realtime.RealTime;
@@ -31,7 +32,10 @@ abstract class CellSelectorMixin {
 	@Shadow private GameAction leftStickAction;
 	@Shadow private Point directionFromAction(GameAction action) { throw new AssertionError(); }
 
+	@Shadow private int lastCellMoved;
+
 	@Unique private final KeyTaps spdcoop$taps = new KeyTaps();
+	@Unique private final HeldWay spdcoop$way = new HeldWay();
 
 	@ModifyVariable(method = "select(II)V", at = @At("HEAD"), argsOnly = true, ordinal = 0)
 	private int spdcoop$follow(int cell) { return Shots.follow(cell); }
@@ -74,7 +78,17 @@ abstract class CellSelectorMixin {
 	private int spdcoop$cell() { return Dungeon.hero.pos + spdcoop$taps.x() + spdcoop$taps.y() * Dungeon.level.width(); }
 
 	@Inject(method = "moveFromActions", at = @At("RETURN"))
-	private void spdcoop$served(GameAction[] actions, CallbackInfoReturnable<Boolean> cir) { if (cir.getReturnValueZ()) spdcoop$taps.served(); }
+	private void spdcoop$served(GameAction[] actions, CallbackInfoReturnable<Boolean> cir) {
+		if (!cir.getReturnValueZ()) return;
+		spdcoop$taps.served();
+		spdcoop$way.ordered(lastCellMoved);
+	}
+
+	/** A held key goes on to the next enemy, or into the cell if it is free now. */
+	@Inject(method = "processKeyHold", at = @At("HEAD"))
+	private void spdcoop$goOn(CallbackInfo ci) {
+		if (RealTime.active() && lastCellMoved >= 0 && spdcoop$way.changed(lastCellMoved)) lastCellMoved = -1;
+	}
 
 	/** A quickslot key goes before a movement key that is still held. */
 	@Inject(method = "processKeyHold", at = @At("HEAD"), cancellable = true)
