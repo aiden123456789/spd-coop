@@ -45,12 +45,12 @@ public final class Server {
 
 	/** Opens a floor for a fresh hero of the given class. */
 	public Room open(int depth, int branch, HeroClass cls, Stands.Sink sink) {
-		return open(depth, branch, Room.hero(cls), sink);
+		return open(depth, branch, Room.hero(cls), 1, sink);
 	}
 
-	/** Opens a floor for a hero who may have come from another one. */
-	Room open(int depth, int branch, Hero hero, Stands.Sink sink) {
-		Room room = Room.create(depth, branch, hero, sink);
+	/** Opens a floor for a hero who may have come from another one, in a run of {@code living} heroes. */
+	public Room open(int depth, int branch, Hero hero, int living, Stands.Sink sink) {
+		Room room = Room.create(depth, branch, hero, living, sink);
 		rooms.add(room);
 		return room;
 	}

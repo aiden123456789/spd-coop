@@ -614,15 +614,15 @@ Not checked: two computers, the firewall prompt.
   half of it, rounded up, to each other living hero of the floor. Only the experience is shared: what the kill itself
   feeds — a monk's energy, the vault's rings — stays with the killer, a hero who has fallen earns nothing, and the
   others' bars move while the kill's experience popup shows only to the killer.
-- `SharedXpMixin` in the server reads the kill after the game has paid its own, works out what the kill was worth by
-  the game's own rules, ascension included, and pays each other hero through `Stage.turn`, so the rules point at the
-  hero being paid. `Room.withGlobals` installs the floor's heroes as `Stage.party`; in solo play it stays null and
+- `SharedXpMixin` in the server notes the very number the game pays the killer, ascension included, and then pays each
+  other hero through `Stage.turn`, so the rules point at the hero being paid. At first it worked the number out again
+  after the payment, and a kill that raised the killer past the enemy's last worthwhile level shared nothing. `Room.withGlobals` installs the floor's heroes as `Stage.party`; in solo play it stays null and
   nothing changes.
 - Experience now travels in every change the server notices: the broadcast signature carries a hero's experience, so
   a partial gain reaches the other players' copies of the hero and anyone watching, not only a level-up. Experience
   already rides the hero bundle to its player, and the party rows carry it.
-- Checks: `net`, two of its own — a kill shared with the round-up proven (a nine pays its neighbour five), and a
-  fallen hero left out of the next one; the eleven parts stay green, and `gradlew test repoRules`.
+- Checks: `net`, three of its own — a kill shared with the round-up proven (a nine pays its neighbour five), a
+  fallen hero left out of the next one, and a kill that raises the killer's level; the eleven parts stay green, and `gradlew test repoRules`.
 
 ## The party's share of the drop. Done 2026-12-22
 
@@ -649,11 +649,21 @@ Not checked: two computers, the firewall prompt.
   host treats clicks from its players the same way.
 - Checks: `rules` +3 (`TurnCheck`), `net` +2, `KeyTapsTest`, `TurnLogTest`, `DeltasTest`. Not seen in a window: any of it.
 
+## The party's share of a new floor. Done 2026-12-22
+
+- The other half of the loot rule: a new floor's potions and scrolls grow with the living heroes of the whole run, to three
+  times as many for five. `docs/01-gameplay.md`, "How potions and scrolls scale", has the whole rule with its exceptions.
+- `PartyLoot` holds the numbers for floors and for drops. `Room.create` calls it once the game has made the floor, so the
+  floor itself is the same for every party size. `Lobby` counts the heroes, with the one on the way.
+- Read from the online version's code: a shop's stock counts towards the extras, and chests do not.
+- Checks: `rules` +5 (`LootCheck`: 25 floors of one seed for 1, 2, 3, 5 and 7 heroes, where only potions and scrolls may
+  differ), `stairs` +1, `fall` +1. Not played by hand.
+
 ## What is left
 
 - Phase 5: playable monsters, and five people playing a run to its end. Everything else in the phase is built.
-- Co-op rules, one at a time: shared experience and the party's share of the drop are done; next are faster
-  respawns in co-op, and server settings for quest rewards, boss masks and crowns, and boss scaling.
+- Co-op rules, one at a time: shared experience and the party's share of drops and of new floors are done; next are
+  faster respawns in co-op, and server settings for quest rewards, boss masks and crowns, and boss scaling.
 - Known gaps: going up stairs can need a second click; the Ghost's and the Imp's rewards are one for the party;
   whether the Wandmaker's reward was taken is forgotten when the host ends; the original's public dungeon, where
   things come back, is not built. What has not been tried by hand is listed in `STATUS.md`.

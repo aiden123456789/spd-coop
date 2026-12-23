@@ -787,7 +787,7 @@ public final class GameServer implements AutoCloseable {
 			won = false;
 			trips.clear();
 			risen.clear();
-			lobby.restart();
+			lobby.restart(players.size());
 			broadcasters.clear();
 			away.clear();
 			for (Player p : new ArrayList<>(players.values())) {

@@ -7,10 +7,10 @@ import com.shatteredpixel.shatteredpixeldungeon.items.Generator;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.Scroll;
-import com.watabou.utils.Random;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import spdcoop.server.PartyLoot;
 import spdcoop.server.headless.Stage;
 
 /** In a run with others, the potions and scrolls an enemy drops come in greater number: half a copy
@@ -31,13 +31,8 @@ abstract class PartyLootMixin {
 		for (Hero h : Stage.party.get()) {
 			if (h.isAlive()) living++;
 		}
-		if (living <= 1) return loot;
-		float extra = 0.5f * (Math.min(5, living) - 1);
-		while (extra > 0) {
-			if (Random.Float() < Math.min(extra, 1f)) {
-				Dungeon.level.drop(Generator.random((Class<? extends Item>) loot.getClass()), self.pos).sprite.drop();
-			}
-			extra -= 1f;
+		for (int i = PartyLoot.extra(1, living); i > 0; i--) {
+			Dungeon.level.drop(Generator.random((Class<? extends Item>) loot.getClass()), self.pos).sprite.drop();
 		}
 		return loot;
 	}

@@ -107,6 +107,35 @@ Section 2 lists flaws. Until decided otherwise:
   identification (3), loot rolled for living heroes (6), unscaled bosses (7). Each gets a
   server setting, defaulting to the fork's behaviour.
 
+### How potions and scrolls scale
+
+Built 2026-12-22. All of it is in `server/.../PartyLoot.java`; solo play never runs it.
+
+| Living heroes | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| Potions and scrolls | 1x | 1.5x | 2x | 2.5x | 3x |
+
+A half left over is an even chance of one more. The two places it applies differ a little, as
+they do in the fork:
+
+| | A new floor | What an enemy drops |
+|---|---|---|
+| Heroes counted | Living heroes of the whole run, on any floor | Living heroes on the enemy's floor |
+| When | Once, when the first hero arrives. Later joiners and deaths change nothing | At each kill |
+| What is counted | Potions and scrolls lying open, separately, with a shop's stock among them. What chests, skeletons, tombs and mimics hold is not counted | The potion or scroll the enemy dropped, if it dropped one |
+| What is added | Random common kinds, free to take, in ordinary rooms. Never strength or upgrading | More of the same kind, on the same cell |
+
+- **Strength and upgrades** are counted but never added, so a party of five shares the solo
+  number of them on each floor.
+- **The rest of the dungeon stays as the seed has it.** The extras are laid after the floor is
+  made, from random numbers of their own, and do not use up the game's supply of kinds.
+- **Five people starting together** enter one after another, so the very first floor is made
+  for the first of them alone. When a lost run starts over, its first floor is made for everyone.
+- **Not scaled:** quest areas (the mine and the vault), boss floors (nothing lies there), and
+  extra finds from a Ring of Wealth or a lucky weapon.
+- **Example:** a floor with 3 potions and 2 scrolls, made while four heroes live (2.5x), gets 4
+  or 5 more potions and 3 more scrolls.
+
 ## 4. Errors in the old handoff doc
 
 - "Mobs stay dead" in vanilla: wrong. Vanilla respawns them every 50 turns.

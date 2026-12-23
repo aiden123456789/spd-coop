@@ -7,6 +7,7 @@
   "mixins": [
     "BlankedClasses",
     "CurseJokeMixin",
+    "DropCellAccess",
     "GameSceneMixin",
     "GameStageMixin",
     "HeroFallsMixin",
