@@ -1,6 +1,7 @@
 package spdcoop.soundtrack;
 
 import com.badlogic.gdx.Gdx;
+import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
@@ -62,11 +63,28 @@ public final class Soundtrack {
 		if (!paused) SCORE.tick(Math.min(0.2f, Gdx.graphics.getDeltaTime()), where, Dungeon.depth, boss);
 	}
 
-	/** A button was clicked. Returns whether our own sound was played for it, which only the menu has. */
-	public static boolean press(float volume) {
-		if (!on() || where() != Score.Where.MENU) return false;
-		SPEAKERS.press(volume);
-		return true;
+	/**
+	 * The game plays one of its short sounds, at this volume (0 if they are off). Returns whether ours takes
+	 * its place. While the better soundtrack is off, none does.
+	 */
+	public static boolean replaces(Object id, float volume) {
+		if (!(id instanceof String) || !on()) return false;
+		if (id.equals(Assets.Sounds.CLICK)) {
+			if (where() != Score.Where.MENU) return false; // only the menu has a button sound of its own
+			SPEAKERS.effect("button_press.ogg", volume);
+			return true;
+		}
+		if (id.equals(Assets.Sounds.SECRET)) {
+			SPEAKERS.effect("search_noise.ogg", volume);
+			return true;
+		}
+		if (id.equals(Assets.Sounds.DESCEND)) {
+			// An ability of the Duelist uses the same sound; the mode is set only while a floor is being entered.
+			if (InterlevelScene.mode != InterlevelScene.Mode.DESCEND && InterlevelScene.mode != InterlevelScene.Mode.FALL) return false;
+			SCORE.arrived();
+			return true;
+		}
+		return false;
 	}
 
 	public static void close() {

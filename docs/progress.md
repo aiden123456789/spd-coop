@@ -600,7 +600,8 @@ Not checked: two computers, the firewall prompt.
 - "Better soundtrack" in the settings Audio tab, off by default, in solo and network games. The original music is untouched:
   its player is kept disabled while ours is on, and still notes what it would play, so switching back works at any time.
 - Menu: its own ambience and button sound. Dungeon: the silent ambience never stops; alone for 10 to 20 s, then with one of
-  six overlays, all heard before any repeats. The broken piano plays on every way down.
+  21 overlays, all heard before any repeats. The broken piano plays on entering the dungeon and on every way down, in the
+  place of the game's own sound for it. Finding a hidden door or trap has a sound of its own as well.
 - Boss floors: the build-up until the boss is in sight, 3 s fade, boss music, 3 s fade at its death, then as elsewhere.
 - The recordings are levelled to one loudest moment (-18 LUFS momentary, peaks under -6 dB); `keep_lower` is 8 dB below.
 - `repoRules` lets `.ogg` files into the soundtrack's own folder only, and still compares them with the game's.
