@@ -58,6 +58,20 @@ class PadReaderTest {
 		assertTrue(steps >= 6 && steps <= 8, "steps " + steps);
 	}
 
+	@Test void theSpeedOfThatCanBeSet() {
+		int[] steps = new int[6];
+		for (int level = 1; level <= 5; level++) {
+			PadReader p = new PadReader();
+			p.speed(level);
+			for (int i = 0; i < 60; i++) {
+				p.update(Map.of("b12", 1f), map, 1 / 60f);
+				steps[level] += p.step(PadAction.MOVE_UP, PadAction.MOVE_DOWN);
+				assertEquals(p.step(PadAction.MOVE_UP, PadAction.MOVE_DOWN), p.buttons().step(PadAction.MOVE_UP, PadAction.MOVE_DOWN));
+			}
+		}
+		for (int level = 2; level <= 5; level++) assertTrue(steps[level] > steps[level - 1], java.util.Arrays.toString(steps));
+	}
+
 	@Test void slotsGoRound() {
 		boolean[] all = {true, true, true, true, true, true}, swapped = {false, false, false, true, true, true};
 		assertEquals(0, SlotWalk.next(all, -1, -1, 1));

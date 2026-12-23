@@ -17,6 +17,8 @@ public final class QuickKeys {
 	public static final int HEAL = 100;
 	/** The same for the ranged button. */
 	public static final int RANGED = 101;
+	/** And for the class ability. */
+	public static final int ABILITY = 102;
 
 	private static int slot = -1;
 	private static float left;

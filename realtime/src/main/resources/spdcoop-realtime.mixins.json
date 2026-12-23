@@ -47,7 +47,8 @@
     "ItemSlotMixin",
     "HealWheelAccess",
     "SelectorAccess",
-    "CrossAccess"
+    "CrossAccess",
+    "CameraMixin"
   ],
   "injectors": {
     "defaultRequire": 1

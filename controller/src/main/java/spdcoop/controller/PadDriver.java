@@ -9,12 +9,14 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.CellSelector;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
+import com.shatteredpixel.shatteredpixeldungeon.ui.ActionIndicator;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Button;
 import com.shatteredpixel.shatteredpixeldungeon.ui.InventoryPane;
 import com.shatteredpixel.shatteredpixeldungeon.ui.InventorySlot;
 import com.shatteredpixel.shatteredpixeldungeon.ui.QuickSlotButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RadialMenu;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
+import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndBag;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndGame;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndHero;
@@ -45,6 +47,7 @@ import spdcoop.controller.logic.PadTips;
 import spdcoop.controller.logic.SlotWalk;
 import spdcoop.controller.logic.StickFilter;
 import spdcoop.controller.logic.StickMath;
+import spdcoop.controller.logic.TapHold;
 import spdcoop.controller.mixin.ButtonAccess;
 import spdcoop.controller.mixin.GameSceneAccess;
 import spdcoop.controller.mixin.GameToolbarAccess;
@@ -108,12 +111,10 @@ final class PadDriver {
 	private PadAction wheelBy;
 	/** The stick was used on the wheel, and does nothing else until it is let go. */
 	private boolean stickSpent;
-	/** How long Inventory has been down, or -1. A tap opens the inventory, holding it the wheel. */
-	private float inventoryFor = -1;
-	/** The same for Heal, which heals or opens the wheel of what does. */
-	private float healFor = -1;
-	/** And for the ranged button, which takes the item in hand or opens its wheel. */
-	private float rangedFor = -1;
+	/** Inventory opens the inventory or the wheel, Heal heals or opens its own, and Ranged takes the item in hand or opens a third. */
+	private final TapHold inventory = new TapHold(), heal = new TapHold(), ranged = new TapHold();
+	/** The class ability or the attack mode, and the pause menu or the journal. */
+	private final TapHold mode = new TapHold(), pause = new TapHold();
 	/** Where the left stick pointed last, and how long ago in seconds. */
 	private float wayX, wayY, sinceWay = WAY;
 	/** The left stick was still held from walking when aiming began, and does nothing until it is let go. */
@@ -122,7 +123,7 @@ final class PadDriver {
 	private boolean pointed;
 	/** How much longer the hero may take to finish what they do before a search is forgotten, in seconds. */
 	private float searchFor;
-	private static final float HOLD = 0.35f, WAY = 1, SEARCH_WAITS = 1, AIM_WAITS = 2;
+	private static final float WAY = 1, SEARCH_WAITS = 1, AIM_WAITS = 2;
 
 	/** The cursor goes through the open inventory. */
 	boolean inPane() { return inPane; }
@@ -147,7 +148,7 @@ final class PadDriver {
 			putting = null;
 			paneAfter = null;
 			places.clear();
-			inventoryFor = healFor = rangedFor = -1;
+			for (TapHold b : new TapHold[] {inventory, heal, ranged, mode, pause}) b.forget();
 			sinceWay = WAY;
 			searchFor = aimFor = 0;
 			onRow = aimed = fireSoon = burst = again = false;
@@ -170,7 +171,12 @@ final class PadDriver {
 		boolean dungeon = s instanceof GameScene && Dungeon.hero != null && Dungeon.level != null;
 		Window window = topWindow(s);
 		windows(window != null, dungeon);
-		if (window != null || inPane) healFor = rangedFor = -1;
+		if (window != null) pause.forget();
+		if (window != null || inPane) {
+			heal.forget();
+			ranged.forget();
+			mode.forget();
+		}
 		LockOn.byHand = dungeon && ControllerHandler.controllerActive && PadCursor.shown() && ToolRow.under() == null;
 		if (window instanceof RadialMenu wheel) {
 			wheel(pad, wheel);
@@ -241,6 +247,7 @@ final class PadDriver {
 		MenuNav.hideFrame();
 		// The game ignores anything under 0.2.
 		float speed = 0.3f + 0.7f * far;
+		if (dungeon && PadSettings.sticky() && aiming() && !examining() && Foes.underCursor()) speed = StickMath.sticky(speed);
 		ControllerHandler.rightStickPosition.set(x / length * speed, y / length * speed);
 	}
 
@@ -395,8 +402,8 @@ final class PadDriver {
 		int slots = pressed(pad, PadAction.SLOT_LEFT, PadAction.SLOT_RIGHT);
 		if (slots != 0) alongTools(slots);
 		inventoryButton(pad, pane);
-		if (pad.pressed(PadAction.PAUSE)) GameScene.show(new WndGame());
-		else if (pad.pressed(PadAction.BACK)) back();
+		pauseButton(pad);
+		if (pad.pressed(PadAction.BACK)) back();
 		else if (pad.pressed(PadAction.SELECT)) select();
 		if (inPane) return;
 		if (pad.pressed(PadAction.QUICK)) openWheel(PadAction.QUICK);
@@ -416,20 +423,42 @@ final class PadDriver {
 			healButton(pad, control);
 			rangedButton(pad, control);
 		}
-		if (pad.pressed(PadAction.MODE) && control != null && control.realTime())
-			control.attackMode(control.attackMode() == AttackMode.AUTO ? AttackMode.MANUAL : AttackMode.AUTO);
+		modeButton(pad, control);
+	}
+
+	private void pauseButton(PadReader pad) {
+		if (pad.pressed(PadAction.PAUSE)) pause.press();
+		switch (pause.frame(pad.held(PadAction.PAUSE), Game.elapsed)) {
+			case TAP -> GameScene.show(new WndGame());
+			case HOLD -> GameKeys.tap(SPDAction.JOURNAL); // opens at the page that flashes, if one does
+			default -> {}
+		}
+	}
+
+	private void modeButton(PadReader pad, HeroControl control) {
+		if (pad.pressed(PadAction.MODE)) mode.press();
+		boolean modes = control != null && control.realTime();
+		switch (mode.frame(pad.held(PadAction.MODE), Game.elapsed)) {
+			case TAP -> {
+				if (ActionIndicator.action != null) GameKeys.tap(SPDAction.TAG_ACTION);
+				else GLog.i(modes ? "No ability is ready. Hold the button to switch Auto / Manual." : "No ability is ready.");
+			}
+			case HOLD -> {
+				if (modes) control.attackMode(control.attackMode() == AttackMode.AUTO ? AttackMode.MANUAL : AttackMode.AUTO);
+			}
+			default -> {}
+		}
 	}
 
 	private void healButton(PadReader pad, HeroControl control) {
-		if (pad.pressed(PadAction.HEAL)) {
-			healFor = 0;
-		} else if (healFor >= 0 && !pad.held(PadAction.HEAL)) {
-			healFor = -1;
-			control.heal();
-		} else if (healFor >= 0 && (healFor += Game.elapsed) >= HOLD) {
-			healFor = -1;
-			wheelBy = PadAction.HEAL;
-			control.healWheel();
+		if (pad.pressed(PadAction.HEAL)) heal.press();
+		switch (heal.frame(pad.held(PadAction.HEAL), Game.elapsed)) {
+			case TAP -> control.heal();
+			case HOLD -> {
+				wheelBy = PadAction.HEAL;
+				control.healWheel();
+			}
+			default -> {}
 		}
 	}
 
@@ -444,18 +473,21 @@ final class PadDriver {
 				if (!LockOn.byHand) fire(-1);
 				else if (pointed) clickUnderCursor();
 			} else if (!control.rangedAgain()) {
-				rangedFor = 0;
+				ranged.press();
 			}
-		} else if (rangedFor >= 0 && !pad.held(PadAction.RANGED)) {
-			rangedFor = -1;
-			leaveSlots();
-			firstTarget();
-			control.ranged();
-		} else if (rangedFor >= 0 && (rangedFor += Game.elapsed) >= HOLD) {
-			rangedFor = -1;
-			wheelBy = PadAction.RANGED;
-			leaveSlots();
-			control.rangedWheel();
+		}
+		switch (ranged.frame(pad.held(PadAction.RANGED), Game.elapsed)) {
+			case TAP -> {
+				leaveSlots();
+				firstTarget();
+				control.ranged();
+			}
+			case HOLD -> {
+				wheelBy = PadAction.RANGED;
+				leaveSlots();
+				control.rangedWheel();
+			}
+			default -> {}
 		}
 	}
 
@@ -747,6 +779,7 @@ final class PadDriver {
 		}
 		Item item = slot >= 0 ? Dungeon.quickslot.getItem(slot) : null;
 		int cell = item == null ? QuickSlotButton.autoAim(c) : QuickSlotButton.autoAim(c, item);
+		if (cell < 0) Pads.refuse(); // something will stop it
 		firingAt = c; // the cell may be beside them
 		GameScene.handleCell(cell >= 0 ? cell : c.pos);
 		firingAt = null;
@@ -807,13 +840,12 @@ final class PadDriver {
 	private void inventoryButton(PadReader pad, InventoryPane pane) {
 		if (pad.pressed(PadAction.INVENTORY)) {
 			if (inPane) inventory(pane);
-			else inventoryFor = 0;
-		} else if (inventoryFor >= 0 && !pad.held(PadAction.INVENTORY)) {
-			inventoryFor = -1;
-			inventory(pane);
-		} else if (inventoryFor >= 0 && (inventoryFor += Game.elapsed) >= HOLD) {
-			inventoryFor = -1;
-			openWheel(PadAction.INVENTORY);
+			else inventory.press();
+		}
+		switch (inventory.frame(pad.held(PadAction.INVENTORY), Game.elapsed)) {
+			case TAP -> inventory(pane);
+			case HOLD -> openWheel(PadAction.INVENTORY);
+			default -> {}
 		}
 	}
 

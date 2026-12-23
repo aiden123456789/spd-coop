@@ -11,6 +11,7 @@ import com.watabou.utils.GameSettings;
 import java.util.HashMap;
 import java.util.Map;
 import org.lwjgl.glfw.GLFW;
+import spdcoop.api.Feel;
 import spdcoop.controller.logic.PadAction;
 import spdcoop.controller.logic.PadMap;
 import spdcoop.controller.logic.PadNames;
@@ -46,6 +47,7 @@ public final class Pads {
 		if (tried) return sdl != null;
 		if (Gdx.graphics == null) return false; // a server, or a check: nobody plays here
 		tried = true;
+		Feel.refused = Pads::refuse;
 		try {
 			sdl = new SdlPads();
 			System.out.println("Controllers: SDL 3");
@@ -76,6 +78,8 @@ public final class Pads {
 		PadDevice d = device();
 		// Another window is in front: the controller is not for us.
 		Map<String, Float> inputs = d == null || !focused() && !(DEVELOPER && d == givenDevice) ? Map.of() : settled(d.inputs());
+		if (second >= 0 && (second -= Game.elapsed) < 0) light(0.6f, 50);
+		reader.speed(PadSettings.stepSpeed());
 		reader.update(inputs, d == null ? map(PadDevice.GAMEPAD, true) : map(d.profile(), d.known()), Game.elapsed);
 		if (inputs.values().stream().anyMatch(v -> v >= PadReader.DOWN)) ControllerHandler.controllerActive = true;
 		if (WndPadButtons.capture(inputs)) {
@@ -111,6 +115,22 @@ public final class Pads {
 
 	public static void rumble(int milliseconds) {
 		if (sdl != null) sdl.rumble(1, milliseconds);
+	}
+
+	/** Seconds until the second half of {@link #refuse}, or -1. */
+	private static float second = -1;
+
+	private static void light(float strength, int milliseconds) {
+		if (sdl != null && ControllerHandler.controllerActive && PadSettings.vibration()) sdl.rumble(strength, milliseconds);
+	}
+
+	/** Barely more than a click: another enemy is locked on. */
+	static void tick() { light(0.35f, 30); }
+
+	/** Twice in a row: that does not work. */
+	static void refuse() {
+		light(0.6f, 50);
+		second = 0.12f;
 	}
 
 	// ---- button maps, kept with the game's settings
@@ -168,14 +188,15 @@ public final class Pads {
 				: action == SPDAction.QUICKSLOT_SELECTOR ? PadAction.QUICK
 				: action == SPDAction.HERO_INFO ? PadAction.HERO
 				: action == SPDAction.TAG_ATTACK || action == SPDAction.RIGHT_CLICK ? PadAction.ATTACK
-				: action == SPDAction.TAG_ACTION ? PadAction.ABILITY
+				: action == SPDAction.TAG_ACTION ? input(PadAction.ABILITY).isEmpty() ? PadAction.MODE : PadAction.ABILITY
 				: action == SPDAction.JOURNAL ? PadAction.JOURNAL
 				: action == SPDAction.ZOOM_IN ? PadAction.ZOOM_IN
 				: action == SPDAction.ZOOM_OUT ? PadAction.ZOOM_OUT
 				: action == SPDAction.LEFT_CLICK || action == SPDAction.TAG_LOOT ? PadAction.SELECT
 				: action == SPDAction.BACK ? Game.scene() instanceof GameScene && !GameScene.showingWindow() ? PadAction.PAUSE : PadAction.BACK
 				: null;
-		return a == null || input(a).isEmpty() ? 0 : NAMED + a.ordinal();
+		boolean held = a == PadAction.JOURNAL && !input(PadAction.PAUSE).isEmpty();
+		return a == null || input(a).isEmpty() && !held ? 0 : NAMED + a.ordinal();
 	}
 
 	/** What is printed on that button, or null if the code is none of ours. */
@@ -183,7 +204,9 @@ public final class Pads {
 		int n = code - NAMED;
 		if (n < 0 || n >= PadAction.values().length) return null;
 		PadDevice d = device();
-		return PadNames.of(input(PadAction.values()[n]), family(d), d == null || d.known());
+		PadAction a = PadAction.values()[n];
+		boolean held = a == PadAction.JOURNAL && input(a).isEmpty();
+		return (held ? "hold " : "") + PadNames.of(input(held ? PadAction.PAUSE : a), family(d), d == null || d.known());
 	}
 
 	// ---- input from elsewhere

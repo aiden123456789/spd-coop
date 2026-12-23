@@ -17,17 +17,23 @@ class PadTipsTest {
 
 	@Test
 	void selectSaysWhatItWouldDo() {
-		assertEquals("Interact", label(PadTips.list(Place.WALKING, false, false, null, PadTips.Pane.NONE), PadAction.SELECT));
-		assertEquals("Approach", label(PadTips.list(Place.WALKING, true, false, null, PadTips.Pane.NONE), PadAction.SELECT));
-		assertEquals("Attack", label(PadTips.list(Place.WALKING, true, true, null, PadTips.Pane.NONE), PadAction.SELECT));
-		assertEquals("Throw", label(PadTips.list(Place.AIMING, true, true, null, PadTips.Pane.NONE), PadAction.RANGED));
+		assertEquals("Interact", label(PadTips.list(Place.WALKING, false, false, null, false, PadTips.Pane.NONE), PadAction.SELECT));
+		assertEquals("Approach", label(PadTips.list(Place.WALKING, true, false, null, false, PadTips.Pane.NONE), PadAction.SELECT));
+		assertEquals("Attack", label(PadTips.list(Place.WALKING, true, true, null, false, PadTips.Pane.NONE), PadAction.SELECT));
+		assertEquals("Throw", label(PadTips.list(Place.AIMING, true, true, null, false, PadTips.Pane.NONE), PadAction.RANGED));
 	}
 
 	@Test
 	void theModeIsOnlyThereInRealTime() {
-		assertEquals(null, label(PadTips.list(Place.WALKING, false, false, null, PadTips.Pane.NONE), PadAction.MODE));
-		assertEquals("Set manual", label(PadTips.list(Place.WALKING, false, false, true, PadTips.Pane.NONE), PadAction.MODE));
-		assertEquals("Set auto", label(PadTips.list(Place.WALKING, false, false, false, PadTips.Pane.NONE), PadAction.MODE));
+		assertEquals(null, label(PadTips.list(Place.WALKING, false, false, null, false, PadTips.Pane.NONE), PadAction.MODE));
+		assertEquals("Hold: Set manual", label(PadTips.list(Place.WALKING, false, false, true, false, PadTips.Pane.NONE), PadAction.MODE));
+		assertEquals("Hold: Set auto", label(PadTips.list(Place.WALKING, false, false, false, false, PadTips.Pane.NONE), PadAction.MODE));
+	}
+
+	@Test
+	void anAbilityThatIsReadyIsNamedFirst() {
+		assertEquals("Ability, hold: Set manual", label(PadTips.list(Place.WALKING, false, false, true, true, PadTips.Pane.NONE), PadAction.MODE));
+		assertEquals("Ability", label(PadTips.list(Place.WALKING, false, false, null, true, PadTips.Pane.NONE), PadAction.MODE));
 	}
 
 	/** One button must not promise two things at once, whatever the controller. */
@@ -35,7 +41,7 @@ class PadTipsTest {
 	void noButtonIsShownTwice() {
 		for (Place p : Place.values()) for (boolean known : new boolean[] {true, false}) {
 			var seen = new HashSet<String>();
-			List<Tip> tips = PadTips.list(p, true, true, true, PadTips.Pane.NONE);
+			List<Tip> tips = PadTips.list(p, true, true, true, true, PadTips.Pane.NONE);
 			assertFalse(tips.isEmpty());
 			for (Tip t : tips) for (PadAction a : t.buttons()) {
 				List<String> in = a.defaults(known);
@@ -58,13 +64,13 @@ class PadTipsTest {
 	@Test
 	void theQuickslotButtonIsFadedForWhatCannotGoInOne() {
 		for (Place p : new Place[] {Place.PANE, Place.BAG}) for (boolean fits : new boolean[] {true, false}) {
-			List<Tip> tips = PadTips.list(p, false, false, true, new PadTips.Pane(false, true, false, fits, true));
+			List<Tip> tips = PadTips.list(p, false, false, true, false, new PadTips.Pane(false, true, false, fits, true));
 			assertEquals(!fits, tips.stream().filter(t -> t.buttons().contains(PadAction.QUICKSWAP)).findFirst().orElseThrow().off());
 		}
 	}
 
 	private static List<Tip> pane(boolean row, boolean item, boolean quick, boolean canWait) {
-		return PadTips.list(Place.PANE, false, false, true, new PadTips.Pane(row, item, quick, item, canWait));
+		return PadTips.list(Place.PANE, false, false, true, false, new PadTips.Pane(row, item, quick, item, canWait));
 	}
 
 	@Test

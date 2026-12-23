@@ -959,13 +959,28 @@ Not checked: two computers, the firewall prompt.
 - Checks: `TargetStepTest`, `PadMapTest`; `solo` for what is offered and what comes next; in windows on both interface sizes, alone and with
   two players, for the rest. Not yet with a real controller.
 
+### Smoother controls
+
+- R3 in the dungeon: a tap uses the class ability, holding it switches Auto / Manual. Menu: a tap pauses, holding it opens the journal, at the page
+  that flashes if one does. Both belong to the actions that had those buttons, so saved layouts need no change. `TapHold` is the one
+  place that tells a tap from holding; Heal, Ranged and Inventory use it too.
+- An ability pressed while the hero is busy, on the keyboard as well, is kept and used when they are free (`QuickKeys.ABILITY`). A guest's goes to the
+  host, which waits by itself.
+- The view slides just far enough to show the enemy that is locked on when it is off the screen or behind the interface, and goes back a second after
+  aiming ends (`Reveal`, `TargetView`). Not with the mouse, and not once the player has dragged the view.
+- "Sticky Aiming Cursor": aiming by hand, the cursor goes at 45% of its speed over an enemy. It is never pulled anywhere. On by default.
+- Vibration: a light tick when another enemy is locked on, two short ones for nothing to throw, an empty wand or no clear shot (`Feel`).
+- "Step Speed": how fast a held stick or D-pad goes from one thing to the next. The middle is how it was.
+- Checks: `TapHoldTest`, `RevealTest`, `PadReaderTest`, `PadTipsTest`; `engine` for the ability; in windows for the rest. Not yet with a real controller.
+
 ### To try with a real controller
 
 1. Inventory: L2 and R2 go between quick items, worn and bag; L1 and R1 change the bag.
 2. X on a bag item: into the first free slot; on an item in a slot: out. With all of them full: pick one to replace.
 3. The same with "Item Wheel Only": the wheel opens to pick a part, all can be reached with the stick.
 4. L1 and R1 go through the quickslots only, the top row and then the lower one.
-5. Hold Y: quick menu. L4: nothing, unless it was given something. R3: Auto / Manual in the dungeon.
+5. Hold Y: quick menu. L4: nothing, unless it was given something. R3 in the dungeon: tap for the class ability, hold for Auto / Manual.
 6. L3 in the inventory: examine, again to search. R3 there: Wait, and in a network game AFK and back.
 7. Next to an enemy in a network game the "Wait" hint is faded.
 8. R2: tap to lock on, left stick from enemy to enemy, R2 or A to throw, B to cancel. Hold R2 for the wheel. How fast a held stick steps.
+9. Hold Menu for the journal. Whether holding R3 is easy, how strong the ticks feel, the sticky cursor, and Step Speed.

@@ -249,6 +249,19 @@ final class TurnCheck {
 		r.check("a quickslot key pressed on the way stops the hero and is used once", toolbar && taken && used.equals(List.of(2)) && when >= 1 && when <= 2 && hero.pos == row + when,
 				toolbar + " " + taken + ", used " + used + " after " + when + " tiles");
 
+		// The class ability waits its turn in the same way.
+		run(1.5f);
+		used.clear();
+		boolean free = !QuickKeys.key(QuickKeys.ABILITY, true) && !QuickKeys.key(QuickKeys.ABILITY, false);
+		hero.spendAndNext(1);
+		RealTime.tick();
+		boolean waits = QuickKeys.key(QuickKeys.ABILITY, true) && QuickKeys.key(QuickKeys.ABILITY, false);
+		for (int i = 0; i < 80; i++) {
+			RealTime.tick();
+			QuickKeys.frame(RealTime.DT, n -> used.add(hero.ready ? n : -1));
+		}
+		r.check("an ability pressed while busy is used once, when the hero is free", free && waits && used.equals(List.of(QuickKeys.ABILITY)), free + " " + waits + " " + used);
+
 		// Down while free, up while busy.
 		run(1.5f);
 		used.clear();
