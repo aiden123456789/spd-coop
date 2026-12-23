@@ -125,6 +125,8 @@ public final class Pads {
 
 	/** The controller has the inventory at the bottom of the screen. */
 	static PadDriver driver() { return driver; }
+	/** A cell was picked, perhaps for a shot. */
+	public static void aimed(int cell) { driver.shot(cell); }
 	static boolean inPane() { return driver.inPane(); }
 
 	/** The first input for this action on the controller in use, or "". */

@@ -1,7 +1,6 @@
 package spdcoop.client;
 
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
-import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.watabou.noosa.Game;
 import java.io.IOException;
 import java.net.ConnectException;
@@ -22,6 +21,8 @@ import spdcoop.server.ws.WsConnection;
 final class Arrival {
 	interface Connector { WsConnection connect() throws IOException; }
 
+	/** How the game marks the colour of a line. */
+	private static final String MARK = "^(\\+\\+|--|\\*\\*|@@) ";
 	private static final long ANSWER_MS = 15_000, PING_MS = 2_000;
 
 	private final HeroClass cls;
@@ -96,7 +97,7 @@ final class Arrival {
 				} else if (m instanceof Messages.ChatMessage x) {
 					ChatLog.add(x.name(), x.text());
 				} else if (m instanceof Messages.Event e && e.event() instanceof Messages.Text t) {
-					ChatLog.add("", t.text().replace(GLog.WARNING, ""));
+					ChatLog.add("", t.text().replaceFirst(MARK, ""));
 				} else if (m instanceof Messages.Welcome w) {
 					heroId = w.heroId();
 					playerId = w.playerId();
@@ -136,6 +137,12 @@ final class Arrival {
 	void start() { send(new Messages.Order(Messages.Order.ENTER, "")); }
 
 	void ready(boolean is) { send(new Messages.Order(is ? Messages.Order.READY : Messages.Order.NOT_READY, "")); }
+
+	/** Whether this player hosts the game, or is an operator of the server. */
+	boolean op() { return party != null && party.members().stream().anyMatch(m -> isMe(m) && m.op()); }
+
+	/** Sends somebody away. The host only does it for an operator. */
+	void kick(String name) { send(new Messages.Order(Messages.Order.KICK, name)); }
 
 	boolean entering() { return entering; }
 

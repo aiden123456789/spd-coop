@@ -904,6 +904,22 @@ Not checked: two computers, the firewall prompt.
 - Protocol 8: `Party` says whether the lobby waits and who is ready. Everyone has to update together.
 - Checks: `WaitCheck` (part `wait`).
 
+### Operators, the chat, and throwing without a break
+
+- The host can send players away in the waiting screen and the lobby, or with `/kick NAME` in the chat at any time.
+- A dedicated server has operators, as Minecraft does: `op NAME`, `deop NAME` and `ops` in its console, kept in `ops.txt`. They
+  get the same buttons, and the console's commands in the chat, except `stop`. Protocol 9.
+- The chat of the waiting screen is three lines higher where the screen allows, and the mouse wheel goes back in it. A new line
+  does not move what is being read. "Chat History" in Interface Settings keeps 50 to 500 lines, 100 to begin with.
+- "Auto-Select Similar Item" in Control Settings, on by default: when the item of the marked quickslot is used up, the next slot
+  with the same item is marked, or else one of its kind (thrown weapons, bombs, potions, scrolls, stones, seeds, food).
+- Select pressed again and again, less than a second apart, goes on throwing at the same enemy or spot, also with the next
+  weapon. After a pause it aims first, as always. Wands always aim first, to save charges. What takes over and is
+  not thrown is not used by the same burst of presses.
+- Fixed: a quickslot key pressed while the last item was in the air opened the window to pick another item.
+- Windows with tabs are one colour throughout: the darker rim inside them and the shadow on the tabs are gone.
+- Checks: `NextSlotTest`; `console` and `wait` for operators and the host; in windows for the rest.
+
 ### To try with a real controller
 
 1. Inventory: L2 and R2 go between quick items, worn and bag; L1 and R1 change the bag.

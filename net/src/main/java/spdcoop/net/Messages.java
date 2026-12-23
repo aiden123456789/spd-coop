@@ -110,6 +110,8 @@ public final class Messages {
 		public static final int AFK = 7;
 		/** In a lobby that is {@link Party#waiting()}: the player is ready for the game to start, or not any more. */
 		public static final int READY = 8, NOT_READY = 9;
+		/** From the lobby, by an operator: the player called {@code name} has to go. They may join again. */
+		public static final int KICK = 10;
 	}
 
 	/** Put an item in a quickslot; item 0 empties the slot. */
@@ -219,9 +221,9 @@ public final class Messages {
 	public record Party(boolean waiting, List<Member> members) implements Message {
 		public static final int TYPE = 0x88;
 
-		/** Who is still in the lobby has no hero and depth 0. {@code armorTier} is what their portrait wears. {@code expMax} is what the next level takes. */
+		/** Who is still in the lobby has no hero and depth 0. {@code armorTier} is what their portrait wears. {@code expMax} is what the next level takes. {@code op} is the host, or an operator of the server. */
 		public record Member(int playerId, int heroId, String name, String heroClass, int armorTier, int hp, int hpMax, int level, int exp, int expMax,
-				int depth, boolean alive, boolean afk, boolean ready) {}
+				int depth, boolean alive, boolean afk, boolean ready, boolean op) {}
 	}
 
 	/** The answer to a {@link Look}, after which the server closes the connection. */

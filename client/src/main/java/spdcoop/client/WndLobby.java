@@ -20,7 +20,7 @@ import spdcoop.server.Lobby;
  * everyone waits here until they are ready, and the first player starts the game for all.
  */
 final class WndLobby extends Window {
-	private static final int ROW = 17, CHAT = 50, BUTTON = 16, LEAVE = 70, GREY = 0xB0B0A4, GREEN = 0x44FF44;
+	private static final int ROW = 17, KICK = 28, CHAT = 50, MORE_LINES = 3, BUTTON = 16, LEAVE = 70, GREY = 0xB0B0A4, GREEN = 0x44FF44;
 	private final int wide = Rows.window();
 	private final float top, countTop;
 	private final Arrival arrival;
@@ -29,6 +29,9 @@ final class WndLobby extends Window {
 	private final RenderedTextBlock title, count;
 	private final ChatPane chat;
 	private final RedButton enter, leave;
+	/** One for each row, for an operator. They stay while the rows are made anew, so that a press is never lost. */
+	private final RedButton[] kick = new RedButton[Lobby.MAX_PLAYERS];
+	private final String[] names = new String[kick.length];
 	private Messages.Party shown;
 	/** Whether the player may start the game, and whether they have said that they are ready. */
 	private boolean first, ready;
@@ -62,6 +65,12 @@ final class WndLobby extends Window {
 			@Override protected void onClick() { WndLobby.this.onBackPressed(); }
 		};
 		add(leave);
+		for (int i = 0; i < kick.length; i++) {
+			int n = i;
+			add(kick[i] = new RedButton("Kick", 6) {
+				@Override protected void onClick() { if (names[n] != null) arrival.kick(names[n]); }
+			});
+		}
 		show(arrival.party());
 		PointerEvent.clearKeyboardThisPress = false;
 	}
@@ -83,6 +92,13 @@ final class WndLobby extends Window {
 		PixelScene.align(count);
 		rows.clear();
 		float y = top;
+		boolean op = arrival.op();
+		for (int i = 0; i < kick.length; i++) {
+			Messages.Party.Member m = i < party.size() ? party.get(i) : null;
+			names[i] = op && m != null && !arrival.isMe(m) ? m.name() : null;
+			kick[i].visible = kick[i].active = names[i] != null;
+			kick[i].setRect(wide - KICK - 2, top + i * (ROW + 1) + 2, KICK, ROW - 4);
+		}
 		for (Messages.Party.Member m : party.subList(0, Math.min(party.size(), Lobby.MAX_PLAYERS))) {
 			ColorBlock back = new ColorBlock(wide, ROW, 0xFF34362F);
 			back.y = y;
@@ -100,10 +116,13 @@ final class WndLobby extends Window {
 			y += ROW + 1;
 		}
 		float chatTop = y + Heading.HEIGHT + 2;
-		resize(wide, (int) Math.ceil(chatTop + CHAT + 2 + BUTTON));
+		// As high as the screen allows with this many players.
+		float room = PixelScene.uiCamera.height - chrome.marginVer() - 8 - (chatTop + 2 + BUTTON);
+		int chatHigh = (int) Math.max(CHAT, Math.min(room, CHAT + Math.ceil(MORE_LINES * ChatPane.line())));
+		resize(wide, (int) Math.ceil(chatTop + chatHigh + 2 + BUTTON));
 		heading.setRect(0, y, wide, Heading.HEIGHT);
-		chat.setRect(0, chatTop, wide, CHAT);
-		enter.setRect(0, chatTop + CHAT + 2, wide - LEAVE - 1, BUTTON);
+		chat.setRect(0, chatTop, wide, chatHigh);
+		enter.setRect(0, chatTop + chatHigh + 2, wide - LEAVE - 1, BUTTON);
 		leave.setRect(wide - LEAVE, enter.top(), LEAVE, BUTTON);
 	}
 

@@ -17,7 +17,7 @@ public final class Foes {
 
 	private Foes() {}
 
-	private static boolean inSight(Char c) {
+	static boolean inSight(Char c) {
 		return c != null && c.isAlive() && c.alignment == Char.Alignment.ENEMY && c.invisible <= 0
 				&& Actor.chars().contains(c) && Dungeon.level.heroFOV[c.pos];
 	}

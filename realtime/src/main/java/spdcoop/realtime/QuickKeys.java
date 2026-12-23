@@ -1,6 +1,7 @@
 package spdcoop.realtime;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.QuickSlot;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import java.util.function.IntConsumer;
 
@@ -17,6 +18,8 @@ public final class QuickKeys {
 
 	private static int slot = -1;
 	private static float left;
+	/** The slot had something in it when its key was pressed. */
+	private static boolean filled;
 	/** The key that is down and already dealt with, so that letting go of it does nothing more. */
 	private static int down = -1;
 
@@ -42,6 +45,7 @@ public final class QuickKeys {
 		if (pressed) down = n;
 		slot = n;
 		left = REMEMBER;
+		filled = has(n);
 		// Stop walking after this step: the player wants to do something else now.
 		NextInput.drop(h);
 		return true;
@@ -62,6 +66,10 @@ public final class QuickKeys {
 		if (!h.ready) return;
 		int n = slot;
 		clear();
+		// The last one was used up meanwhile: nobody asked for another item to be picked for the slot.
+		if (filled && !has(n)) return;
 		use.accept(n);
 	}
+
+	private static boolean has(int n) { return n < QuickSlot.SIZE && Dungeon.quickslot.isNonePlaceholder(n); }
 }

@@ -87,6 +87,11 @@ The secret goes to the host as it is, over a connection that is not encrypted, s
 the password and a name, not someone who can listen in or runs a host of their own. While a name is
 in use nobody else gets it, unless its connection has been silent for 5 seconds.
 
+Whoever hosts is known to their server by the fingerprint of the same secret (`ServerMain.HOST`), and may remove players:
+with a button in the lobby, or `/kick NAME` in the chat. On a dedicated server that goes for its operators, whom the console names
+with `op NAME` and `Ops` keeps in `ops.txt`, by fingerprint as well: a name alone proves nothing. They have every
+command of the console in the chat, with a slash in front, but `stop`, and `list` shows them no addresses.
+
 A game is private unless it was given a name for the list. `Look` instead of `Hello` asks for that list: the server
 answers for itself and for the other games on its computer (`Listing`), whose ports it was told at the start.
 

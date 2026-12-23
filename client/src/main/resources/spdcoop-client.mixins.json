@@ -8,6 +8,7 @@
     "AttackEndsMixin",
     "BeamEndsMixin",
     "CellSelectorMixin",
+    "ChatHistoryMixin",
     "ChatKeyMixin",
     "ChatKeyNameMixin",
     "DropAmountMixin",

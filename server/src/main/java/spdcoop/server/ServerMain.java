@@ -31,6 +31,8 @@ public final class ServerMain {
 	public static final String PASSWORD = "SPDCOOP_PASSWORD";
 	/** What the game is called in the list of games. Without it the game is private. */
 	public static final String ROOM = "SPDCOOP_ROOM";
+	/** Who hosts: the {@link GameServer#fingerprint} of the player whose window started this. */
+	public static final String HOST = "SPDCOOP_HOST";
 	public static final int DEFAULT_PORT = 25570;
 	/** Before every line that is meant for whoever runs the server, and not for the log. */
 	private static final String SAYS = "SPDCOOP SAYS ";
@@ -55,8 +57,10 @@ public final class ServerMain {
 			boolean console = Boolean.getBoolean("spdcoop.console");
 			if (console) {
 				PrintStream out = new PrintStream(new FileOutputStream(FileDescriptor.out), true, StandardCharsets.UTF_8);
-				server.console(Path.of(System.getProperty("spdcoop.bans", "bans.txt")), line -> out.println(SAYS + line));
+				server.console(Path.of(System.getProperty("spdcoop.bans", "bans.txt")), Path.of(System.getProperty("spdcoop.ops", "ops.txt")), line -> out.println(SAYS + line));
 			}
+			String host = System.getenv(HOST);
+			if (!console && host != null) server.host(host);
 			if (console || Boolean.getBoolean("spdcoop.child")) listen(server, console);
 			CountDownLatch saved = new CountDownLatch(1);
 			Runtime.getRuntime().addShutdownHook(new Thread(() -> {

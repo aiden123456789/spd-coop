@@ -155,6 +155,7 @@ public final class Codec {
                 w.bool(p.alive());
                 w.bool(p.afk());
                 w.bool(p.ready());
+                w.bool(p.op());
             }
         } else if (m instanceof Messages.Respawn x) {
             w.u8(Messages.Respawn.TYPE);
@@ -320,7 +321,7 @@ public final class Codec {
     }
 
     private static int order(int v) {
-        if (v < Messages.Order.SEARCH || v > Messages.Order.NOT_READY) {
+        if (v < Messages.Order.SEARCH || v > Messages.Order.KICK) {
             throw new ProtocolException("rule 7: bad order");
         }
         return v;
@@ -530,12 +531,12 @@ public final class Codec {
         Messages.Party party() {
             boolean waiting = bool();
             long n = varint();
-            if (n < 0L || n > (d.length - i) / 14L) {
+            if (n < 0L || n > (d.length - i) / 15L) {
                 throw new ProtocolException("rule 3: truncated members");
             }
             List<Messages.Party.Member> out = new ArrayList<>((int) n);
             for (long k = 0; k < n; k++) {
-                out.add(new Messages.Party.Member(zig(), zig(), string(), string(), zig(), zig(), zig(), zig(), zig(), zig(), zig(), bool(), bool(), bool()));
+                out.add(new Messages.Party.Member(zig(), zig(), string(), string(), zig(), zig(), zig(), zig(), zig(), zig(), zig(), bool(), bool(), bool(), bool()));
             }
             return new Messages.Party(waiting, out);
         }

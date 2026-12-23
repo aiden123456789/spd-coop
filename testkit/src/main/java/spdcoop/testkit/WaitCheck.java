@@ -26,6 +26,7 @@ final class WaitCheck {
 	private WaitCheck(NetCheck.Check check) throws IOException {
 		this.check = check;
 		server = new GameServer(0, InetAddress.getLoopbackAddress(), "", SEED);
+		server.host(GameServer.fingerprint("secret of gil"));
 	}
 
 	static void run(NetCheck.Check check) {
@@ -118,6 +119,18 @@ final class WaitCheck {
 		gil.enter();
 		boolean unready = begins();
 		check.check("only the first player starts the game, and only when the others are ready", !early && seen && !other && !unready, early + ", " + seen + ", " + other + ", " + unready);
+
+		ida.send(new Messages.Order(Messages.Order.KICK, "hal"));
+		gil.send(new Messages.Order(Messages.Order.KICK, "GIL"));
+		boolean safe = !until(40, () -> hal.conn.closed() || gil.conn.closed());
+		NetCheck.Client jo = new NetCheck.Client(server.port(), "ida2", "", Protocol.VERSION, "WARRIOR");
+		clients.add(jo);
+		until(200, () -> gil.party == 4);
+		gil.send(new Messages.Order(Messages.Order.KICK, "ida2"));
+		boolean gone = until(200, jo.conn::closed) && jo.conn.closeReason().equals("You were removed from the game") && until(40, () -> gil.party == 3);
+		clients.remove(jo);
+		boolean marked = gil.members.stream().allMatch(m -> m.op() == m.name().equals("gil"));
+		check.check("the host can send somebody away, and nobody else can", safe && gone && marked, safe + ", " + gone + ", " + gil.members);
 
 		leave(gil);
 		NetCheck.Client again = join("gil");

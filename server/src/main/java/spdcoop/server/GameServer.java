@@ -80,6 +80,7 @@ public final class GameServer implements AutoCloseable {
 
 	/** After this long without a word from a connection, someone of the same name may take over. */
 	static final long GONE_MS = 5_000;
+	static final String KICKED = "You were removed from the game";
 	private static final String NOT_SAVED = "The host cannot save this run.";
 	private static final String NOT_YET = "That does not work in multiplayer yet.";
 
@@ -143,6 +144,8 @@ public final class GameServer implements AutoCloseable {
 		final Session session;
 		final HeroClass cls;
 		final String token;
+		/** The fingerprint of that. */
+		final String owner;
 		/** Whether the game may start as far as they are concerned. */
 		boolean ready;
 		long heard;
@@ -152,6 +155,7 @@ public final class GameServer implements AutoCloseable {
 			this.session = session;
 			this.cls = cls;
 			this.token = token;
+			owner = Seat.print(token);
 			heard = now;
 			orders = new Allowance(ORDERS_AT_ONCE, ORDERS_A_SECOND, now);
 			lines = new Allowance(LINES_AT_ONCE, LINES_A_SECOND, now);
@@ -163,8 +167,10 @@ public final class GameServer implements AutoCloseable {
 	/** What this game is called in the list of games, or "" when it is private. */
 	private String title = "";
 	private int most = Lobby.MAX_PLAYERS;
-	/** For a server that somebody runs by hand, or null. */
+	/** The commands, or null. */
 	private Console console;
+	/** The fingerprint of the player whose game this is, or "" when nobody in it hosts it. */
+	private String host = "";
 	/** A difficulty that has yet to be set, or null. */
 	private volatile Difficulty picked;
 	private final ConcurrentLinkedQueue<String> commands = new ConcurrentLinkedQueue<>();
@@ -308,7 +314,19 @@ public final class GameServer implements AutoCloseable {
 	public void limit(int players) { most = Math.max(1, Math.min(Lobby.MAX_PLAYERS, players)); }
 
 	/** Gives whoever runs this server something to type in; {@code out} gets the answers and the news. */
-	public void console(Path bans, Consumer<String> out) { console = new Console(this, bans, out); }
+	public void console(Path bans, Path ops, Consumer<String> out) { console = new Console(this, bans, ops, out); }
+
+	/** A player hosts this game, and may use the commands in it. {@code owner} is their {@link #fingerprint}. */
+	public void host(String owner) {
+		host = owner;
+		console = new Console(this, null, null, line -> { });
+	}
+
+	/** How a player's secret is known again without keeping it. */
+	public static String fingerprint(String token) { return Seat.print(token); }
+
+	/** Whether the player with this fingerprint may use the commands. */
+	private boolean op(String owner) { return !owner.isEmpty() && (owner.equals(host) || console != null && console.op(owner)); }
 
 	/** One line that was typed there. Safe from any thread. */
 	public void command(String line) { commands.add(line); }
@@ -501,13 +519,15 @@ public final class GameServer implements AutoCloseable {
 			for (Message m : in.size() > MAX_PER_BEAT ? List.<Message>of() : in) {
 				if (!g.orders.take(now)) continue;
 				if (m instanceof Messages.Ping x) send(g.session, new Messages.Pong(now, x.clientTime()));
-				else if (m instanceof Messages.Chat x) chat(g.session, g.lines, x.text());
+				else if (m instanceof Messages.Chat x) chat(g.session, g.owner, g.lines, x.text());
 				else if (m instanceof Messages.Order x && x.what() == Messages.Order.ENTER) {
 					enter = true;
 					break; // they send nothing else until they are there
 				} else if (m instanceof Messages.Order x && (x.what() == Messages.Order.READY || x.what() == Messages.Order.NOT_READY)) {
 					g.ready = x.what() == Messages.Order.READY;
 					party();
+				} else if (m instanceof Messages.Order x && x.what() == Messages.Order.KICK && console != null && op(g.owner)) {
+					console.run("kick " + x.name(), g.session.name(), answer(g.session));
 				}
 			}
 			if (g.session.lost() || in.size() > MAX_PER_BEAT || now - g.heard > SILENT_MS) dismiss(g, "Timed out");
@@ -872,16 +892,16 @@ public final class GameServer implements AutoCloseable {
 	record Gone(String address, String owner) {}
 
 	/** Everyone here and everyone whose hero is kept, one to a line. */
-	List<String> people() {
+	List<String> people(boolean addresses) {
 		List<String> out = new ArrayList<>();
 		out.add(count() + " of " + most + " players" + (title.isEmpty() ? "" : " in " + title) + ", port " + port());
 		for (Lobby.Slot slot : lobby.slots()) {
 			for (Session s : slot.players()) {
 				Hero h = slot.heroOf(s);
-				out.add("  " + s.name() + ", " + h.heroClass.name().toLowerCase(java.util.Locale.ROOT) + ", level " + h.lvl + ", floor " + slot.room().depth() + (h.isAlive() ? "" : ", fallen") + ", from " + s.conn().address());
+				out.add("  " + s.name() + ", " + h.heroClass.name().toLowerCase(java.util.Locale.ROOT) + ", level " + h.lvl + ", floor " + slot.room().depth() + (h.isAlive() ? "" : ", fallen") + (addresses ? ", from " + s.conn().address() : ""));
 			}
 		}
-		for (Guest g : guests) out.add("  " + g.session.name() + ", in the lobby, from " + g.session.conn().address());
+		for (Guest g : guests) out.add("  " + g.session.name() + ", in the lobby" + (addresses ? ", from " + g.session.conn().address() : ""));
 		for (Seat s : away.values()) out.add("  " + s.name + ", away, floor " + s.depth);
 		return out;
 	}
@@ -892,14 +912,36 @@ public final class GameServer implements AutoCloseable {
 		if (g != null) {
 			Gone gone = new Gone(g.session.conn().address(), Seat.print(g.token));
 			dismiss(g, why);
+			announce(capital(g.session.name()) + " was removed from the game.");
 			return gone;
 		}
 		Player p = playing(name);
 		if (p == null) return null;
 		Gone gone = new Gone(p.session.conn().address(), p.seat.owner);
 		leave(p.session, WsFrame.CLOSE_POLICY, why);
+		announce(capital(p.seat.name) + " was removed from the game.");
 		return gone;
 	}
+
+	/** The fingerprint of whoever uses this name, here or away. Null when nobody does. */
+	String ownerOf(String name) {
+		Guest g = guest(name);
+		if (g != null) return g.owner;
+		Player p = playing(name);
+		Seat s = p != null ? p.seat : away.get(Seat.key(name));
+		return s == null ? null : s.owner;
+	}
+
+	/** Tells a player whose rights are new, and everyone's window. */
+	void opsChanged(String name, String line) {
+		Guest g = guest(name);
+		Player p = playing(name);
+		if (g != null) answer(g.session).accept(line);
+		else if (p != null) answer(p.session).accept(line);
+		party();
+	}
+
+	private static Consumer<String> answer(Session s) { return line -> send(s, new Messages.Event(new Messages.Text(GLog.HIGHLIGHT + line))); }
 
 	/** For a player who has lost their secret: the next to join under the name gets the hero. */
 	boolean release(String name) {
@@ -987,10 +1029,10 @@ public final class GameServer implements AutoCloseable {
 		for (Lobby.Slot slot : lobby.slots()) {
 			for (Session s : slot.players()) {
 				Hero h = slot.heroOf(s);
-				all.add(new Messages.Party.Member(s.id(), h.id(), s.name(), h.heroClass.name(), h.tier(), h.HP, h.HT, h.lvl, h.exp, h.maxExp(), slot.room().depth(), h.isAlive(), players.get(s).afk, false));
+				all.add(new Messages.Party.Member(s.id(), h.id(), s.name(), h.heroClass.name(), h.tier(), h.HP, h.HT, h.lvl, h.exp, h.maxExp(), slot.room().depth(), h.isAlive(), players.get(s).afk, false, op(players.get(s).seat.owner)));
 			}
 		}
-		for (Guest g : guests) all.add(new Messages.Party.Member(g.session.id(), 0, g.session.name(), g.cls.name(), 0, 0, 0, 0, 0, 0, 0, true, false, g.ready));
+		for (Guest g : guests) all.add(new Messages.Party.Member(g.session.id(), 0, g.session.name(), g.cls.name(), 0, 0, 0, 0, 0, 0, 0, true, false, g.ready, op(g.owner)));
 		all.sort(Comparator.comparingInt(Messages.Party.Member::playerId));
 		if (!always && all.equals(party)) return;
 		party = all;
@@ -1012,7 +1054,7 @@ public final class GameServer implements AutoCloseable {
 		for (Message m : in) {
 			if (!p.orders.take(now)) continue;
 			if (m instanceof Messages.Ping x) send(p.session, new Messages.Pong(now, x.clientTime()));
-			else if (m instanceof Messages.Chat x) chat(p.session, p.lines, x.text());
+			else if (m instanceof Messages.Chat x) chat(p.session, p.seat.owner, p.lines, x.text());
 			else room.withHero(p.hero, () -> attempt(p, () -> input(p, room.level(), m)));
 		}
 	}
@@ -1039,7 +1081,7 @@ public final class GameServer implements AutoCloseable {
 		HeroInput in = r.spdcoop$input();
 		int w = level.width();
 		// Said in the lobby, just before the game started.
-		if (m instanceof Messages.Order o && (o.what() == Messages.Order.ENTER || o.what() == Messages.Order.READY || o.what() == Messages.Order.NOT_READY)) return;
+		if (m instanceof Messages.Order o && (o.what() == Messages.Order.ENTER || o.what() >= Messages.Order.READY)) return;
 		if (p.away && (m instanceof Messages.Move || m instanceof Messages.Act)) return;
 		if (p.afk && (m instanceof Messages.Move || m instanceof Messages.Act || m instanceof Messages.UseItem
 				|| m instanceof Messages.Attack a && a.pressed() || m instanceof Messages.Order o && o.what() != Messages.Order.TALENT)) {
@@ -1209,11 +1251,16 @@ public final class GameServer implements AutoCloseable {
 		for (Guest g : guests) send(g.session, m);
 	}
 
-	private void chat(Session from, Allowance lines, String text) {
+	private void chat(Session from, String owner, Allowance lines, String text) {
 		String line = text.replaceAll("\\p{Cntrl}+", " ").strip();
 		if (line.isEmpty() || line.length() > Protocol.CHAT_MAX) return;
 		if (!lines.take(time)) {
 			send(from, new Messages.Event(new Messages.Text(GLog.WARNING + "You are writing too fast. That line was not sent.")));
+			return;
+		}
+		if (line.startsWith("/") && console != null) {
+			if (op(owner)) console.run(line.substring(1), from.name(), answer(from));
+			else send(from, new Messages.Event(new Messages.Text(GLog.WARNING + "Only operators can use commands.")));
 			return;
 		}
 		everyone(new Messages.ChatMessage(from.id(), from.name(), line));
