@@ -33,7 +33,10 @@ final class ToolRow {
 			add(out, Kind.WAIT, -1, field(bar, "btnWait"));
 			add(out, Kind.INVENTORY, -1, field(bar, "btnInventory"));
 		}
-		out.sort(Comparator.comparingDouble(t -> t.button.left()));
+		// Row by row, then left to right along each row, so the two rows walk in order.
+		float base = bar != null ? bar.top() : 0;
+		out.sort(Comparator.comparingDouble((Tool t) -> Math.round((t.button.top() - base) / 12f))
+				.thenComparingDouble(t -> t.button.left()));
 		return out;
 	}
 

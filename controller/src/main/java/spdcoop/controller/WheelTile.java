@@ -24,11 +24,15 @@ import com.watabou.utils.Signal;
 import spdcoop.controller.mixin.QuickSlotAccess;
 
 /**
- * Takes the place of the quickslots on the toolbar when the player wants the wheel: one button with the six
- * items in a small ring. The slots stay, out of sight, so that their keys and aiming go on working.
+ * Takes the place of the quickslots on the toolbar when the player wants the wheel: one button with every
+ * quickslot item in a small ring. The slots stay, out of sight, so that their keys and aiming go on working.
  */
 public final class WheelTile extends Button {
 	private static final float WIDTH = 22, HEIGHT = 24, RING = 7, SCALE = 0.4f;
+	/** The same for a ring of more than six. */
+	private static final float WIDE_RING = 9, WIDE_SCALE = 0.25f;
+	/** How many places the ring has: six as in the game, or all when a slot beyond those is filled. */
+	private int places = 6;
 	/** The one on the toolbar now, or null. */
 	private static WheelTile shown;
 
@@ -96,7 +100,8 @@ public final class WheelTile extends Button {
 	}
 
 	private void put(int i) {
-		PointF at = new PointF().polar(PointF.PI2 / icons.length * i - PointF.PI / 2, RING);
+		icons[i].scale.set(PixelScene.align(places > 6 ? WIDE_SCALE : SCALE));
+		PointF at = new PointF().polar(PointF.PI2 / places * i - PointF.PI / 2, places > 6 ? WIDE_RING : RING);
 		icons[i].x = x + WIDTH / 2 + at.x - icons[i].width() / 2;
 		icons[i].y = y + HEIGHT / 2 + at.y - icons[i].height() / 2;
 		PixelScene.align(icons[i]);
@@ -110,6 +115,12 @@ public final class WheelTile extends Button {
 			asked = false;
 			ItemWheel.open();
 		}
+		int want = 6;
+		for (int i = 6; i < icons.length; i++) if (ItemWheel.usable(i) != null) want = icons.length;
+		if (want != places) {
+			places = want;
+			layout();
+		}
 		for (int i = 0; i < icons.length; i++) {
 			Item item = ItemWheel.usable(i);
 			if (item == items[i] && (item == null || icons[i] != null)) continue;
@@ -118,7 +129,6 @@ public final class WheelTile extends Button {
 			icons[i] = null;
 			if (item == null) continue;
 			icons[i] = new ItemSprite(item);
-			icons[i].scale.set(PixelScene.align(SCALE));
 			add(icons[i]);
 			put(i);
 		}

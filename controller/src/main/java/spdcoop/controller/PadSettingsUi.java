@@ -1,6 +1,7 @@
 package spdcoop.controller;
 
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.ui.CheckBox;
 import com.shatteredpixel.shatteredpixeldungeon.ui.OptionSlider;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RedButton;
@@ -35,6 +36,7 @@ public final class PadSettingsUi {
 		tab.add(wheel = box("Item Wheel Only", PadSettings.wheel(), on -> {
 			PadSettings.wheel(on);
 			Toolbar.updateLayout();
+			GameScene.layoutTags(); // the toolbar's height may have changed
 		}));
 		Rows.small(deadZone);
 	}

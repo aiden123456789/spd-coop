@@ -763,3 +763,22 @@ Not checked: two computers, the firewall prompt.
 - A page that is not on screen takes no presses either: hidden means not drawn and not active.
 - Checks: compile clean, all 11 headless parts green, `gradlew test repoRules`. Not seen in a window
   yet: the two-window test had the game auto-join a session instead of showing the title screen.
+
+
+### Expanded Quick Slots, a mod of its own
+
+- New module `quickslots`: twelve slots in two rows, 1 to 6 on top and 7 to 12 below. Keys 7, 8, 9 and 0;
+  11 and 12 have none, as the game zooms with - and =, and can be given one in Key Bindings. The host needs
+  the mod too: it drops slots past its own count.
+- `QuickSlot.SIZE` is raised in the mod's entry point, before anything makes arrays of that size. The default
+  keys go into the game's private map by reflection, as `SPDAction.getDefaults()` hands out a copy.
+- Search, wait and inventory are as tall as both rows. `ButtonPiece` is the added background; it follows the
+  button's place and colour. The toolbar grows upwards, so the enemy tag and the log move up by themselves.
+- On the small interface the game numbers its slots from the right, and the second row does the same.
+  Where the screen fits fewer than six columns, the slots below the missing ones are reached by key only.
+- Controller: the wheel has twelve parts, the toolbar walk goes row by row, and with "Item Wheel Only" the
+  toolbar keeps the game's height. The wheel's button spreads its items wider once a slot past 6 is filled.
+- Fixed on the way: "N Mods Installed" on the title screen was drawn at the top left, not under the version.
+- Checks: `gradlew test repoRules`, all 11 headless parts, and seen in a window at interface sizes 0 and 2
+  and with the wheel; food put in slot 7 and eaten with key 7. The title screen and the Multiplayer window's
+  two pages were seen too. Not tried: a real controller, a guest with the mod on a host without it.

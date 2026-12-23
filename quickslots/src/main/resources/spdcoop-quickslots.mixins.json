@@ -1,0 +1,17 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "spdcoop.quickslots.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "mixins": [
+  ],
+  "client": [
+    "ToolbarMixin",
+    "QuickSlotButtonMixin",
+    "QuickSlotInnerMixin",
+    "WndKeyBindingsMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -79,6 +79,16 @@ public abstract class GameSceneMixin extends PixelScene {
 	private static int spdcoop$slotFor(GameAction action) {
 		GameAction[] slots = {SPDAction.QUICKSLOT_1, SPDAction.QUICKSLOT_2, SPDAction.QUICKSLOT_3, SPDAction.QUICKSLOT_4, SPDAction.QUICKSLOT_5, SPDAction.QUICKSLOT_6};
 		for (int i = 0; i < slots.length; i++) if (slots[i] == action) return i;
+		// The quickslots mod gives its extra slots actions named after the slot they press.
+		String name = action == null ? "" : action.name();
+		if (name.startsWith("quickslot_")) {
+			try {
+				int n = Integer.parseInt(name.substring(10));
+				if (n > 6) return n - 1;
+			} catch (NumberFormatException e) {
+				// Not a number after the prefix; nothing to do.
+			}
+		}
 		return -1;
 	}
 

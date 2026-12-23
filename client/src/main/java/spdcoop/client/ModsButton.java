@@ -18,12 +18,20 @@ public final class ModsButton extends Button {
 	public ModsButton(String words) {
 		text = new BitmapText(words, PixelScene.pixelFont);
 		text.measure();
+		text.hardlight(0x888888);
 		add(text);
 	}
 
 	public float textWidth() { return text.width(); }
 
 	public float textHeight() { return text.height(); }
+
+	@Override
+	protected void layout() {
+		super.layout();
+		text.x = x;
+		text.y = y;
+	}
 
 	@Override
 	public void update() {

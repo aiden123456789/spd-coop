@@ -7,4 +7,4 @@ dependencyResolutionManagement {
 }
 include 'dropamount'
 rootProject.name = 'spd-coop'
-include 'loader', 'api', 'net', 'base', 'realtime', 'controller', 'shopkeeper', 'soundtrack', 'server', 'client', 'testkit', 'tools'
+include 'loader', 'api', 'net', 'base', 'realtime', 'controller', 'quickslots', 'shopkeeper', 'soundtrack', 'server', 'client', 'testkit', 'tools'
