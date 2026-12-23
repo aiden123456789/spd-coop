@@ -3,46 +3,64 @@ package spdcoop.soundtrack;
 import java.util.List;
 
 /**
- * The recordings. Their files are already levelled: the loudest moment of each is equally loud, except
- * {@link #KEEP_LOWER}, which is 11 dB below the rest, and {@link #BASS_SOUNDS} to {@link #NAPKINS}, which are
- * 12 dB below. No volume needs to be corrected in the code.
+ * The recordings. Their files are already levelled, so no volume needs to be corrected in the code: the
+ * loudest moment of each is equally loud, except for a few that are meant to stay in the background
+ * ({@code keep_lower}, {@code bass_sounds_two, _three, _four, _six} and {@code scratchy}: 11 to 12 dB below).
  */
 enum Clip {
 	SILENT("silent_ambience", 8.87f),
-	MENU("menu_ambience", 34.95f),
-	KEEP_LOWER("keep_lower", 46.9f),
-	RATTLING("rattling", 8.32f),
-	MINECRAFT_END("minecraft_end", 30.34f),
-	BROKEN_PIANO("broken_piano", 12.25f),
-	HOLLOW_SCREAMS("hollow_screams", 13.91f),
-	BASS_SOUNDS("bass_sounds", 26.54f),
-	BASS_SOUNDS_2("bass_sounds_two", 21.08f),
-	BASS_SOUNDS_3("bass_sounds_three", 10.84f),
-	BASS_SOUNDS_4("bass_sounds_four", 20.48f),
-	BASS_SOUNDS_5("bass_sounds_five", 33.46f),
-	BASS_SOUNDS_6("bass_sounds_six", 29.32f),
-	BASS_SOUNDS_7("bass_sounds_seven", 16.82f),
-	BASS_SOUNDS_8("bass_sounds_eight", 17.97f),
-	BASS_SLIDE("bass_slide", 17.63f),
-	SCRATCHY("scratchy", 9.65f),
-	CUP_OF_ICE("cup_of_ice", 8.92f),
-	CUP_OF_ICE_2("cup_of_ice_two", 16.22f),
-	SCOOTCHING("scootching", 12.85f),
-	STOMPING("stomping", 11.23f),
-	NAPKINS("napkins", 16f),
+	MENU("menu_ambience", 34.94f, 3),
+	KEEP_LOWER("keep_lower", 46.89f, 3),
+	RATTLING("rattling", 8.32f, 3),
+	MINECRAFT_END("minecraft_end", 30.33f, 3),
+	BROKEN_PIANO("broken_piano", 12.24f, 3),
+	HOLLOW_SCREAMS("hollow_screams", 13.9f, 3),
+	BASS_SOUNDS("bass_sounds", 26.53f, 3),
+	BASS_SOUNDS_2("bass_sounds_two", 21.07f, 3),
+	BASS_SOUNDS_3("bass_sounds_three", 10.83f, 3),
+	BASS_SOUNDS_4("bass_sounds_four", 20.48f, 3),
+	BASS_SOUNDS_6("bass_sounds_six", 29.31f, 3),
+	BASS_SOUNDS_7("bass_sounds_seven", 16.81f, 3),
+	BASS_SOUNDS_8("bass_sounds_eight", 17.96f, 3),
+	BASS_SLIDE("bass_slide", 17.62f, 3),
+	SCRATCHY("scratchy", 9.64f, 3),
+	NAPKINS("napkins", 16f, 3),
+	/** Slowed, damaged bits of the boss's music. There is no clean take of them, nor should there be. */
+	BOSS_PIECE_1("boss_piece_one", 6f),
+	BOSS_PIECE_2("boss_piece_two", 6f),
+	BOSS_PIECE_3("boss_piece_three", 6f),
+	BOSS_PIECE_4("boss_piece_four", 6f),
+	BOSS_PIECE_5("boss_piece_five", 6f),
+	BOSS_PIECE_6("boss_piece_six", 6f),
 	BUILD_UP("boss_build_up", 31.75f),
-	BOSS("boss_music", 103.33f);
+	BOSS("boss_music", 103.33f),
+	CUP_OF_ICE("cup_of_ice", 8.56f),
+	CUP_OF_ICE_2("cup_of_ice_two", 12.61f),
+	GRASS("grass", 10.45f);
 
 	/** What comes and goes over the silent ambience in the dungeon. */
 	static final List<Clip> OVERLAYS = List.of(MENU, KEEP_LOWER, RATTLING, MINECRAFT_END, BROKEN_PIANO, HOLLOW_SCREAMS,
-			BASS_SOUNDS, BASS_SOUNDS_2, BASS_SOUNDS_3, BASS_SOUNDS_4, BASS_SOUNDS_5, BASS_SOUNDS_6, BASS_SOUNDS_7, BASS_SOUNDS_8,
-			BASS_SLIDE, SCRATCHY, CUP_OF_ICE, CUP_OF_ICE_2, SCOOTCHING, STOMPING, NAPKINS);
+			BASS_SOUNDS, BASS_SOUNDS_2, BASS_SOUNDS_3, BASS_SOUNDS_4, BASS_SOUNDS_6, BASS_SOUNDS_7, BASS_SOUNDS_8, BASS_SLIDE,
+			SCRATCHY, NAPKINS, BOSS_PIECE_1, BOSS_PIECE_2, BOSS_PIECE_3, BOSS_PIECE_4, BOSS_PIECE_5, BOSS_PIECE_6);
 
-	final String file;
+	private static final String[] TAKES = {"", "_corrupt_one", "_corrupt_two", "_corrupt_three"};
+
+	private final String name;
 	final float seconds;
+	/** How many damaged takes there are besides the clean one, all of the same length. */
+	final int corrupted;
 
-	Clip(String name, float seconds) {
-		this.file = name + ".ogg";
+	Clip(String name, float seconds) { this(name, seconds, 0); }
+
+	Clip(String name, float seconds, int corrupted) {
+		this.name = name;
 		this.seconds = seconds;
+		this.corrupted = corrupted;
 	}
+
+	/** Take 0 is the clean one. */
+	String file(int take) { return name + TAKES[take] + ".ogg"; }
+
+	/** What is heard underfoot goes by the volume of the game's sounds, everything else by that of its music. */
+	boolean underfoot() { return this == CUP_OF_ICE || this == CUP_OF_ICE_2 || this == GRASS; }
 }

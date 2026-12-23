@@ -5,6 +5,7 @@ import com.badlogic.gdx.audio.Music;
 import com.badlogic.gdx.audio.Sound;
 import com.badlogic.gdx.files.FileHandle;
 import com.watabou.noosa.Game;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.EnumMap;
@@ -17,10 +18,12 @@ import java.util.Set;
 final class Speakers implements Deck {
 	private static final class Voice {
 		final Music music;
-		final boolean loop;
+		final boolean loop, underfoot;
+		boolean held;
 		float level;
 
-		Voice(Music music, boolean loop, float level) {
+		Voice(Music music, Clip clip, boolean loop, float level) {
+			underfoot = clip.underfoot();
 			this.music = music;
 			this.loop = loop;
 			this.level = level;
@@ -32,18 +35,22 @@ final class Speakers implements Deck {
 	private final Set<Clip> broken = EnumSet.noneOf(Clip.class);
 	/** Short sounds by file name; null for one that could not be loaded. */
 	private final Map<String, Sound> effects = new HashMap<>();
-	private float volume;
+	/** Drips do not overlap, so there is one at most. */
+	private Music drip;
+	private byte[] water;
+	private boolean dry;
+	private float volume, underfoot;
 	private boolean paused;
 
 	@Override
-	public void start(Clip clip, boolean loop, float level) {
+	public void start(Clip clip, int take, boolean loop, float level) {
 		stop(clip);
 		if (broken.contains(clip)) return;
 		try {
-			Music m = Gdx.audio.newMusic(new Recording(clip.file));
-			voices.put(clip, new Voice(m, loop, level));
+			Music m = Gdx.audio.newMusic(new Recording(clip.file(take)));
+			voices.put(clip, new Voice(m, clip, loop, level));
 			m.setLooping(loop);
-			m.setVolume(volume * level);
+			m.setVolume((clip.underfoot() ? underfoot : volume) * level);
 			if (!paused) m.play();
 		} catch (RuntimeException e) {
 			broken.add(clip);
@@ -56,7 +63,38 @@ final class Speakers implements Deck {
 		Voice v = voices.get(clip);
 		if (v == null) return;
 		v.level = level;
-		v.music.setVolume(volume * level);
+		v.music.setVolume(loud(v));
+	}
+
+	private float loud(Voice v) { return (v.underfoot ? underfoot : volume) * v.level; }
+
+	@Override
+	public void hold(Clip clip, boolean held) {
+		Voice v = voices.get(clip);
+		if (v == null || v.held == held) return;
+		v.held = held;
+		if (held) v.music.pause();
+		else if (!paused) v.music.play();
+	}
+
+	@Override
+	public void drip(float from) {
+		if (dry) return;
+		try {
+			if (water == null) water = new Recording("water_dripping.wav").readBytes();
+			endDrip();
+			drip = Gdx.audio.newMusic(new Recording("water_dripping.wav", Wave.cut(water, from, Drips.SECONDS, 0.4f)));
+			drip.setVolume(volume);
+			if (!paused) drip.play();
+		} catch (RuntimeException e) {
+			dry = true;
+			Game.reportException(e);
+		}
+	}
+
+	private void endDrip() {
+		if (drip != null) drip.dispose();
+		drip = null;
 	}
 
 	@Override
@@ -65,21 +103,29 @@ final class Speakers implements Deck {
 		if (v != null) v.music.dispose();
 	}
 
-	/** Follows the game's music volume, and its pause while the window is minimized. */
-	void follow(float volume, boolean paused) {
-		if (volume != this.volume) {
+	/** Follows the volumes of the game's music and of its sounds, and its pause while the window is minimized. */
+	void follow(float volume, float underfoot, boolean paused) {
+		if (volume != this.volume || underfoot != this.underfoot) {
 			this.volume = volume;
-			for (Voice v : voices.values()) v.music.setVolume(volume * v.level);
+			this.underfoot = underfoot;
+			for (Voice v : voices.values()) v.music.setVolume(loud(v));
+			if (drip != null) drip.setVolume(volume);
 		}
 		if (paused != this.paused) {
 			this.paused = paused;
 			for (Voice v : voices.values()) {
+				if (v.held) continue;
 				if (paused) v.music.pause();
 				else v.music.play();
 			}
+			if (drip != null) {
+				if (paused) drip.pause();
+				else drip.play();
+			}
 		}
 		// Too many sounds at once can leave none of the sound card's voices for one that starts.
-		if (!paused) for (Voice v : voices.values()) if (v.loop && !v.music.isPlaying()) v.music.play();
+		if (!paused) for (Voice v : voices.values()) if (v.loop && !v.held && !v.music.isPlaying()) v.music.play();
+		if (!paused && drip != null && !drip.isPlaying()) endDrip();
 	}
 
 	void effect(String file, float volume) {
@@ -97,9 +143,13 @@ final class Speakers implements Deck {
 		}
 	}
 
+	/** Whatever drips, stops. */
+	void quiet() { endDrip(); }
+
 	void close() {
 		for (Voice v : voices.values()) v.music.dispose();
 		voices.clear();
+		quiet();
 		for (Sound s : effects.values()) if (s != null) s.dispose();
 		effects.clear();
 	}
@@ -108,13 +158,20 @@ final class Speakers implements Deck {
 	static final class Recording extends FileHandle {
 		private final String path;
 
-		Recording(String name) {
+		/** What it holds, if that is not simply the file. */
+		private final byte[] instead;
+
+		Recording(String name) { this(name, null); }
+
+		Recording(String name, byte[] instead) {
 			super(name);
 			path = "/spdcoop/soundtrack/" + name;
+			this.instead = instead;
 		}
 
 		@Override
 		public InputStream read() {
+			if (instead != null) return new ByteArrayInputStream(instead);
 			InputStream in = Recording.class.getResourceAsStream(path);
 			if (in == null) throw new IllegalStateException("missing " + path);
 			return in;

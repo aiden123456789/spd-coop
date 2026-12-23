@@ -38,6 +38,7 @@ class RepoRulesTest {
 		String own = "soundtrack/src/main/resources/spdcoop/soundtrack/broken_piano.ogg";
 		assertEquals(0, RepoRules.checkFile(own, bytes("x"), GAME).size());
 		assertEquals(1, RepoRules.checkFile(own, GAME_FILE, GAME).size());
+		assertEquals(0, RepoRules.checkFile(own.replace("ogg", "wav"), bytes("x"), GAME).size());
 		assertEquals(1, RepoRules.checkFile("soundtrack/theme.ogg", bytes("x"), GAME).size());
 	}
 

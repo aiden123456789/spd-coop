@@ -659,6 +659,18 @@ Not checked: two computers, the firewall prompt.
 - Checks: `rules` +5 (`LootCheck`: 25 floors of one seed for 1, 2, 3, 5 and 7 heroes, where only potions and scrolls may
   differ), `stairs` +1, `fall` +1. Not played by hand.
 
+## Better soundtrack: corrupted ambience, water, grass and drips. Built 2026-12-23
+
+- Half of the time an overlay is one of three corrupted takes: uneven tape, lag, stutters, dropouts, reversed bits, pitch
+  drops, a dark echo, and static made of the recording's own samples in the wrong order. They are made ahead of time by
+  `soundtrack/recordings/corrupt.py`, all as long as the original. Six slowed, bass-heavy pieces of the boss music are overlays too.
+- `Steps`: in water the two cups of ice take turns until the hero is out; the grass recording plays while they pass through
+  grass, and stops when a turn goes by without. Both replace the game's own steps there, and go by the sound volume.
+- `Drips`: every 5 to 30 s, any five seconds of the dripping water (`Wave` cuts them from a wav), in the dungeon only.
+- No piano on a floor where a boss waits. Gone from the overlays: scootching, stomping, bass sounds 5 and the cups of ice.
+  Back at the common loudness: bass slide, bass sounds, 7 and 8, napkins. Search noise 3 dB louder.
+- Checks: `ScoreTest`, `StepsTest`, `RepoRulesTest`. Not heard in the game yet.
+
 ## What is left
 
 - Phase 5: playable monsters, and five people playing a run to its end. Everything else in the phase is built.
