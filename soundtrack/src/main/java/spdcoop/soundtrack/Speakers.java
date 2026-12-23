@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 
@@ -29,8 +30,8 @@ final class Speakers implements Deck {
 	private final Map<Clip, Voice> voices = new EnumMap<>(Clip.class);
 	/** Recordings that could not be played; each is reported once and left out after that. */
 	private final Set<Clip> broken = EnumSet.noneOf(Clip.class);
-	private Sound press;
-	private boolean pressBroken;
+	/** Short sounds by file name; null for one that could not be loaded. */
+	private final Map<String, Sound> effects = new HashMap<>();
 	private float volume;
 	private boolean paused;
 
@@ -81,14 +82,17 @@ final class Speakers implements Deck {
 		if (!paused) for (Voice v : voices.values()) if (v.loop && !v.music.isPlaying()) v.music.play();
 	}
 
-	void press(float volume) {
-		if (pressBroken) return;
+	void effect(String file, float volume) {
 		try {
-			if (press == null) press = Gdx.audio.newSound(new Recording("button_press.ogg"));
-			press.stop(); // it rings for over two seconds, and quick presses would pile up
-			press.play(volume);
+			if (!effects.containsKey(file)) {
+				effects.put(file, null);
+				effects.put(file, Gdx.audio.newSound(new Recording(file)));
+			}
+			Sound s = effects.get(file);
+			if (s == null) return;
+			s.stop(); // they ring for seconds, and quick repeats would pile up
+			s.play(volume);
 		} catch (RuntimeException e) {
-			pressBroken = true;
 			Game.reportException(e);
 		}
 	}
@@ -96,8 +100,8 @@ final class Speakers implements Deck {
 	void close() {
 		for (Voice v : voices.values()) v.music.dispose();
 		voices.clear();
-		if (press != null) press.dispose();
-		press = null;
+		for (Sound s : effects.values()) if (s != null) s.dispose();
+		effects.clear();
 	}
 
 	/** A file inside our own jar, which the game's file system does not have to know about. */

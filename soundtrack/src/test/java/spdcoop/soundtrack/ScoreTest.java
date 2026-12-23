@@ -51,8 +51,8 @@ class ScoreTest {
 		tape.started.clear();
 		boolean wasAlone = true;
 		int alone = 0;
-		for (float t = 0; t < 1200; t += DT) {
-			score.tick(DT, Where.DUNGEON, 1, Boss.NONE);
+		for (float t = 0; t < 3000; t += DT) {
+			score.tick(DT, Where.DUNGEON, 2, Boss.NONE);
 			assertTrue(now().contains(Clip.SILENT));
 			assertTrue(t < 2 || now().size() <= 2, "one overlay at a time, but " + now());
 			boolean isAlone = now().size() == 1;
@@ -60,9 +60,11 @@ class ScoreTest {
 			wasAlone = isAlone;
 		}
 		List<Clip> overlays = tape.started.stream().filter(c -> c != Clip.SILENT).toList();
+		int n = Clip.OVERLAYS.size();
+		assertTrue(overlays.size() >= 2 * n, "two rounds of all " + n);
 		assertTrue(alone >= overlays.size() - 1, "alone between any two");
-		for (int i = 0; i + 6 <= overlays.size(); i += 6)
-			assertEquals(EnumSet.copyOf(Clip.OVERLAYS), EnumSet.copyOf(overlays.subList(i, i + 6)));
+		for (int i = 0; i + n <= overlays.size(); i += n)
+			assertEquals(EnumSet.copyOf(Clip.OVERLAYS), EnumSet.copyOf(overlays.subList(i, i + n)));
 		for (int i = 1; i < overlays.size(); i++) assertFalse(overlays.get(i) == overlays.get(i - 1));
 	}
 
@@ -79,6 +81,23 @@ class ScoreTest {
 		int before = tape.started.size();
 		run(3, Where.DUNGEON, 4, Boss.NONE);
 		assertFalse(tape.started.subList(before, tape.started.size()).contains(Clip.BROKEN_PIANO));
+	}
+
+	@Test void enteringTheDungeonIsAWayDownToo() {
+		run(3, Where.MENU, 0, Boss.NONE);
+		run(3, Where.DUNGEON, 1, Boss.NONE);
+		assertEquals(Set.of(Clip.SILENT, Clip.BROKEN_PIANO), now());
+		run(20, Where.DUNGEON, 6, Boss.NONE);
+		score.arrived(); // died and began again, without the menu
+		run(1, Where.DUNGEON, 1, Boss.NONE);
+		assertTrue(now().contains(Clip.BROKEN_PIANO));
+		int before = tape.started.size();
+		score.arrived(); // the game's sound and the deeper floor together are still one piano
+		run(1, Where.DUNGEON, 2, Boss.NONE);
+		assertEquals(before + 1, tape.started.size());
+		score.clear(); // switched off and on in the settings
+		run(3, Where.DUNGEON, 1, Boss.NONE);
+		assertEquals(Set.of(Clip.SILENT), now());
 	}
 
 	@Test void aBossFightFromTheStairsToTheEnd() {

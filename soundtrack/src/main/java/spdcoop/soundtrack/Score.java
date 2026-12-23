@@ -38,7 +38,7 @@ final class Score {
 	private float fade;
 	/** The floor we were on last, 0 when we come from the menu. */
 	private int depth;
-	private boolean inDungeon;
+	private boolean inDungeon, fromMenu, arrival;
 
 	Score(Deck deck, Random random) {
 		this.deck = deck;
@@ -51,6 +51,9 @@ final class Score {
 		mix(dt);
 	}
 
+	/** The game would play its own sound for going down: a new floor, or a new run. The piano takes its place. */
+	void arrived() { arrival = true; }
+
 	/** Stops everything and forgets where we were. */
 	void clear() {
 		for (Clip c : lines.keySet()) deck.stop(c);
@@ -59,10 +62,12 @@ final class Score {
 		mood = Mood.WANDER;
 		overlay = last = null;
 		depth = 0;
-		inDungeon = false;
+		inDungeon = fromMenu = arrival = false;
 	}
 
 	private void menu() {
+		fromMenu = true;
+		arrival = false;
 		if (inDungeon || lines.isEmpty()) {
 			for (Clip c : lines.keySet()) if (c != Clip.MENU) drop(c, FADE);
 			overlay = null;
@@ -82,7 +87,10 @@ final class Score {
 			play(Clip.SILENT, true, 0, FADE);
 			alone();
 		}
-		if (this.depth != 0 && depth > this.depth) descended();
+		// A network game starts without the game's sound for it, so the first floor counts by itself.
+		boolean entered = fromMenu && depth == 1;
+		if (arrival || entered || this.depth != 0 && depth > this.depth) piano();
+		fromMenu = arrival = false;
 		this.depth = depth;
 
 		switch (mood) {
@@ -126,7 +134,7 @@ final class Score {
 		} else if (mood == Mood.WANDER && (left -= dt) <= 0) overlay(next());
 	}
 
-	private void descended() {
+	private void piano() {
 		endOverlay(CUT);
 		if (lines.containsKey(Clip.BROKEN_PIANO)) stop(Clip.BROKEN_PIANO);
 		bag.remove(Clip.BROKEN_PIANO);
