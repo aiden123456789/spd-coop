@@ -43,7 +43,7 @@ class ItemSoundsTest {
 		assertEquals(List.of("stone", "scroll"), heard);
 	}
 
-	@Test void onlyWhatComesFromTheBagIsEquipped() {
+	@Test void puttingOnAndTakingOff() {
 		Worn worn = new Worn();
 		Object hero = new Object();
 		String sword = new String("sword"), axe = new String("axe"), ring = new String("ring");
@@ -53,8 +53,11 @@ class ItemSoundsTest {
 		assertFalse(worn.look(hero, List.of(axe, sword, ring), axe, null), "once");
 		assertTrue(worn.look(hero, List.of(axe, ring, sword), axe, ring));
 		assertFalse(worn.look(hero, List.of(ring, axe, sword), ring, axe), "changed places");
-		assertFalse(worn.look(hero, List.of(axe, ring, sword), null, null), "taken off");
-		assertFalse(worn.look(hero, List.of("new armor", axe, ring, sword), "new armor", null), "never was in the bag");
+		assertTrue(worn.look(hero, List.of(axe, ring, sword), null, ring), "taken off");
+		assertTrue(worn.look(hero, List.of(axe, sword), null, null), "dropped");
+		assertFalse(worn.look(hero, List.of(axe, sword), null, null));
+		worn.look(hero, List.of(axe, sword), axe, null);
+		assertFalse(worn.look(hero, List.of("new armor", sword), "new armor", null), "transformed");
 		assertFalse(worn.look(new Object(), List.of(sword), sword, null), "another hero");
 	}
 }

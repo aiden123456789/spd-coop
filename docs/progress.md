@@ -689,7 +689,7 @@ Not checked: two computers, the firewall prompt.
 ## Better soundtrack: scrolls, equipment and drinks; menu sounds for the pad. Built 2026-12-23
 
 - `Reading`: the scroll is heard first, and the game's own sound for it when that is over. Hosts now send the pose `read`.
-- `Worn`: whatever goes from the bag to being worn makes the equipping sound. Drinking has its own as well.
+- `Worn`: whatever is put on or taken off makes the equipping sound. Drinking has its own as well.
 - A button chosen with the pad's frame was clicked without ever going down, which is when most buttons make their sound, in
   either soundtrack. Now it goes down and up first. Sliders click too when they are taken and let go.
 - Checks: `ItemSoundsTest`. Not heard in the game yet.
