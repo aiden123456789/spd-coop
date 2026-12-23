@@ -56,7 +56,7 @@ def stage = tasks.register('stage', Sync) {
     into 'run/game'
     from(configurations.launch) { into 'lib' }
     from(configurations.mods) { into 'mods' }
-    preserve { include 'config/**', '*.log' }
+    preserve { include 'config/**', '*.log', 'logs/**', 'saves/**' }
 }
 def stageTest = tasks.register('stageTest', Sync) {
     into 'run/headless'

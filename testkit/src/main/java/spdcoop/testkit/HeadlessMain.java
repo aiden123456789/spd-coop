@@ -69,6 +69,7 @@ public final class HeadlessMain {
 		part("choices", () -> ChoiceCheck.run(HeadlessMain::check));
 		part("end", () -> EndCheck.run(HeadlessMain::check));
 		part("console", () -> ConsoleCheck.run(HeadlessMain::check));
+		part("wait", () -> WaitCheck.run(HeadlessMain::check));
 		part("stairs", () -> StairsCheck.run(HeadlessMain::check));
 		part("fall", () -> FallCheck.run(HeadlessMain::check, FallCheck::play));
 		part("gear", () -> FallCheck.run(HeadlessMain::check, FallCheck::mage));

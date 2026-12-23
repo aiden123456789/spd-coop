@@ -17,7 +17,7 @@ public final class PadSettingsUi {
 	private final RedButton buttons;
 	private final Heading heading = new Heading("Controller");
 	private final OptionSlider deadZone;
-	private final CheckBox vibration, glyphs, wheel, stay, dpad;
+	private final CheckBox vibration, glyphs, wheel, stay, dpad, next;
 
 	public PadSettingsUi(Component tab) {
 		tab.add(buttons = new RedButton("Controller Buttons") {
@@ -40,6 +40,7 @@ public final class PadSettingsUi {
 		}));
 		tab.add(stay = box("Stay In Section", PadSettings.stay(), PadSettings::stay));
 		tab.add(dpad = box("D-Pad Only Inventory", PadSettings.dpadOnly(), PadSettings::dpadOnly));
+		tab.add(next = box("Auto-Select Similar Item", PadSettings.nextAlike(), PadSettings::nextAlike));
 		Rows.small(deadZone);
 	}
 
@@ -57,6 +58,6 @@ public final class PadSettingsUi {
 
 	/** Everything on the tab from the top. Returns where it ends. */
 	public float layout(Rows rows, RedButton keys, OptionSlider hold, OptionSlider pointer) {
-		return rows.row(keys, buttons).row(hold).row(heading).row(pointer, deadZone).row(vibration, glyphs).row(wheel, stay).row(dpad).bottom();
+		return rows.row(keys, buttons).row(hold).row(heading).row(pointer, deadZone).row(vibration, glyphs).row(wheel, stay).row(dpad, next).bottom();
 	}
 }

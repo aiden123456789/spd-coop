@@ -17,7 +17,7 @@ public final class Foes {
 
 	private Foes() {}
 
-	private static boolean inSight(Char c) {
+	static boolean inSight(Char c) {
 		return c != null && c.isAlive() && c.alignment == Char.Alignment.ENEMY && c.invisible <= 0
 				&& Actor.chars().contains(c) && Dungeon.level.heroFOV[c.pos];
 	}
@@ -37,6 +37,16 @@ public final class Foes {
 		if (Dungeon.level == null || Dungeon.hero == null) return null;
 		if (picked >= 0 && Actor.findById(picked) instanceof Char c && inSight(c)) return c;
 		if (inSight(QuickSlotButton.lastTarget)) return QuickSlotButton.lastTarget;
+		return nearest();
+	}
+
+	/** Who an item is aimed at to begin with: the enemy the player picked, else the nearest. */
+	static Char toAim() {
+		if (Dungeon.level == null || Dungeon.hero == null) return null;
+		return picked >= 0 && Actor.findById(picked) instanceof Char c && inSight(c) ? c : nearest();
+	}
+
+	private static Mob nearest() {
 		Mob near = null;
 		for (Mob m : Dungeon.level.mobs)
 			if (inSight(m) && (near == null || Dungeon.level.distance(m.pos, Dungeon.hero.pos) < Dungeon.level.distance(near.pos, Dungeon.hero.pos))) near = m;

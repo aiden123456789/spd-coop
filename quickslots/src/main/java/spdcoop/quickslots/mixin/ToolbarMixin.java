@@ -17,30 +17,32 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import spdcoop.base.ui.SlotBar;
 import spdcoop.quickslots.ButtonPiece;
 
 /**
- * Gives the quickslots a second row under the first, and makes the search, wait and inventory buttons
- * as tall as both rows, as the concept pictures show. The game knows six slots in one row; this mod's
- * entry point raises {@link QuickSlot#SIZE} before anything is built. The lower row copies the place
- * of the top row's columns, so it comes out the same whatever the toolbar mode or flip is.
+ * Gives the toolbar the extra quickslots the player has asked for, stacked in rows or in one long row, and makes
+ * the search, wait and inventory buttons as tall as the rows. Without extra ones it is the game's own toolbar.
+ * The game knows six slots in one row; this mod's entry point raises {@link QuickSlot#SIZE} before anything is built.
  */
 @Mixin(Toolbar.class)
 public abstract class ToolbarMixin extends Component {
-	/** The buttons' height in the game, and over two rows of slots. */
-	@Unique private static final int spdcoop$LOW = 26, spdcoop$TALL = 52;
+	/** The buttons' height in the game, what each further row of slots adds, and how wide the three buttons are together. */
+	@Unique private static final int spdcoop$LOW = 26, spdcoop$ROW = 24, spdcoop$BUTTONS = 64;
+	/** What the status pane beside the toolbar takes up on the larger interface sizes. */
+	@Unique private static final int spdcoop$STATUS = 164;
 
 	// The toolbar's buttons and the slots' hidden helpers, reached by reflection because their types
 	// are private inner classes.
 	@Unique private static boolean spdcoop$tried;
 	@Unique private static Field spdcoop$fieldQuick, spdcoop$fieldWait, spdcoop$fieldSearch, spdcoop$fieldInventory,
-			spdcoop$fieldBase;
+			spdcoop$fieldSwap, spdcoop$fieldBase;
 	@Unique private static Method spdcoop$frame, spdcoop$border, spdcoop$enable;
 	@Unique private static boolean spdcoop$wheelTried;
 	@Unique private static Method spdcoop$wheelOn;
 
 	/** The middle and foot of each stretched button's background; its own picture keeps the top edge. */
-	@Unique private List<Image> spdcoop$pieces;
+	@Unique private List<ButtonPiece> spdcoop$pieces;
 
 	@Inject(method = "createChildren", at = @At("TAIL"))
 	private void spdcoop$addPieces(CallbackInfo ci) {
@@ -62,9 +64,9 @@ public abstract class ToolbarMixin extends Component {
 	private void spdcoop$addPieces(Field button, int fx, int fw) throws ReflectiveOperationException {
 		Button b = (Button) button.get(this);
 		Image base = (Image) spdcoop$fieldBase.get(b);
-		Image middle = new ButtonPiece(b, base, fx, 2, fw, spdcoop$LOW - 4, 2, spdcoop$TALL - 4);
-		Image foot = new ButtonPiece(b, base, fx, spdcoop$LOW - 2, fw, 2, spdcoop$TALL - 2, 2);
-		for (Image piece : new Image[] {middle, foot}) {
+		ButtonPiece middle = new ButtonPiece(b, base, fx, 2, fw, spdcoop$LOW - 4);
+		ButtonPiece foot = new ButtonPiece(b, base, fx, spdcoop$LOW - 2, fw, 2);
+		for (ButtonPiece piece : new ButtonPiece[] {middle, foot}) {
 			piece.visible = false;
 			b.add(piece);
 			b.sendToBack(piece); // so that the icon stays on top
@@ -76,84 +78,102 @@ public abstract class ToolbarMixin extends Component {
 	@Inject(method = "layout", at = @At("HEAD"))
 	private void spdcoop$heighten(CallbackInfo ci) {
 		if (QuickSlot.SIZE <= 6 || spdcoop$frame == null || spdcoop$pieces == null) return;
-		boolean tall = !spdcoop$wheel();
-		int want = tall ? spdcoop$TALL : spdcoop$LOW;
+		int rows = spdcoop$plain() ? 1 : SlotBar.rows(SlotBar.count(), spdcoop$columns());
+		int want = spdcoop$LOW + spdcoop$ROW * (rows - 1);
 		if (height == want) return;
 		try {
-			spdcoop$size(spdcoop$fieldWait, 24, 20, tall);
-			spdcoop$size(spdcoop$fieldSearch, 44, 20, tall);
-			spdcoop$size(spdcoop$fieldInventory, 0, 24, tall);
+			spdcoop$size(spdcoop$fieldWait, 24, 20, want);
+			spdcoop$size(spdcoop$fieldSearch, 44, 20, want);
+			spdcoop$size(spdcoop$fieldInventory, 0, 24, want);
 		} catch (ReflectiveOperationException e) {
 			return;
 		}
-		for (Image piece : spdcoop$pieces) piece.visible = tall;
+		for (int i = 0; i < spdcoop$pieces.size(); i++) {
+			ButtonPiece piece = spdcoop$pieces.get(i);
+			piece.visible = rows > 1;
+			if (i % 2 == 0) piece.stretch(2, want - 4);
+			else piece.stretch(want - 2, 2);
+		}
 		y += height - want;
 		height = want;
 	}
 
 	@Unique
-	private void spdcoop$size(Field button, int fx, int fw, boolean tall) throws ReflectiveOperationException {
+	private void spdcoop$size(Field button, int fx, int fw, int tall) throws ReflectiveOperationException {
 		Button b = (Button) button.get(this);
-		((Image) spdcoop$fieldBase.get(b)).frame(fx, 0, fw, tall ? 2 : spdcoop$LOW);
-		b.setSize(fw, tall ? spdcoop$TALL : spdcoop$LOW);
+		((Image) spdcoop$fieldBase.get(b)).frame(fx, 0, fw, tall > spdcoop$LOW ? 2 : spdcoop$LOW);
+		b.setSize(fw, tall);
+	}
+
+	/** The game's own row is right as it is. */
+	@Unique
+	private static boolean spdcoop$plain() { return SlotBar.extra() == 0 || spdcoop$wheel(); }
+
+	@Unique
+	private static int spdcoop$columns() {
+		float screen = PixelScene.uiCamera.width;
+		int usual = 4 + (screen > 152 ? 1 : 0) + (screen > 170 ? 1 : 0); // as the game counts them
+		float room = screen - spdcoop$BUTTONS - (SPDSettings.interfaceSize() > 0 ? spdcoop$STATUS : 0);
+		return SlotBar.columns(SlotBar.count(), usual, room, SlotBar.inOneRow());
 	}
 
 	/**
-	 * Puts the lower row under the top row's columns. Runs after the game has laid the toolbar out,
-	 * which it leaves early on the larger interface sizes.
+	 * Places all the slots anew, once the game has put its buttons in their places. Every row begins at those
+	 * buttons, so a last row that is not full leaves no hole beside them.
 	 */
 	@Inject(method = "layout", at = @At("RETURN"))
 	private void spdcoop$rows(CallbackInfo ci) {
-		if (QuickSlot.SIZE <= 6 || spdcoop$frame == null || spdcoop$wheel()) return;
-		Object[] buttons;
+		if (QuickSlot.SIZE <= 6 || spdcoop$frame == null || spdcoop$plain()) return;
 		try {
-			buttons = (Object[]) spdcoop$fieldQuick.get(this);
+			spdcoop$place((Object[]) spdcoop$fieldQuick.get(this), (Button) spdcoop$fieldInventory.get(this),
+					(Button) spdcoop$fieldSearch.get(this), (Button) spdcoop$fieldWait.get(this), (Button) spdcoop$fieldSwap.get(this));
 		} catch (ReflectiveOperationException e) {
-			return;
-		}
-		int show = 4;
-		if (PixelScene.uiCamera.width > 152) show++;
-		if (PixelScene.uiCamera.width > 170) show++;
-		int starting = 0;
-		if (SPDSettings.quickSwapper() && show < 6) {
-			show = 3;
-			starting = Toolbar.swappedQuickslots ? 3 : 0;
-		}
-		int ending = starting + show - 1;
-		QuickSlotButton.lastVisible = QuickSlot.SIZE;
-
-		for (int i = starting; i <= ending && i < buttons.length; i++) {
-			int partner = i + 6;
-			if (!(buttons[i] instanceof Button src) || !src.visible || partner >= buttons.length) continue;
-			Object tool = buttons[partner];
-			if (!(tool instanceof Button slotTool)) continue;
-			try {
-				// The piece of frame this column ends with, copied from the top row's slot.
-				int fw = (int) srcWidth(src);
-				if (fw == 19) {
-					spdcoop$frame.invoke(tool, 106, 0, 19, 24);
-					spdcoop$border.invoke(tool, 0, 2);
-				} else if (fw == 20) {
-					spdcoop$frame.invoke(tool, 86, 0, 20, 24);
-					spdcoop$border.invoke(tool, 2, 1);
-				} else {
-					spdcoop$frame.invoke(tool, 88, 0, 18, 24);
-					spdcoop$border.invoke(tool, 0, 1);
-				}
-				slotTool.setRect(src.left(), src.top() + 24, src.width(), src.height());
-				slotTool.visible = true; // before enabling, which looks at it
-				spdcoop$enable.invoke(tool, src.active);
-			} catch (ReflectiveOperationException e) {
-				slotTool.visible = false;
-			}
+			// The game's own six are where it put them.
 		}
 	}
 
-	/** The width of the piece of frame a top row slot's background is cut to. */
 	@Unique
-	private float srcWidth(Button src) throws ReflectiveOperationException {
-		Image base = (Image) spdcoop$fieldBase.get(src);
-		return Math.round(base.frame().width() * base.texture.width);
+	private void spdcoop$place(Object[] slots, Button bag, Button search, Button wait, Button swap) throws ReflectiveOperationException {
+		int count = SlotBar.count(), columns = spdcoop$columns();
+		boolean large = SPDSettings.interfaceSize() > 0, flip = !large && SPDSettings.flipToolbar();
+		swap.visible = swap.active = false; // every slot is there, so there is nothing to swap
+		swap.setPos(0, PixelScene.uiCamera.height);
+		float wide = 18 * columns + 3, edge;
+		if (large) {
+			edge = search.left();
+		} else {
+			// As if the toolbar was not flipped; that comes last.
+			float least = 0;
+			if (Toolbar.Mode.CENTER.name().equals(SPDSettings.toolbarMode())) {
+				edge = PixelScene.align((width - spdcoop$BUTTONS - wide) / 2) + wide;
+				float at = edge;
+				for (Button b : new Button[] {bag, search, wait}) {
+					b.setPos(flip ? width - at - b.width() : at, b.top());
+					at += b.width();
+				}
+			} else {
+				edge = flip ? width - bag.right() : bag.left();
+				if (Toolbar.Mode.SPLIT.name().equals(SPDSettings.toolbarMode())) least = flip ? width - search.left() : search.right();
+			}
+			if (edge - wide < least) edge += (least - edge + wide) / 2; // too narrow: over the buttons on both sides alike
+		}
+		for (int first = 0; first < count; first += columns) {
+			int many = Math.min(columns, count - first);
+			float x = edge, y = this.y + 2 + spdcoop$ROW * (first / columns);
+			for (int k = 0; k < many; k++) { // away from the buttons
+				Button slot = (Button) slots[large ? first + many - 1 - k : first + k];
+				boolean near = k == 0, far = k == many - 1;
+				boolean left = flip ? near && !far : far, right = !left && (flip ? far : near);
+				int fw = left ? 20 : right ? 19 : 18;
+				spdcoop$frame.invoke(slot, left ? 86 : right ? 106 : 88, 0, fw, 24);
+				spdcoop$border.invoke(slot, left ? 2 : 0, right ? 2 : 1);
+				x -= fw;
+				slot.setPos(flip ? width - x - fw : x, y);
+				slot.visible = true; // before enabling, which looks at it
+				spdcoop$enable.invoke(slot, wait.active);
+			}
+		}
+		QuickSlotButton.lastVisible = count;
 	}
 
 	/** The controller's wheel takes the slots' place when the player has chosen it. */
@@ -187,6 +207,7 @@ public abstract class ToolbarMixin extends Component {
 			spdcoop$fieldWait = field(Toolbar.class, "btnWait");
 			spdcoop$fieldSearch = field(Toolbar.class, "btnSearch");
 			spdcoop$fieldInventory = field(Toolbar.class, "btnInventory");
+			spdcoop$fieldSwap = field(Toolbar.class, "btnSwap");
 			spdcoop$fieldBase = field(tool, "base");
 			spdcoop$frame = method(tool, "frame", int.class, int.class, int.class, int.class);
 			spdcoop$border = method(slotTool, "border", int.class, int.class);

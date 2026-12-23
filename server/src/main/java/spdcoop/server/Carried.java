@@ -298,6 +298,8 @@ public final class Carried {
 				c.HP = hp;
 				int[] f = b.getIntArray(Saves.FIELDS);
 				mergeBuffs(c, buffs, f != null && f.length == 5 ? f[3] : c.invisible);
+				// Dropping that effect does not give the things back by itself, and without them a hero is drawn bare.
+				if (c instanceof Hero h) h.belongings.lostInventory(h.buff(LostInventory.class) != null);
 				// After the buffs: some count themselves in when they attach, and the host's count has them already.
 				if (f != null && f.length == 5) {
 					c.paralysed = f[0];

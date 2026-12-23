@@ -9,7 +9,7 @@ import java.util.LinkedHashMap;
 import net.fabricmc.api.ModInitializer;
 
 /**
- * Doubles the quickslots: twelve of them in two rows on the toolbar. The size is raised here, before
+ * Makes room for twice the quickslots. The player says how many of the extra ones the toolbar shows, none to begin with. The size is raised here, before
  * any class that makes arrays of that size loads, and the extra six get keys 7, 8, 9 and 0, which the
  * game leaves free. Slots 11 and 12 have no key by default, because the game zooms with - and =; they
  * can be given one in Key Bindings.

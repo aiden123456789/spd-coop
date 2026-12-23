@@ -16,18 +16,32 @@ import com.shatteredpixel.shatteredpixeldungeon.items.quest.CeremonialCandle;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.MissileWeapon;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
+import com.watabou.utils.PathFinder;
 import java.util.ArrayList;
+import spdcoop.api.Thrown;
 
-/** A hero picks up whatever they walk over, without stopping. What doesn't fit in the bag stays where it is. */
+/**
+ * A hero picks up whatever they walk over, without stopping, and what they threw themselves also from the cells
+ * beside them. What doesn't fit in the bag stays where it is, and so does what another hero threw.
+ */
 public final class PickUp {
 	private PickUp() {}
 
 	/** Everything loose on the hero's cell. Chests, shop goods and the like still need a click. */
 	public static void sweep(Hero hero) {
-		Heap heap = Dungeon.level.heaps.get(hero.pos);
+		sweep(hero, hero.pos, false);
+		for (int by : PathFinder.NEIGHBOURS8) {
+			int cell = hero.pos + by;
+			if (cell >= 0 && cell < Dungeon.level.length() && Dungeon.level.adjacent(hero.pos, cell) && !Dungeon.level.solid[cell]) sweep(hero, cell, true);
+		}
+	}
+
+	private static void sweep(Hero hero, int cell, boolean own) {
+		Heap heap = Dungeon.level.heaps.get(cell);
 		if (heap == null || heap.type != Heap.Type.HEAP) return;
 		for (Item item : new ArrayList<>(heap.items)) {
-			if (leave(hero, item) || !item.doPickUp(hero)) continue;
+			if (own && !(item instanceof Thrown t && t.spdcoop$by() == hero.id())) continue;
+			if (leave(hero, item) || !item.doPickUp(hero, cell)) continue;
 			heap.remove(item);
 			if (!quiet(hero, item)) GLog.i(Messages.capitalize(Messages.get(hero, "you_now_have", item.name())));
 		}
@@ -35,6 +49,7 @@ public final class PickUp {
 
 	/** Things a player walking past would not want to touch. A click still takes them. */
 	private static boolean leave(Hero hero, Item item) {
+		if (Thrown.Party.keeper(hero.id(), item) != null) return true;
 		if (item instanceof Bomb b) return b.fuse != null; // picking it up would put it out
 		if (item instanceof CeremonialCandle) { // set down for the ritual
 			return CeremonialCandle.ritualPos != 0 && Dungeon.level.distance(hero.pos, CeremonialCandle.ritualPos) <= 1;

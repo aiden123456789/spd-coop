@@ -875,12 +875,73 @@ Not checked: two computers, the firewall prompt.
 - With the better soundtrack on, picking an item up sounds like putting one on.
 - The chat begins as far from the left edge as the turn list.
 
+### The classic toolbar, quickslots on a controller, and food and healing for a party
+
+- The toolbar is the game's own again, with six slots. "Extra Quick Slots" in Interface Settings adds up to six more, and
+  "Quick Slots" says whether they are stacked or in one long row. What does not fit in a long row goes on in the next.
+  `SlotBar` holds both choices; the wheel has as many parts. Items in slots that are not shown stay there.
+- L1 and R1 mark a quickslot with the corners the inventory has, and go only through the quickslots. They went through
+  search, wait and inventory as well: with two rows that was between slot 6 and slot 7, and on the small interface
+  the second press was already the inventory, where Select opened the bag instead of aiming.
+- Select on a wand or something to throw aims at the enemy picked, or the nearest; Select again fires, there or where the
+  right stick has put the cursor. The slot is marked again afterwards. Two faults went with this: Select held for half a
+  second asked for another item, and the next press put that in the slot; and a second press that came
+  before the hero had finished a step called the shot off. It now counts, and fires as soon as aiming begins.
+- The wheel uses the item on Select, or when its button is let go while the stick has pointed at something, however short that was.
+- Loot: food did not grow with the party and healing potions grew slower than it did, so each hero found less than
+  alone. Both now grow by one and a quarter for each hero after the first (`PartyLoot.NEED`), on floors and from enemies.
+- `gradlew stage` keeps the logs in `run/game`.
+- Checks: `SlotBarTest`; `rules` and `net` for the loot; in windows, on both interface sizes: wand and knife from the row,
+  the wheel and the inventory, twice in a row while walking, aimed by hand, and from the second row.
+
+### Waiting for players
+
+- An empty server shows "Waiting For Players" instead of sending the first player straight down. The others press Ready,
+  and the first player, usually the host, has Start Game, which works once all of them are. If they leave it goes to the next.
+- Everyone goes down together, and the first floor is stocked for as many heroes as start. It was made for the first alone.
+- It is the same for a saved game and for a server everybody had left. A game that is on is joined as before.
+- The address for friends is in the chat there; it was only shown in the dungeon.
+- Protocol 8: `Party` says whether the lobby waits and who is ready. Everyone has to update together.
+- Checks: `WaitCheck` (part `wait`).
+
+### Operators, the chat, and throwing without a break
+
+- The host can send players away in the waiting screen and the lobby, or with `/kick NAME` in the chat at any time.
+- A dedicated server has operators, as Minecraft does: `op NAME`, `deop NAME` and `ops` in its console, kept in `ops.txt`. They
+  get the same buttons, and the console's commands in the chat, except `stop`. Protocol 9.
+- The chat of the waiting screen is three lines higher where the screen allows, and the mouse wheel goes back in it. A new line
+  does not move what is being read. "Chat History" in Interface Settings keeps 50 to 500 lines, 100 to begin with.
+- "Auto-Select Similar Item" in Control Settings, on by default: when the item of the marked quickslot is used up, the next slot
+  with the same item is marked, or else one of its kind (thrown weapons, bombs, potions, scrolls, stones, seeds, food).
+- Select pressed again and again, less than a second apart, goes on throwing at the same enemy or spot, also with the next
+  weapon. After a pause it aims first, as always. Wands always aim first, to save charges. What takes over and is
+  not thrown is not used by the same burst of presses.
+- Fixed: a quickslot key pressed while the last item was in the air opened the window to pick another item.
+- Windows with tabs are one colour throughout: the darker rim inside them and the shadow on the tabs are gone.
+- Checks: `NextSlotTest`; `console` and `wait` for operators and the host; in windows for the rest.
+
+### Items without stopping to sort them
+
+- "Chat History" in Interface Settings is now how many lines stay above the last one in the dungeon before they fade out: 1 to 6,
+  3 to begin with. The lobby's chat always keeps 100 lines to scroll back through.
+- A quickslot that runs out of weapons to throw, bombs or food takes others of the kind from the bag, unless another slot has
+  some (`Refill`). When the first item is back it gets its slot again. Never potions, scrolls, raw meat, junk or
+  what is known to be cursed. "Refill Quick Slots From Bag" in Interface Settings, off by default.
+- What a hero threw comes back to them from the cells beside them too. Nobody else in the game can take it, and it looks faint to them.
+  Dropping it gives it away, and what a player who has left threw is anyone's. The owner is in the item's own save
+  (`Thrown`), so no message changed.
+- A box by the portrait shows what Heal takes next, and pulses red below a third of the health. Holding Heal (V, or L2) opens a wheel
+  of everything known to heal: Select or letting go uses it, Attack or a right click makes it the quick heal, Back cancels.
+- The bag is sorted by kind, better things first. "JUNK" on an item marks it with a coin and puts it last; shopkeepers have "Sell All Junk".
+- Fixed: a friend who got their backpack back after a fall was drawn without armour in the other windows (`Carried.merge`).
+- Checks: `LogFadeTest`; `choices` for owners and junk with two players; `solo` for healing, order and armour; in windows for the rest.
+
 ### To try with a real controller
 
 1. Inventory: L2 and R2 go between quick items, worn and bag; L1 and R1 change the bag.
-2. X on a bag item: into the first free slot; on an item in a slot: out. With all twelve full: pick one to replace.
-3. The same with "Item Wheel Only": the wheel opens to pick a part, all twelve can be reached with the stick.
-4. Along the toolbar the cursor goes through the top row, then the lower one.
+2. X on a bag item: into the first free slot; on an item in a slot: out. With all of them full: pick one to replace.
+3. The same with "Item Wheel Only": the wheel opens to pick a part, all can be reached with the stick.
+4. L1 and R1 go through the quickslots only, the top row and then the lower one.
 5. Hold Y: quick menu. L4: nothing, unless it was given something. R3: Auto / Manual in the dungeon.
 6. L3 in the inventory: examine, again to search. R3 there: Wait, and in a network game AFK and back.
 7. Next to an enemy in a network game the "Wait" hint is faded.

@@ -134,7 +134,8 @@ public final class GlyphStrip extends Group {
 
 	private static PadTips.Place place() {
 		Window w = PadDriver.topWindow(Game.scene());
-		if (w instanceof RadialMenu) return w instanceof ItemWheel i && i.putting() ? PadTips.Place.PUTTING : PadTips.Place.WHEEL;
+		if (w instanceof ItemWheel i) return i.putting() ? PadTips.Place.PUTTING : PadTips.Place.WHEEL;
+		if (w instanceof RadialMenu) return PadTips.Place.HEALING;
 		if (w instanceof WndBag b) return ((WndBagAccess) b).spdcoop$selector() == null ? PadTips.Place.BAG : PadTips.Place.TABS;
 		if (w != null) return w instanceof WndTabbed ? PadTips.Place.TABS : PadTips.Place.WINDOW;
 		if (!Dungeon.hero.isAlive()) return PadTips.Place.FALLEN;

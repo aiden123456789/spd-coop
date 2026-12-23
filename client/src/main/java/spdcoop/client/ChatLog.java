@@ -5,7 +5,8 @@ import java.util.Deque;
 import java.util.List;
 
 /** What was written in this game, the lobby included. Kept only while the game lasts. */
-final class ChatLog {
+public final class ChatLog {
+	/** How many lines are kept. */
 	private static final int MOST = 100;
 	private static final Deque<String> lines = new ArrayDeque<>();
 	private static int added;
@@ -15,8 +16,8 @@ final class ChatLog {
 	/** {@code who} is empty for something the host says. */
 	static void add(String who, String text) {
 		lines.add(who.isEmpty() ? text : com.shatteredpixel.shatteredpixeldungeon.messages.Messages.capitalize(who) + ": " + text);
-		if (lines.size() > MOST) lines.remove();
 		added++;
+		while (lines.size() > MOST) lines.remove();
 	}
 
 	static List<String> lines() { return List.copyOf(lines); }

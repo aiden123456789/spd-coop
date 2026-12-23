@@ -8,8 +8,8 @@ import com.watabou.noosa.ui.Component;
 import java.util.List;
 
 /**
- * Shows where the controller is in the open inventory: a line round the part the cursor is in, and
- * corners round the slot. All of it lies in the gaps, so that no item, number or level is covered.
+ * Shows where the controller is in the open inventory or on the row of quickslots: a line round the part
+ * it is in, and corners round the slot. All of it lies in the gaps, so that no item, number or level is covered.
  */
 public final class PaneFrame extends Group {
 	private static final int PART = 0xFFB08D3C, CORNER = 0xFFFFFFFF;
@@ -31,10 +31,10 @@ public final class PaneFrame extends Group {
 	@Override
 	public void update() {
 		super.update();
-		Component at = ControllerHandler.controllerActive && PadCursor.shown() && !GameScene.showingWindow() ? Pads.driver().paneButton() : null;
+		Component at = ControllerHandler.controllerActive && PadCursor.shown() && !GameScene.showingWindow() ? Pads.driver().marked() : null;
 		visible = showing = at != null;
 		if (!visible) return;
-		List<? extends Component> part = Pads.driver().panePart();
+		List<? extends Component> part = Pads.driver().markedPart();
 		for (ColorBlock b : sides) b.visible = !part.isEmpty();
 		if (!part.isEmpty()) {
 			float l = Float.MAX_VALUE, t = l, r = -l, b = -l;

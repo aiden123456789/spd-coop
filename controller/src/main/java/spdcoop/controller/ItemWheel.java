@@ -1,7 +1,6 @@
 package spdcoop.controller;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
-import com.shatteredpixel.shatteredpixeldungeon.QuickSlot;
 import com.shatteredpixel.shatteredpixeldungeon.SPDAction;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
@@ -21,6 +20,7 @@ import com.watabou.input.KeyEvent;
 import com.watabou.noosa.Game;
 import com.watabou.noosa.Image;
 import com.watabou.utils.Signal;
+import spdcoop.base.ui.SlotBar;
 import spdcoop.controller.mixin.WheelAccess;
 
 /**
@@ -88,8 +88,8 @@ public final class ItemWheel extends RadialMenu {
 	boolean putting() { return putting != null; }
 
 	private static void show(Item putting) {
-		String[] names = new String[QuickSlot.SIZE];
-		Image[] icons = new Image[QuickSlot.SIZE];
+		String[] names = new String[SlotBar.count()];
+		Image[] icons = new Image[names.length];
 		for (int i = 0; i < names.length; i++) {
 			Item item = Dungeon.quickslot.getItem(i);
 			names[i] = item == null ? putting != null ? "Empty" : Messages.get(Toolbar.class, "quickslot_assign") : name(item) + (usable(i) != null ? "" : (putting == null ? "\n" : " ") + why(i));
@@ -165,7 +165,7 @@ public final class ItemWheel extends RadialMenu {
 			return;
 		}
 		if (!other && usable(slot) != null) {
-			GameKeys.tap(GameKeys.slot(slot));
+			Pads.driver().use(slot);
 			return;
 		}
 		QuickSlots.choose(slot);

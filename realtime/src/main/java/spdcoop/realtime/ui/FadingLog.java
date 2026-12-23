@@ -9,11 +9,12 @@ import com.watabou.noosa.Game;
 import com.watabou.noosa.ui.Component;
 import java.util.ArrayList;
 import java.util.List;
+import spdcoop.realtime.Settings;
 import spdcoop.realtime.logic.LogFade;
 
 /**
  * What the game's log looks like: every message begins a line of its own, in the size of the turn list. The
- * newest three are solid. Older ones slide up as new ones come, and fade out.
+ * newest and as many above it as the player wants are solid. Older ones slide up as new ones come, and fade out.
  */
 public final class FadingLog {
 	/** As far above the player's portrait as the turn list is below the friends'. The game leaves 2 by itself. */
@@ -41,10 +42,17 @@ public final class FadingLog {
 	private final List<Shown> shown = new ArrayList<>();
 	/** How far the lines still have to slide up. */
 	private float below;
+	/** The player's choice when they were last put up. */
+	private int above;
 
 	public FadingLog(Component owner) {
 		this.owner = owner;
-		for (int i = 0; i < lines.size(); i++) show(lines.get(i), LogFade.alpha(lines.size() - 1 - i, 0));
+		fill();
+	}
+
+	private void fill() {
+		above = Settings.logLines();
+		for (int i = 0; i < lines.size(); i++) show(lines.get(i), LogFade.alpha(lines.size() - 1 - i, 0, above));
 	}
 
 	public static void wipe() { lines.clear(); }
@@ -64,7 +72,7 @@ public final class FadingLog {
 		if (text.isBlank()) return;
 		Line l = new Line(text, color);
 		lines.add(l);
-		if (lines.size() > LogFade.MOST) lines.remove(0);
+		if (lines.size() > LogFade.seen(LogFade.MOST)) lines.remove(0);
 		below += height(show(l, 0));
 	}
 
@@ -84,9 +92,10 @@ public final class FadingLog {
 	private static float height(Shown s) { return LogFade.rows(s.text.nLines) * TurnList.LINE; }
 
 	public void update() {
-		if (lines.isEmpty() && !shown.isEmpty()) {
+		if (lines.isEmpty() && !shown.isEmpty() || above != Settings.logLines()) {
 			for (Shown s : shown) remove(s);
 			shown.clear();
+			fill();
 		}
 		float step = Math.min(1, Game.elapsed * PACE);
 		below = below < 0.25f ? 0 : below * (1 - step);
@@ -94,7 +103,7 @@ public final class FadingLog {
 		for (int i = shown.size() - 1, age = 0; i >= 0; i--, age++) {
 			Shown s = shown.get(i);
 			if (s.text.maxWidth() != width()) s.text.maxWidth(width());
-			float want = LogFade.alpha(age, up / TurnList.LINE);
+			float want = LogFade.alpha(age, up / TurnList.LINE, above);
 			s.alpha += (want - s.alpha) * step;
 			if (want == 0 && s.alpha < 0.02f) {
 				remove(s);

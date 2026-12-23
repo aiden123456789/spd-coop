@@ -1,7 +1,6 @@
 package spdcoop.client;
 
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
-import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.watabou.noosa.Game;
 import java.io.IOException;
 import java.net.ConnectException;
@@ -22,6 +21,8 @@ import spdcoop.server.ws.WsConnection;
 final class Arrival {
 	interface Connector { WsConnection connect() throws IOException; }
 
+	/** How the game marks the colour of a line. */
+	private static final String MARK = "^(\\+\\+|--|\\*\\*|@@) ";
 	private static final long ANSWER_MS = 15_000, PING_MS = 2_000;
 
 	private final HeroClass cls;
@@ -32,7 +33,7 @@ final class Arrival {
 	private boolean welcomed, entering;
 	/** Since when an answer is due, or 0 while none is. */
 	private long since;
-	private List<Messages.Party.Member> party;
+	private Messages.Party party;
 	private String problem;
 	/** Written by the worker, read by the drawing thread. */
 	private volatile WsConnection conn;
@@ -87,12 +88,16 @@ final class Arrival {
 				Message m = Codec.decode(b);
 				if (m instanceof Messages.Refuse r) return fail(r.reason());
 				if (m instanceof Messages.Party p) {
-					party = p.members();
+					// Here rather than in the dungeon only: whoever waits for friends has to tell them the address.
+					if (party == null) for (String g : greetings) ChatLog.add("", g);
+					party = p;
+					// Everybody left the dungeon just before this player went down.
+					if (p.waiting() && !welcomed) entering = false;
 					if (!entering) since = 0;
 				} else if (m instanceof Messages.ChatMessage x) {
 					ChatLog.add(x.name(), x.text());
 				} else if (m instanceof Messages.Event e && e.event() instanceof Messages.Text t) {
-					ChatLog.add("", t.text().replace(GLog.WARNING, ""));
+					ChatLog.add("", t.text().replaceFirst(MARK, ""));
 				} else if (m instanceof Messages.Welcome w) {
 					heroId = w.heroId();
 					playerId = w.playerId();
@@ -114,7 +119,7 @@ final class Arrival {
 	}
 
 	/** Everyone in the game and in its lobby, this player too, or null until the host has let them in. */
-	List<Messages.Party.Member> party() { return party; }
+	Messages.Party party() { return party; }
 
 	boolean isMe(Messages.Party.Member m) { return m.name().equalsIgnoreCase(name.strip()); }
 
@@ -127,6 +132,17 @@ final class Arrival {
 		since = System.currentTimeMillis();
 		send(new Messages.Order(Messages.Order.ENTER, ""));
 	}
+
+	/** Starts the game for everyone who waits. The host does nothing if somebody is not ready after all. */
+	void start() { send(new Messages.Order(Messages.Order.ENTER, "")); }
+
+	void ready(boolean is) { send(new Messages.Order(is ? Messages.Order.READY : Messages.Order.NOT_READY, "")); }
+
+	/** Whether this player hosts the game, or is an operator of the server. */
+	boolean op() { return party != null && party.members().stream().anyMatch(m -> isMe(m) && m.op()); }
+
+	/** Sends somebody away. The host only does it for an operator. */
+	void kick(String name) { send(new Messages.Order(Messages.Order.KICK, name)); }
 
 	boolean entering() { return entering; }
 

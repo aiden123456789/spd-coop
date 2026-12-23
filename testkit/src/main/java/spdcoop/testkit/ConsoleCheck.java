@@ -16,7 +16,7 @@ import spdcoop.server.GameServer;
 /** What whoever runs a dedicated server can do from its console, and that it saves by itself. */
 final class ConsoleCheck {
 	private final NetCheck.Check check;
-	private final Path folder = Files.createTempDirectory("spdcoop"), file = folder.resolve("run.dat"), bans = folder.resolve("bans.txt");
+	private final Path folder = Files.createTempDirectory("spdcoop"), file = folder.resolve("run.dat"), bans = folder.resolve("bans.txt"), ops = folder.resolve("ops.txt");
 	private final GameServer server;
 	private final List<NetCheck.Client> clients = new ArrayList<>();
 	private final List<String> said = new ArrayList<>();
@@ -25,7 +25,7 @@ final class ConsoleCheck {
 	private ConsoleCheck(NetCheck.Check check) throws IOException {
 		this.check = check;
 		server = new GameServer(0, InetAddress.getLoopbackAddress(), "", 4242, file, false);
-		server.console(bans, said::add);
+		server.console(bans, ops, said::add);
 		server.limit(2);
 	}
 
@@ -101,6 +101,24 @@ final class ConsoleCheck {
 		String release = type("release bob");
 		NetCheck.Client moved = join("bob", "new computer");
 		check.check("a hero can be given to a player who lost their secret", taken != null && taken.contains("belongs to another") && moved.welcome != null && moved.welcome.heroId() == bob.welcome.heroId(), taken + " / " + release);
+
+		moved.send(new Messages.Chat("/kick ann"));
+		boolean refused = until(100, () -> moved.lines.stream().anyMatch(l -> l.contains("Only operators"))) && !ann.conn.closed() && !ann.chat.contains("/kick ann");
+		String op = type("op ann"), twice = type("op Ann"), nobody = type("op zoe"), names = type("ops");
+		boolean told = until(100, () -> ann.members.stream().anyMatch(m -> m.name().equals("ann") && m.op()) && ann.members.stream().noneMatch(m -> m.name().equals("bob") && m.op()));
+		check.check("only operators can use commands in the chat", refused && told && names.equals("Operators: ann") && twice.contains("already") && nobody.startsWith("Nobody"), op + " / " + twice + " / " + nobody + " / " + names);
+
+		ann.lines.clear();
+		ann.send(new Messages.Chat("/list"));
+		ann.send(new Messages.Chat("/stop"));
+		ann.send(new Messages.Chat("/kick ann"));
+		boolean listed = until(100, () -> ann.lines.stream().anyMatch(l -> l.contains("cannot remove yourself")));
+		ann.send(new Messages.Chat("/kick BOB"));
+		check.check("an operator lists and removes players, but sees no addresses and cannot stop the server", closed(moved, "You were removed from the game") && listed && !ann.conn.closed()
+				&& ann.lines.stream().anyMatch(l -> l.contains("bob")) && ann.lines.stream().noneMatch(l -> l.contains("127.0.0.1")) && ann.lines.stream().anyMatch(l -> l.contains("own console")), "" + ann.lines);
+		String deop = type("deop ANN");
+		ann.send(new Messages.Chat("/say hello"));
+		check.check("an operator can lose that again", until(100, () -> ann.lines.stream().anyMatch(l -> l.contains("Only operators"))) && type("ops").contains("no operators"), deop);
 
 		Files.deleteIfExists(file);
 		String save = type("save");

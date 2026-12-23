@@ -16,7 +16,7 @@ do. The game's files are only read.
 | `net/` | Messages between players and host. Must stay browser-safe |
 | `server/` | Runs floors with no window and sends them to the players |
 | `client/` | The Multiplayer window, lobby and chat, hosting and joining |
-| `quickslots/` | Twelve quickslots in two rows |
+| `quickslots/` | Up to six more quickslots, stacked or in one long row |
 | `shopkeeper/` | Shopkeepers throw monsters out of the shop, and can be fought; beat one and his stock is free |
 | `soundtrack/` | "Better soundtrack" in the settings Audio tab: a second soundtrack, recorded by a player |
 | `testkit/` | Plays the real rules with no window. Not shipped to players |
@@ -37,8 +37,9 @@ Or build the player download with `./gradlew distWindows` - a runtime plus the m
 files - and launch it against your own copy of the game.
 
 To play together, click **Multiplayer** on the title screen. One player hosts with "Players: any
-computer" and a password; the others enter the address the host is shown, and see in the lobby who is
-there before they go down. Up to five players share one run, from the first floor to the Amulet. The
+computer" and a password; the others enter the address the host is shown, and wait
+there until everyone is ready and the first player starts the game. Who comes later sees in the lobby who is there and
+goes down when they like. Up to five players share one run, from the first floor to the Amulet. The
 connection is not encrypted, so use a network you trust.
 
 To run games on a computer nobody plays on, build the server download with `./gradlew distWindowsServer`

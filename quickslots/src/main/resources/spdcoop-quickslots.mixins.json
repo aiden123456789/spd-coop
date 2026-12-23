@@ -7,6 +7,8 @@
   ],
   "client": [
     "ToolbarMixin",
+    "PromptMixin",
+    "UiTabSlotsMixin",
     "QuickSlotButtonMixin",
     "QuickSlotInnerMixin",
     "WndKeyBindingsMixin"

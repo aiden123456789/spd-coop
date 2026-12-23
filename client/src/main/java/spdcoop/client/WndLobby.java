@@ -15,22 +15,30 @@ import spdcoop.base.ui.Rows;
 import spdcoop.net.Messages;
 import spdcoop.server.Lobby;
 
-/** Who is there, and a word with them, before the player goes down into the dungeon. */
+/**
+ * Who is there, and a word with them, before the player goes down into the dungeon. With nobody down there yet
+ * everyone waits here until they are ready, and the first player starts the game for all.
+ */
 final class WndLobby extends Window {
-	private static final int ROW = 17, CHAT = 50, BUTTON = 16, LEAVE = 70, GREY = 0xB0B0A4;
+	private static final int ROW = 17, KICK = 28, CHAT = 50, MORE_LINES = 3, BUTTON = 16, LEAVE = 70, GREY = 0xB0B0A4, GREEN = 0x44FF44;
 	private final int wide = Rows.window();
 	private final float top, countTop;
 	private final Arrival arrival;
 	private final Component rows = new Component();
 	private final Heading heading = new Heading("Chat");
-	private final RenderedTextBlock count;
+	private final RenderedTextBlock title, count;
 	private final ChatPane chat;
 	private final RedButton enter, leave;
-	private List<Messages.Party.Member> shown;
+	/** One for each row, for an operator. They stay while the rows are made anew, so that a press is never lost. */
+	private final RedButton[] kick = new RedButton[Lobby.MAX_PLAYERS];
+	private final String[] names = new String[kick.length];
+	private Messages.Party shown;
+	/** Whether the player may start the game, and whether they have said that they are ready. */
+	private boolean first, ready;
 
 	WndLobby(Arrival arrival) {
 		this.arrival = arrival;
-		RenderedTextBlock title = PixelScene.renderTextBlock("Lobby", 9);
+		title = PixelScene.renderTextBlock("Lobby", 9);
 		title.hardlight(TITLE_COLOR);
 		add(title);
 		ColorBlock line = new ColorBlock(1, 1, 0xFF000000);
@@ -47,7 +55,9 @@ final class WndLobby extends Window {
 		enter = new RedButton("Enter The Dungeon", 6) {
 			@Override protected void onClick() {
 				enable(false);
-				arrival.enter();
+				if (!shown.waiting()) arrival.enter();
+				else if (first) arrival.start();
+				else arrival.ready(!ready);
 			}
 		};
 		add(enter);
@@ -55,18 +65,40 @@ final class WndLobby extends Window {
 			@Override protected void onClick() { WndLobby.this.onBackPressed(); }
 		};
 		add(leave);
+		for (int i = 0; i < kick.length; i++) {
+			int n = i;
+			add(kick[i] = new RedButton("Kick", 6) {
+				@Override protected void onClick() { if (names[n] != null) arrival.kick(names[n]); }
+			});
+		}
 		show(arrival.party());
 		PointerEvent.clearKeyboardThisPress = false;
 	}
 
 	/** The window is as high as the party needs, so everything below the rows moves with them. */
-	private void show(List<Messages.Party.Member> party) {
-		shown = party;
+	private void show(Messages.Party now) {
+		shown = now;
+		List<Messages.Party.Member> party = now.members();
+		title.text(now.waiting() ? "Waiting For Players" : "Lobby");
+		title.setPos((wide - title.width()) / 2, title.top());
+		PixelScene.align(title);
+		first = !party.isEmpty() && arrival.isMe(party.get(0));
+		ready = party.stream().anyMatch(m -> arrival.isMe(m) && m.ready());
+		boolean all = party.stream().skip(1).allMatch(Messages.Party.Member::ready);
+		enter.text(!now.waiting() ? "Enter The Dungeon" : first ? "Start Game" : ready ? "Not Ready" : "Ready");
+		enter.enable(now.waiting() ? !first || all : !arrival.entering());
 		count.text(party.size() + " of " + Lobby.MAX_PLAYERS + " players");
 		count.setPos(wide - 4 - count.width(), countTop);
 		PixelScene.align(count);
 		rows.clear();
 		float y = top;
+		boolean op = arrival.op();
+		for (int i = 0; i < kick.length; i++) {
+			Messages.Party.Member m = i < party.size() ? party.get(i) : null;
+			names[i] = op && m != null && !arrival.isMe(m) ? m.name() : null;
+			kick[i].visible = kick[i].active = names[i] != null;
+			kick[i].setRect(wide - KICK - 2, top + i * (ROW + 1) + 2, KICK, ROW - 4);
+		}
 		for (Messages.Party.Member m : party.subList(0, Math.min(party.size(), Lobby.MAX_PLAYERS))) {
 			ColorBlock back = new ColorBlock(wide, ROW, 0xFF34362F);
 			back.y = y;
@@ -78,14 +110,19 @@ final class WndLobby extends Window {
 			rows.add(face);
 			text(com.shatteredpixel.shatteredpixeldungeon.messages.Messages.capitalize(m.name()) + (arrival.isMe(m) ? " (you)" : ""), y + ROW / 2f, true, 0xFFFFFF);
 			String is = titleCase(m.heroClass());
-			text(m.heroId() == 0 ? is + ", in the lobby" : is + ", level " + m.level() + ", floor " + m.depth() + (m.alive() ? "" : ", fallen"), y + ROW / 2f, false, GREY);
+			boolean starts = m == party.get(0);
+			if (now.waiting()) text(is + (starts ? ", starts the game" : m.ready() ? ", ready" : ", not ready yet"), y + ROW / 2f, false, m.ready() && !starts ? GREEN : GREY);
+			else text(m.heroId() == 0 ? is + ", in the lobby" : is + ", level " + m.level() + ", floor " + m.depth() + (m.alive() ? "" : ", fallen"), y + ROW / 2f, false, GREY);
 			y += ROW + 1;
 		}
 		float chatTop = y + Heading.HEIGHT + 2;
-		resize(wide, (int) Math.ceil(chatTop + CHAT + 2 + BUTTON));
+		// As high as the screen allows with this many players.
+		float room = PixelScene.uiCamera.height - chrome.marginVer() - 8 - (chatTop + 2 + BUTTON);
+		int chatHigh = (int) Math.max(CHAT, Math.min(room, CHAT + Math.ceil(MORE_LINES * ChatPane.line())));
+		resize(wide, (int) Math.ceil(chatTop + chatHigh + 2 + BUTTON));
 		heading.setRect(0, y, wide, Heading.HEIGHT);
-		chat.setRect(0, chatTop, wide, CHAT);
-		enter.setRect(0, chatTop + CHAT + 2, wide - LEAVE - 1, BUTTON);
+		chat.setRect(0, chatTop, wide, chatHigh);
+		enter.setRect(0, chatTop + chatHigh + 2, wide - LEAVE - 1, BUTTON);
 		leave.setRect(wide - LEAVE, enter.top(), LEAVE, BUTTON);
 	}
 
@@ -109,7 +146,7 @@ final class WndLobby extends Window {
 	public synchronized void update() {
 		super.update();
 		if (arrival.update()) WndConnecting.failed(this, arrival);
-		else if (!arrival.party().equals(shown)) show(arrival.party());
+		else if (arrival.party() != shown) show(arrival.party());
 	}
 
 	@Override

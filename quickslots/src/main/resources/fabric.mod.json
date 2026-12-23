@@ -3,7 +3,7 @@
   "id": "spdcoop-quickslots",
   "version": "${version}",
   "name": "spd-coop expanded quick slots",
-  "description": "Twelve quickslots in two rows on the toolbar, with keys 7, 8, 9 and 0, and the search, wait and inventory buttons as tall as both rows.",
+  "description": "Up to six more quickslots on the toolbar, stacked or in one long row, with keys 7, 8, 9 and 0. Off until they are chosen in the Interface settings.",
   "license": "GPL-3.0-or-later",
   "mixins": [
     "spdcoop-quickslots.mixins.json"

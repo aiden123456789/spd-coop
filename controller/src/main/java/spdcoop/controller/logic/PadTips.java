@@ -6,7 +6,7 @@ import java.util.List;
 /** What the buttons do right now, most useful first: the text of the row along the bottom of the screen. */
 public final class PadTips {
 	/** What the controller is busy with. */
-	public enum Place { WINDOW, TABS, BAG, WHEEL, PUTTING, FALLEN, AIMING, EXAMINING, PANE, CHOOSING, SLOT, CURSOR, WALKING }
+	public enum Place { WINDOW, TABS, BAG, WHEEL, HEALING, PUTTING, FALLEN, AIMING, EXAMINING, PANE, CHOOSING, SLOT, CURSOR, WALKING }
 
 	/** One or two buttons and what they do. {@code off}: nothing right now. */
 	public record Tip(String label, List<PadAction> buttons, boolean off) {
@@ -68,6 +68,11 @@ public final class PadTips {
 				out.add(new Tip("Replace", PadAction.ATTACK));
 				out.add(new Tip("Back", PadAction.BACK));
 			}
+			case HEALING -> {
+				out.add(new Tip("Use", PadAction.SELECT));
+				out.add(new Tip("Set as quick heal", PadAction.ATTACK));
+				out.add(new Tip("Cancel", PadAction.BACK));
+			}
 			case FALLEN -> {
 				out.add(new Tip("Select", PadAction.SELECT));
 				out.add(new Tip("Menu", PadAction.PAUSE));
@@ -103,7 +108,7 @@ public final class PadTips {
 					out.add(new Tip("Attack", PadAction.ATTACK));
 					out.add(new Tip("Enemy", PadAction.TARGET_LEFT, PadAction.TARGET_RIGHT));
 				}
-				out.add(new Tip("Heal", PadAction.HEAL));
+				out.add(new Tip("Heal, hold: Choose", PadAction.HEAL));
 				out.add(new Tip("Quickslots", PadAction.SLOT_LEFT, PadAction.SLOT_RIGHT));
 				out.add(new Tip("Inventory, hold: Quick menu", PadAction.INVENTORY));
 				out.add(new Tip("Search", PadAction.SEARCH));

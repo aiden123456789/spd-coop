@@ -21,6 +21,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import spdcoop.api.Difficulty;
 import spdcoop.realtime.Settings;
+import spdcoop.server.GameServer;
 import spdcoop.server.ServerMain;
 
 /**
@@ -56,6 +57,7 @@ final class HostProcess {
 				"--game", game, "--headless", "spdcoop.server.ServerMain");
 		b.environment().put(ServerMain.PASSWORD, password);
 		b.environment().put(ServerMain.ROOM, room);
+		b.environment().put(ServerMain.HOST, GameServer.fingerprint(Identity.token()));
 		b.redirectErrorStream(true);
 		Process p = b.start();
 		synchronized (HostProcess.class) { process = p; }

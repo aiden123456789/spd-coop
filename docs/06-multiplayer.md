@@ -73,7 +73,11 @@ with a reason it can show rather than desynchronised. `Welcome` answers with the
 and the actor id its hero has on the floor, which is the number every later message and every
 later delta refers to.
 
-The lobby is small on purpose: it shows who is there and carries their chat until the player goes down. Everyone plays one run, and a newcomer starts beside whoever is
+The lobby is small on purpose: it shows who is there and carries their chat until the player goes down.
+While nobody is in the dungeon it is a waiting room (`GameServer.gathering`): the others say when they are ready, and the
+first who came starts the game, or the next one if they leave. Everyone then goes down in the same beat
+(`Lobby.together`), so a floor that has to be made is made for all of them. That goes for a saved run as well, and for a
+server everybody had left. Everyone plays one run, and a newcomer starts beside whoever is
 highest up. Each floor is a room; one with no players on it waits as it was left.
 
 A player who leaves or loses the connection leaves their hero in a `Seat`, under their name. The run
@@ -82,6 +86,11 @@ first took the name can: their installation sends a secret with every `Hello`, a
 The secret goes to the host as it is, over a connection that is not encrypted, so it keeps out someone who knows
 the password and a name, not someone who can listen in or runs a host of their own. While a name is
 in use nobody else gets it, unless its connection has been silent for 5 seconds.
+
+Whoever hosts is known to their server by the fingerprint of the same secret (`ServerMain.HOST`), and may remove players:
+with a button in the lobby, or `/kick NAME` in the chat. On a dedicated server that goes for its operators, whom the console names
+with `op NAME` and `Ops` keeps in `ops.txt`, by fingerprint as well: a name alone proves nothing. They have every
+command of the console in the chat, with a slash in front, but `stop`, and `list` shows them no addresses.
 
 A game is private unless it was given a name for the list. `Look` instead of `Hello` asks for that list: the server
 answers for itself and for the other games on its computer (`Listing`), whose ports it was told at the start.

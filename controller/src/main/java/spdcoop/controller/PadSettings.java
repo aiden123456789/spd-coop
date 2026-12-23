@@ -11,6 +11,8 @@ public final class PadSettings {
 	private static final String STAY = "spdcoop_pad_stay_in_section";
 	private static final String DPAD_ONLY = "spdcoop_pad_dpad_inventory";
 
+	private static final String NEXT = "spdcoop_pad_next_alike";
+
 	private PadSettings() {}
 
 	/** Stick dead zone in hundredths (default 35 = 0.35). */
@@ -35,4 +37,8 @@ public final class PadSettings {
 	/** Only the D-pad moves through the inventory, and the left stick walks while it is open. */
 	public static boolean dpadOnly() { return GameSettings.getBoolean(DPAD_ONLY, false); }
 	public static void dpadOnly(boolean on) { GameSettings.put(DPAD_ONLY, on); }
+
+	/** When the item of the marked quickslot is used up, the next one of its kind is marked. */
+	public static boolean nextAlike() { return GameSettings.getBoolean(NEXT, true); }
+	public static void nextAlike(boolean on) { GameSettings.put(NEXT, on); }
 }

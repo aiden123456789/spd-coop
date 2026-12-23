@@ -7,6 +7,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Button;
+import com.shatteredpixel.shatteredpixeldungeon.ui.InventoryPane;
 import com.shatteredpixel.shatteredpixeldungeon.ui.MenuPane;
 import com.shatteredpixel.shatteredpixeldungeon.ui.QuickSlotButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.StatusPane;
@@ -24,15 +25,16 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import spdcoop.api.HeroControls;
 import spdcoop.realtime.Combat;
 import spdcoop.realtime.Heal;
+import spdcoop.realtime.HealKey;
 import spdcoop.realtime.NextInput;
 import spdcoop.realtime.QuickKeys;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.Settings;
 import spdcoop.realtime.ui.AttackModeButton;
 import spdcoop.realtime.ui.CombatBorder;
+import spdcoop.realtime.ui.HealBox;
 import spdcoop.realtime.ui.TurnCircle;
 import spdcoop.realtime.ui.TurnList;
 import spdcoop.realtime.ui.TurnTrack;
@@ -41,6 +43,7 @@ import spdcoop.realtime.ui.TurnTrack;
 public abstract class GameSceneMixin extends PixelScene {
 	@Shadow private MenuPane menu;
 	@Shadow private StatusPane status;
+	@Shadow private InventoryPane inventory;
 	@Shadow private static Thread actorThread;
 	@Shadow private Group overFogEffects;
 
@@ -50,6 +53,7 @@ public abstract class GameSceneMixin extends PixelScene {
 	/** In real time the clock runs on the render thread; the original actor thread is never started. */
 	@Redirect(method = "update", at = @At(value = "INVOKE", target = "Lcom/shatteredpixel/shatteredpixeldungeon/actors/Actor;processing()Z"))
 	private boolean spdcoop$drive() {
+		HealKey.frame(Game.elapsed);
 		if (RealTime.replica != null) {
 			RealTime.replicaTime += Game.elapsed;
 			RealTime.replica.run();
@@ -66,13 +70,20 @@ public abstract class GameSceneMixin extends PixelScene {
 	@Unique
 	private static void spdcoop$useSlot(int n) {
 		if (n == QuickKeys.HEAL) {
-			Heal.press();
+			Heal.again();
 			return;
 		}
 		QuickSlotButton b = QuickSlotButtonAccess.spdcoop$quickslots()[n];
 		if (b == null) return;
 		Button what = Dungeon.quickslot.isNonePlaceholder(n) ? ((QuickSlotButtonAccess) b).spdcoop$itemSlot() : b;
 		((ButtonPress) what).spdcoop$press();
+	}
+
+	/** Whether the toolbar has that slot. The player may have fewer than there could be. */
+	@Unique
+	private static boolean spdcoop$there(int n) {
+		QuickSlotButton[] all = QuickSlotButtonAccess.spdcoop$quickslots();
+		return n < all.length && all[n] != null && all[n].isVisible();
 	}
 
 	@Unique
@@ -123,6 +134,11 @@ public abstract class GameSceneMixin extends PixelScene {
 		add(border);
 		overFogEffects.add(new TurnCircle());
 		QuickKeys.clear();
+		HealKey.forget();
+
+		HealBox heal = new HealBox(status, inventory);
+		heal.camera = uiCamera;
+		add(heal);
 
 		AttackModeButton button = spdcoop$modeButton;
 		KeyEvent.addKeyListener(spdcoop$keys = event -> {
@@ -132,11 +148,11 @@ public abstract class GameSceneMixin extends PixelScene {
 				button.refresh();
 			}
 			if (KeyBindings.getActionForKey(event) == Heal.ACTION && !GameScene.interfaceBlockingHero()) {
-				if (event.pressed) HeroControls.get().heal();
+				HealKey.key(event.pressed);
 				return true;
 			}
 			int slot = spdcoop$slotFor(KeyBindings.getActionForKey(event));
-			return slot >= 0 && RealTime.active() && !GameScene.showingWindow() && QuickKeys.key(slot, event.pressed);
+			return slot >= 0 && spdcoop$there(slot) && RealTime.active() && !GameScene.showingWindow() && QuickKeys.key(slot, event.pressed);
 		});
 	}
 

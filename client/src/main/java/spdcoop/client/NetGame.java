@@ -54,6 +54,7 @@ import spdcoop.api.Difficulty;
 import spdcoop.api.GameRules;
 import spdcoop.api.HeroControl;
 import spdcoop.api.HeroControls;
+import spdcoop.api.Thrown;
 import spdcoop.dropamount.DropAmount;
 import spdcoop.net.Codec;
 import spdcoop.net.Deltas;
@@ -63,6 +64,7 @@ import spdcoop.net.Messages.Delta;
 import spdcoop.net.ProtocolException;
 import spdcoop.realtime.Combat;
 import spdcoop.realtime.Heal;
+import spdcoop.realtime.HealWheel;
 import spdcoop.realtime.Acts;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.logic.Move;
@@ -383,6 +385,17 @@ public final class NetGame {
 		return current == null ? List.of() : current.members.stream().filter(m -> m.playerId() != current.playerId).toList();
 	}
 
+	/** The name of the other player this heap's top item is waiting for, or null if this player may have it. */
+	public static String keeper(Heap heap) {
+		if (current == null || Dungeon.hero == null || heap == null || heap.type != Heap.Type.HEAP) return null;
+		return heap.peek() instanceof Thrown t && t.spdcoop$by() != 0 && t.spdcoop$by() != Dungeon.hero.id() ? current.called(t.spdcoop$by()) : null;
+	}
+
+	private String called(int hero) {
+		for (Messages.Party.Member m : members) if (m.heroId() == hero) return m.name();
+		return null;
+	}
+
 	/** What the player of this hero is called, or null for anything else. */
 	static String nameOf(Char c) {
 		if (current != null && c instanceof Hero) for (Messages.Party.Member m : current.members) if (m.heroId() == c.id()) return m.name();
@@ -651,7 +664,11 @@ public final class NetGame {
 		} else if (m instanceof Messages.Party p) {
 			tellParty(p.members());
 			all = p.members();
+			List<Integer> before = members.stream().map(Messages.Party.Member::heroId).toList();
 			members = all.stream().filter(x -> x.heroId() != 0).toList();
+			// Somebody came or went, and with them who may take what they threw.
+			if (!before.equals(members.stream().map(Messages.Party.Member::heroId).toList()) && GameSceneParts.showing())
+				for (Heap h : Dungeon.level.heaps.valueList()) if (h.sprite != null && h.peek() instanceof Thrown) h.sprite.view(h);
 		}
 		return false;
 	}
@@ -960,6 +977,7 @@ public final class NetGame {
 			send(new Messages.Target(actorId));
 		}
 		@Override public void heal() { Heal.press(); }
+		@Override public void healWheel() { HealWheel.open(); }
 		@Override public void attackMode(AttackMode mode) { Settings.attackMode(mode); }
 		@Override public AttackMode attackMode() { return Settings.attackMode(); }
 		@Override public boolean realTime() { return true; }

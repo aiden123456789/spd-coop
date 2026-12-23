@@ -41,7 +41,7 @@ Its main flaw is that there is **one clock for the whole room**:
 | Vision | Fog and explored map are per hero | `engine/game/visited_cells.py` |
 | XP | Killer gets full XP. Other living heroes on that floor get half, rounded up | `engine/game/mob_death.py`, `_award_kill_xp` |
 | Gold | Per hero | `engine/game/npc_economy.py` |
-| Floor loot | First to pick it up owns it | `engine/game/items.py` |
+| Floor loot | First to pick it up owns it. In this mod a thrown weapon stays its thrower's | `engine/game/items.py` |
 | Friendly fire | Direct attacks cannot hit allies. **Bombs can** | `engine/game/bombs.py`, `_explosion_victims` |
 | Enemy targeting | Current aggro target, else the nearest visible hostile | `engine/game/ai_spd_common.py` |
 | Boss entry | Party vote for Tengu and Dwarf King only | `tengu_arena.py`, `ai_dwarf_king.py` |
@@ -52,7 +52,7 @@ Its main flaw is that there is **one clock for the whole room**:
 
 - Potions and scrolls scale with the number of living heroes: 1x solo, then +0.5x per
   extra hero, up to 3x for five. This applies to floor generation and monster drops.
-- Food, gear and gold do **not** scale, but every hero has their own hunger.
+- Food, gear and gold do **not** scale, but every hero has their own hunger. (Ours does scale food: see below.)
 - I found **no** scaling of enemy or boss health, damage or count with party size.
 - Monsters respawn every 2.5 turns plus 0.15 per depth, up to the floor's limit. Vanilla
   is 50 turns, so this is roughly 15 to 20 times faster. It is an XP and loot farm.
@@ -115,7 +115,14 @@ Built 2026-12-22. All of it is in `server/.../PartyLoot.java`; solo play never r
 |---|---|---|---|---|---|
 | Potions and scrolls | 1x | 1.5x | 2x | 2.5x | 3x |
 
-A half left over is an even chance of one more. The two places it applies differ a little, as
+| Healing potions and food | 1x | 2.25x | 3.5x | 4.75x | 6x |
+
+**Decision (brandoncamp16, 2026-12-23):** healing and food must be easier to come by in a party, not harder, as
+the difficulty grows in other ways. With the fork's rule two heroes shared one hero's food, and each found less
+healing than alone. Now each finds as much as alone and a bit more. It counts food and healing wherever they lie on a
+floor, chests too, but not a shop's stock, and also what enemies drop.
+
+A part left over is a chance of one more. The two places it applies differ a little, as
 they do in the fork:
 
 | | A new floor | What an enemy drops |
@@ -129,10 +136,12 @@ they do in the fork:
   number of them on each floor.
 - **The rest of the dungeon stays as the seed has it.** The extras are laid after the floor is
   made, from random numbers of their own, and do not use up the game's supply of kinds.
-- **Five people starting together** enter one after another, so the very first floor is made
-  for the first of them alone. When a lost run starts over, its first floor is made for everyone.
+- **People starting together** wait for each other before the first floor is made, so it is made for all
+  of them. The first who came starts the game once the others are ready. Who joins later is not counted on
+  floors that are there already. When a lost run starts over, its first floor is made for everyone.
 - **Not scaled:** quest areas (the mine and the vault), boss floors (nothing lies there), and
   extra finds from a Ring of Wealth or a lucky weapon.
+- **Healing** may also be among the random extra potions, on top of its own share.
 - **Example:** a floor with 3 potions and 2 scrolls, made while four heroes live (2.5x), gets 4
   or 5 more potions and 3 more scrolls.
 

@@ -30,7 +30,7 @@ public final class Lobby {
 	private final Stands.Sink sink;
 	private final List<Slot> slots = new ArrayList<>();
 	private int nextId = 1;
-	/** Players about to join a new run together, for whom its first floor is stocked. */
+	/** Players about to go down together, for whom a floor that opens meanwhile is stocked. */
 	private int coming;
 
 	/**
@@ -83,7 +83,6 @@ public final class Lobby {
 		if (slot == null) slot = at(START_DEPTH, 0);
 		if (slot == null) {
 			Room room = server.open(START_DEPTH, 0, Room.hero(cls), Math.max(coming, living() + 1), sink);
-			coming = 0;
 			slot = new Slot(room);
 			slot.heroes.add(room.hero());
 			slots.add(slot);
@@ -113,7 +112,7 @@ public final class Lobby {
 		Slot to = at(trip.depth(), trip.branch());
 		if (to == null) {
 			// The hero on the way is on no floor just now.
-			to = new Slot(server.open(trip.depth(), trip.branch(), h, living() + 1, sink));
+			to = new Slot(server.open(trip.depth(), trip.branch(), h, Math.max(coming, living() + 1), sink));
 			slots.add(to);
 		}
 		to.room.arrive(h, trip);
@@ -134,9 +133,18 @@ public final class Lobby {
 		return null;
 	}
 
-	/** Ends the run: every floor closes, and the next player to join opens a new dungeon, for {@code players} in all. */
-	void restart(int players) {
+	/** Lets {@code players} go down together in {@code how}: a floor the first of them opens is made for all. */
+	void together(int players, Runnable how) {
 		coming = players;
+		try {
+			how.run();
+		} finally {
+			coming = 0;
+		}
+	}
+
+	/** Ends the run: every floor closes, and the next player to join opens a new dungeon. */
+	void restart() {
 		slots.clear();
 		server.restart();
 	}

@@ -34,7 +34,8 @@
     "PadKeysMixin",
     "GroupAccess",
     "StatusPaneAccess",
-    "GameSceneAccess"
+    "GameSceneAccess",
+    "AimedMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -3,6 +3,7 @@ package spdcoop.controller;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.SPDAction;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
@@ -35,6 +36,7 @@ import java.util.Map;
 import spdcoop.api.AttackMode;
 import spdcoop.api.HeroControl;
 import spdcoop.api.HeroControls;
+import spdcoop.base.Refill;
 import spdcoop.controller.logic.HighlightNav;
 import spdcoop.controller.logic.PadAction;
 import spdcoop.controller.logic.PadReader;
@@ -55,9 +57,10 @@ import spdcoop.controller.mixin.WndTabbedAccess;
  * What the controller's actions do, by what is on the screen.
  *
  * <p>In a window or menu, moving goes from button to button and Select presses the one in the frame. In
- * the dungeon Select presses whatever the cursor is on. The quickslot buttons put the cursor on a slot;
+ * the dungeon Select presses whatever the cursor is on. The quickslot buttons mark a slot;
  * Select then uses it. An item that needs aiming can be aimed with the cursor or by going from enemy to
- * enemy, and a second Select on its slot fires at the enemy by itself.
+ * enemy, and a second Select on its slot fires at the enemy by itself. Throwing weapons go on flying at the
+ * same target for as long as Select is pressed in quick succession.
  */
 final class PadDriver {
 	/** Runs when Select, or another button that can be held, comes up again. */
@@ -80,16 +83,37 @@ final class PadDriver {
 	private PointF paneAfter;
 	private Scene scene;
 
-	/** The button that opened the wheel, while it is still down, and for how long. */
+	/** L1 or R1 has marked what the cursor is on. The cursor itself does not show then. */
+	private boolean onRow;
+	/** The marked slot whose item is being aimed, to go back to afterwards. */
+	private ToolRow.Tool aimedFrom;
+	private boolean aimed;
+	/** How much longer a used item may take until it asks where to, in seconds, and whether it is to be fired as soon as it does. */
+	private float aimFor;
+	private boolean fireSoon;
+
+	/** Longest time between two presses that belong together, and how long one is ignored after a slot was marked by itself, in seconds. */
+	private static final float SPAM = 1, SETTLE = 0.5f;
+	private float sincePress = SPAM, settle, settleFor = SETTLE;
+	/** The quickslot whose item was used last, or -1. */
+	private int usedSlot = -1;
+	/** Where the last throw went: at an enemy, or else at a cell. */
+	private Char shotAt, firingAt;
+	private int shotCell = -1;
+	/** Nothing but quick presses since that throw, and whether the one under way goes to the same place. */
+	private boolean burst, again;
+
+	/** The button that opened the wheel, while it is still down. */
 	private PadAction wheelBy;
-	private float wheelFor;
 	/** The stick was used on the wheel, and does nothing else until it is let go. */
 	private boolean stickSpent;
 	/** How long Inventory has been down, or -1. A tap opens the inventory, holding it the wheel. */
 	private float inventoryFor = -1;
+	/** The same for Heal, which heals or opens the wheel of what does. */
+	private float healFor = -1;
 	/** How much longer the hero may take to finish what they do before a search is forgotten, in seconds. */
 	private float searchFor;
-	private static final float HOLD = 0.35f, SEARCH_WAITS = 1;
+	private static final float HOLD = 0.35f, SEARCH_WAITS = 1, AIM_WAITS = 2;
 
 	/** The cursor goes through the open inventory. */
 	boolean inPane() { return inPane; }
@@ -114,9 +138,16 @@ final class PadDriver {
 			putting = null;
 			paneAfter = null;
 			places.clear();
-			inventoryFor = -1;
-			searchFor = 0;
+			inventoryFor = healFor = -1;
+			searchFor = aimFor = 0;
+			onRow = aimed = fireSoon = burst = again = false;
+			aimedFrom = null;
+			usedSlot = shotCell = -1;
+			shotAt = null;
+			settle = 0;
 		}
+		sincePress += Game.elapsed;
+		settle -= Game.elapsed;
 		releaseHeld(pad);
 		if (KeyBindings.bindingKey) { // the game is waiting for a key of its own
 			rest();
@@ -128,6 +159,7 @@ final class PadDriver {
 		boolean dungeon = s instanceof GameScene && Dungeon.hero != null && Dungeon.level != null;
 		Window window = topWindow(s);
 		windows(window != null, dungeon);
+		if (window != null || inPane) healFor = -1;
 		if (window instanceof RadialMenu wheel) {
 			wheel(pad, wheel);
 			return;
@@ -189,6 +221,7 @@ final class PadDriver {
 			ControllerHandler.rightStickPosition.set(0, 0);
 			return;
 		}
+		onRow = false;
 		if (dungeon && aiming() && (ToolRow.under() != null || !PadCursor.shown())) PadCursor.to(aimAt()); // start where the shot would go
 		else if (dungeon && !PadCursor.shown() && !inPane) PadCursor.toHero();
 		else if (!PadCursor.shown()) PadCursor.to((Char) null);
@@ -317,13 +350,20 @@ final class PadDriver {
 		if (pane == null || !pane.isVisible() || !ControllerHandler.controllerActive) {
 			inPane = false;
 			paneAfter = null;
-		} else if (paneAfter != null && !examining()) {
-			if (Dungeon.hero.isAlive() && !aiming()) {
+		} else if (inPane && aiming() && !pane.isSelecting()) { // the inventory waits until that is done
+			inPane = false;
+			paneAfter = new PointF(ControllerHandler.getControllerPointerPos().x, ControllerHandler.getControllerPointerPos().y);
+			onRow = ToolRow.under() != null;
+			if (!onRow) PadCursor.hide();
+		} else if (paneAfter != null && !aiming()) {
+			if (Dungeon.hero.isAlive()) {
 				inPane = true;
 				PadCursor.to(paneAfter);
 			}
 			paneAfter = null;
 		}
+		aim();
+		next();
 		if (!inPane) putting = null;
 		if (pane != null && pane.isVisible() && ControllerHandler.controllerActive && pane.isSelecting() && !inPane) enterPane(pane); // it waits for an item
 		if (inPane) {
@@ -359,9 +399,22 @@ final class PadDriver {
 		for (PadAction a : new PadAction[] {PadAction.ATTACK, PadAction.ABILITY, PadAction.JOURNAL, PadAction.ZOOM_IN, PadAction.ZOOM_OUT})
 			if (pad.pressed(a)) hold(a);
 		HeroControl control = HeroControls.get();
-		if (pad.pressed(PadAction.HEAL) && control != null) control.heal();
+		if (control != null) healButton(pad, control);
 		if (pad.pressed(PadAction.MODE) && control != null && control.realTime())
 			control.attackMode(control.attackMode() == AttackMode.AUTO ? AttackMode.MANUAL : AttackMode.AUTO);
+	}
+
+	private void healButton(PadReader pad, HeroControl control) {
+		if (pad.pressed(PadAction.HEAL)) {
+			healFor = 0;
+		} else if (healFor >= 0 && !pad.held(PadAction.HEAL)) {
+			healFor = -1;
+			control.heal();
+		} else if (healFor >= 0 && (healFor += Game.elapsed) >= HOLD) {
+			healFor = -1;
+			wheelBy = PadAction.HEAL;
+			control.healWheel();
+		}
 	}
 
 	private void hero() {
@@ -386,13 +439,12 @@ final class PadDriver {
 	private void openWheel(PadAction by) {
 		if (aiming()) GameScene.cancel();
 		wheelBy = by;
-		wheelFor = 0;
 		ItemWheel.open();
 	}
 
 	/**
 	 * A stick or the D-pad points at an item, Select uses it and Attack puts another one in its place. The
-	 * button that opened the wheel can also be held meanwhile; letting it go uses the item.
+	 * button that opened the wheel can also be held meanwhile; letting it go uses the item that is pointed at.
 	 */
 	private void wheel(PadReader pad, RadialMenu w) {
 		still();
@@ -406,7 +458,6 @@ final class PadDriver {
 		if (length < 0.5f) ControllerHandler.rightStickPosition.set(0, 0);
 		else ControllerHandler.rightStickPosition.set(x / length, y / length);
 
-		wheelFor += Game.elapsed;
 		boolean letGo = wheelBy != null && !pad.held(wheelBy);
 		if (letGo) wheelBy = null;
 		if (pad.pressed(PadAction.BACK) || pad.pressed(PadAction.PAUSE)) {
@@ -414,7 +465,7 @@ final class PadDriver {
 			w.onBackPressed();
 		} else if (pad.pressed(PadAction.ATTACK)) {
 			choose(w, true);
-		} else if (pad.pressed(PadAction.SELECT) || letGo && wheelFor > HOLD) {
+		} else if (pad.pressed(PadAction.SELECT) || letGo) {
 			choose(w, false);
 		}
 	}
@@ -424,6 +475,7 @@ final class PadDriver {
 		if (at < 0) return;
 		rest();
 		stickSpent = true;
+		if (!other && w instanceof ItemWheel i && !i.putting()) toolBefore = null; // another slot is in use now
 		w.hide();
 		w.onSelect(at, other);
 	}
@@ -470,17 +522,22 @@ final class PadDriver {
 	private static void still() { ControllerHandler.leftStickPosition.set(0, 0); }
 
 	private void select() {
+		if (sincePress >= SPAM) burst = false;
+		sincePress = 0;
+		if (settle > 0) { // still meant for the item that is used up
+			settle = settleFor;
+			return;
+		}
 		ToolRow.Tool tool = ToolRow.under();
 		int slot = tool == null ? -1 : tool.slot();
 		if (aiming() && (slot >= 0 || !PadCursor.shown())) {
 			fire(slot);
+		} else if (aimFor > 0 && !aiming()) {
+			fireSoon = true; // pressed twice in a row, while the hero still finishes a step
 		} else if (slot >= 0) {
-			// The first enemy to aim at, so that the next press can fire.
-			Char c = Foes.best();
-			if (c != null) QuickSlotButton.target(c);
-			GameAction key = GameKeys.slot(slot);
-			GameKeys.send(key, true);
-			selectUp = () -> GameKeys.send(key, false);
+			if (onRow) aimedFrom = tool;
+			use(slot);
+			if (burst && Alike.thrown(ItemWheel.usable(slot)) && (shotAt != null ? Foes.inSight(shotAt) : shotCell >= 0)) fireSoon = again = true;
 		} else if (tool != null && tool.kind() == ToolRow.Kind.INVENTORY) {
 			inventory(InventoryPaneAccess.spdcoop$instance());
 		} else if (PadCursor.shown()) {
@@ -500,19 +557,104 @@ final class PadDriver {
 		}
 	}
 
+	/**
+	 * Uses what is in a quickslot, or picks something for an empty one. What has to be aimed is aimed at an
+	 * enemy at once, so that the next press can fire. The key goes down and up again: a slot that is held
+	 * asks for another item, and the next press would then put that in its place.
+	 */
+	void use(int slot) {
+		Char c = ControllerHandler.controllerActive ? Foes.toAim() : null;
+		if (c != null) QuickSlotButton.target(c);
+		Item item = Dungeon.quickslot.getItem(slot);
+		aimFor = item != null && item.usesTargeting && ControllerHandler.controllerActive ? AIM_WAITS : 0;
+		fireSoon = again = false;
+		usedSlot = slot;
+		GameKeys.tap(GameKeys.slot(slot));
+	}
+
+	/** Something is about to be done to this cell. Remembers where to throw again. */
+	void shot(int cell) {
+		if (!aiming() || examining() || usedSlot < 0 || !Alike.thrown(Dungeon.quickslot.getItem(usedSlot))) return;
+		Char there = firingAt != null ? firingAt : Actor.findChar(cell);
+		shotAt = Foes.inSight(there) ? there : null;
+		shotCell = shotAt == null ? cell : -1;
+		burst = true;
+	}
+
+	/** Marks the next item of the kind when the marked one is used up, and goes on with what was already asked for. */
+	private void next() {
+		if (usedSlot < 0 || aiming() || !Dungeon.quickslot.isPlaceholder(usedSlot)) return;
+		int from = usedSlot, to = PadSettings.nextAlike() && !inPane ? Alike.next(from) : -1;
+		if (to < 0 && Refill.fill(from)) to = from;
+		usedSlot = -1;
+		QuickSlotButton.cancel(); // a press that came too late may have left its crosshair there
+		ToolRow.Tool at = onRow ? ToolRow.under() : null;
+		if (at == null || at.slot() != from) return;
+		if (to < 0) { // more presses of the same burst would ask for another item for the slot
+			settle = settleFor = SPAM + SETTLE; // a throw takes about a second, and so do the presses
+			aimFor = 0;
+			return;
+		}
+		for (ToolRow.Tool t : ToolRow.quick()) {
+			if (t.slot() != to) continue;
+			lastTool = t;
+			PadCursor.to(t.button());
+			if (aimFor > 0 && Alike.thrown(Dungeon.quickslot.getItem(to))) {
+				boolean soon = fireSoon, same = again;
+				aimedFrom = t;
+				use(to);
+				fireSoon = soon;
+				again = same;
+			} else {
+				aimFor = 0;
+				if (!Alike.thrown(Dungeon.quickslot.getItem(to))) settle = settleFor = SETTLE;
+			}
+			return;
+		}
+	}
+
+	/** Fires when that was asked for early, and marks the slot again once its item has been aimed. */
+	private void aim() {
+		if (aiming()) {
+			aimed = true;
+			aimFor = 0;
+			// Whoever was thrown at may be gone by now: then it is aimed as usual.
+			if (fireSoon && !examining() && !(again && shotAt != null && !Foes.inSight(shotAt))) fire(-1);
+			fireSoon = again = false;
+			return;
+		}
+		if (aimFor > 0) aimFor -= Game.elapsed;
+		if (aimFor <= 0) fireSoon = again = false;
+		if (!aimed) return;
+		aimed = false;
+		if (aimedFrom != null && !inPane && ToolRow.under() == null && Dungeon.hero.isAlive() && aimedFrom.button().isVisible()) {
+			PadCursor.to(aimedFrom.button());
+			onRow = true;
+		}
+		aimedFrom = null;
+	}
+
 	/** Fires what is being aimed without aiming any further. With nobody to hit it is put away again. */
-	private static void fire(int slot) {
-		Char c = Foes.best();
+	private void fire(int slot) {
+		if (QuickSlotButton.targetingSlot >= 0) slot = QuickSlotButton.targetingSlot;
+		if (again && shotAt == null) {
+			GameScene.handleCell(shotCell);
+			return;
+		}
+		Char c = again ? shotAt : Foes.best();
 		if (c == null) {
 			GameScene.cancel();
 			return;
 		}
 		Item item = slot >= 0 ? Dungeon.quickslot.getItem(slot) : null;
 		int cell = item == null ? QuickSlotButton.autoAim(c) : QuickSlotButton.autoAim(c, item);
+		firingAt = c; // the cell may be beside them
 		GameScene.handleCell(cell >= 0 ? cell : c.pos);
+		firingAt = null;
 	}
 
 	private void back() {
+		burst = false;
 		if (aiming()) {
 			GameScene.cancel();
 		} else if (inPane) {
@@ -539,9 +681,9 @@ final class PadDriver {
 
 	// ---- the toolbar
 
-	/** Goes to the next button along the bottom. The first time it starts at the quickslots. */
+	/** Marks the next quickslot. The first time it starts at the first one. */
 	private void alongTools(int dir) {
-		List<ToolRow.Tool> row = ToolRow.shown();
+		List<ToolRow.Tool> row = ToolRow.quick();
 		if (row.isEmpty()) return;
 		int at = -1, last = -1;
 		for (int i = 0; i < row.size(); i++) {
@@ -553,6 +695,10 @@ final class PadDriver {
 		Arrays.fill(all, true);
 		if (aiming()) GameScene.cancel(); // something else is wanted
 		inPane = false;
+		onRow = true;
+		aimedFrom = null;
+		aimFor = settle = 0;
+		burst = false;
 		lastTool = row.get(SlotWalk.next(all, at, last, dir));
 		PadCursor.to(lastTool.button());
 	}
@@ -645,6 +791,22 @@ final class PadDriver {
 		InventoryPane pane = InventoryPaneAccess.spdcoop$instance();
 		Part p = pane == null ? null : partUnder(pane);
 		return p == null ? List.of() : buttons(pane, p);
+	}
+
+	/** What has the corners round it: a slot of the open inventory, or the quickslot that L1 or R1 marked. */
+	Component marked() {
+		if (inPane) return paneButton();
+		ToolRow.Tool t = onRow ? ToolRow.under() : null;
+		return t != null && t.quick() ? t.button() : null;
+	}
+
+	/** Everything that belongs together with that. Of the quickslots it is one row: the last may be shorter. */
+	List<Button> markedPart() {
+		Component at = marked();
+		List<Button> row = buttonsOfRow();
+		if (!(at instanceof Button) || !row.contains(at)) return inPane ? panePart() : List.of();
+		row.removeIf(b -> b.top() != at.top());
+		return row;
 	}
 
 	boolean putting() { return putting != null; }

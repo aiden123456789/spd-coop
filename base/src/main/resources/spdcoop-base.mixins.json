@@ -6,7 +6,7 @@
   "mixins": ["HeroClassMixin", "IntroMixin", "EntranceDoorsMixin"],
   "client": [
     "DesktopLauncherMixin", "LostSlotsMixin", "BackArrowMixin", "OldTutorialMixin", "ChromeMixin", "IconTabMixin", "LabeledTabMixin",
-    "TabAccess", "OptionSliderAccess", "VolumeMixin", "DisplayTabMixin", "UiTabMixin",
+    "TabAccess", "OptionSliderAccess", "VolumeMixin", "DisplayTabMixin", "UiTabMixin", "RefillMixin", "RefillTabMixin",
     "InputTabMixin", "DataTabMixin", "AudioTabMixin", "WndSettingsMixin"
   ],
   "injectors": { "defaultRequire": 1 }

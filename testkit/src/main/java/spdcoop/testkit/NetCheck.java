@@ -19,6 +19,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.armor.LeatherArmor;
 import com.shatteredpixel.shatteredpixeldungeon.items.food.Food;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfExperience;
+import com.shatteredpixel.shatteredpixeldungeon.items.food.MysteryMeat;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHealing;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.Wand;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MagesStaff;
@@ -93,6 +94,8 @@ final class NetCheck {
 		/** Cell to how many items lie there, from the changes alone. */
 		final Map<Integer, Integer> heaps = new TreeMap<>();
 		boolean orphan;
+		/** Nobody is in the dungeon yet, says the host. */
+		boolean waiting;
 		/** The host says this player's hero is in a fight. */
 		boolean fighting;
 		int foeTurns;
@@ -118,10 +121,10 @@ final class NetCheck {
 		Client(int port, String name, String password, int proto, String cls, String token) throws IOException {
 			conn = WsConnection.connect("127.0.0.1", port, 5000);
 			send(new Messages.Hello(proto, "4.0.4", name, password, cls, token));
-			if (!name.equals("gil") && !name.equals("hal")) enter();
+			if (!List.of("gil", "hal", "ida").contains(name)) enter();
 		}
 
-		/** Everybody goes straight down, but for gil and hal, who wait in the lobby first. */
+		/** Everybody goes straight down, but for gil, hal and ida, who wait in the lobby first. */
 		void enter() throws IOException { send(new Messages.Order(Messages.Order.ENTER, "")); }
 
 		void send(Message m) throws IOException { conn.send(Codec.encode(m)); }
@@ -148,6 +151,7 @@ final class NetCheck {
 				else if (m instanceof Messages.Ended x) ended = x;
 				else if (m instanceof Messages.Party x) {
 					party = x.members().size();
+					waiting = x.waiting();
 					members = x.members();
 					where = x.members().stream().map(p -> p.name() + " " + p.depth()).collect(java.util.stream.Collectors.joining(", "));
 				}
@@ -503,7 +507,8 @@ final class NetCheck {
 				"bob " + b.own.exp + " of " + (living + 1) + ", rows " + b.members + " " + a.members);
 
 		// The party's share of the drop. Ann lies dead and Bob stands alone, so a kill drops what it
-		// always would. Two more join, and the same enemy drops twice over; gear never scales.
+		// always would. Two more join, and the same enemy drops twice over; gear never scales. Healing
+		// grows faster: three and a half times for three.
 		Acidic lone = critter(room, hb, new Acidic());
 		int loneCell = lone.pos;
 		int oneBefore = drops(room, loneCell, PotionOfExperience.class);
@@ -523,6 +528,17 @@ final class NetCheck {
 		check.check("with three heroes living, the same enemy drops twice over", joined && twoAfter == twoBefore + 2,
 				"living " + room.heroes().stream().filter(Hero::isAlive).count() + ", " + twoAfter + " potions at "
 						+ pairCell + ", " + twoBefore + " before");
+
+		CureRat curing = critter(room, hb, new CureRat());
+		int cureCell = curing.pos, curesBefore = drops(room, cureCell, PotionOfHealing.class);
+		room.withHero(hb, () -> curing.die(null));
+		int cures = drops(room, cureCell, PotionOfHealing.class) - curesBefore;
+		MealRat feeding = critter(room, hb, new MealRat());
+		int mealCell = feeding.pos, mealsBefore = drops(room, mealCell, MysteryMeat.class);
+		room.withHero(hb, () -> feeding.die(null));
+		int meals = drops(room, mealCell, MysteryMeat.class) - mealsBefore;
+		check.check("healing and food from a slain enemy are enough for each of the three", cures >= 3 && cures <= 4 && meals >= 3 && meals <= 4,
+				cures + " healing, " + meals + " meat");
 
 		GearRat armored = critter(room, hb, new GearRat());
 		int armoredCell = armored.pos;
@@ -878,6 +894,20 @@ final class NetCheck {
 	static class GearRat extends Rat {
 		{
 			loot = LeatherArmor.class;
+			lootChance = 1f;
+		}
+	}
+
+	static class CureRat extends Rat {
+		{
+			loot = PotionOfHealing.class;
+			lootChance = 1f;
+		}
+	}
+
+	static class MealRat extends Rat {
+		{
+			loot = MysteryMeat.class;
 			lootChance = 1f;
 		}
 	}
