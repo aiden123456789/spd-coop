@@ -1,137 +1,362 @@
 package spdcoop.client;
 
-import spdcoop.server.RunSave;
-import com.shatteredpixel.shatteredpixeldungeon.windows.WndOptions;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
+import com.shatteredpixel.shatteredpixeldungeon.ui.Button;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RedButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
-import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndMessage;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndTabbed;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndTextInput;
+import com.watabou.noosa.ui.Component;
 import com.watabou.utils.GameSettings;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
 import spdcoop.api.Difficulty;
 import spdcoop.net.Protocol;
 import spdcoop.realtime.Settings;
+import spdcoop.server.RunSave;
 import spdcoop.server.ServerMain;
 import spdcoop.server.ws.WsConnection;
 
-/** Everything needed to host or join, on one window of plain buttons, so a pad can use it too. */
-public final class WndMultiplayer extends Window {
-	private static final int WIDTH = 130, ROW = 16, GAP = 2;
-	private static final String NAME = "spdcoop_name", CLASS = "spdcoop_class", ADDRESS = "spdcoop_address",
+/**
+ * Hosting or joining a game, on two tabs. Join lists the games joined before, which one press joins
+ * again, and a new address to type in. Host says who may join, at what difficulty, on what port and
+ * password, and whether the game goes on or starts anew. Fields are typed into where they are shown,
+ * and only one of them is ever being typed into.
+ */
+public final class WndMultiplayer extends WndTabbed {
+	private static final int WIDTH = 200, GAP = 2, FIELD = 14, ROW = 20, LINE = 16;
+	static final String NAME = "spdcoop_name", CLASS = "spdcoop_class", ADDRESS = "spdcoop_address",
 			PORT = "spdcoop_port", OPEN = "spdcoop_open", LISTED = "spdcoop_listed";
 	/** Kept while the game runs, never written to disk. */
 	private static String password = "";
+	private static final Consumer<String> PORT_SET = v -> {
+		try {
+			int p = Integer.parseInt(v);
+			if (p >= 1024 && p <= 65535) GameSettings.put(PORT, p);
+		} catch (NumberFormatException e) {
+			// keep the old one
+		}
+	};
 
-	private float y;
+	private final FieldBox.Fields fields = new FieldBox.Fields();
+	private final Component joinPage = new Component(), hostPage = new Component();
+	private final FieldBox nameBox;
+	private FieldBox addressBox, portBox, passBox, portBoxHost;
+	private Tab joinTab, hostTab;
+	private RedButton local, anyone, listedBtn, easy, normal;
+	private RenderedTextBlock note;
+	private String saved;
 
 	public WndMultiplayer() {
 		RenderedTextBlock title = PixelScene.renderTextBlock("Multiplayer", 9);
 		title.hardlight(TITLE_COLOR);
 		title.setPos((WIDTH - title.width()) / 2, 2);
 		add(title);
-		y = title.bottom() + 2 * GAP;
+		float top = title.bottom() + GAP;
 
-		text("Name", WndMultiplayer::name, Protocol.NAME_MAX, v -> GameSettings.put(NAME, v));
-		row(() -> "Hero: " + heroClass().title(), b -> {
-			HeroClass[] all = HeroClass.values();
-			GameSettings.put(CLASS, all[(heroClass().ordinal() + 1) % all.length].name());
-		});
-		text("Password", () -> password, 64, v -> password = v);
-		y += GAP;
-		text("Port", () -> Integer.toString(port()), 5, v -> {
-			try {
-				int p = Integer.parseInt(v);
-				if (p >= 1024 && p <= 65535) GameSettings.put(PORT, p);
-			} catch (NumberFormatException e) {
-				// keep the old one
-			}
-		});
-		row(() -> "Players: " + (!open() ? "this computer only" : listed() ? "any computer, listed" : "any computer"), b -> {
-			boolean open = open(), listed = listed();
-			GameSettings.put(OPEN, !open || !listed);
-			GameSettings.put(LISTED, open && !listed);
-		});
-		row(() -> "Difficulty: " + (Settings.chosenDifficulty() == Difficulty.EASY ? "easy" : "normal"), b ->
-				Settings.chooseDifficulty(Settings.chosenDifficulty() == Difficulty.EASY ? Difficulty.NORMAL : Difficulty.EASY));
-		row(() -> "Host game", b -> chooseRun());
-		y += GAP;
-		text("Address", WndMultiplayer::address, 100, v -> GameSettings.put(ADDRESS, v));
-		RedButton join = new RedButton("Join game", 7) {
-			@Override protected void onClick() { join(); }
+		nameBox = new FieldBox(fields, "Name", WndMultiplayer::name, Protocol.NAME_MAX, v -> GameSettings.put(NAME, v));
+		nameBox.setRect(0, top, 116, FIELD);
+		add(nameBox);
+		HeroBox hero = new HeroBox();
+		hero.setRect(118, top, 82, FIELD);
+		add(hero);
+		top += FIELD + GAP;
+
+		add(joinPage);
+		add(hostPage);
+		float joinBottom = buildJoin(top);
+		float hostBottom = buildHost(top);
+		// A page that is not drawn also must not take presses: hidden means no drawing and no input.
+		hostPage.visible = hostPage.active = false;
+
+		joinTab = add(new LabeledTab("Join"));
+		hostTab = add(new LabeledTab("Host"));
+		select(joinTab);
+
+		resize(WIDTH, (int) Math.max(joinBottom, hostBottom));
+		layoutTabs();
+	}
+
+	/** The Join page: games remembered, then a new address to type in. Returns where the page ends. */
+	private float buildJoin(float top) {
+		float y = top;
+		Divider recent = new Divider("Recent Games");
+		recent.setRect(0, y, WIDTH, recent.height());
+		joinPage.add(recent);
+		y += recent.height() + GAP;
+
+		List<RememberedGames.Game> games = RememberedGames.all();
+		if (games.isEmpty()) {
+			RenderedTextBlock none = PixelScene.renderTextBlock(6);
+			none.setHightlighting(false);
+			none.hardlight(0x888888);
+			none.text("Games you join are kept here, so one press joins them again.", WIDTH - 6);
+			none.setPos(3, y);
+			PixelScene.align(none);
+			joinPage.add(none);
+			y += none.height() + GAP;
+		}
+		for (RememberedGames.Game g : games.subList(0, Math.min(4, games.size()))) {
+			Row row = new Row(g);
+			row.setRect(0, y, WIDTH - 40, ROW);
+			joinPage.add(row);
+			RenderedTextBlock when = PixelScene.renderTextBlock(RememberedGames.playedWhen(g.lastPlayed()), 6);
+			when.setHightlighting(false);
+			when.hardlight(0xDDDDDD);
+			when.setPos(WIDTH - 42 - when.width(), y + (ROW - when.height()) / 2f);
+			PixelScene.align(when);
+			joinPage.add(when);
+			RedButton edit = new RedButton("Edit", 6) {
+				@Override protected void onClick() { edit(g); }
+			};
+			edit.setRect(WIDTH - 40, y + (ROW - 16) / 2f, 40, 16);
+			joinPage.add(edit);
+			y += ROW + GAP;
+		}
+
+		Divider fresh = new Divider("New Address");
+		fresh.setRect(0, y, WIDTH, fresh.height());
+		joinPage.add(fresh);
+		y += fresh.height() + GAP;
+
+		addressBox = new FieldBox(fields, "Address", WndMultiplayer::hostOnly, 100, v -> GameSettings.put(ADDRESS, v));
+		addressBox.setRect(0, y, 80, FIELD);
+		joinPage.add(addressBox);
+		portBox = new FieldBox(fields, "Port", () -> Integer.toString(port()), 5, PORT_SET);
+		portBox.setRect(82, y, 40, FIELD);
+		joinPage.add(portBox);
+		RedButton join = new RedButton("Join", 6) {
+			@Override protected void onClick() { joinNew(); }
 		};
-		join.setRect(0, y, (WIDTH - GAP) / 2, ROW);
-		add(join);
-		RedButton look = new RedButton("List games", 7) {
+		join.setRect(124, y, 28, FIELD);
+		joinPage.add(join);
+		RedButton list = new RedButton("List Games", 6) {
 			@Override protected void onClick() { look(); }
 		};
-		look.setRect(join.right() + GAP, y, WIDTH - join.right() - GAP, ROW);
-		add(look);
-		y += ROW + GAP;
-		resize(WIDTH, (int) (y - GAP));
+		list.setRect(154, y, 46, FIELD);
+		joinPage.add(list);
+		return y + FIELD;
 	}
 
-	private void row(Supplier<String> label, Consumer<RedButton> action) {
-		RedButton b = new RedButton(label.get(), 7) {
+	/** The Host page: who may join, at what difficulty, on what port and password, and how it goes on. */
+	private float buildHost(float top) {
+		float y = top;
+		Divider yours = new Divider("Your Game");
+		yours.setRect(0, y, WIDTH, yours.height());
+		hostPage.add(yours);
+		y += yours.height() + GAP;
+
+		hostPage.add(label("Who Can Join", 2, y));
+		local = choice("This Computer", 48, y, 52, () -> GameSettings.put(OPEN, false));
+		anyone = choice("Anyone", 102, y, 30, () -> { GameSettings.put(OPEN, true); GameSettings.put(LISTED, false); });
+		listedBtn = choice("Anyone, Listed", 134, y, 64, () -> { GameSettings.put(OPEN, true); GameSettings.put(LISTED, true); });
+		y += LINE + GAP;
+
+		hostPage.add(label("Difficulty", 2, y));
+		easy = choice("Easy", 46, y, 74, () -> Settings.chooseDifficulty(Difficulty.EASY));
+		normal = choice("Normal", 122, y, 74, () -> Settings.chooseDifficulty(Difficulty.NORMAL));
+		y += LINE + GAP;
+
+		portBoxHost = new FieldBox(fields, "Port", () -> Integer.toString(port()), 5, PORT_SET);
+		portBoxHost.setRect(0, y, 96, FIELD);
+		hostPage.add(portBoxHost);
+		passBox = new FieldBox(fields, "Password", () -> password, 64, v -> password = v, true);
+		passBox.setRect(100, y, 100, FIELD);
+		hostPage.add(passBox);
+		y += FIELD + GAP;
+
+		note = PixelScene.renderTextBlock(6);
+		note.setHightlighting(false);
+		note.hardlight(0x888888);
+		refreshNote();
+		note.setPos(3, y);
+		PixelScene.align(note);
+		hostPage.add(note);
+		y += note.height() + GAP;
+
+		saved = RunSave.summary(HostProcess.save());
+		RedButton cont = new RedButton("Continue Saved Game" + (saved == null ? "" : "\n" + rearrange(saved)), 6) {
+			@Override protected void onClick() { host(saved == null); }
+		};
+		cont.multiline = true;
+		cont.setRect(0, y, 118, 20);
+		hostPage.add(cont);
+		RedButton start = new RedButton("Start New Game", 6) {
+			@Override protected void onClick() { host(true); }
+		};
+		start.setRect(120, y, 78, 20);
+		hostPage.add(start);
+		y += 20;
+
+		refreshChoices();
+		return y;
+	}
+
+	/** One remembered game: pressing it joins, with its name and address shown and Edit beside it. */
+	private final class Row extends Button {
+		private final RememberedGames.Game game;
+		private final RenderedTextBlock name, addr;
+
+		Row(RememberedGames.Game g) {
+			game = g;
+			name = PixelScene.renderTextBlock(g.name().isEmpty() ? g.address() : g.name(), 6);
+			name.setHightlighting(false);
+			name.hardlight(0xFFFFFF);
+			addr = PixelScene.renderTextBlock(g.address(), 6);
+			addr.setHightlighting(false);
+			addr.hardlight(0xAAAAAA);
+			add(name);
+			add(addr);
+		}
+
+		@Override protected void onClick() { join(game.host(), game.port(), game.name()); }
+
+		@Override protected void layout() {
+			super.layout();
+			name.setPos(x + 3, y + 1);
+			PixelScene.align(name);
+			addr.setPos(x + 3, name.bottom() + 1);
+			PixelScene.align(addr);
+		}
+	}
+
+	private static RenderedTextBlock label(String what, float x, float y) {
+		RenderedTextBlock t = PixelScene.renderTextBlock(what, 6);
+		t.setHightlighting(false);
+		t.hardlight(0xAAAAAA);
+		t.setPos(x, y + (LINE - t.height()) / 2f);
+		PixelScene.align(t);
+		return t;
+	}
+
+	private RedButton choice(String what, float x, float y, float w, Runnable pick) {
+		RedButton b = new RedButton(what, 6) {
 			@Override protected void onClick() {
-				action.accept(this);
-				if (WndMultiplayer.this.parent != null) text(label.get()); // Host and Join close the window
+				pick.run();
+				refreshChoices();
+				refreshNote();
 			}
 		};
-		b.setRect(0, y, WIDTH, ROW);
-		add(b);
-		y += ROW + GAP;
+		b.setRect(x, y, w, LINE);
+		hostPage.add(b);
+		return b;
 	}
 
-	private void text(String what, Supplier<String> value, int max, Consumer<String> set) {
-		Supplier<String> label = () -> {
-			String v = value.get();
-			return what + ": " + (v.isEmpty() ? "(none)" : what.equals("Password") ? "*".repeat(Math.min(8, v.length())) : v);
-		};
-		row(label, b -> ShatteredPixelDungeon.scene().addToFront(new WndTextInput(what, null, value.get(), max, false, "OK", "Cancel") {
+	private void refreshChoices() {
+		boolean open = open(), listed = listed();
+		color(local, !open);
+		color(anyone, open && !listed);
+		color(listedBtn, open && listed);
+		boolean easyNow = Settings.chosenDifficulty() == Difficulty.EASY;
+		color(easy, easyNow);
+		color(normal, !easyNow);
+	}
+
+	private static void color(RedButton b, boolean on) { b.textColor(on ? TITLE_COLOR : 0xFFFFFF); }
+
+	private void refreshNote() {
+		String what;
+		if (!open()) {
+			what = "Hosting for this computer only, port " + port() + ".";
+		} else {
+			List<String> at = HostProcess.addresses();
+			what = at.isEmpty() ? "Hosting on port " + port() + "."
+					: "Others join at " + String.join(" or ", at) + ", port " + port() + ".";
+		}
+		note.text(what, WIDTH - 6);
+	}
+
+	/** "Ann, Bob - floor 4" as "Floor 4: Ann, Bob", for the button that goes on with it. */
+	private static String rearrange(String saved) {
+		int dash = saved.indexOf(" - floor ");
+		return dash < 0 ? saved : "Floor " + saved.substring(dash + 9) + ": " + saved.substring(0, dash);
+	}
+
+	@Override
+	protected void onClick(Tab tab) {
+		fields.stop();
+		refreshAll();
+		joinPage.visible = joinPage.active = tab == joinTab;
+		hostPage.visible = hostPage.active = tab == hostTab;
+		super.onClick(tab);
+	}
+
+	private void refreshAll() {
+		nameBox.refresh();
+		addressBox.refresh();
+		portBox.refresh();
+		if (portBoxHost != null) portBoxHost.refresh();
+		passBox.refresh();
+	}
+
+	private void edit(RememberedGames.Game g) {
+		ShatteredPixelDungeon.scene().addToFront(new WndEditGame(g, this::reopen));
+	}
+
+	/** The list has changed under the window; open it again so the change is seen. */
+	private void reopen() {
+		hide();
+		ShatteredPixelDungeon.scene().addToFront(new WndMultiplayer());
+	}
+
+	private void joinNew() {
+		String host = hostOnly();
+		if (host.isEmpty()) {
+			ShatteredPixelDungeon.scene().addToFront(new WndMessage("Enter an address like 192.168.1.20."));
+			return;
+		}
+		join(host, port(), "");
+	}
+
+	private void join(String host, int port, String name) {
+		fields.stop();
+		hide();
+		connecting("Connecting...", host, port, name);
+	}
+
+	private static void connecting(String message, String host, int port, String name) {
+		ShatteredPixelDungeon.scene().addToFront(new WndConnecting(message,
+				new Arrival(() -> WsConnection.connect(host, port, 10_000), name(), password, heroClass(), List.of()),
+				() -> askPassword(host, port, name),
+				() -> RememberedGames.played(name, host, port)));
+	}
+
+	private static void askPassword(String host, int port, String name) {
+		ShatteredPixelDungeon.scene().addToFront(new WndTextInput("Password", null, password, 64, false, "Join", "Cancel") {
 			@Override public void onSelect(boolean ok, String text) {
 				if (!ok) return;
-				set.accept(text.strip());
-				b.text(label.get());
+				password = text.strip();
+				connecting("Connecting...", host, port, name);
 			}
+		});
+	}
+
+	/** Shows which games are at the address and port, and joins the one that is chosen. */
+	private void look() {
+		String host = hostOnly();
+		if (host.isEmpty()) {
+			ShatteredPixelDungeon.scene().addToFront(new WndMessage("Enter an address like 192.168.1.20."));
+			return;
+		}
+		int port = port();
+		ShatteredPixelDungeon.scene().addToFront(new WndGames(host, port, g -> {
+			if (!g.locked()) join(host, port, g.name());
+			else ShatteredPixelDungeon.scene().addToFront(new WndTextInput("Password", null, password, 64, false, "Join", "Cancel") {
+				@Override public void onSelect(boolean ok, String text) {
+					if (!ok) return;
+					password = text.strip();
+					join(host, port, g.name());
+				}
+			});
 		}));
 	}
 
-	private static String name() { return GameSettings.getString(NAME, "Player"); }
-	private static int port() { return GameSettings.getInt(PORT, ServerMain.DEFAULT_PORT); }
-	private static boolean open() { return GameSettings.getBoolean(OPEN, false); }
-	/** Whether a game that others can reach also tells them that it is there. */
-	private static boolean listed() { return GameSettings.getBoolean(LISTED, false); }
-	private static String address() { return GameSettings.getString(ADDRESS, "localhost"); }
-
-	static HeroClass heroClass() {
-		String saved = GameSettings.getString(CLASS, HeroClass.WARRIOR.name());
-		for (HeroClass c : HeroClass.values()) if (c.name().equals(saved)) return c;
-		return HeroClass.WARRIOR;
-	}
-
-	/** Hosting goes on with the last run or replaces it, and which of them is the player's choice. */
-	private void chooseRun() {
-		String saved = RunSave.summary(HostProcess.save());
-		if (saved == null) {
-			host(true);
-			return;
-		}
-		ShatteredPixelDungeon.scene().addToFront(new WndOptions("Saved game", saved + "\n\nPlayers get their heroes back by joining under the same name. A new game replaces this one.",
-				"Continue", "Start a new game", "Cancel") {
-			@Override protected void onSelect(int i) {
-				if (i < 2) host(i == 1);
-			}
-		});
-	}
-
 	private void host(boolean fresh) {
+		fields.stop();
 		int port = port();
 		boolean open = open();
 		String pass = password;
@@ -144,58 +369,41 @@ public final class WndMultiplayer extends Window {
 		} else {
 			greetings.add("Hosting for this computer only, port " + port + ".");
 		}
-		connect("Starting the game...", () -> WsConnection.connect("127.0.0.1", HostProcess.start(port, pass, open, room, fresh), 10_000), greetings);
-	}
-
-	private void join() {
-		Address a = where();
-		if (a != null) join(a.host, a.port);
-	}
-
-	private void join(String host, int port) {
-		connect("Connecting...", () -> WsConnection.connect(host, port, 10_000), List.of());
-	}
-
-	/** Shows which games are at the address, and joins the one that is chosen. */
-	private void look() {
-		Address a = where();
-		if (a != null) ShatteredPixelDungeon.scene().addToFront(new WndGames(a.host, a.port, g -> {
-			if (!g.locked()) join(a.host, g.port());
-			else ShatteredPixelDungeon.scene().addToFront(new WndTextInput("Password", null, password, 64, false, "Join", "Cancel") {
-				@Override public void onSelect(boolean ok, String text) {
-					if (!ok) return;
-					password = text.strip();
-					join(a.host, g.port());
-				}
-			});
-		}));
-	}
-
-	private record Address(String host, int port) {}
-
-	/** The address as it was typed in, or null after saying that it is none. */
-	private static Address where() {
-		String a = address();
-		String host = a;
-		int port = ServerMain.DEFAULT_PORT;
-		int colon = a.lastIndexOf(':');
-		if (colon > 0 && a.indexOf(':') == colon) {
-			host = a.substring(0, colon);
-			try {
-				port = Integer.parseInt(a.substring(colon + 1));
-			} catch (NumberFormatException e) {
-				port = -1;
-			}
-		}
-		if (host.isEmpty() || port < 1 || port > 65535) {
-			ShatteredPixelDungeon.scene().addToFront(new WndMessage("Enter an address like 192.168.1.20 or 192.168.1.20:25570."));
-			return null;
-		}
-		return new Address(host, port);
-	}
-
-	private void connect(String message, Arrival.Connector how, List<String> greetings) {
 		hide();
-		ShatteredPixelDungeon.scene().addToFront(new WndConnecting(message, new Arrival(how, name(), password, heroClass(), greetings)));
+		ShatteredPixelDungeon.scene().addToFront(new WndConnecting("Starting the game...",
+				new Arrival(() -> WsConnection.connect("127.0.0.1", HostProcess.start(port, pass, open, room, fresh), 10_000),
+						name(), pass, heroClass(), greetings),
+				null, null));
+	}
+
+	@Override
+	public void hide() {
+		fields.stop();
+		super.hide();
+	}
+
+	@Override
+	public void destroy() {
+		fields.stop();
+		super.destroy();
+	}
+
+	private static String name() { return GameSettings.getString(NAME, "Player"); }
+	private static int port() { return GameSettings.getInt(PORT, ServerMain.DEFAULT_PORT); }
+	private static boolean open() { return GameSettings.getBoolean(OPEN, false); }
+	/** Whether a game that others can reach also tells them that it is there. */
+	private static boolean listed() { return GameSettings.getBoolean(LISTED, false); }
+	private static String address() { return GameSettings.getString(ADDRESS, "localhost"); }
+	/** The address as it was typed in, without a port an older version may have left in it. */
+	private static String hostOnly() {
+		String a = address().strip();
+		int colon = a.lastIndexOf(':');
+		return colon > 0 && a.indexOf(':') == colon ? a.substring(0, colon) : a;
+	}
+
+	static HeroClass heroClass() {
+		String saved = GameSettings.getString(CLASS, HeroClass.WARRIOR.name());
+		for (HeroClass c : HeroClass.values()) if (c.name().equals(saved)) return c;
+		return HeroClass.WARRIOR;
 	}
 }

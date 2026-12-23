@@ -746,3 +746,20 @@ Not checked: two computers, the firewall prompt.
 - Checks: compile clean, all 11 headless parts green, `gradlew test repoRules`. Not seen in a
   window yet: the two-window test had the game auto-join a session instead of showing the
   title screen.
+
+### The multiplayer window
+
+- The window is a tabbed one now, Join and Host, like the concept pictures. The Join page remembers
+  the games joined before (name, address, port, when last played, newest first, at most eight): one
+  press joins them again, Edit renames, moves or forgets one. Below that, a new address to type in
+  with Join and List Games.
+- The Host page says who may join (This Computer, Anyone, Anyone, Listed), the difficulty (Easy,
+  Normal), the port and the password, and shows where others can join. Continue Saved Game carries
+  the saved run's names and depth ("Floor 4: Ann, Bob"); Start New Game begins again.
+- Fields are typed into where they are shown (FieldBox), one at a time. A password is kept in memory
+  only, never written down, and is asked for again when the host turns the player away for it.
+- The lobby is titled Lobby, counts "N of 5 players" at the top right, has a Chat divider, names
+  classes the way the game does (Title Case), and says Enter The Dungeon.
+- A page that is not on screen takes no presses either: hidden means not drawn and not active.
+- Checks: compile clean, all 11 headless parts green, `gradlew test repoRules`. Not seen in a window
+  yet: the two-window test had the game auto-join a session instead of showing the title screen.
