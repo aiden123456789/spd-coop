@@ -19,6 +19,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import spdcoop.api.Difficulty;
 import spdcoop.realtime.Settings;
 import spdcoop.server.ServerMain;
 
@@ -96,6 +97,20 @@ final class HostProcess {
 			// the process ended
 		}
 		ready.completeExceptionally(new IOException(last.isEmpty() ? "The server did not start. See logs/server.log" : last));
+	}
+
+	/** Whether this window's own server is running. */
+	static synchronized boolean running() { return process != null; }
+
+	/** Tells it that the player picked another difficulty. */
+	static synchronized void difficulty(Difficulty d) {
+		if (process == null) return;
+		try {
+			process.getOutputStream().write((ServerMain.DIFFICULTY + d.name() + "\n").getBytes(StandardCharsets.UTF_8));
+			process.getOutputStream().flush();
+		} catch (IOException e) {
+			// it is ending, and the game with it
+		}
 	}
 
 	static synchronized void stop() {

@@ -4,7 +4,7 @@ import com.shatteredpixel.shatteredpixeldungeon.ui.CheckBox;
 
 public final class SoundtrackBox extends CheckBox {
 	public SoundtrackBox() {
-		super("Better soundtrack");
+		super("Better Soundtrack");
 		checked(Soundtrack.on());
 	}
 

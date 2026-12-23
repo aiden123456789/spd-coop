@@ -25,6 +25,8 @@ import spdcoop.server.headless.Stage;
 public final class ServerMain {
 	/** Printed with the port once players can connect. */
 	public static final String READY = "SPDCOOP SERVER READY ";
+	/** What a window that hosts writes to its server when the player picks another difficulty, before its name. */
+	public static final String DIFFICULTY = "DIFFICULTY ";
 	private static final String FAILED = "Could not open port ";
 	public static final String PASSWORD = "SPDCOOP_PASSWORD";
 	/** What the game is called in the list of games. Without it the game is private. */
@@ -87,7 +89,10 @@ public final class ServerMain {
 	private static void listen(GameServer server, boolean console) {
 		Thread t = new Thread(() -> {
 			try (BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8))) {
-				for (String line; (line = in.readLine()) != null; ) if (console) server.command(line);
+				for (String line; (line = in.readLine()) != null; ) {
+					if (console) server.command(line);
+					else if (line.startsWith(DIFFICULTY)) server.difficulty(Difficulty.valueOf(line.substring(DIFFICULTY.length())));
+				}
 			} catch (IOException e) {
 				// the same as the end of the input
 			}

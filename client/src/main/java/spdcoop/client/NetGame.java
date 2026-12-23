@@ -49,6 +49,8 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import spdcoop.api.AttackMode;
 import spdcoop.api.Balance;
+import spdcoop.api.Difficulty;
+import spdcoop.api.GameRules;
 import spdcoop.api.HeroControl;
 import spdcoop.api.HeroControls;
 import spdcoop.dropamount.DropAmount;
@@ -178,6 +180,12 @@ public final class NetGame {
 		loaded();
 		RealTime.replica = this::frame;
 		HeroControls.set(new NetControl());
+		boolean hosting = HostProcess.running();
+		if (hosting) Settings.newGame(); // the server was started with what was picked last
+		GameRules.set(new GameRules() {
+			@Override public Role role() { return hosting ? Role.HOSTING : Role.JOINED; }
+			@Override public void difficulty(Difficulty d) { HostProcess.difficulty(d); }
+		});
 		Thread t = new Thread(this::ping, "net-ping");
 		t.setDaemon(true);
 		t.start();
@@ -240,6 +248,7 @@ public final class NetGame {
 		current = null;
 		RealTime.replica = null;
 		HeroControls.set(g.solo);
+		GameRules.set(null);
 		GamesInProgress.curSlot = g.slot;
 		Combat.held = false;
 		Dungeon.hero = null;

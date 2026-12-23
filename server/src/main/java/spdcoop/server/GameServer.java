@@ -160,6 +160,8 @@ public final class GameServer implements AutoCloseable {
 	private int most = Lobby.MAX_PLAYERS;
 	/** For a server that somebody runs by hand, or null. */
 	private Console console;
+	/** A difficulty that has yet to be set, or null. */
+	private volatile Difficulty picked;
 	private final ConcurrentLinkedQueue<String> commands = new ConcurrentLinkedQueue<>();
 	/** The other games that run beside this one, for whoever asks what there is. */
 	private Listing listing = new Listing();
@@ -306,6 +308,9 @@ public final class GameServer implements AutoCloseable {
 	/** One line that was typed there. Safe from any thread. */
 	public void command(String line) { commands.add(line); }
 
+	/** The host picked another difficulty. Everyone is told, and it counts from now on. Safe from any thread. */
+	public void difficulty(Difficulty d) { picked = d; }
+
 	private void tell(String news) { if (console != null) console.tell(news); }
 
 	public int port() { return socket.port(); }
@@ -390,6 +395,14 @@ public final class GameServer implements AutoCloseable {
 		greet(now);
 		lobby(now);
 		over(now);
+		Difficulty d = picked;
+		if (d != null) {
+			picked = null;
+			if (d != Settings.difficulty()) {
+				Settings.difficulty(d);
+				announce("The difficulty is now " + (d == Difficulty.EASY ? "Easy." : "Normal."));
+			}
+		}
 		if (console != null) for (String line; (line = commands.poll()) != null; ) console.run(line);
 		if (saveDue || now - savedAt >= SAVE_MS && !players.isEmpty()) save();
 	}

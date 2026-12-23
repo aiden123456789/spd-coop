@@ -698,3 +698,30 @@ Not checked: two computers, the firewall prompt.
 - The wheel opened by a controller is always ours (`ItemWheel`), also with the row on the screen.
 - Checks: `PadMapTest`, `PadTipsTest`; seen in windows with keys in place of a controller
   (`SPDCOOP_KEYS_AS_PAD`), at interface sizes 0 and 2. Not tried with a real controller, nor with a full row.
+
+### The settings window
+
+- A new last tab, crossed swords, "Gameplay Settings". Alone: Real Time and Pause In Menus,
+  Difficulty as two buttons (Easy, Normal), and under "In A Fight" the turn list, the hero
+  timer's shape and its opacity. Hosting keeps Difficulty but not the real-time switches, since
+  a network game is always real time. Joined players get a line that the host sets the game's
+  rules, and only the display options. `GameRules` (api) says who decides what is shown.
+- A difficulty change during a game reaches the host's server process: the client writes a
+  `DIFFICULTY` line to its stdin, the server applies it and tells the party in chat.
+- Every tab is tidied the same way: sliders above checkboxes, slider names small, Title Case,
+  and the greyed-out second Vibration in Interface is gone on desktop. The window is as high
+  as its fullest tab.
+- Input is now "Control Settings": Key Bindings and Hold To Move Sensitivity, then a Controller
+  section with Pointer Sensitivity, Stick Dead Zone (0 to 90 in steps of 5, so the stored
+  default of 35 can still be chosen), Vibration, Button Hints and Item Wheel Only.
+- Connectivity keeps only News, Game Updates and Beta Updates, under a "Check For" heading.
+- Audio gains Master and Ambient Volume sliders. Master multiplies Music and SFX. Mute Music
+  and Mute SFX sit side by side, and the soundtrack mod's line reads "Better Soundtrack".
+- Tab pictures in every tabbed window (settings, hero, journal, bag, rankings, changes,
+  multiplayer) use the window's own colour, and the icon is whole and centred.
+- Checks: seen in two real windows, hosting and joined, at the title screen and in a game;
+  clicking Easy on the host reached both windows' chat. Not checked at other interface sizes.
+- TODO: Ambient Volume has nothing to adjust yet. The game has no ambient sounds; the
+  soundtrack mod's silent_ambience and menu_ambience are played as music. Until ambience is
+  its own channel the slider is shown faded.
+- Not built yet: the tab's Mods section (Mods And Versions, Check For Updates).
