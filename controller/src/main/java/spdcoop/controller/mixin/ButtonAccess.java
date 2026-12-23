@@ -7,4 +7,6 @@ import org.spongepowered.asm.mixin.gen.Invoker;
 @Mixin(Button.class)
 public interface ButtonAccess {
 	@Invoker("onClick") void spdcoop$click();
+	@Invoker("onPointerDown") void spdcoop$down();
+	@Invoker("onPointerUp") void spdcoop$up();
 }

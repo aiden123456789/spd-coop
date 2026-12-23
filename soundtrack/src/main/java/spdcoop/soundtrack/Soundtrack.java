@@ -7,6 +7,7 @@ import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Belongings;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroAction;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
@@ -21,6 +22,7 @@ import com.shatteredpixel.shatteredpixeldungeon.scenes.InterlevelScene;
 import com.watabou.noosa.Game;
 import com.watabou.noosa.Scene;
 import com.watabou.noosa.audio.Music;
+import com.watabou.noosa.audio.Sample;
 import com.watabou.utils.GameSettings;
 import com.watabou.utils.PathFinder;
 import java.util.ArrayList;
@@ -43,6 +45,14 @@ public final class Soundtrack {
 	private static final Drips DRIPS = new Drips(SPEAKERS, new Random());
 	private static final Waders WADERS = new Waders();
 	private static final FloorEar EAR = new FloorEar();
+	/** The player's volume for sounds, 0 if they are off. */
+	private static float soundVolume;
+	/** The game's sounds that belong to reading a scroll. */
+	private static final Set<String> OF_SCROLLS = Set.of(Assets.Sounds.READ, Assets.Sounds.LULLABY, Assets.Sounds.CHALLENGE, Assets.Sounds.BLAST, Assets.Sounds.CHARMS);
+	private static final Reading READING = new Reading(() -> SPEAKERS.effect("scroll.ogg", soundVolume), 1.15f);
+	private static final Worn WORN = new Worn();
+	/** Set while a sound that had to wait is played after all. */
+	private static boolean letThrough;
 	private static final BossWatch BOSSES = new BossWatch();
 	private static BossWatch.Boss lastBoss = BossWatch.Boss.NONE;
 	/** Whether the player has music on at all. */
@@ -76,12 +86,16 @@ public final class Soundtrack {
 		else if (where == Score.Where.MENU) BOSSES.forget();
 		if (!on()) return;
 		float sounds = SPDSettings.SFXVol(), volumeOfSounds = SPDSettings.soundFx() ? sounds * sounds / 100f : 0;
+		soundVolume = volumeOfSounds;
 		SPEAKERS.follow(music ? volume : 0, volumeOfSounds, paused);
 		if (paused) return;
 		float dt = Math.min(0.2f, Gdx.graphics.getDeltaTime());
 		SCORE.tick(dt, where, Dungeon.depth, boss);
 		boolean here = where == Score.Where.DUNGEON;
 		floor(dt, here ? Dungeon.level : null, volumeOfSounds);
+		READING.tick(dt);
+		if (here) equipment();
+		else WORN.forget();
 		if (here) DRIPS.tick(dt);
 		else if (where == Score.Where.MENU) DRIPS.clear();
 	}
@@ -91,8 +105,8 @@ public final class Soundtrack {
 	 * @param loudness how loud this one is meant to be, 1 for most
 	 * @param volume   the player's volume for sounds, 0 if they are off
 	 */
-	public static boolean replaces(Object id, float loudness, float volume) {
-		if (!(id instanceof String) || !on()) return false;
+	public static boolean replaces(Object id, float loudness, float right, float pitch, float volume) {
+		if (!(id instanceof String) || letThrough || !on()) return false;
 		if (id.equals(Assets.Sounds.CLICK)) {
 			if (where() != Score.Where.MENU) return false; // only the menu has a button sound of its own
 			SPEAKERS.effect("button_press.ogg", volume);
@@ -117,6 +131,15 @@ public final class Soundtrack {
 				if (lock != null) SPEAKERS.effect(lock, volume);
 				return lock != null;
 			}
+			if (OF_SCROLLS.contains(id)) return READING.waits(() -> {
+				letThrough = true;
+				Sample.INSTANCE.play(id, loudness, right, pitch);
+				letThrough = false;
+			});
+			if (id.equals(Assets.Sounds.DRINK)) {
+				SPEAKERS.effect("drinking.ogg", volume);
+				return true;
+			}
 			if (id.equals(Assets.Sounds.EAT)) {
 				SPEAKERS.effect("eating.ogg", volume);
 				return true;
@@ -125,7 +148,22 @@ public final class Soundtrack {
 		return false;
 	}
 
+	/** A hero in sight reads a scroll. */
+	public static void reads() { if (on() && where() == Score.Where.DUNGEON) READING.reads(); }
+
+	private static void equipment() {
+		Hero h = Dungeon.hero;
+		Belongings b = h.belongings;
+		try {
+			if (WORN.look(h, b, b.weapon, b.armor, b.artifact, b.misc, b.ring, b.secondWep)) SPEAKERS.effect("equipping.ogg", soundVolume);
+		} catch (ConcurrentModificationException e) {
+			// Turn-based rules run beside the window; the next frame looks again.
+		}
+	}
+
 	private static void silence() {
+		READING.clear();
+		WORN.forget();
 		SCORE.clear();
 		STEPS.clear();
 		DRIPS.clear();
