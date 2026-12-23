@@ -4,6 +4,7 @@ import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.SPDAction;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.CellSelector;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
+import com.watabou.input.ControllerHandler;
 import com.watabou.input.GameAction;
 import com.watabou.input.PointerEvent;
 import com.watabou.utils.Point;
@@ -16,8 +17,10 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import spdcoop.realtime.HeldWay;
+import spdcoop.realtime.Lock;
 import spdcoop.realtime.NextInput;
 import spdcoop.realtime.QuickKeys;
+import spdcoop.realtime.Ranged;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.Shots;
 import spdcoop.realtime.logic.KeyTaps;
@@ -43,6 +46,7 @@ abstract class CellSelectorMixin {
 	/** The original only stops what the hero was doing, and forgets the click. */
 	@Inject(method = "select(II)V", at = @At("HEAD"), cancellable = true)
 	private void spdcoop$next(int cell, int button, CallbackInfo ci) {
+		if (button != PointerEvent.RIGHT && cell >= 0 && Dungeon.hero.ready) Ranged.shot(Shots.follow(cell));
 		if (button == PointerEvent.RIGHT || cell < 0 || !NextInput.applies() || Dungeon.hero.ready || spdcoop$elsewhere()) return;
 		NextInput.click(Shots.follow(cell));
 		ci.cancel();
@@ -76,6 +80,12 @@ abstract class CellSelectorMixin {
 
 	@Unique
 	private int spdcoop$cell() { return Dungeon.hero.pos + spdcoop$taps.x() + spdcoop$taps.y() * Dungeon.level.width(); }
+
+	/** While an enemy is locked on, the stick and the keys pick another one. In the original they call the shot off. */
+	@Inject(method = "moveFromActions", at = @At("HEAD"), cancellable = true)
+	private void spdcoop$holdStill(GameAction[] actions, CallbackInfoReturnable<Boolean> cir) {
+		if ((Ranged.aims() || ControllerHandler.controllerActive) && Lock.target() != null) cir.setReturnValue(false);
+	}
 
 	@Inject(method = "moveFromActions", at = @At("RETURN"))
 	private void spdcoop$served(GameAction[] actions, CallbackInfoReturnable<Boolean> cir) {

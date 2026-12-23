@@ -20,7 +20,7 @@ class PadTipsTest {
 		assertEquals("Interact", label(PadTips.list(Place.WALKING, false, false, null, PadTips.Pane.NONE), PadAction.SELECT));
 		assertEquals("Approach", label(PadTips.list(Place.WALKING, true, false, null, PadTips.Pane.NONE), PadAction.SELECT));
 		assertEquals("Attack", label(PadTips.list(Place.WALKING, true, true, null, PadTips.Pane.NONE), PadAction.SELECT));
-		assertEquals("Fire", label(PadTips.list(Place.AIMING, true, true, null, PadTips.Pane.NONE), PadAction.SELECT));
+		assertEquals("Throw", label(PadTips.list(Place.AIMING, true, true, null, PadTips.Pane.NONE), PadAction.RANGED));
 	}
 
 	@Test

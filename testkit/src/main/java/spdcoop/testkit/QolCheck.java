@@ -20,9 +20,15 @@ import com.shatteredpixel.shatteredpixeldungeon.items.armor.LeatherArmor;
 import com.shatteredpixel.shatteredpixeldungeon.items.bombs.Bomb;
 import com.shatteredpixel.shatteredpixeldungeon.items.food.Food;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfFrost;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHealing;
+import com.shatteredpixel.shatteredpixeldungeon.items.wands.Wand;
+import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfMagicMissile;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.SpiritBow;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Dagger;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Sword;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.Javelin;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.ThrowingKnife;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.shatteredpixel.shatteredpixeldungeon.levels.RegularLevel;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
@@ -40,6 +46,7 @@ import spdcoop.api.Junk;
 import spdcoop.realtime.Heal;
 import spdcoop.realtime.Marks;
 import spdcoop.realtime.QuickKeys;
+import spdcoop.realtime.Ranged;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.Settings;
 import spdcoop.realtime.Stairs;
@@ -75,6 +82,7 @@ final class QolCheck {
 		c.searching();
 		c.healing();
 		c.quickHeal();
+		c.ranged();
 		c.order();
 		c.dressed();
 		c.stairs();
@@ -387,6 +395,54 @@ final class QolCheck {
 		Settings.quickHeal(before);
 		r.check("the healing button takes what the player has chosen", usual && picked && kept && used, usual + " " + picked + " " + kept + " " + used);
 		r.check("and something else when that has run out", falls && taken, falls + " " + taken);
+	}
+
+	/** What the ranged button offers and takes, quickslot or not, and what comes next when that has run out. */
+	private void ranged() {
+		open(2);
+		hero.belongings.weapon = null;
+		hero.belongings.backpack.items.clear();
+		String before = Settings.ranged();
+		Ranged.newGame();
+		Settings.ranged("");
+		boolean nothing = Ranged.known(hero).isEmpty() && Ranged.next(hero) == null;
+		PotionOfFrost frost = new PotionOfFrost();
+		PotionOfHealing healing = new PotionOfHealing();
+		Wand wand = new WandOfMagicMissile();
+		Item knife = new ThrowingKnife(), javelin = new Javelin(), bomb = new Bomb(), bow = new SpiritBow();
+		for (Item i : new Item[] {frost, healing, wand, knife, javelin, bomb, bow, new Sword()}) i.collect(hero.belongings.backpack);
+		forget(frost);
+		boolean secret = !Ranged.known(hero).contains(frost);
+		frost.identify();
+		healing.identify();
+		List<Item> all = Ranged.known(hero);
+		boolean offered = all.size() == 6 && all.containsAll(List.of(frost, wand, knife, javelin, bomb, bow)) && all.get(0) == bow && all.get(5) == frost;
+		r.check("the ranged button offers all that is thrown or shot", nothing && offered, nothing + " " + all);
+		r.check("and no potion the player does not know", secret, "");
+
+		boolean usual = Ranged.next(hero) == bow;
+		Ranged.choose(javelin);
+		boolean chosen = Ranged.next(hero) == javelin;
+		javelin.detachAll(hero.belongings.backpack);
+		boolean weapon = Ranged.next(hero) == knife;
+		knife.detachAll(hero.belongings.backpack);
+		boolean last = Ranged.next(hero) == bow;
+		bow.detachAll(hero.belongings.backpack);
+		boolean spared = Ranged.next(hero) == null;
+		javelin.collect(hero.belongings.backpack);
+		boolean back = Ranged.next(hero) == javelin;
+		r.check("a ranged item that runs out gives way to another weapon, not to a wand, bomb or potion", usual && chosen && weapon && last && spared && back,
+				usual + " " + chosen + " " + weapon + " " + last + " " + spared + " " + back);
+
+		javelin.detachAll(hero.belongings.backpack);
+		Ranged.newGame();
+		boolean fresh = Ranged.next(hero) == wand;
+		wand.curCharges = 0;
+		wand.curChargeKnown = false;
+		boolean unsure = !Ranged.empty(wand);
+		wand.curChargeKnown = true;
+		r.check("in a new game an old choice does not count, and an empty wand is only empty once that is known", fresh && unsure && Ranged.empty(wand), fresh + " " + unsure);
+		Settings.ranged(before);
 	}
 
 	/** By kind, the better ones first, junk behind everything. */

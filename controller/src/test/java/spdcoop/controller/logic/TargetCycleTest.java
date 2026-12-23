@@ -7,7 +7,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import spdcoop.controller.logic.TargetCycle.Foe;
+import spdcoop.api.TargetStep.Foe;
 
 class TargetCycleTest {
 

@@ -36,6 +36,7 @@ import java.util.Map;
 import spdcoop.api.AttackMode;
 import spdcoop.api.HeroControl;
 import spdcoop.api.HeroControls;
+import spdcoop.api.LockOn;
 import spdcoop.base.Refill;
 import spdcoop.controller.logic.HighlightNav;
 import spdcoop.controller.logic.PadAction;
@@ -111,9 +112,17 @@ final class PadDriver {
 	private float inventoryFor = -1;
 	/** The same for Heal, which heals or opens the wheel of what does. */
 	private float healFor = -1;
+	/** And for the ranged button, which takes the item in hand or opens its wheel. */
+	private float rangedFor = -1;
+	/** Where the left stick pointed last, and how long ago in seconds. */
+	private float wayX, wayY, sinceWay = WAY;
+	/** The left stick was still held from walking when aiming began, and does nothing until it is let go. */
+	private boolean walkedIn;
+	/** The cursor has been moved since aiming began. Before that it may be on the hero, who is no target. */
+	private boolean pointed;
 	/** How much longer the hero may take to finish what they do before a search is forgotten, in seconds. */
 	private float searchFor;
-	private static final float HOLD = 0.35f, SEARCH_WAITS = 1, AIM_WAITS = 2;
+	private static final float HOLD = 0.35f, WAY = 1, SEARCH_WAITS = 1, AIM_WAITS = 2;
 
 	/** The cursor goes through the open inventory. */
 	boolean inPane() { return inPane; }
@@ -138,7 +147,8 @@ final class PadDriver {
 			putting = null;
 			paneAfter = null;
 			places.clear();
-			inventoryFor = healFor = -1;
+			inventoryFor = healFor = rangedFor = -1;
+			sinceWay = WAY;
 			searchFor = aimFor = 0;
 			onRow = aimed = fireSoon = burst = again = false;
 			aimedFrom = null;
@@ -148,6 +158,7 @@ final class PadDriver {
 		}
 		sincePress += Game.elapsed;
 		settle -= Game.elapsed;
+		sinceWay += Game.elapsed;
 		releaseHeld(pad);
 		if (KeyBindings.bindingKey) { // the game is waiting for a key of its own
 			rest();
@@ -159,7 +170,8 @@ final class PadDriver {
 		boolean dungeon = s instanceof GameScene && Dungeon.hero != null && Dungeon.level != null;
 		Window window = topWindow(s);
 		windows(window != null, dungeon);
-		if (window != null || inPane) healFor = -1;
+		if (window != null || inPane) healFor = rangedFor = -1;
+		LockOn.byHand = dungeon && ControllerHandler.controllerActive && PadCursor.shown() && ToolRow.under() == null;
 		if (window instanceof RadialMenu wheel) {
 			wheel(pad, wheel);
 			return;
@@ -222,6 +234,7 @@ final class PadDriver {
 			return;
 		}
 		onRow = false;
+		pointed = true;
 		if (dungeon && aiming() && (ToolRow.under() != null || !PadCursor.shown())) PadCursor.to(aimAt()); // start where the shot would go
 		else if (dungeon && !PadCursor.shown() && !inPane) PadCursor.toHero();
 		else if (!PadCursor.shown()) PadCursor.to((Char) null);
@@ -370,7 +383,7 @@ final class PadDriver {
 			if (PadSettings.dpadOnly()) walkBeside(pad);
 			else still();
 			if (pane(pad, pane)) return;
-		} else {
+		} else if (!pickTarget(pad)) {
 			walk(pad);
 		}
 
@@ -399,7 +412,10 @@ final class PadDriver {
 		for (PadAction a : new PadAction[] {PadAction.ATTACK, PadAction.ABILITY, PadAction.JOURNAL, PadAction.ZOOM_IN, PadAction.ZOOM_OUT})
 			if (pad.pressed(a)) hold(a);
 		HeroControl control = HeroControls.get();
-		if (control != null) healButton(pad, control);
+		if (control != null) {
+			healButton(pad, control);
+			rangedButton(pad, control);
+		}
 		if (pad.pressed(PadAction.MODE) && control != null && control.realTime())
 			control.attackMode(control.attackMode() == AttackMode.AUTO ? AttackMode.MANUAL : AttackMode.AUTO);
 	}
@@ -415,6 +431,61 @@ final class PadDriver {
 			wheelBy = PadAction.HEAL;
 			control.healWheel();
 		}
+	}
+
+	/**
+	 * A tap takes the current item in hand and locks on, holding it opens the wheel. While a throw is going on
+	 * it throws as it goes down.
+	 */
+	private void rangedButton(PadReader pad, HeroControl control) {
+		if (pad.pressed(PadAction.RANGED)) {
+			if (aiming()) {
+				if (examining()) return;
+				if (!LockOn.byHand) fire(-1);
+				else if (pointed) clickUnderCursor();
+			} else if (!control.rangedAgain()) {
+				rangedFor = 0;
+			}
+		} else if (rangedFor >= 0 && !pad.held(PadAction.RANGED)) {
+			rangedFor = -1;
+			leaveSlots();
+			firstTarget();
+			control.ranged();
+		} else if (rangedFor >= 0 && (rangedFor += Game.elapsed) >= HOLD) {
+			rangedFor = -1;
+			wheelBy = PadAction.RANGED;
+			leaveSlots();
+			control.rangedWheel();
+		}
+	}
+
+	/** The quickslot used before has nothing to do with what is thrown now, and a cursor left in the dungeon does not aim it. */
+	private void leaveSlots() {
+		usedSlot = -1;
+		burst = fireSoon = again = false;
+		aimFor = 0;
+		aimedFrom = null;
+		if (PadCursor.shown() && ToolRow.under() == null) PadCursor.hide();
+	}
+
+	/** The enemy the left stick points at, or did until just now. */
+	private void firstTarget() { if (sinceWay < WAY) Foes.first(wayX, wayY); }
+
+	/**
+	 * While something is aimed the left stick goes from enemy to enemy. The hero cannot walk then: in the
+	 * original the stick only calls the shot off. It still does with no enemy in sight.
+	 */
+	private boolean pickTarget(PadReader pad) {
+		HeroControl control = HeroControls.get();
+		if (!ControllerHandler.controllerActive || !aiming() || examining() || Foes.best() == null || control != null && !control.locksOn()) return false;
+		still();
+		float x = pad.axis(PadAction.MOVE_LEFT, PadAction.MOVE_RIGHT), y = pad.axis(PadAction.MOVE_UP, PadAction.MOVE_DOWN);
+		if (x * x + y * y < 0.09f) walkedIn = false;
+		if (walkedIn || stickSpent) return true;
+		if (pad.step(PadAction.MOVE_LEFT, PadAction.MOVE_RIGHT) == 0 && pad.step(PadAction.MOVE_UP, PadAction.MOVE_DOWN) == 0) return true;
+		if (LockOn.byHand) PadCursor.hide(); // back to the enemy it was on
+		else Foes.toward(x, y);
+		return true;
 	}
 
 	private void hero() {
@@ -504,6 +575,11 @@ final class PadDriver {
 			still();
 			return;
 		}
+		if (StickMath.magnitude(x, y, PadSettings.deadZone()) > 0) {
+			wayX = x;
+			wayY = y;
+			sinceWay = 0;
+		}
 		ControllerHandler.leftStickPosition.set(x, y);
 		// The hero walks off: a cursor left behind in the dungeon means nothing. One on the toolbar stays.
 		if (StickMath.magnitude(x, y, PadSettings.deadZone()) > 0 && PadCursor.shown() && ToolRow.under() == null
@@ -530,6 +606,8 @@ final class PadDriver {
 		}
 		ToolRow.Tool tool = ToolRow.under();
 		int slot = tool == null ? -1 : tool.slot();
+		HeroControl control = HeroControls.get();
+		if (!aiming() && tool == null && !PadCursor.shown() && control != null && control.rangedAgain()) return; // goes on with what the ranged button began
 		if (aiming() && (slot >= 0 || !PadCursor.shown())) {
 			fire(slot);
 		} else if (aimFor > 0 && !aiming()) {
@@ -563,6 +641,7 @@ final class PadDriver {
 	 * asks for another item, and the next press would then put that in its place.
 	 */
 	void use(int slot) {
+		if (ControllerHandler.controllerActive) firstTarget();
 		Char c = ControllerHandler.controllerActive ? Foes.toAim() : null;
 		if (c != null) QuickSlotButton.target(c);
 		Item item = Dungeon.quickslot.getItem(slot);
@@ -616,6 +695,7 @@ final class PadDriver {
 	/** Fires when that was asked for early, and marks the slot again once its item has been aimed. */
 	private void aim() {
 		if (aiming()) {
+			if (!aimed) aimBegins();
 			aimed = true;
 			aimFor = 0;
 			// Whoever was thrown at may be gone by now: then it is aimed as usual.
@@ -634,8 +714,27 @@ final class PadDriver {
 		aimedFrom = null;
 	}
 
+	private void aimBegins() {
+		walkedIn = true;
+		pointed = false;
+		if (!ControllerHandler.controllerActive || examining()) return;
+		Char c = Foes.best();
+		HeroControl control = HeroControls.get();
+		if (control != null && control.rangedAims() && (c == null || !control.locksOn())) {
+			onRow = false;
+			PadCursor.toHero(); // to be aimed by hand
+		} else if (c != null && c != QuickSlotButton.lastTarget) {
+			QuickSlotButton.target(c); // the one that is marked is the one that is hit
+		}
+	}
+
 	/** Fires what is being aimed without aiming any further. With nobody to hit it is put away again. */
 	private void fire(int slot) {
+		HeroControl control = HeroControls.get();
+		if (control != null && control.rangedAims()) {
+			control.rangedAgain();
+			return;
+		}
 		if (QuickSlotButton.targetingSlot >= 0) slot = QuickSlotButton.targetingSlot;
 		if (again && shotAt == null) {
 			GameScene.handleCell(shotCell);

@@ -87,7 +87,7 @@ public final class FadingLog {
 		return s;
 	}
 
-	private int width() { return Math.max(40, (int) (owner.width() - TurnList.LEFT)); }
+	private int width() { return Math.max(40, (int) (Math.min(owner.width(), QuickBox.beside - 2 - owner.left()) - TurnList.LEFT)); }
 
 	private static float height(Shown s) { return LogFade.rows(s.text.nLines) * TurnList.LINE; }
 

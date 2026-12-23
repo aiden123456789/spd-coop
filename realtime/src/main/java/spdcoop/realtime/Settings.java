@@ -19,6 +19,7 @@ public final class Settings {
 	private static final String TURN_VIEW = "spdcoop_turn_view";
 	private static final String LOG_LINES = "spdcoop_log_lines";
 	private static final String QUICK_HEAL = "spdcoop_quick_heal";
+	private static final String RANGED = "spdcoop_ranged_item";
 	private static final String TIMER_OPACITY = "spdcoop_timer_opacity";
 
 	private Settings() {}
@@ -102,4 +103,8 @@ public final class Settings {
 	/** The class of the item the healing button uses first, or "" for whatever suits best. */
 	public static String quickHeal() { return GameSettings.getString(QUICK_HEAL, ""); }
 	public static void quickHeal(String item) { GameSettings.put(QUICK_HEAL, item); }
+
+	/** The class of the item the ranged button takes, or "" if the player has never chosen one. */
+	public static String ranged() { return GameSettings.getString(RANGED, ""); }
+	public static void ranged(String item) { GameSettings.put(RANGED, item); }
 }

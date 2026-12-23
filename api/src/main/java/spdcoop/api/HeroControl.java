@@ -20,6 +20,24 @@ public interface HeroControl {
 	/** Shows everything that heals, to use one or to choose what {@link #heal} takes first. */
 	default void healWheel() {}
 
+	/** Takes the current ranged item in hand and aims it. */
+	default void ranged() {}
+
+	/**
+	 * The same button while a throw is going on: throws what {@link #ranged} aims, or goes on throwing. False
+	 * if there is nothing of the kind, so that the button may do something else.
+	 */
+	default boolean rangedAgain() { return false; }
+
+	/** Shows everything that can be thrown or shot, to aim it or to choose what {@link #ranged} takes. */
+	default void rangedWheel() {}
+
+	/** An item from the ranged button is being aimed. */
+	default boolean rangedAims() { return false; }
+
+	/** False while an item is aimed that is not meant for enemies. */
+	default boolean locksOn() { return true; }
+
 	void attackMode(AttackMode mode);
 
 	AttackMode attackMode();
