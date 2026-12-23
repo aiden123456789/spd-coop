@@ -114,7 +114,7 @@ public abstract class GameSceneMixin extends PixelScene {
 		TurnList list = new TurnList();
 		list.camera = uiCamera;
 		// Top left, below the status pane on the screens that have it there. Friends' portraits push it down.
-		list.setPos(status.left() + 6, SPDSettings.interfaceSize() > 0 ? 3 : status.top() + 42);
+		list.setPos(status.left() + TurnList.LEFT - TurnList.INDENT, SPDSettings.interfaceSize() > 0 ? 3 : status.top() + 42);
 		add(list);
 
 		CombatBorder border = new CombatBorder();

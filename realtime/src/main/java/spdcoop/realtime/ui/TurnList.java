@@ -35,8 +35,11 @@ public final class TurnList extends Component {
 	/** The size of its writing and the distance from line to line. The chat has the same. */
 	public static final int SIZE = 6;
 	public static final float LINE = 8;
+	/** How far its writing is from the edge of the screen. The chat's is as far. */
+	public static final float LEFT = 12;
 	private static final int PAST = 3, COMING = 2;
-	private static final float INDENT = 6, FADE = 0.3f;
+	public static final float INDENT = 6;
+	private static final float FADE = 0.3f;
 	private static final int YOU = 0xF2C05C, FOE = 0xE8705F, PLAIN = 0xC8C8C0;
 	private static final int[] FRIENDS = {0x6FB7E0, 0x8FD08A, 0xC79BE8, 0xE8A6C0};
 

@@ -865,6 +865,15 @@ Not checked: two computers, the firewall prompt.
   in the lost backpack stays, greyed out, with "(none left)" or "(in your backpack)". They showed it as empty.
 - The slots are looked at again when the hero's lost things come back, also if that news comes after the bag.
 
+### Moving in the inventory, the pick-up sound and the chat's place
+
+- "Stay In Section" in Control Settings, on by default: the D-pad and the stick stay among the quick items, what is
+  worn or the bag, and only L2 and R2 go to another. Also in the bag as a window.
+- "D-Pad Only Inventory", off by default: the D-pad moves the cursor and the left stick walks while the inventory
+  is open. Not while an item is being picked, nor in the bag as a window, as the game holds the hero then.
+- With the better soundtrack on, picking an item up sounds like putting one on.
+- The chat begins as far from the left edge as the turn list.
+
 ### To try with a real controller
 
 1. Inventory: L2 and R2 go between quick items, worn and bag; L1 and R1 change the bag.

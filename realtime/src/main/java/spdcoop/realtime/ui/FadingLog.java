@@ -71,13 +71,15 @@ public final class FadingLog {
 	private Shown show(Line l, float alpha) {
 		RenderedTextBlock t = PixelScene.renderTextBlock(TurnList.SIZE);
 		t.setHightlighting(false); // what players write is not markup
-		t.text(l.text, Math.max(40, (int) owner.width()));
+		t.text(l.text, width());
 		t.hardlight(l.color);
 		owner.add(t);
 		Shown s = new Shown(t, alpha);
 		shown.add(s);
 		return s;
 	}
+
+	private int width() { return Math.max(40, (int) (owner.width() - TurnList.LEFT)); }
 
 	private static float height(Shown s) { return LogFade.rows(s.text.nLines) * TurnList.LINE; }
 
@@ -91,7 +93,7 @@ public final class FadingLog {
 		float bottom = owner.top() - (SPDSettings.interfaceSize() > 0 ? RAISED : 0), up = 0;
 		for (int i = shown.size() - 1, age = 0; i >= 0; i--, age++) {
 			Shown s = shown.get(i);
-			if (s.text.maxWidth() != (int) owner.width() && owner.width() >= 40) s.text.maxWidth((int) owner.width());
+			if (s.text.maxWidth() != width()) s.text.maxWidth(width());
 			float want = LogFade.alpha(age, up / TurnList.LINE);
 			s.alpha += (want - s.alpha) * step;
 			if (want == 0 && s.alpha < 0.02f) {
@@ -100,7 +102,7 @@ public final class FadingLog {
 				continue;
 			}
 			up += height(s);
-			s.text.setPos(owner.left(), bottom - up + below + (TurnList.LINE - TurnList.SIZE));
+			s.text.setPos(owner.left() + TurnList.LEFT, bottom - up + below + (TurnList.LINE - TurnList.SIZE));
 			PixelScene.align(s.text);
 			s.text.alpha(s.alpha);
 		}

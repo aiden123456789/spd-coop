@@ -8,6 +8,8 @@ public final class PadSettings {
 	private static final String VIBRATION = "spdcoop_pad_vibration";
 	private static final String GLYPHS = "spdcoop_pad_glyphs";
 	private static final String WHEEL = "spdcoop_wheel";
+	private static final String STAY = "spdcoop_pad_stay_in_section";
+	private static final String DPAD_ONLY = "spdcoop_pad_dpad_inventory";
 
 	private PadSettings() {}
 
@@ -25,4 +27,12 @@ public final class PadSettings {
 	/** One button for a wheel of the quick items, and not the row of six. */
 	public static boolean wheel() { return GameSettings.getBoolean(WHEEL, false); }
 	public static void wheel(boolean on) { GameSettings.put(WHEEL, on); }
+
+	/** In the inventory, moving stays in the section the cursor is in, and only L2 and R2 go to another. */
+	public static boolean stay() { return GameSettings.getBoolean(STAY, true); }
+	public static void stay(boolean on) { GameSettings.put(STAY, on); }
+
+	/** Only the D-pad moves through the inventory, and the left stick walks while it is open. */
+	public static boolean dpadOnly() { return GameSettings.getBoolean(DPAD_ONLY, false); }
+	public static void dpadOnly(boolean on) { GameSettings.put(DPAD_ONLY, on); }
 }

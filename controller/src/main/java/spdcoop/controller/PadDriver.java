@@ -248,11 +248,10 @@ final class PadDriver {
 		int part = pressed(pad, PadAction.BAG_LEFT, PadAction.BAG_RIGHT);
 		Spot at = WindowNav.current(w);
 		if (part != 0) {
-			// The top row is what the hero wears. The list has no empty slots in it, so the place decides.
+			// The list has no empty slots in it, so the place decides.
 			List<Spot> slots = new ArrayList<>(WindowNav.spots(w));
 			slots.removeIf(s -> !(s.item() instanceof InventorySlot));
-			float top = Float.MAX_VALUE;
-			for (Button b : WindowNav.buttonsIn(w)) if (b instanceof InventorySlot) top = Math.min(top, b.top());
+			float top = WindowNav.wornRow(w);
 			boolean worn = at != null && at.item() instanceof InventorySlot && at.item().top() <= top;
 			for (Spot s : slots) {
 				if (s.item().top() <= top == worn) continue;
@@ -328,7 +327,8 @@ final class PadDriver {
 		if (!inPane) putting = null;
 		if (pane != null && pane.isVisible() && ControllerHandler.controllerActive && pane.isSelecting() && !inPane) enterPane(pane); // it waits for an item
 		if (inPane) {
-			still();
+			if (PadSettings.dpadOnly()) walkBeside(pad);
+			else still();
 			if (pane(pad, pane)) return;
 		} else {
 			walk(pad);
@@ -457,6 +457,15 @@ final class PadDriver {
 		if (StickMath.magnitude(x, y, PadSettings.deadZone()) > 0 && PadCursor.shown() && ToolRow.under() == null
 				&& ControllerHandler.rightStickPosition.isZero()) PadCursor.hide();
 	}
+
+	/** The left stick walks and the inventory keeps the cursor. */
+	private void walkBeside(PadReader pad) {
+		if (stickSpent) still();
+		else ControllerHandler.leftStickPosition.set(pad.stick(PadAction.MOVE_LEFT, PadAction.MOVE_RIGHT), pad.stick(PadAction.MOVE_UP, PadAction.MOVE_DOWN));
+	}
+
+	/** What moves through the open inventory. */
+	private static PadReader mover(PadReader pad) { return PadSettings.dpadOnly() ? pad.buttons() : pad; }
 
 	private static void still() { ControllerHandler.leftStickPosition.set(0, 0); }
 
@@ -679,17 +688,22 @@ final class PadDriver {
 			return true;
 		}
 		if (!selecting && pad.pressed(PadAction.MODE)) hold(PadAction.MODE);
-		int dx = stickSpent ? 0 : pad.step(PadAction.MOVE_LEFT, PadAction.MOVE_RIGHT), dy = stickSpent ? 0 : pad.step(PadAction.MOVE_UP, PadAction.MOVE_DOWN);
+		PadReader mover = mover(pad);
+		int dx = stickSpent ? 0 : mover.step(PadAction.MOVE_LEFT, PadAction.MOVE_RIGHT), dy = stickSpent ? 0 : mover.step(PadAction.MOVE_UP, PadAction.MOVE_DOWN);
 		List<Button> all = WindowNav.buttonsIn(pane);
 		if (all.isEmpty()) return false;
 		if (!selecting) all.addAll(buttons(pane, Part.ROW));
-		int at = -1;
-		for (int i = 0; i < all.size(); i++) if (PadCursor.over(all.get(i))) at = i;
 		Part in = partUnder(pane);
 		if (selecting && in == Part.ROW) { // the item to pick is in the bag
 			goTo(pane, Part.ITEMS);
 			return true;
 		}
+		if (in != null && PadSettings.stay()) {
+			all.retainAll(buttons(pane, in));
+			if (all.isEmpty()) return false; // an empty bag: only L2, R2, L1 and R1 lead out of it
+		}
+		int at = -1;
+		for (int i = 0; i < all.size(); i++) if (PadCursor.over(all.get(i))) at = i;
 		if (in != null) places.put(in, all.get(Math.max(0, at)));
 		if (at >= 0 && !selecting && pad.pressed(PadAction.QUICKSWAP)) {
 			toggleQuick(all.get(at));
@@ -761,7 +775,8 @@ final class PadDriver {
 			if (puttingFrom.isVisible()) PadCursor.to(puttingFrom);
 			return;
 		}
-		int dx = pad.step(PadAction.MOVE_LEFT, PadAction.MOVE_RIGHT), dy = pad.step(PadAction.MOVE_UP, PadAction.MOVE_DOWN), at = -1;
+		PadReader mover = mover(pad);
+		int dx = mover.step(PadAction.MOVE_LEFT, PadAction.MOVE_RIGHT), dy = mover.step(PadAction.MOVE_UP, PadAction.MOVE_DOWN), at = -1;
 		for (int i = 0; i < row.size(); i++) if (PadCursor.over(row.get(i))) at = i;
 		if (at < 0) PadCursor.to(row.get(0));
 		else if (dx != 0 || dy != 0) {

@@ -7,6 +7,7 @@ import com.watabou.noosa.Group;
 import com.watabou.noosa.audio.Sample;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 import spdcoop.controller.logic.HighlightNav;
 import spdcoop.controller.mixin.SliderAccess;
@@ -24,11 +25,16 @@ final class Focus {
 	private final NavFrame frame;
 	/** Which of the spots may be used, and which of those to begin on. */
 	private final Function<List<Spot>, List<Spot>> usable, first;
+	/** Which of them the frame can go to from where it is. */
+	private final BiFunction<List<Spot>, Spot, List<Spot>> near;
 	private Spot current;
 	private HighlightNav.Box last;
 	private boolean holding, moved;
 
-	Focus(Group root, Function<List<Spot>, List<Spot>> usable, Function<List<Spot>, List<Spot>> first) {
+	Focus(Group root, Function<List<Spot>, List<Spot>> usable, Function<List<Spot>, List<Spot>> first) { this(root, usable, first, (all, from) -> all); }
+
+	Focus(Group root, Function<List<Spot>, List<Spot>> usable, Function<List<Spot>, List<Spot>> first, BiFunction<List<Spot>, Spot, List<Spot>> near) {
+		this.near = near;
 		this.root = root;
 		this.usable = usable;
 		this.first = first;
@@ -104,6 +110,7 @@ final class Focus {
 			return;
 		}
 		letGo();
+		all = near.apply(all, current);
 		ScrollPane in = current.pane();
 		if (dy != 0 && in != null) { // its own list comes first, also what is out of sight
 			List<Spot> same = new ArrayList<>();
