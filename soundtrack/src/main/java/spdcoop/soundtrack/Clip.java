@@ -5,7 +5,7 @@ import java.util.List;
 /**
  * The recordings. Their files are already levelled, so no volume needs to be corrected in the code: the
  * loudest moment of each is equally loud, except for a few that are meant to stay in the background
- * ({@code keep_lower}, {@code bass_sounds_two, _three, _four, _six} and {@code scratchy}: 11 to 12 dB below).
+ * ({@code keep_lower}, {@code bass_sounds_two, _three, _four, _six}, {@code bass_slide} and {@code scratchy}: 11 to 12 dB below).
  */
 enum Clip {
 	SILENT("silent_ambience", 8.87f),

@@ -1,6 +1,7 @@
 package spdcoop.soundtrack;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -11,8 +12,8 @@ import java.util.List;
 import java.util.Random;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.IntPredicate;
 import org.junit.jupiter.api.Test;
-import spdcoop.soundtrack.Steps.Ground;
 
 class StepsTest {
 	private static final float DT = 1 / 60f;
@@ -30,58 +31,81 @@ class StepsTest {
 
 	private final Tape tape = new Tape();
 	private final Steps steps = new Steps(tape);
+	private final Waders waders = new Waders();
 	private final Object floor = new Object();
-	private int pos = 10;
 
-	private void stand(float seconds, Ground on) { for (float t = 0; t < seconds; t += DT) steps.tick(DT, floor, pos, on); }
+	private void run(float seconds, boolean wading) { for (float t = 0; t < seconds; t += DT) steps.tick(DT, wading, false); }
 
-	private void step(Ground onto) {
-		pos++;
-		stand(0.2f, onto);
+	private boolean wade(float seconds, int pos, boolean inWater, boolean mine) {
+		boolean heard = false;
+		for (float t = 0; t < seconds; t += DT) heard = waders.tick(DT, floor, List.of(new Waders.Walker("someone", pos, inWater, mine)));
+		return heard;
 	}
 
-	@Test void theCupsTakeTurnsUntilTheHeroIsOut() {
-		stand(3, Ground.WATER);
-		assertEquals(Set.of(), tape.heard, "arrived in it, but has not waded yet");
-		step(Ground.WATER);
-		assertEquals(Set.of(Clip.CUP_OF_ICE), tape.heard);
-		stand(30, Ground.WATER);
+	@Test void theCupsTakeTurns() {
+		run(30, true);
 		assertEquals(List.of(Clip.CUP_OF_ICE, Clip.CUP_OF_ICE_2, Clip.CUP_OF_ICE), tape.started.subList(0, 3));
 		int before = tape.started.size();
-		step(Ground.OTHER);
-		stand(0.3f, Ground.OTHER);
+		run(0.5f, false);
 		assertEquals(Set.of(), tape.heard);
 		Clip last = tape.started.get(before - 1);
-		step(Ground.WATER);
+		run(0.1f, true);
 		assertTrue(tape.started.get(before) != last, "the next puddle has the other one");
 	}
 
-	@Test void grassStopsWhenATurnGoesByWithoutIt() {
-		step(Ground.OTHER);
-		for (int i = 0; i < 5; i++) {
-			step(Ground.GRASS);
-			assertEquals(Set.of(Clip.GRASS), tape.heard);
-		}
-		step(Ground.OTHER);
-		stand(0.3f, Ground.OTHER);
-		assertEquals(Set.of(), tape.heard, "walked out of it");
-		step(Ground.GRASS);
-		stand(0.4f, Ground.GRASS);
-		assertEquals(Set.of(Clip.GRASS), tape.heard);
-		stand(1, Ground.GRASS);
-		assertEquals(Set.of(), tape.heard, "stands still in it");
-		assertEquals(List.of(Clip.GRASS), tape.started, "goes on where it stopped");
+	@Test void onesOwnHeroIsHeardUntilOutOfTheWaterAndOthersWhileTheyWalk() {
+		assertFalse(wade(3, 10, true, true), "arrived in it, but has not waded yet");
+		assertTrue(wade(30, 11, true, true));
+		assertFalse(wade(DT, 12, false, true));
+		waders.tick(DT, null, List.of());
+		wade(DT, 20, true, false);
+		assertTrue(wade(0.5f, 21, true, false));
+		assertTrue(wade(0.5f, 22, true, false));
+		assertFalse(wade(1, 22, true, false), "stands in it");
+		assertTrue(wade(DT, 23, true, false));
+		assertFalse(waders.tick(DT, floor, List.of()), "out of sight");
 	}
 
-	@Test void aNewFloorIsQuiet() {
-		step(Ground.OTHER);
-		step(Ground.WATER);
-		for (int i = 0; i < 60; i++) steps.tick(DT, null, -1, Ground.OTHER);
+	@Test void grassStopsWhenATurnGoesByWithoutIt() {
+		for (int i = 0; i < 5; i++) {
+			steps.tick(DT, false, true);
+			run(0.7f, false);
+			assertEquals(Set.of(Clip.GRASS), tape.heard);
+		}
+		run(0.6f, false);
 		assertEquals(Set.of(), tape.heard);
-		step(Ground.OTHER);
-		step(Ground.GRASS);
+		steps.tick(DT, false, true);
+		assertEquals(List.of(Clip.GRASS), tape.started, "goes on where it stopped");
 		steps.clear();
 		assertEquals(Set.of(), tape.heard);
+	}
+
+	@Test void whatHappensToTheFloor() {
+		FloorEar ear = new FloorEar();
+		int[] map = {FloorEar.DOOR, FloorEar.TALL, FloorEar.TALL, FloorEar.SHORT, FloorEar.DOOR, FloorEar.TALL, 0, 0};
+		boolean[] seen = {true, true, true, true, false, true, true, true}, plants = new boolean[8];
+		plants[6] = plants[7] = true;
+		IntPredicate grows = i -> plants[i], near = i -> i != 5;
+		assertEquals(Set.of(), ear.listen(floor, map, grows, seen, near), "just arrived");
+		map[0] = map[4] = FloorEar.OPEN_DOOR;
+		assertEquals(Set.of(FloorEar.Event.OPENED), ear.listen(floor, map, grows, seen, near));
+		assertEquals(Set.of(), ear.listen(floor, map, grows, seen, near), "once");
+		map[4] = FloorEar.DOOR;
+		assertEquals(Set.of(), ear.listen(floor, map, grows, seen, near), "out of sight");
+		map[0] = FloorEar.DOOR;
+		assertEquals(Set.of(FloorEar.Event.SHUT), ear.listen(floor, map, grows, seen, near));
+		map[1] = FloorEar.SHORT;
+		assertEquals(Set.of(FloorEar.Event.RUSTLED), ear.listen(floor, map, grows, seen, near));
+		map[2] = FloorEar.EMBERS;
+		map[5] = FloorEar.SHORT;
+		assertEquals(Set.of(), ear.listen(floor, map, grows, seen, near), "burnt, and nobody there");
+		plants[6] = false;
+		assertEquals(Set.of(FloorEar.Event.RUSTLED), ear.listen(floor, map, grows, seen, near));
+		plants[7] = false;
+		map[7] = FloorEar.EMBERS;
+		assertEquals(Set.of(), ear.listen(floor, map, grows, seen, near), "burnt");
+		map[0] = FloorEar.OPEN_DOOR;
+		assertEquals(Set.of(), ear.listen(new Object(), map, grows, seen, near), "another floor");
 	}
 
 	@Test void itDripsNowAndThen() {

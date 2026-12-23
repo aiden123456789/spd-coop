@@ -1,16 +1,12 @@
 package spdcoop.soundtrack;
 
-/** What the hero walks through. */
+/** Water and grass that somebody in sight walks through. However many they are, each is heard once. */
 final class Steps {
-	enum Ground { OTHER, WATER, GRASS }
-
 	/** The grass falls silent when a turn went by without another step into some. */
 	static final float TURN = 0.8f;
 	private static final float IN = 0.08f, OUT = 0.35f;
 
 	private final Deck deck;
-	private Object floor;
-	private int pos;
 	private boolean wading;
 	private Clip cup;
 	private boolean second;
@@ -20,24 +16,18 @@ final class Steps {
 
 	Steps(Deck deck) { this.deck = deck; }
 
-	/** {@code floor} is null when there is no hero on one. */
-	void tick(float dt, Object floor, int pos, Ground ground) {
-		boolean stepped = floor != null && floor == this.floor && pos != this.pos;
-		if (floor == null || floor != this.floor) {
-			wading = false;
-			grassLeft = 0;
-		}
-		this.floor = floor;
-		this.pos = pos;
-		if (ground != Ground.WATER) wading = false;
-		else if (stepped) wading = true;
-		if (stepped) grassLeft = ground == Ground.GRASS ? TURN : 0;
-		else grassLeft -= dt;
+	/**
+	 * @param wading  whether anybody is walking in water
+	 * @param rustled whether somebody just went through tall grass or a plant
+	 */
+	void tick(float dt, boolean wading, boolean rustled) {
+		this.wading = wading;
+		grassLeft = rustled ? TURN : grassLeft - dt;
 		water(dt);
 		grass(dt);
 	}
 
-	/** One cup of ice after the other, for as long as the hero is in the water. The next puddle starts with the other one. */
+	/** One cup of ice after the other, for as long as anybody wades. The next puddle starts with the other one. */
 	private void water(float dt) {
 		if (cup == null) {
 			if (wading) pour(1);
@@ -94,7 +84,6 @@ final class Steps {
 		if (grass) deck.stop(Clip.GRASS);
 		cup = null;
 		grass = held = wading = false;
-		floor = null;
 		grassLeft = 0;
 	}
 }
