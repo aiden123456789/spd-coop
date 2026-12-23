@@ -15,6 +15,7 @@
     "MoreEmbersMixin",
     "PartyLootMixin",
     "SampleMixin",
+    "ScrollReadMixin",
     "SharedXpMixin",
     "TenguDoorMixin",
     "WandmakerRewardMixin"

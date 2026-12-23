@@ -119,7 +119,12 @@ record Spot(Component item, ScrollPane pane, int part) {
 
 	/** Does what a click on it does. Sliders have to be moved instead. */
 	void press() {
-		if (item instanceof Button) ((ButtonAccess) item).spdcoop$click();
-		else if (pane != null) pane.onClick(left() + width() / 2, item.centerY());
+		if (item instanceof Button) {
+			// Most buttons make their sound when they go down, not when they are clicked.
+			ButtonAccess b = (ButtonAccess) item;
+			b.spdcoop$down();
+			b.spdcoop$up();
+			b.spdcoop$click();
+		} else if (pane != null) pane.onClick(left() + width() / 2, item.centerY());
 	}
 }
