@@ -3,10 +3,12 @@ package spdcoop.soundtrack;
 import com.badlogic.gdx.Gdx;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
+import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.AlchemyScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.AmuletScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
@@ -27,6 +29,8 @@ public final class Soundtrack {
 
 	private static final Speakers SPEAKERS = new Speakers();
 	private static final Score SCORE = new Score(SPEAKERS, new Random());
+	private static final Steps STEPS = new Steps(SPEAKERS);
+	private static final Drips DRIPS = new Drips(SPEAKERS, new Random());
 	private static final BossWatch BOSSES = new BossWatch();
 	private static BossWatch.Boss lastBoss = BossWatch.Boss.NONE;
 	/** Whether the player has music on at all. */
@@ -38,7 +42,7 @@ public final class Soundtrack {
 
 	public static void on(boolean on) {
 		GameSettings.put(KEY, on);
-		if (!on) SCORE.clear();
+		if (!on) silence();
 		Music.INSTANCE.enable(music); // comes back through gameMusic
 	}
 
@@ -59,15 +63,23 @@ public final class Soundtrack {
 		if (where == Score.Where.DUNGEON) boss = boss(ordinary); // also while off, to be right when switched on
 		else if (where == Score.Where.MENU) BOSSES.forget();
 		if (!on()) return;
-		SPEAKERS.follow(music ? volume : 0, paused);
-		if (!paused) SCORE.tick(Math.min(0.2f, Gdx.graphics.getDeltaTime()), where, Dungeon.depth, boss);
+		float sounds = SPDSettings.SFXVol();
+		SPEAKERS.follow(music ? volume : 0, SPDSettings.soundFx() ? sounds * sounds / 100f : 0, paused);
+		if (paused) return;
+		float dt = Math.min(0.2f, Gdx.graphics.getDeltaTime());
+		SCORE.tick(dt, where, Dungeon.depth, boss);
+		boolean here = where == Score.Where.DUNGEON;
+		STEPS.tick(dt, here && Dungeon.hero.isAlive() ? Dungeon.level : null, here ? Dungeon.hero.pos : -1, here ? ground() : Steps.Ground.OTHER);
+		if (here) DRIPS.tick(dt);
+		else if (where == Score.Where.MENU) DRIPS.clear();
 	}
 
 	/**
-	 * The game plays one of its short sounds, at this volume (0 if they are off). Returns whether ours takes
-	 * its place. While the better soundtrack is off, none does.
+	 * The game plays one of its short sounds. Returns whether ours takes its place. While the better soundtrack is off, none does.
+	 * @param loudness how loud this one is meant to be, 1 for most
+	 * @param volume   the player\'s volume for sounds, 0 if they are off
 	 */
-	public static boolean replaces(Object id, float volume) {
+	public static boolean replaces(Object id, float loudness, float volume) {
 		if (!(id instanceof String) || !on()) return false;
 		if (id.equals(Assets.Sounds.CLICK)) {
 			if (where() != Score.Where.MENU) return false; // only the menu has a button sound of its own
@@ -84,11 +96,23 @@ public final class Soundtrack {
 			SCORE.arrived();
 			return true;
 		}
+		// Steps are played at full loudness; an item that lands in water or grass is not.
+		if (loudness == 1 && where() == Score.Where.DUNGEON) {
+			if (id.equals(Assets.Sounds.WATER)) return ground() == Steps.Ground.WATER;
+			if (id.equals(Assets.Sounds.GRASS) || id.equals(Assets.Sounds.TRAMPLE)) return ground() == Steps.Ground.GRASS;
+		}
 		return false;
 	}
 
-	public static void close() {
+	private static void silence() {
 		SCORE.clear();
+		STEPS.clear();
+		DRIPS.clear();
+		SPEAKERS.quiet();
+	}
+
+	public static void close() {
+		silence();
 		SPEAKERS.close();
 	}
 
@@ -97,6 +121,15 @@ public final class Soundtrack {
 		if (s instanceof GameScene) return Dungeon.level != null && Dungeon.hero != null ? Score.Where.DUNGEON : Score.Where.BETWEEN;
 		if (s == null || s instanceof InterlevelScene || s instanceof AlchemyScene || s instanceof AmuletScene) return Score.Where.BETWEEN;
 		return Score.Where.MENU;
+	}
+
+	private static Steps.Ground ground() {
+		Level level = Dungeon.level;
+		int pos = Dungeon.hero.pos;
+		if (Dungeon.hero.flying || pos < 0 || pos >= level.length()) return Steps.Ground.OTHER;
+		if (level.water[pos]) return Steps.Ground.WATER;
+		int is = level.map[pos];
+		return is == Terrain.GRASS || is == Terrain.HIGH_GRASS || is == Terrain.FURROWED_GRASS ? Steps.Ground.GRASS : Steps.Ground.OTHER;
 	}
 
 	private static BossWatch.Boss boss(boolean ordinary) {
