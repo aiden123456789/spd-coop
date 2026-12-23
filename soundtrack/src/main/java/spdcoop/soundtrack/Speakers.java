@@ -50,7 +50,7 @@ final class Speakers implements Deck {
 			Music m = Gdx.audio.newMusic(new Recording(clip.file(take)));
 			voices.put(clip, new Voice(m, clip, loop, level));
 			m.setLooping(loop);
-			m.setVolume((clip.underfoot() ? underfoot : volume) * level);
+			m.setVolume(loud(voices.get(clip)));
 			if (!paused) m.play();
 		} catch (RuntimeException e) {
 			broken.add(clip);
@@ -66,7 +66,7 @@ final class Speakers implements Deck {
 		v.music.setVolume(loud(v));
 	}
 
-	private float loud(Voice v) { return (v.underfoot ? underfoot : volume) * v.level; }
+	private float loud(Voice v) { return (v.underfoot ? underfoot : volume) * v.level * Loudness.USUAL; }
 
 	@Override
 	public void hold(Clip clip, boolean held) {
@@ -84,7 +84,7 @@ final class Speakers implements Deck {
 			if (water == null) water = new Recording("water_dripping.wav").readBytes();
 			endDrip();
 			drip = Gdx.audio.newMusic(new Recording("water_dripping.wav", Wave.cut(water, from, Drips.SECONDS, 0.4f)));
-			drip.setVolume(volume);
+			drip.setVolume(volume * Loudness.USUAL);
 			if (!paused) drip.play();
 		} catch (RuntimeException e) {
 			dry = true;
@@ -109,7 +109,7 @@ final class Speakers implements Deck {
 			this.volume = volume;
 			this.underfoot = underfoot;
 			for (Voice v : voices.values()) v.music.setVolume(loud(v));
-			if (drip != null) drip.setVolume(volume);
+			if (drip != null) drip.setVolume(volume * Loudness.USUAL);
 		}
 		if (paused != this.paused) {
 			this.paused = paused;
@@ -137,7 +137,7 @@ final class Speakers implements Deck {
 			Sound s = effects.get(file);
 			if (s == null) return;
 			s.stop(); // they ring for seconds, and quick repeats would pile up
-			s.play(volume);
+			s.play(volume * Loudness.of(file));
 		} catch (RuntimeException e) {
 			Game.reportException(e);
 		}

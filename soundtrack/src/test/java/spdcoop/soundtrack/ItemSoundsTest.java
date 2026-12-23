@@ -43,6 +43,12 @@ class ItemSoundsTest {
 		assertEquals(List.of("stone", "scroll"), heard);
 	}
 
+	@Test void doorsAndPickingUpAreTheQuietest() {
+		assertEquals(0.316f, Loudness.heard(0.5f), 0.005f, "half as loud is 10 dB less");
+		for (String quiet : List.of("door_open.ogg", "door_shut.ogg", "door_unlock.ogg", "item_pickup.ogg")) assertEquals(0.62f, Loudness.of(quiet), 0.005f, quiet);
+		for (String usual : List.of("equipping.ogg", "chest_open.ogg", "eating.ogg")) assertEquals(0.763f, Loudness.of(usual), 0.005f, usual);
+	}
+
 	@Test void puttingOnAndTakingOff() {
 		Worn worn = new Worn();
 		Object hero = new Object();
