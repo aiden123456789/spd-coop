@@ -14,7 +14,12 @@ final class QuickSlots {
 	/** Whether this item could be in a quickslot at all. */
 	static boolean fits(Item item) { return item != null && item.quantity() > 0 && item.defaultAction() != null; }
 
-	static boolean has(Item item) { return item != null && Dungeon.quickslot.contains(item); }
+	/** Whether it is in a slot the player can see. */
+	static boolean has(Item item) {
+		if (item == null) return false;
+		int slot = Dungeon.quickslot.getSlot(item);
+		return slot >= 0 && slot < QuickSlotButton.lastVisible;
+	}
 
 	static void takeOut(Item item) {
 		Dungeon.quickslot.clearItem(item);

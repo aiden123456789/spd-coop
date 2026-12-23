@@ -75,6 +75,13 @@ public abstract class GameSceneMixin extends PixelScene {
 		((ButtonPress) what).spdcoop$press();
 	}
 
+	/** Whether the toolbar has that slot. The player may have fewer than there could be. */
+	@Unique
+	private static boolean spdcoop$there(int n) {
+		QuickSlotButton[] all = QuickSlotButtonAccess.spdcoop$quickslots();
+		return n < all.length && all[n] != null && all[n].isVisible();
+	}
+
 	@Unique
 	private static int spdcoop$slotFor(GameAction action) {
 		GameAction[] slots = {SPDAction.QUICKSLOT_1, SPDAction.QUICKSLOT_2, SPDAction.QUICKSLOT_3, SPDAction.QUICKSLOT_4, SPDAction.QUICKSLOT_5, SPDAction.QUICKSLOT_6};
@@ -136,7 +143,7 @@ public abstract class GameSceneMixin extends PixelScene {
 				return true;
 			}
 			int slot = spdcoop$slotFor(KeyBindings.getActionForKey(event));
-			return slot >= 0 && RealTime.active() && !GameScene.showingWindow() && QuickKeys.key(slot, event.pressed);
+			return slot >= 0 && spdcoop$there(slot) && RealTime.active() && !GameScene.showingWindow() && QuickKeys.key(slot, event.pressed);
 		});
 	}
 

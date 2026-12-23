@@ -11,15 +11,18 @@ import com.watabou.noosa.Image;
 public final class ButtonPiece extends Image {
 	private final Button button;
 	private final Image base;
-	private final float down;
+	private float down;
 
-	/** @param down how far below the button's top the piece starts */
-	public ButtonPiece(Button button, Image base, int fx, int fy, int fw, int fh, float down, float tall) {
+	public ButtonPiece(Button button, Image base, int fx, int fy, int fw, int fh) {
 		super(Assets.Interfaces.TOOLBAR, fx, fy, fw, fh);
 		this.button = button;
 		this.base = base;
+	}
+
+	/** From this far below the button's top, and this high. */
+	public void stretch(float down, float tall) {
 		this.down = down;
-		scale.y = tall / fh;
+		scale.y = tall / height;
 	}
 
 	@Override

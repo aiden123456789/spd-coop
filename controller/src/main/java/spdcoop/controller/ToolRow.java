@@ -18,7 +18,9 @@ final class ToolRow {
 	enum Kind { SEARCH, WAIT, INVENTORY, SLOT, WHEEL }
 
 	/** @param slot the number of a quickslot, or -1 */
-	record Tool(Kind kind, int slot, Component button) {}
+	record Tool(Kind kind, int slot, Component button) {
+		boolean quick() { return kind == Kind.SLOT || kind == Kind.WHEEL; }
+	}
 
 	private ToolRow() {}
 
@@ -37,6 +39,13 @@ final class ToolRow {
 		float base = bar != null ? bar.top() : 0;
 		out.sort(Comparator.comparingDouble((Tool t) -> Math.round((t.button.top() - base) / 12f))
 				.thenComparingDouble(t -> t.button.left()));
+		return out;
+	}
+
+	/** What L1 and R1 go along: the quickslots, or the button of their wheel. The other buttons have buttons of their own. */
+	static List<Tool> quick() {
+		List<Tool> out = shown();
+		out.removeIf(t -> !t.quick());
 		return out;
 	}
 

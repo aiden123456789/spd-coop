@@ -63,7 +63,7 @@ hero gets up again, players who leave get their hero back, and the run is saved.
 The run can be won together, with the Amulet's ending or by carrying it out. Friends have portraits with
 health, experience and a compass, and can be watched. A hero belongs to the player who first took the name.
 What one player can ask of the server is limited, and joining goes through a lobby with a chat. A kill's
-experience is shared with the heroes on the floor, and potions and scrolls grow in number with the party.
+experience is shared with the heroes on the floor, and potions, scrolls and food grow in number with the party.
 
 Not yet: playing as a monster; the public dungeon of the other fork, whose items, chests and bosses
 come back; the co-op rules of `docs/01-gameplay.md` that are left — the faster co-op respawns, and the server settings for quest rewards (the Ghost and
@@ -91,7 +91,7 @@ the Imp), mask and crown drops and boss scaling; rankings and badges for a run w
 | `controller/` | SDL 3 input, a button map the player can change, quickslots, bags, pad-only menus and windows | Done, not tried with a real controller yet. Since then button hints at the bottom of the screen and a wheel in place of the quickslots |
 | `shopkeeper/` | Shopkeepers throw monsters out of the shop, and can be fought: stats and spells drawn from the region's own creatures. Checked headless in `ShopkeeperCheck` | Rules done; the menu button, sprites and spell effects have not been watched in a window |
 | `soundtrack/` | "Better soundtrack" in the settings Audio tab, off by default. `Score` decides what plays, `BossWatch` follows a boss from what the window sees, `Speakers` plays several recordings at once | Rules unit-tested; not yet heard in the game |
-| `quickslots/` | Twelve quickslots in two rows, a mod of its own; the host needs it too | Done, not tried with a real controller |
+| `quickslots/` | Up to twelve quickslots, stacked or in one long row, six to begin with; a mod of its own; the host needs it too | Done, not tried with a real controller |
 | `net/` | Protocol 7, message records, wire codec, WebSocket frame layer and handshake, delta payloads; browser-safe | Done for phase 5 |
 | `server/` | Room runtime, WebSocket transport (`ws/`), `Session`, `Lobby`, `GameServer`, `ServerMain`, the operator's `Console` and `Bans`, the no-window patches (`headless/`) | Done for phase 5, without playable monsters |
 | `client/` | Multiplayer window, list of games, lobby, chat, hosting, portraits, watching a friend, and the picture of the host's floor | Done for phase 5 |

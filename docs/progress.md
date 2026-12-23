@@ -875,12 +875,31 @@ Not checked: two computers, the firewall prompt.
 - With the better soundtrack on, picking an item up sounds like putting one on.
 - The chat begins as far from the left edge as the turn list.
 
+### The classic toolbar, quickslots on a controller, and food and healing for a party
+
+- The toolbar is the game's own again, with six slots. "Extra Quick Slots" in Interface Settings adds up to six more, and
+  "Quick Slots" says whether they are stacked or in one long row. What does not fit in a long row goes on in the next.
+  `SlotBar` holds both choices; the wheel has as many parts. Items in slots that are not shown stay there.
+- L1 and R1 mark a quickslot with the corners the inventory has, and go only through the quickslots. They went through
+  search, wait and inventory as well: with two rows that was between slot 6 and slot 7, and on the small interface
+  the second press was already the inventory, where Select opened the bag instead of aiming.
+- Select on a wand or something to throw aims at the enemy picked, or the nearest; Select again fires, there or where the
+  right stick has put the cursor. The slot is marked again afterwards. Two faults went with this: Select held for half a
+  second asked for another item, and the next press put that in the slot; and a second press that came
+  before the hero had finished a step called the shot off. It now counts, and fires as soon as aiming begins.
+- The wheel uses the item on Select, or when its button is let go while the stick has pointed at something, however short that was.
+- Loot: food did not grow with the party and healing potions grew slower than it did, so each hero found less than
+  alone. Both now grow by one and a quarter for each hero after the first (`PartyLoot.NEED`), on floors and from enemies.
+- `gradlew stage` keeps the logs in `run/game`.
+- Checks: `SlotBarTest`; `rules` and `net` for the loot; in windows, on both interface sizes: wand and knife from the row,
+  the wheel and the inventory, twice in a row while walking, aimed by hand, and from the second row.
+
 ### To try with a real controller
 
 1. Inventory: L2 and R2 go between quick items, worn and bag; L1 and R1 change the bag.
-2. X on a bag item: into the first free slot; on an item in a slot: out. With all twelve full: pick one to replace.
-3. The same with "Item Wheel Only": the wheel opens to pick a part, all twelve can be reached with the stick.
-4. Along the toolbar the cursor goes through the top row, then the lower one.
+2. X on a bag item: into the first free slot; on an item in a slot: out. With all of them full: pick one to replace.
+3. The same with "Item Wheel Only": the wheel opens to pick a part, all can be reached with the stick.
+4. L1 and R1 go through the quickslots only, the top row and then the lower one.
 5. Hold Y: quick menu. L4: nothing, unless it was given something. R3: Auto / Manual in the dungeon.
 6. L3 in the inventory: examine, again to search. R3 there: Wait, and in a network game AFK and back.
 7. Next to an enemy in a network game the "Wait" hint is faded.

@@ -21,6 +21,7 @@ import com.watabou.noosa.audio.Sample;
 import com.watabou.noosa.ui.Component;
 import com.watabou.utils.PointF;
 import com.watabou.utils.Signal;
+import spdcoop.base.ui.SlotBar;
 import spdcoop.controller.mixin.QuickSlotAccess;
 
 /**
@@ -32,8 +33,8 @@ public final class WheelTile extends Button {
 	/** The same for a ring of more than six. */
 	private static final float WIDE_RING = 9, WIDE_SCALE = 0.25f;
 	private static final float FAINT = 0.3f;
-	/** How many places the ring has: six as in the game, or all when a slot beyond those is filled. */
-	private int places = 6;
+	/** How many places the ring has: as many as there are slots. */
+	private int places = SlotBar.USUAL;
 	/** The one on the toolbar now, or null. */
 	private static WheelTile shown;
 
@@ -75,7 +76,7 @@ public final class WheelTile extends Button {
 			tool.setPos(tool.left(), PixelScene.uiCamera.height + 1);
 			slot.enable(ready);
 		}
-		QuickSlotButton.lastVisible = QuickSlot.SIZE;
+		QuickSlotButton.lastVisible = SlotBar.count();
 		Component swap = ToolRow.field(bar, "btnSwap"), bag = ToolRow.field(bar, "btnInventory"),
 				search = ToolRow.field(bar, "btnSearch"), wait = ToolRow.field(bar, "btnWait");
 		swap.visible = swap.active = false;
@@ -118,14 +119,13 @@ public final class WheelTile extends Button {
 			asked = false;
 			ItemWheel.open();
 		}
-		int want = 6;
-		for (int i = 6; i < icons.length; i++) if (Dungeon.quickslot.getItem(i) != null) want = icons.length;
+		int want = SlotBar.count();
 		if (want != places) {
 			places = want;
 			layout();
 		}
 		for (int i = 0; i < icons.length; i++) {
-			Item item = Dungeon.quickslot.getItem(i);
+			Item item = i < places ? Dungeon.quickslot.getItem(i) : null;
 			boolean no = item != null && ItemWheel.usable(i) == null;
 			if (item == items[i] && no == faint[i] && (item == null || icons[i] != null)) continue;
 			items[i] = item;
