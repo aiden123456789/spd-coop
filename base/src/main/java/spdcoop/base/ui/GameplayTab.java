@@ -1,12 +1,15 @@
 package spdcoop.base.ui;
 
+import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.ui.CheckBox;
 import com.shatteredpixel.shatteredpixeldungeon.ui.OptionSlider;
+import com.shatteredpixel.shatteredpixeldungeon.ui.RedButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
 import com.watabou.noosa.ColorBlock;
 import com.watabou.noosa.ui.Component;
+import com.watabou.utils.GameSettings;
 import java.util.function.Consumer;
 import spdcoop.api.Difficulty;
 import spdcoop.api.GameRules;
@@ -22,18 +25,31 @@ public final class GameplayTab extends Component {
 	/** The tab was open when the settings were last used. The game only remembers its own tabs. */
 	public static boolean last;
 
+	/** Whether the title screen looks for mod updates by itself. */
+	private static final String CHECK = "spdcoop_check_mod_updates";
+
 	private RenderedTextBlock title, note;
 	private ColorBlock line;
 	private CheckBox realTime, pause;
 	private Choice difficulty, turns, timer;
 	private OptionSlider opacity;
-	private Heading fight;
+	private Heading fight, mods;
+	private RedButton modsButton;
+	private CheckBox checkUpdates;
 
 	@Override
 	protected void createChildren() {
 		add(title = PixelScene.renderTextBlock("Gameplay Settings", 9));
 		title.hardlight(Window.TITLE_COLOR);
 		add(line = new ColorBlock(1, 1, 0xFF000000));
+		add(mods = new Heading("Mods"));
+		add(modsButton = new RedButton("Mods And Versions", 7) {
+			@Override protected void onClick() { ShatteredPixelDungeon.scene().addToFront(new WndMods()); }
+		});
+		add(checkUpdates = box("Check For Updates", GameSettings.getBoolean(CHECK, true), on -> {
+			GameSettings.put(CHECK, on);
+			if (on) UpdateCheck.start();
+		}));
 		RealTimeToggle t = RealTimeToggles.get();
 		if (t == null) return; // without the real-time mod there is nothing to choose
 		GameRules rules = GameRules.get();
@@ -99,7 +115,7 @@ public final class GameplayTab extends Component {
 			PixelScene.align(note);
 			r.space(note.height() + 4);
 		}
-		r.row(realTime, pause).row(difficulty).row(fight).row(turns).row(timer).row(opacity);
+		r.row(realTime, pause).row(difficulty).row(fight).row(turns).row(timer).row(opacity).row(mods).row(modsButton, checkUpdates);
 		height = r.bottom();
 	}
 }

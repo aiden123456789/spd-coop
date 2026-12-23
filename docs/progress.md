@@ -724,4 +724,25 @@ Not checked: two computers, the firewall prompt.
 - TODO: Ambient Volume has nothing to adjust yet. The game has no ambient sounds; the
   soundtrack mod's silent_ambience and menu_ambience are played as music. Until ambience is
   its own channel the slider is shown faded.
-- Not built yet: the tab's Mods section (Mods And Versions, Check For Updates).
+### The mods list and update check
+
+- Every mod gets its own line: Co-op Multiplayer (client, server and net grouped), Real Time
+  Combat, Controller Support, Expanded Quick Slots, Better Soundtrack, Killable Shopkeeper,
+  Drop Amount. The game itself, api and base are not listed.
+- `Mods` reads each mod's fabric.mod.json for an `update_page` custom field; without one, the
+  window says "No Update Page". Our own mods point at the GitHub repo; third-party mods can
+  name any page.
+- `UpdateCheck` runs in the background at the title screen (if "Check For Updates" is on) and
+  looks at GitHub releases. A mod with a newer version out is shown in yellow on the title
+  screen and in the Mods window. The repo has no releases yet, so nothing is out until one is
+  published.
+- The Mods window shows each mod's name, version, and status ("Up To Date" green, "vX.Y.Z Is
+  Out" yellow). A "Get It" button opens the download page; nothing is installed. "Check Now"
+  runs the check again.
+- The title screen's bottom right now stacks: game version, "Co-op v0.3.0", then any mods with
+  an update out (yellow), then "N Mods Installed" (clickable, opens the Mods window).
+- Gameplay Settings tab has a "Mods" heading with [Mods And Versions] button and [Check For
+  Updates] checkbox (setting `spdcoop_check_mod_updates`, default on).
+- Checks: compile clean, all 11 headless parts green, `gradlew test repoRules`. Not seen in a
+  window yet: the two-window test had the game auto-join a session instead of showing the
+  title screen.
