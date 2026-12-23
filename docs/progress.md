@@ -444,7 +444,7 @@ Not checked: two computers, the firewall prompt.
 
 - `PaneBar` draws a small bar from the picture of the game's status pane, frame and all. The weapon
   cooldown now hangs under the attack-mode button as one, and the turns of a fight fill one over the
-  hero's head. "Turns as a circle" in Settings, Input tab, brings the old circle back.
+  hero's head. "Turns as a circle" in Settings, Input tab, brings the old circle back. (The circle is the default again since the batch at the end.)
 - The button with its bar is 17 high instead of 12, and the enemy count under it moves down with it.
 - Watched in two windows with rats put next to the heroes by a throw-away mod outside the repo. The
   enemy count below the button, never caught in a picture before, is there and overlaps nothing.
@@ -607,6 +607,18 @@ Not checked: two computers, the firewall prompt.
   below, and the 15 clips from `bass_sounds` to `napkins` are 12 dB below.
 - `repoRules` lets `.ogg` files into the soundtrack's own folder only, and still compares them with the game's.
 - Checks: `ScoreTest`, `RepoRulesTest`. Not tried: hearing any of it in the game.
+
+## Fights: sizes, circle, damage and the latest click. Built 2026-12-22
+
+- Creatures and heroes shrank when a fight began: the turn bars' little pictures are copies of the sprites, and a copy in this
+  game shares its size with the original. They have a size of their own now. Easy has no turn bars, so it never happened there.
+- The white circle over the hero's head is back as the default; the bar stays behind "Turns as a circle".
+- "Turn bars and damage" in Settings, Input tab, switches the bars in the corner. A turn that hurt somebody has the damage on
+  it: strikes, shots, wands and spells, not poison or fire (`Hits`, `TurnLog.damage`). Hosts tell of it with delta kind 10, protocol 6.
+- `NextInput`: a click or a movement key during a turn takes the place of whatever the hero was going to do next, instead of
+  only stopping it or being lost. Being hit no longer undoes it. Something half done, like opening a chest, ends first. The
+  host treats clicks from its players the same way.
+- Checks: `rules` +3 (`TurnCheck`), `net` +2, `KeyTapsTest`, `TurnLogTest`, `DeltasTest`. Not seen in a window: any of it.
 
 ## What is left
 

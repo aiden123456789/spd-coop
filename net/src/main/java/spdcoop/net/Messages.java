@@ -169,6 +169,9 @@ public final class Messages {
 		 */
 		public static final int KIND_TURN = 9;
 
+		/** This creature or hero dealt damage with an attack: zigzag how much, never less than 1. */
+		public static final int KIND_HIT = 10;
+
 		public record Change(int entityId, int kind, byte[] payload) {}
 	}
 

@@ -28,6 +28,7 @@ public final class PadSettingsUi {
 	private static CheckBox realTime;
 	private static OptionSlider difficulty;
 	private static CheckBox circle;
+	private static CheckBox track;
 	private static Field heightField;
 
 	private PadSettingsUi() {}
@@ -106,6 +107,15 @@ public final class PadSettingsUi {
 			};
 			circle.checked(RealTimeToggles.get().turnCircle());
 			t.add(circle);
+			track = new CheckBox("Turn bars and damage") {
+				@Override
+				protected void onClick() {
+					super.onClick();
+					RealTimeToggles.get().setTurnTrack(checked());
+				}
+			};
+			track.checked(RealTimeToggles.get().turnTrack());
+			t.add(track);
 		}
 	}
 
@@ -126,7 +136,7 @@ public final class PadSettingsUi {
 		sep.y = top;
 		float y = top + 2;
 		List<Component> rows = new ArrayList<>(List.of(deadZone, vibration, glyphs, wheel));
-		if (realTime != null) rows.addAll(List.of(realTime, difficulty, circle));
+		if (realTime != null) rows.addAll(List.of(realTime, difficulty, circle, track));
 		setHeight(t, place(rows, w, y));
 	}
 

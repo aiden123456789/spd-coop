@@ -13,9 +13,11 @@ public final class SoloControl implements HeroControl {
 	@Override
 	public void move(int dx, int dy) {
 		Hero h = Dungeon.hero;
-		if (h == null || !h.ready || Dungeon.level == null) return;
+		if (h == null || Dungeon.level == null) return;
 		int cell = h.pos + Integer.signum(dx) + Integer.signum(dy) * Dungeon.level.width();
-		if (cell != h.pos && h.handle(cell)) h.next();
+		if (cell == h.pos) return;
+		if (NextInput.applies() && NextInput.busy(h)) NextInput.click(cell);
+		else if (h.ready && h.handle(cell)) h.next();
 	}
 
 	@Override

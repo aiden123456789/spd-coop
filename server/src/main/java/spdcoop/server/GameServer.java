@@ -42,6 +42,7 @@ import spdcoop.net.Protocol;
 import spdcoop.net.ProtocolException;
 import spdcoop.net.WsFrame;
 import spdcoop.realtime.HeroInput;
+import spdcoop.realtime.NextInput;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.RtHero;
 import spdcoop.realtime.Settings;
@@ -1027,8 +1028,9 @@ public final class GameServer implements AutoCloseable {
 			p.wish = null;
 			return;
 		}
-		if (!h.ready) {
+		if (!h.ready && !(p.wish instanceof Messages.Act && NextInput.open(h))) {
 			// Busy with an earlier order: finish the current step of it, then take this one.
+			NextInput.drop(h);
 			if (h.curAction != null) h.interrupt();
 			return;
 		}
@@ -1054,11 +1056,11 @@ public final class GameServer implements AutoCloseable {
 			if (cell == h.pos) return;
 			h.curAction = new HeroAction.Move(cell);
 			h.lastAction = null;
-			h.next();
+			NextInput.begin(h);
 			return;
 		}
-		if (!h.handle(cell)) return;
-		h.next();
+		// In the middle of a step this takes the place of what was to come after it.
+		if (h.handle(cell)) NextInput.begin(h);
 	}
 
 	private void report(Lobby.Slot slot) {

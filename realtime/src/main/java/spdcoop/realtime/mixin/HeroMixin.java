@@ -49,6 +49,7 @@ public abstract class HeroMixin implements RtHero {
 	@Unique private int spdcoop$stepFrom = -1;
 	/** Rule time until which a step is waiting for the last swing. */
 	@Unique private float spdcoop$heldUntil;
+	@Unique private HeroAction spdcoop$asked;
 
 	@Override public AttackGate spdcoop$weapon() { return spdcoop$weapon; }
 	@Unique private final Beat spdcoop$beat = new Beat();
@@ -63,6 +64,7 @@ public abstract class HeroMixin implements RtHero {
 	@Override public void spdcoop$waitsFor(float w) { spdcoop$waitsFor = w; }
 	@Override public float spdcoop$freeAt() { return spdcoop$freeAt; }
 	@Override public void spdcoop$freeAt(float w) { spdcoop$freeAt = w; }
+	@Override public void spdcoop$asked(HeroAction action) { spdcoop$asked = action; }
 	@Override public TurnMeter spdcoop$turn() { return spdcoop$turn; }
 	@Override public PressBuffer spdcoop$presses() { return spdcoop$presses; }
 	@Override public RestRegen spdcoop$rest() { return spdcoop$rest; }
@@ -153,11 +155,15 @@ public abstract class HeroMixin implements RtHero {
 		cir.setReturnValue(true); // the step is still wanted, and is tried again after the wait
 	}
 
-	/** Being hit while waiting for the beat or for the last swing must not cancel the step: that is when it is needed most. */
+	/** What the player asked for begins now, and from here on goes by the usual rules. */
+	@Inject(method = "act", at = @At("HEAD"))
+	private void spdcoop$begins(CallbackInfoReturnable<Boolean> cir) { spdcoop$asked = null; }
+
+	/** Being hit during the turn before, or while waiting for the beat or for the last swing, must not cancel the step: that is when it is needed most. */
 	@Inject(method = "interrupt", at = @At("HEAD"), cancellable = true)
 	private void spdcoop$keepStep(CallbackInfo ci) {
 		Hero self = (Hero) (Object) this;
-		if (RealTime.active() && self.curAction != null && (Beats.waits(self) || RealTime.world() <= spdcoop$heldUntil + 2 * RealTime.DT)) ci.cancel();
+		if (RealTime.active() && self.curAction != null && (self.curAction == spdcoop$asked || Beats.waits(self) || RealTime.world() <= spdcoop$heldUntil + 2 * RealTime.DT)) ci.cancel();
 	}
 
 	/** Every step ends the fight, unless it was a step towards the enemy, and picks up what is there. */

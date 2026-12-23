@@ -52,6 +52,8 @@ public final class RealTime {
 		private float lastNow = Float.NaN;
 		private int turns;
 		private int loopTrips;
+		/** What was dealt since somebody last looked. */
+		private final List<Hits.Hit> hits = new ArrayList<>();
 		private final Set<String> abandoned = new TreeSet<>();
 		private final Supplier<List<Hero>> heroes;
 		private final Function<Actor, Hero> heroFor;
@@ -137,6 +139,19 @@ public final class RealTime {
 	}
 
 	public static boolean active() { return clock.active; }
+
+	static void hit(Hits.Hit h) {
+		if (clock.hits.size() >= 200) clock.hits.clear(); // nobody looks
+		clock.hits.add(h);
+	}
+
+	/** What was dealt on this clock since the last time. */
+	public static List<Hits.Hit> takeHits() {
+		List<Hits.Hit> out = List.copyOf(clock.hits);
+		clock.hits.clear();
+		return out;
+	}
+
 	/** Whether the current clock belongs to a room, where other heroes play on when one dies. */
 	public static boolean inRoom() { return clock.heroFor != null; }
 	public static float world() { return clock.world; }
@@ -159,7 +174,11 @@ public final class RealTime {
 	/** Called when a floor is shown. Turns the clock on if the player wants real time. */
 	public static void start(boolean on) {
 		clock.active = on;
-		if (!inRoom()) Shots.clear();
+		if (!inRoom()) {
+			Shots.clear();
+			NextInput.clear();
+		}
+		clock.hits.clear();
 		clock.world = Actor.now();
 		clock.real = clock.world;
 		clock.lastNow = clock.world;
