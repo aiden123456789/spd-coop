@@ -708,6 +708,16 @@ Not checked: two computers, the firewall prompt.
 - Gold in the caves outside the mine looks the same and cannot be mined, in the original too. Now the log says so (`Veins`).
 - Checks: `QuestCheck` plays the whole quest over the network. Not seen in a window yet.
 
+## Turns left on effects, the alchemy table and the wheel. Built 2026-12-23
+
+- Effects always ran for the right number of turns, but showed it wrongly: parts of a turn, one turn too many at first, numbers that
+  stood still while the hero walked or was paralysed, and in network games a clock that ran at one turn a second whatever the floor
+  did. `TurnsLeft` rounds a begun turn up and keeps the icons fresh, `Carried` sends the floor's pace, and the window about an effect
+  counts while it is open. With friends about, a paralysed hero's effect loses its turns one by one, no longer three at once.
+- With a controller the alchemy table starts with the frame on the first ingredient, and left and right reach every column.
+- An item used from the quick wheel leaves the cursor on its quickslot, as L1 and R1 do, so Select uses it again.
+- Checks: `EffectCheck`, `HighlightNavTest`. A one-off run went through the 105 effects that have an icon and a count, at rest and in a fight. Not seen in a window yet.
+
 ## What is left
 
 - Phase 5: playable monsters, and five people playing a run to its end. Everything else in the phase is built.

@@ -26,7 +26,10 @@
     "LevelDropMixin",
     "ShopMenuMixin",
     "WindowSize",
-    "StaffAccess"
+    "StaffAccess",
+    "BuffMixin",
+    "BuffWordsMixin",
+    "CountedMixin"
   ],
   "client": [
     "HeroSelectMixin",
@@ -47,7 +50,8 @@
     "ItemSlotMixin",
     "HealWheelAccess",
     "SelectorAccess",
-    "CrossAccess"
+    "CrossAccess",
+    "InfoBuffMixin"
   ],
   "injectors": {
     "defaultRequire": 1

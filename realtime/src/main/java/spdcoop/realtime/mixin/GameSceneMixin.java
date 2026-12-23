@@ -36,6 +36,7 @@ import spdcoop.realtime.QuickKeys;
 import spdcoop.realtime.Ranged;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.Settings;
+import spdcoop.realtime.TurnsLeft;
 import spdcoop.realtime.ui.AttackModeButton;
 import spdcoop.realtime.ui.CombatBorder;
 import spdcoop.realtime.ui.HealBox;
@@ -59,6 +60,7 @@ public abstract class GameSceneMixin extends PixelScene {
 	/** In real time the clock runs on the render thread; the original actor thread is never started. */
 	@Redirect(method = "update", at = @At(value = "INVOKE", target = "Lcom/shatteredpixel/shatteredpixeldungeon/actors/Actor;processing()Z"))
 	private boolean spdcoop$drive() {
+		if (TurnsLeft.counts()) TurnsLeft.frame(Game.elapsed);
 		HoldKey.HEAL.frame(Game.elapsed);
 		HoldKey.RANGED.frame(Game.elapsed);
 		Ranged.frame(Game.elapsed);
