@@ -4,7 +4,8 @@ import java.util.List;
 
 /**
  * The recordings. Their files are already levelled: the loudest moment of each is equally loud, except
- * {@link #KEEP_LOWER}, which is 8 dB below the rest. No volume needs to be corrected in the code.
+ * {@link #KEEP_LOWER}, which is 11 dB below the rest, and {@link #BASS_SOUNDS} to {@link #NAPKINS}, which are
+ * 12 dB below. No volume needs to be corrected in the code.
  */
 enum Clip {
 	SILENT("silent_ambience", 8.87f),

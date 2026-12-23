@@ -603,7 +603,8 @@ Not checked: two computers, the firewall prompt.
   21 overlays, all heard before any repeats. The broken piano plays on entering the dungeon and on every way down, in the
   place of the game's own sound for it. Finding a hidden door or trap has a sound of its own as well.
 - Boss floors: the build-up until the boss is in sight, 3 s fade, boss music, 3 s fade at its death, then as elsewhere.
-- The recordings are levelled to one loudest moment (-18 LUFS momentary, peaks under -6 dB); `keep_lower` is 8 dB below.
+- The recordings are levelled to one loudest moment (-18 LUFS momentary, peaks under -6 dB); `keep_lower` is 11 dB
+  below, and the 15 clips from `bass_sounds` to `napkins` are 12 dB below.
 - `repoRules` lets `.ogg` files into the soundtrack's own folder only, and still compares them with the game's.
 - Checks: `ScoreTest`, `RepoRulesTest`. Not tried: hearing any of it in the game.
 
