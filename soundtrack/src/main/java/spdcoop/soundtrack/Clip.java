@@ -13,7 +13,7 @@ enum Clip {
 	KEEP_LOWER("keep_lower", 46.89f, 3),
 	RATTLING("rattling", 8.32f, 3),
 	MINECRAFT_END("minecraft_end", 30.33f, 3),
-	BROKEN_PIANO("broken_piano", 12.24f, 3),
+	BROKEN_PIANO("broken_piano", 6.54f, 3),
 	HOLLOW_SCREAMS("hollow_screams", 13.9f, 3),
 	BASS_SOUNDS("bass_sounds", 26.53f, 3),
 	BASS_SOUNDS_2("bass_sounds_two", 21.07f, 3),

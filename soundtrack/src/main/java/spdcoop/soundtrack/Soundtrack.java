@@ -11,6 +11,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroAction;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Piranha;
+import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.AlchemyScene;
@@ -111,8 +112,13 @@ public final class Soundtrack {
 		if (loudness == 1 && where() == Score.Where.DUNGEON) {
 			// These are heard by what happens on the floor instead, see floor(). A step on short grass stays as it was.
 			if (id.equals(Assets.Sounds.WATER) || id.equals(Assets.Sounds.TRAMPLE) || id.equals(Assets.Sounds.OPEN)) return true;
-			if (id.equals(Assets.Sounds.UNLOCK) && atLock()) {
-				SPEAKERS.effect("door_unlock.ogg", volume);
+			if (id.equals(Assets.Sounds.UNLOCK)) {
+				String lock = lock();
+				if (lock != null) SPEAKERS.effect(lock, volume);
+				return lock != null;
+			}
+			if (id.equals(Assets.Sounds.EAT)) {
+				SPEAKERS.effect("eating.ogg", volume);
 				return true;
 			}
 		}
@@ -173,18 +179,26 @@ public final class Soundtrack {
 		}
 	}
 
-	/** Whether what is being unlocked is a door: chests have the same sound, and a host does not say which it was. */
-	private static boolean atLock() {
-		if (Dungeon.hero.curAction instanceof HeroAction.OpenChest) return false;
+	/**
+	 * The sound for what is being opened, or null if it is neither a door nor a chest: a few items share the
+	 * game's sound for it. A host does not say what it was, so in its game we go by what a hero stands beside.
+	 */
+	private static String lock() {
+		HeroAction mine = Dungeon.hero.curAction;
+		if (mine instanceof HeroAction.OpenChest) return "chest_open.ogg";
+		if (mine instanceof HeroAction.Unlock) return "door_unlock.ogg";
 		Level level = Dungeon.level;
+		boolean chest = false;
 		for (Char c : everybody(level)) {
 			if (!(c instanceof Hero) || !level.insideMap(c.pos)) continue;
-			for (int i : PathFinder.NEIGHBOURS8) {
+			for (int i : PathFinder.NEIGHBOURS9) {
 				int is = level.map[c.pos + i];
-				if (is == Terrain.LOCKED_DOOR || is == Terrain.HERO_LKD_DR || is == Terrain.CRYSTAL_DOOR || is == Terrain.LOCKED_EXIT) return true;
+				if (is == Terrain.LOCKED_DOOR || is == Terrain.HERO_LKD_DR || is == Terrain.CRYSTAL_DOOR || is == Terrain.LOCKED_EXIT) return "door_unlock.ogg";
+				Heap h = level.heaps.get(c.pos + i);
+				chest |= h != null && (h.type == Heap.Type.CHEST || h.type == Heap.Type.LOCKED_CHEST || h.type == Heap.Type.CRYSTAL_CHEST);
 			}
 		}
-		return false;
+		return chest ? "chest_open.ogg" : null;
 	}
 
 	private static BossWatch.Boss boss(boolean ordinary) {
