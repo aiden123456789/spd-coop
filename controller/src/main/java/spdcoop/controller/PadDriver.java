@@ -552,6 +552,8 @@ final class PadDriver {
 			} else {
 				GameScene.handleCell(c.pos); // walk up to it, as a click would
 			}
+		} else if (Rock.beside() >= 0) {
+			GameScene.handleCell(Rock.beside());
 		} else {
 			GameScene.handleCell(Dungeon.hero.pos); // pick up, use the stairs, or trample the grass
 		}

@@ -6,6 +6,7 @@ import com.shatteredpixel.shatteredpixeldungeon.Statistics;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Blacksmith;
 import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion;
 import com.shatteredpixel.shatteredpixeldungeon.items.rings.Ring;
@@ -39,6 +40,7 @@ public final class Saves {
 		b.put(BRANCH, Dungeon.branch);
 		b.put(LEVEL, level);
 		b.put(AMULET, Statistics.amuletObtained);
+		Blacksmith.Quest.storeInBundle(b); // the mine is drawn by the kind of quest: without it, crystals and boulders cannot be seen
 		Scroll.save(b);
 		Potion.save(b);
 		Ring.save(b);
@@ -73,6 +75,7 @@ public final class Saves {
 		Statistics.amuletObtained = b.getBoolean(AMULET); // the way is up from then on
 		Dungeon.depth = depth;
 		Dungeon.branch = b.getInt(BRANCH);
+		Blacksmith.Quest.restoreFromBundle(b);
 		Scroll.restore(b);
 		Potion.restore(b);
 		Ring.restore(b);

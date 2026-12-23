@@ -71,6 +71,7 @@ public final class HeadlessMain {
 		part("console", () -> ConsoleCheck.run(HeadlessMain::check));
 		part("wait", () -> WaitCheck.run(HeadlessMain::check));
 		part("stairs", () -> StairsCheck.run(HeadlessMain::check));
+		part("quest", () -> QuestCheck.run(HeadlessMain::check));
 		part("fall", () -> FallCheck.run(HeadlessMain::check, FallCheck::play));
 		part("gear", () -> FallCheck.run(HeadlessMain::check, FallCheck::mage));
 		part("solo", () -> {
