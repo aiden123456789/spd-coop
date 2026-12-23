@@ -1,5 +1,6 @@
 package spdcoop.realtime;
 
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroAction;
 import spdcoop.realtime.logic.AttackGate;
 import spdcoop.realtime.logic.Beat;
 import spdcoop.realtime.logic.PressBuffer;
@@ -37,6 +38,8 @@ public interface RtHero {
 	void spdcoop$lastPos(int pos);
 	float spdcoop$refreshAt();
 	void spdcoop$refreshAt(float world);
+	/** What the player asked for last. Until it begins, being hit does not cancel it. */
+	void spdcoop$asked(HeroAction action);
 	/** How far along the hero's current turn is, for showing it. */
 	TurnMeter spdcoop$turn();
 	/** Original turns the hero's actions have taken that hunger has not counted yet. */
@@ -45,5 +48,5 @@ public interface RtHero {
 	/** A new floor or a restarted clock: forget timers measured on the old clock. */
 	void spdcoop$resetClocks();
 	/** Runs the original attack code on a target already known to be in reach. */
-	boolean spdcoop$swing(com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroAction.Attack action);
+	boolean spdcoop$swing(HeroAction.Attack action);
 }

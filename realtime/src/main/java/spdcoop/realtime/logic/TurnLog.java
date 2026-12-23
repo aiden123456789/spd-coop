@@ -11,6 +11,7 @@ import java.util.Map;
 public final class TurnLog {
 	/** {@code WAIT} is a beat that someone lets pass without doing anything. */
 	public enum Kind { TAKEN, NEXT, WAIT }
+	private record Hit(float at, int damage) {}
 	public record Turn(float from, float until, Kind kind) {}
 
 	/** What was known of the same turn before may be off by this much. */
@@ -19,10 +20,34 @@ public final class TurnLog {
 	private static final float LATE = 0.12f;
 	private static final float KEEP = 6;
 	private static final float LEAST = 0.05f;
+	/** A blow may land this long before the turn it belongs to is known to have begun. */
+	private static final float EARLY = 0.1f;
 
 	private final Map<Integer, Deque<Turn>> turns = new HashMap<>();
+	private final Map<Integer, Deque<Hit>> hits = new HashMap<>();
 
-	public void clear() { turns.clear(); }
+	public void clear() {
+		turns.clear();
+		hits.clear();
+	}
+
+	/** Someone dealt this much damage. */
+	public void hit(int id, float at, int damage) {
+		Deque<Hit> mine = hits.computeIfAbsent(id, k -> new ArrayDeque<>());
+		mine.add(new Hit(at, damage));
+		while (mine.peekFirst().at < at - KEEP) mine.pollFirst();
+	}
+
+	/** All the damage dealt in one of the turns that {@link #between} gave: what landed after it began and before the next did. */
+	public int damage(int id, Turn t) {
+		Deque<Hit> mine = hits.get(id);
+		if (mine == null || t.kind != Kind.TAKEN) return 0;
+		float next = Float.MAX_VALUE;
+		for (Turn o : turns.get(id)) if (o.from > t.from) next = Math.min(next, o.from);
+		int sum = 0;
+		for (Hit h : mine) if (h.at >= t.from - EARLY && h.at < next - EARLY) sum += h.damage;
+		return sum;
+	}
 
 	/** Someone began a turn. Being told of the same one again only corrects it. */
 	public void add(int id, float from, float until) {

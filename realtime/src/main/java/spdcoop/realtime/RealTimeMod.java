@@ -19,6 +19,8 @@ public final class RealTimeMod implements ModInitializer {
 			@Override public void setDifficulty(Difficulty d) { Settings.difficulty(d); }
 			@Override public boolean turnCircle() { return Settings.turnCircle(); }
 			@Override public void setTurnCircle(boolean on) { Settings.turnCircle(on); }
+			@Override public boolean turnTrack() { return Settings.turnTrack(); }
+			@Override public void setTurnTrack(boolean on) { Settings.turnTrack(on); }
 		});
 	}
 }

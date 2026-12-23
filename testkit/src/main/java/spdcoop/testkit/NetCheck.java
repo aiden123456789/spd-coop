@@ -97,7 +97,7 @@ final class NetCheck {
 		boolean fighting;
 		int foeTurns;
 		List<Messages.Party.Member> members = List.of();
-		final Map<Integer, Integer> turns = new HashMap<>();
+		final Map<Integer, Integer> turns = new HashMap<>(), dealt = new HashMap<>();
 		float foeTurn;
 		/** The cells the last search was shown on. */
 		List<Integer> searched = List.of();
@@ -253,6 +253,7 @@ final class NetCheck {
 					if (c.entityId() == welcome.heroId()) fighting = (c.payload()[0] & Delta.STATE_FIGHTING) != 0;
 				}
 				case Delta.KIND_TURN -> turns.merge(c.entityId(), 1, Integer::sum);
+				case Delta.KIND_HIT -> dealt.merge(c.entityId(), Deltas.readHp(c.payload()), Integer::sum);
 				case Delta.KIND_FOE_TURN -> {
 					if (c.entityId() == welcome.heroId()) { foeTurns++; foeTurn = Deltas.readFoeTurn(c.payload())[0]; }
 				}
@@ -411,6 +412,19 @@ final class NetCheck {
 		until(80, () -> false);
 		check.check("nonsense from a player is ignored", ha.pos == before && !a.conn.closed(), "");
 
+		// Another click on the way takes the place of the first at once.
+		int away = far(room, ha);
+		a.send(new Messages.Act(away % w, away / w));
+		until(2000, () -> ha.pos != before);
+		int turned = ha.pos;
+		a.send(new Messages.Act(before % w, before / w));
+		int[] on = {0};
+		boolean back = until(2000, () -> {
+			if (ha.pos != turned && ha.pos != before) on[0]++;
+			return ha.pos == before;
+		});
+		check.check("a click on the way takes the place of the one before", turned != before && back && on[0] == 0, "back " + back + ", elsewhere for " + on[0]);
+
 		tooMuch(room, ha, hb, a, b);
 		items(room, ha, hb, a, b);
 
@@ -443,6 +457,7 @@ final class NetCheck {
 		boolean all = true;
 		for (int id : ids) all &= a.turns.getOrDefault(id, 0) > 0 && a.turns.get(id).equals(b.turns.get(id));
 		check.check("each player is told of everyone's turns in the fight", all, a.turns + " and " + b.turns + ", heroes " + ids[0] + " " + ids[1] + ", rats " + ids[2] + " " + ids[3]);
+		check.check("both players are told who dealt how much", a.dealt.getOrDefault(ha.id(), 0) > 0 && a.dealt.getOrDefault(rats[0].id(), 0) + a.dealt.getOrDefault(rats[1].id(), 0) > 0 && a.dealt.equals(b.dealt), a.dealt + " and " + b.dealt);
 		da = differs(a);
 		db = differs(b);
 		check.check("two players fight on one floor", hurt && untouched == 0 && a.swings > swings && da == null && db == null,

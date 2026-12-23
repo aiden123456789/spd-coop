@@ -1,0 +1,9 @@
+{
+  "required": true,
+  "minVersion": "0.8.7",
+  "package": "spdcoop.soundtrack.mixin",
+  "plugin": "spdcoop.soundtrack.WindowsOnly",
+  "compatibilityLevel": "JAVA_17",
+  "client": ["AudioTabMixin", "GameMixin", "MusicMixin", "SampleMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

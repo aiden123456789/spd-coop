@@ -12,6 +12,7 @@ public final class Settings {
 	private static final String DIFFICULTY = "spdcoop_difficulty";
 	private static final String PAUSE_IN_MENUS = "spdcoop_pause_in_menus";
 	private static final String TURN_CIRCLE = "spdcoop_turn_circle";
+	private static final String TURN_TRACK = "spdcoop_turn_track";
 
 	private Settings() {}
 
@@ -68,6 +69,10 @@ public final class Settings {
 	public static void pauseInMenus(boolean on) { GameSettings.put(PAUSE_IN_MENUS, on); }
 
 	/** The turns of a fight fill a circle over the hero, and not a bar. */
-	public static boolean turnCircle() { return GameSettings.getBoolean(TURN_CIRCLE, false); }
+	public static boolean turnCircle() { return GameSettings.getBoolean(TURN_CIRCLE, true); }
 	public static void turnCircle(boolean on) { GameSettings.put(TURN_CIRCLE, on); }
+
+	/** Everyone's turns in a fight, and their damage, in the corner of the screen. */
+	public static boolean turnTrack() { return GameSettings.getBoolean(TURN_TRACK, true); }
+	public static void turnTrack(boolean on) { GameSettings.put(TURN_TRACK, on); }
 }

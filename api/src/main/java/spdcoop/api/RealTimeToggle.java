@@ -19,4 +19,9 @@ public interface RealTimeToggle {
 	boolean turnCircle();
 
 	void setTurnCircle(boolean on);
+
+	/** Everyone's turns in a fight, and their damage, show in the corner of the screen. */
+	boolean turnTrack();
+
+	void setTurnTrack(boolean on);
 }

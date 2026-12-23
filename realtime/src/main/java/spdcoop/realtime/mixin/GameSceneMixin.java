@@ -25,6 +25,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import spdcoop.api.HeroControls;
 import spdcoop.realtime.Combat;
 import spdcoop.realtime.Heal;
+import spdcoop.realtime.NextInput;
 import spdcoop.realtime.QuickKeys;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.Settings;
@@ -52,6 +53,7 @@ public abstract class GameSceneMixin extends PixelScene {
 		}
 		if (!RealTime.active()) return Actor.processing();
 		if (!(Settings.pauseInMenus() && GameScene.showingWindow())) RealTime.frame(Game.elapsed);
+		if (!GameScene.showingWindow()) NextInput.frame(Game.elapsed);
 		if (!GameScene.showingWindow()) QuickKeys.frame(Game.elapsed, n -> spdcoop$useSlot(n));
 		return true;
 	}

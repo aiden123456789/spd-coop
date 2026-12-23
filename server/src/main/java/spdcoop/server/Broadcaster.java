@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import spdcoop.net.Deltas;
 import spdcoop.net.Messages.Delta;
+import spdcoop.realtime.Hits;
 import spdcoop.realtime.Pace;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.RtHero;
@@ -69,6 +70,8 @@ final class Broadcaster {
 		for (Integer id : last.keySet()) {
 			if (!now.containsKey(id)) out.add(new Delta.Change(id, Delta.KIND_REMOVE, new byte[0]));
 		}
+		for (Hits.Hit h : RealTime.takeHits())
+			if (now.containsKey(h.by()) && last.containsKey(h.by())) out.add(new Delta.Change(h.by(), Delta.KIND_HIT, Deltas.hp(h.damage())));
 		last = now;
 		heaps(room, out);
 		return out;

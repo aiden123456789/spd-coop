@@ -444,7 +444,7 @@ Not checked: two computers, the firewall prompt.
 
 - `PaneBar` draws a small bar from the picture of the game's status pane, frame and all. The weapon
   cooldown now hangs under the attack-mode button as one, and the turns of a fight fill one over the
-  hero's head. "Turns as a circle" in Settings, Input tab, brings the old circle back.
+  hero's head. "Turns as a circle" in Settings, Input tab, brings the old circle back. (The circle is the default again since the batch at the end.)
 - The button with its bar is 17 high instead of 12, and the enemy count under it moves down with it.
 - Watched in two windows with rats put next to the heroes by a throw-away mod outside the repo. The
   enemy count below the button, never caught in a picture before, is there and overlaps nothing.
@@ -595,6 +595,19 @@ Not checked: two computers, the firewall prompt.
   packaged server with two games and types at it. Not tried: the question for the game's folder on the first
   start, closing its window instead of typing `stop`, and players from another computer.
 
+## Better soundtrack. Built 2026-12-22
+
+- "Better soundtrack" in the settings Audio tab, off by default, in solo and network games. The original music is untouched:
+  its player is kept disabled while ours is on, and still notes what it would play, so switching back works at any time.
+- Menu: its own ambience and button sound. Dungeon: the silent ambience never stops; alone for 10 to 20 s, then with one of
+  21 overlays, all heard before any repeats. The broken piano plays on entering the dungeon and on every way down, in the
+  place of the game's own sound for it. Finding a hidden door or trap has a sound of its own as well.
+- Boss floors: the build-up until the boss is in sight, 3 s fade, boss music, 3 s fade at its death, then as elsewhere.
+- The recordings are levelled to one loudest moment (-18 LUFS momentary, peaks under -6 dB); `keep_lower` is 11 dB
+  below, and the 15 clips from `bass_sounds` to `napkins` are 12 dB below.
+- `repoRules` lets `.ogg` files into the soundtrack's own folder only, and still compares them with the game's.
+- Checks: `ScoreTest`, `RepoRulesTest`. Not tried: hearing any of it in the game.
+
 ## Shared experience. Done 2026-12-22
 
 - In a run with others, an enemy slain on a shared floor pays its killer its whole experience, as in solo play, and
@@ -623,6 +636,18 @@ Not checked: two computers, the firewall prompt.
 - Checks: `net`, four of its own — with one hero living a slain enemy drops what it always would; with three
   living the same enemy drops twice over; gear from a slain enemy is never doubled; and joiners who leave take
   their heroes along. The net part is now forty-four. The eleven parts stay green, and `gradlew test repoRules`.
+
+## Fights: sizes, circle, damage and the latest click. Built 2026-12-22
+
+- Creatures and heroes shrank when a fight began: the turn bars' little pictures are copies of the sprites, and a copy in this
+  game shares its size with the original. They have a size of their own now. Easy has no turn bars, so it never happened there.
+- The white circle over the hero's head is back as the default; the bar stays behind "Turns as a circle".
+- "Turn bars and damage" in Settings, Input tab, switches the bars in the corner. A turn that hurt somebody has the damage on
+  it: strikes, shots, wands and spells, not poison or fire (`Hits`, `TurnLog.damage`). Hosts tell of it with delta kind 10, protocol 6.
+- `NextInput`: a click or a movement key during a turn takes the place of whatever the hero was going to do next, instead of
+  only stopping it or being lost. Being hit no longer undoes it. Something half done, like opening a chest, ends first. The
+  host treats clicks from its players the same way.
+- Checks: `rules` +3 (`TurnCheck`), `net` +2, `KeyTapsTest`, `TurnLogTest`, `DeltasTest`. Not seen in a window: any of it.
 
 ## What is left
 

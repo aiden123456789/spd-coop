@@ -4,11 +4,14 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
+import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import spdcoop.realtime.Hits;
 import spdcoop.realtime.Pace;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.RtActor;
@@ -30,6 +33,13 @@ public abstract class CharMixin implements RtChar {
 	@Inject(method = "remove(Lcom/shatteredpixel/shatteredpixeldungeon/actors/buffs/Buff;)Z", at = @At("RETURN"))
 	private void spdcoop$offTheClock(Buff buff, CallbackInfoReturnable<Boolean> cir) {
 		if (buff != null && RealTime.inRoom()) ((RtActor) buff).spdcoop$rtTime(0); // the game also removes effects that are not there
+	}
+
+	/** The number that rises from whoever is hurt also goes to the turn it was dealt in. */
+	@Redirect(method = "damage", at = @At(value = "INVOKE", ordinal = 1, target = "Lcom/shatteredpixel/shatteredpixeldungeon/sprites/CharSprite;showStatusWithIcon(ILjava/lang/String;I[Ljava/lang/Object;)V"))
+	private void spdcoop$dealt(CharSprite sprite, int color, String damage, int icon, Object[] args, int dmg, Object src) {
+		sprite.showStatusWithIcon(color, damage, icon, args);
+		Hits.dealt((Char) (Object) this, src, Integer.parseInt(damage));
 	}
 
 	/** One strike uses up the chance to surprise. */

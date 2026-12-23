@@ -34,6 +34,13 @@ class RepoRulesTest {
 		assertEquals(1, RepoRules.checkEntry("mod.jar", "com/watabou/noosa/Game.class", bytes("x"), GAME).size());
 	}
 
+	@Test void onlyTheSoundtracksOwnMusicMayBeHere() {
+		String own = "soundtrack/src/main/resources/spdcoop/soundtrack/broken_piano.ogg";
+		assertEquals(0, RepoRules.checkFile(own, bytes("x"), GAME).size());
+		assertEquals(1, RepoRules.checkFile(own, GAME_FILE, GAME).size());
+		assertEquals(1, RepoRules.checkFile("soundtrack/theme.ogg", bytes("x"), GAME).size());
+	}
+
 	@Test void browserOnlyRuleAppliesToSharedCode() throws Exception {
 		byte[] cls;
 		try (InputStream in = UsesThreads.class.getResourceAsStream("RepoRulesTest$UsesThreads.class")) { cls = in.readAllBytes(); }

@@ -57,6 +57,20 @@ class TurnLogTest {
 		turn(all.get(1), 10.5f, 11.5f, Kind.TAKEN);
 	}
 
+	@Test void damageGoesToTheTurnItWasDealtIn() {
+		log.add(1, 10, 11);
+		log.hit(1, 10.02f, 4);
+		log.hit(1, 10.6f, 3); // two blades
+		log.hit(1, 10.96f, 9); // lands a moment before its own turn is known
+		log.add(1, 11, 12);
+		log.hit(2, 10.5f, 50);
+		List<Turn> all = log.between(1, 11.5f, 9, 14, 1, 0);
+		assertEquals(7, log.damage(1, all.get(0)));
+		assertEquals(9, log.damage(1, all.get(1)));
+		assertEquals(0, log.damage(1, all.get(2)), "nothing yet");
+		assertEquals(0, log.damage(3, all.get(0)));
+	}
+
 	@Test void onlyWhoTookATurnLatelyFights() {
 		log.add(1, 10, 11);
 		assertTrue(log.fights(1, 12));

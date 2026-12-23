@@ -66,7 +66,10 @@ public final class Combat {
 		watchForSurprises(h);
 
 		boolean idle = r.spdcoop$parked() && h.ready;
-		if (!idle) return;
+		if (!idle) {
+			if (Beats.keeps(h)) x.spdcoop$presses().keep(world); // it is for when this turn is over
+			return;
+		}
 		Beats.idle(h);
 		if (h.paralysed > 0) {
 			r.spdcoop$parked(false); // let the original turn code handle paralysis

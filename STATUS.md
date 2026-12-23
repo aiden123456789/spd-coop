@@ -90,6 +90,7 @@ the Imp), mask and crown drops and boss scaling; rankings and badges for a run w
 | `realtime/` | The 40-steps-a-second clock, walking, attack modes | Done (phases 1–2) |
 | `controller/` | SDL 3 input, a button map the player can change, quickslots, bags, pad-only menus and windows | Done, not tried with a real controller yet. Since then button hints at the bottom of the screen and a wheel in place of the quickslots |
 | `shopkeeper/` | Shopkeepers throw monsters out of the shop, and can be fought: stats and spells drawn from the region's own creatures. Checked headless in `ShopkeeperCheck` | Rules done; the menu button, sprites and spell effects have not been watched in a window |
+| `soundtrack/` | "Better soundtrack" in the settings Audio tab, off by default. `Score` decides what plays, `BossWatch` follows a boss from what the window sees, `Speakers` plays several recordings at once | Rules unit-tested; not yet heard in the game |
 | `net/` | Protocol 5, message records, wire codec, WebSocket frame layer and handshake, delta payloads; browser-safe | Done for phase 5 |
 | `server/` | Room runtime, WebSocket transport (`ws/`), `Session`, `Lobby`, `GameServer`, `ServerMain`, the operator's `Console` and `Bans`, the no-window patches (`headless/`) | Done for phase 5, without playable monsters |
 | `client/` | Multiplayer window, list of games, lobby, chat, hosting, portraits, watching a friend, and the picture of the host's floor | Done for phase 5 |

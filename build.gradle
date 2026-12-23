@@ -41,11 +41,12 @@ dependencies {
     mods project(path: ':realtime', configuration: 'archives0')
     mods project(path: ':controller', configuration: 'archives0')
     mods project(path: ':shopkeeper', configuration: 'archives0')
+    mods project(path: ':soundtrack', configuration: 'archives0')
     mods project(path: ':server', configuration: 'archives0')
     mods project(path: ':client', configuration: 'archives0')
     testmods project(path: ':testkit', configuration: 'archives0')
 }
-configure([project(':api'), project(':net'), project(':base'), project(':realtime'), project(':controller'), project(':shopkeeper'), project(':server'), project(':client'), project(':testkit')]) {
+configure([project(':api'), project(':net'), project(':base'), project(':realtime'), project(':controller'), project(':shopkeeper'), project(':soundtrack'), project(':server'), project(':client'), project(':testkit')]) {
     configurations { archives0 { canBeConsumed = true; canBeResolved = false } }
     artifacts { archives0 jar }
 }
@@ -126,7 +127,7 @@ tasks.register('distWindowsServer', Zip) {
     destinationDirectory = file('dist'); archiveBaseName = 'spd-coop-server-windows'; archiveVersion = project.version
     into 'spd-coop-server'
     from(configurations.launch) { into 'lib' }
-    from(configurations.mods) { into 'mods'; exclude 'client-*.jar', 'controller-*.jar' }
+    from(configurations.mods) { into 'mods'; exclude 'client-*.jar', 'controller-*.jar', 'soundtrack-*.jar' }
     from(runtime) { into 'runtime' }
     from('packaging/windows-server')
 }
