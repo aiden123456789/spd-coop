@@ -1,8 +1,10 @@
 package spdcoop.controller;
 
+import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.ui.OptionSlider;
 import com.shatteredpixel.shatteredpixeldungeon.ui.ScrollPane;
 import com.watabou.noosa.Group;
+import com.watabou.noosa.audio.Sample;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
@@ -139,8 +141,10 @@ final class Focus {
 		}
 		if (holding) {
 			letGo();
+			Sample.INSTANCE.play(Assets.Sounds.CLICK);
 		} else if (current.slider() != null) {
 			holding = true;
+			Sample.INSTANCE.play(Assets.Sounds.CLICK);
 		} else {
 			current.press();
 			return; // the screen may be another one now

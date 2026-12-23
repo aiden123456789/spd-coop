@@ -9,6 +9,9 @@ import spdcoop.base.ui.WndMods;
 
 /** The "N Mods Installed" line on the title screen: plain text that opens the Mods window. */
 public final class ModsButton extends Button {
+	/** Room beside and below the words that can be pressed too: they are small. */
+	public static final float AROUND = 4;
+
 	private final RenderedTextBlock text;
 	private int seen = UpdateCheck.changed();
 
@@ -28,7 +31,7 @@ public final class ModsButton extends Button {
 	@Override
 	protected void layout() {
 		super.layout();
-		text.setPos(x, y);
+		text.setPos(x + AROUND, y + 1);
 		PixelScene.align(text);
 	}
 

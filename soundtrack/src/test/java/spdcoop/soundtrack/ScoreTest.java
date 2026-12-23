@@ -22,12 +22,20 @@ class ScoreTest {
 	private static final class Tape implements Deck {
 		final Map<Clip, Float> playing = new EnumMap<>(Clip.class);
 		final List<Clip> started = new ArrayList<>();
-		@Override public void start(Clip c, boolean loop, float level) {
+		int corrupted, clean;
+		@Override public void start(Clip c, int take, boolean loop, float level) {
+			assertTrue(take >= 0 && take <= c.corrupted);
+			if (c.corrupted > 0) {
+				if (take > 0) corrupted++;
+				else clean++;
+			}
 			assertFalse(playing.containsKey(c), c + " started twice");
 			playing.put(c, level);
 			started.add(c);
 		}
 		@Override public void level(Clip c, float level) { assertTrue(playing.replace(c, level) != null); }
+		@Override public void hold(Clip c, boolean held) { throw new AssertionError(); }
+		@Override public void drip(float from) { throw new AssertionError(); }
 		@Override public void stop(Clip c) { assertTrue(playing.remove(c) != null); }
 	}
 
@@ -51,7 +59,7 @@ class ScoreTest {
 		tape.started.clear();
 		boolean wasAlone = true;
 		int alone = 0;
-		for (float t = 0; t < 3000; t += DT) {
+		for (float t = 0; t < 6000; t += DT) {
 			score.tick(DT, Where.DUNGEON, 2, Boss.NONE);
 			assertTrue(now().contains(Clip.SILENT));
 			assertTrue(t < 2 || now().size() <= 2, "one overlay at a time, but " + now());
@@ -65,6 +73,7 @@ class ScoreTest {
 		assertTrue(alone >= overlays.size() - 1, "alone between any two");
 		for (int i = 0; i + n <= overlays.size(); i += n)
 			assertEquals(EnumSet.copyOf(Clip.OVERLAYS), EnumSet.copyOf(overlays.subList(i, i + n)));
+		assertEquals(0.5f, tape.corrupted / (float) (tape.corrupted + tape.clean), 0.13f, "half of them corrupted");
 		for (int i = 1; i < overlays.size(); i++) assertFalse(overlays.get(i) == overlays.get(i - 1));
 	}
 
@@ -102,7 +111,9 @@ class ScoreTest {
 
 	@Test void aBossFightFromTheStairsToTheEnd() {
 		run(5, Where.DUNGEON, 4, Boss.NONE);
+		score.arrived();
 		run(40, Where.DUNGEON, 5, Boss.WAITING);
+		assertFalse(tape.started.contains(Clip.BROKEN_PIANO), "no piano where a boss waits");
 		assertEquals(Set.of(Clip.SILENT, Clip.BUILD_UP), now());
 		run(1.5f, Where.DUNGEON, 5, Boss.SEEN);
 		assertEquals(0.5f, tape.playing.get(Clip.BUILD_UP), 0.03f);

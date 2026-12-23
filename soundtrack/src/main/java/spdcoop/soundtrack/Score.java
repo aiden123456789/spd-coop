@@ -10,7 +10,8 @@ import java.util.Random;
 
 /**
  * Decides what plays when. In the dungeon the silent ambience never stops; it is alone for a while,
- * then has one of the overlays on it, then is alone again. Every overlay is heard before any repeats.
+ * then has one of the overlays on it, then is alone again. Every overlay is heard before any repeats, and half
+ * of the time it is one of its corrupted takes.
  */
 final class Score {
 	/** BETWEEN is a loading screen or a visit to the alchemy pot: what plays goes on. */
@@ -89,15 +90,15 @@ final class Score {
 		}
 		// A network game starts without the game's sound for it, so the first floor counts by itself.
 		boolean entered = fromMenu && depth == 1;
-		if (arrival || entered || this.depth != 0 && depth > this.depth) piano();
+		// Where a boss waits, the build-up says it all.
+		if ((arrival || entered || this.depth != 0 && depth > this.depth) && boss == BossWatch.Boss.NONE) piano();
 		fromMenu = arrival = false;
 		this.depth = depth;
 
 		switch (mood) {
 			case WANDER -> {
 				if (boss == BossWatch.Boss.WAITING) {
-					// The piano of the stairs may still play over the start of it.
-					if (overlay != Clip.BROKEN_PIANO) endOverlay(FADE);
+					endOverlay(FADE);
 					play(Clip.BUILD_UP, true, 1, 0);
 					mood = Mood.BUILD_UP;
 				} else if (boss == BossWatch.Boss.SEEN) {
@@ -131,14 +132,17 @@ final class Score {
 
 		if (overlay != null) {
 			if ((left -= dt) <= 0) endOverlay(CUT);
-		} else if (mood == Mood.WANDER && (left -= dt) <= 0) overlay(next());
+		} else if (mood == Mood.WANDER && (left -= dt) <= 0) {
+			Clip c = next();
+			overlay(c, c.corrupted > 0 && random.nextBoolean() ? 1 + random.nextInt(c.corrupted) : 0);
+		}
 	}
 
 	private void piano() {
 		endOverlay(CUT);
 		if (lines.containsKey(Clip.BROKEN_PIANO)) stop(Clip.BROKEN_PIANO);
 		bag.remove(Clip.BROKEN_PIANO);
-		overlay(Clip.BROKEN_PIANO);
+		overlay(Clip.BROKEN_PIANO, 0);
 	}
 
 	private void fight() {
@@ -164,9 +168,9 @@ final class Score {
 		return bag.remove(0);
 	}
 
-	private void overlay(Clip clip) {
+	private void overlay(Clip clip, int take) {
 		if (lines.containsKey(clip)) stop(clip); // still fading out from before
-		play(clip, false, 1, 0);
+		play(clip, take, false, 1, 0);
 		overlay = last = clip;
 		left = clip.seconds;
 	}
@@ -180,12 +184,14 @@ final class Score {
 
 	// ---- levels ----
 
-	private void play(Clip clip, boolean loop, float from, float seconds) {
+	private void play(Clip clip, boolean loop, float from, float seconds) { play(clip, 0, loop, from, seconds); }
+
+	private void play(Clip clip, int take, boolean loop, float from, float seconds) {
 		Line l = lines.get(clip);
 		if (l == null) {
 			lines.put(clip, l = new Line());
 			l.level = from;
-			deck.start(clip, loop, from);
+			deck.start(clip, take, loop, from);
 		}
 		l.target = 1;
 		l.perSecond = seconds > 0 ? 1 / seconds : Float.MAX_VALUE;

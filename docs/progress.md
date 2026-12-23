@@ -659,6 +659,41 @@ Not checked: two computers, the firewall prompt.
 - Checks: `rules` +5 (`LootCheck`: 25 floors of one seed for 1, 2, 3, 5 and 7 heroes, where only potions and scrolls may
   differ), `stairs` +1, `fall` +1. Not played by hand.
 
+## Better soundtrack: corrupted ambience, water, grass and drips. Built 2026-12-23
+
+- Half of the time an overlay is one of three corrupted takes: uneven tape, lag, stutters, dropouts, reversed bits, pitch
+  drops, a dark echo, and static made of the recording's own samples in the wrong order. They are made ahead of time by
+  `soundtrack/recordings/corrupt.py`, all as long as the original. Six slowed, bass-heavy pieces of the boss music are overlays too.
+- `Steps`: in water the two cups of ice take turns until the hero is out; the grass recording plays while they pass through
+  grass, and stops when a turn goes by without. Both replace the game's own steps there, and go by the sound volume.
+- `Drips`: every 5 to 30 s, any five seconds of the dripping water (`Wave` cuts them from a wav), in the dungeon only.
+- No piano on a floor where a boss waits. Gone from the overlays: scootching, stomping, bass sounds 5 and the cups of ice.
+  Back at the common loudness: bass slide, bass sounds, 7 and 8, napkins. Search noise 3 dB louder.
+- Checks: `ScoreTest`, `StepsTest`, `RepoRulesTest`. Not heard in the game yet.
+
+## Better soundtrack: doors, and everybody's steps. Built 2026-12-23
+
+- Doors have a sound for opening, one for shutting and one for being unlocked. Opening a chest and eating have
+  their own as well, since the batch after; the piano and the opening door were recorded again.
+- `FloorEar` compares the floor with how it was a frame ago: doors, tall grass and plants are heard whoever goes through them,
+  hero, creature or another player, if the hero sees it. Windows of a network game need no message for it.
+- Short grass is only the game's own step again. `Waders`: water is heard for others while they walk in it, fish left out.
+- Bass slide is among the quiet ones. Checks: `StepsTest`. Not heard in the game yet.
+
+## A held key fights on. Built 2026-12-23
+
+- With a movement key held towards an enemy, the hero stopped when it died, even if another took its place: the original gives
+  the order for a cell once per press. `HeldWay` lets the key count again when somebody else, or nobody, is in the cell.
+- Check: `rules` +1 (`TurnCheck`).
+
+## Better soundtrack: scrolls, equipment and drinks; menu sounds for the pad. Built 2026-12-23
+
+- `Reading`: the scroll is heard first, and the game's own sound for it when that is over. Hosts now send the pose `read`.
+- `Worn`: whatever is put on or taken off makes the equipping sound. Drinking has its own as well.
+- A button chosen with the pad's frame was clicked without ever going down, which is when most buttons make their sound, in
+  either soundtrack. Now it goes down and up first. Sliders click too when they are taken and let go.
+- Checks: `ItemSoundsTest`. Not heard in the game yet.
+
 ## What is left
 
 - Phase 5: playable monsters, and five people playing a run to its end. Everything else in the phase is built.
@@ -817,6 +852,7 @@ Not checked: two computers, the firewall prompt.
 - Title screen: the version lines are small, grey, and "N Mods Installed" is white.
 - Smaller: the swords on the Gameplay tab, words on tabs in the middle, the wheel says "Pick a slot for it" and
   "Now: ..." while an item looks for a slot, X on an item in the bag is always "Quick slot on/off".
+- Master Volume also reaches the soundtrack's steps, doors and item sounds, which take the volume the game plays its own at.
 - Left different on purpose: the game's own window corners; Stick Dead Zone has steps of 5%, as its default is
   35%; X is faded on gear that cannot go in a quick slot; Continue Saved Game is faded when there is none.
 

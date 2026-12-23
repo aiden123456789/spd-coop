@@ -71,7 +71,7 @@ public final class WndMods extends Window {
 		for (int i = 0; i < entries.size(); i++) {
 			Mods.Entry e = entries.get(i);
 			boolean out = UpdateCheck.out(e), known = UpdateCheck.known(e);
-			news[i].text(e.repo == null ? "No Update Page" : out ? "v" + UpdateCheck.latest(e) + " Is Out" : known ? "Up To Date" : "Not Checked");
+			news[i].text(e.repo == null ? "No Update Page" : out ? "v" + UpdateCheck.latest(e) + " Is Out" : known ? "Up To Date" : UpdateCheck.checkedToday() ? "No Answer" : "Not Checked");
 			news[i].hardlight(out ? TITLE_COLOR : known ? GREEN : GREY);
 			getIt[i].visible = getIt[i].active = out && e.page != null;
 		}

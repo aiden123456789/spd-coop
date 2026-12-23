@@ -4,6 +4,6 @@
   "package": "spdcoop.soundtrack.mixin",
   "plugin": "spdcoop.soundtrack.WindowsOnly",
   "compatibilityLevel": "JAVA_17",
-  "client": ["AudioTabMixin", "GameMixin", "MusicMixin", "SampleMixin"],
+  "client": ["AudioTabMixin", "GameMixin", "HeroSpriteMixin", "MusicMixin", "SampleMixin", "SampleAccess"],
   "injectors": { "defaultRequire": 1 }
 }

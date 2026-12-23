@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 import spdcoop.api.Difficulty;
 import spdcoop.realtime.Acts;
+import spdcoop.realtime.HeldWay;
 import spdcoop.realtime.Hits;
 import spdcoop.realtime.NextInput;
 import spdcoop.realtime.Pace;
@@ -56,6 +57,7 @@ final class TurnCheck {
 		c.inputs();
 		c.damage();
 		c.acts();
+		c.heldKey();
 		RealTime.start(false);
 	}
 
@@ -371,6 +373,51 @@ final class TurnCheck {
 		run(1);
 		List<Move> after = RealTime.takeActs().stream().filter(a -> a.by() == hero).map(Acts.Act::what).toList();
 		r.check("a throw that was called off is not noted, and waiting is", !after.contains(Move.THROW) && after.contains(Move.WAIT), after.toString());
+	}
+
+	/** A key held towards an enemy goes on to whoever takes its place, and walks on when nobody does. */
+	private void heldKey() {
+		StringBuilder seen = new StringBuilder();
+		boolean ok = true;
+		for (Difficulty d : Difficulty.values()) {
+			Settings.chooseDifficulty(d);
+			for (String then : new String[] {"in its place", "walks up", "nobody"}) {
+				int row = open();
+				hero.belongings.weapon = new Dagger();
+				hero.belongings.weapon.identify();
+				Rat first = after(rat(row + 1)), next = then.equals("nobody") ? null : after(rat(row + 2));
+				first.HP = 1;
+				HeldWay way = new HeldWay();
+				int last = -1, orders = 0;
+				float died = 0, now = 0;
+				boolean done = false;
+				for (int i = 0; i < 480 && !done; i++) {
+					int front = hero.pos + 1;
+					// What the original does every frame while a key is down.
+					if (hero.ready) {
+						if (last >= 0 && way.changed(last)) last = -1;
+						if (last != front) {
+							last = front;
+							way.ordered(front);
+							orders++;
+							if (hero.handle(front)) hero.next();
+						}
+					}
+					RealTime.tick();
+					now = RealTime.real();
+					if (died == 0 && !first.isAlive()) {
+						died = now;
+						if (next != null) next.paralysed = 0;
+						if (then.equals("in its place")) next.pos = row + 1;
+					}
+					done = next == null ? hero.pos > row : next.HP < next.HT;
+				}
+				ok &= done && died > 0 && now - died < 6 && orders <= 5;
+				seen.append(String.format("%s, %s: %s after %.2f s with %d orders; ", d, then, done, now - died, orders));
+			}
+		}
+		Settings.chooseDifficulty(Difficulty.NORMAL);
+		r.check("a held key goes on to the next enemy, or walks on", ok, seen.toString());
 	}
 
 	// ---- the stage

@@ -16,6 +16,6 @@ abstract class SampleMixin {
 
 	@Inject(method = "play(Ljava/lang/Object;FFF)J", at = @At("HEAD"), cancellable = true)
 	private void spdcoop$replace(Object id, float left, float right, float pitch, CallbackInfoReturnable<Long> cir) {
-		if (Soundtrack.replaces(id, enabled ? globalVolume : 0)) cir.setReturnValue(-1L);
+		if (Soundtrack.replaces(id, left, right, pitch, enabled ? globalVolume : 0)) cir.setReturnValue(-1L);
 	}
 }

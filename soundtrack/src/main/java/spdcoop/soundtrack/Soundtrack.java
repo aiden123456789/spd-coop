@@ -4,9 +4,16 @@ import com.badlogic.gdx.Gdx;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Belongings;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroAction;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Piranha;
+import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
+import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.AlchemyScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.AmuletScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
@@ -14,9 +21,16 @@ import com.shatteredpixel.shatteredpixeldungeon.scenes.InterlevelScene;
 import com.watabou.noosa.Game;
 import com.watabou.noosa.Scene;
 import com.watabou.noosa.audio.Music;
+import com.watabou.noosa.audio.Sample;
 import com.watabou.utils.GameSettings;
+import com.watabou.utils.PathFinder;
+import java.util.ArrayList;
 import java.util.ConcurrentModificationException;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Random;
+import java.util.Set;
+import spdcoop.soundtrack.mixin.SampleAccess;
 
 /**
  * The better soundtrack's switch, and its link to the game. While it is on, the game's own music player
@@ -27,6 +41,18 @@ public final class Soundtrack {
 
 	private static final Speakers SPEAKERS = new Speakers();
 	private static final Score SCORE = new Score(SPEAKERS, new Random());
+	private static final Steps STEPS = new Steps(SPEAKERS);
+	private static final Drips DRIPS = new Drips(SPEAKERS, new Random());
+	private static final Waders WADERS = new Waders();
+	private static final FloorEar EAR = new FloorEar();
+	/** The player's volume for sounds, 0 if they are off. */
+	private static float soundVolume;
+	/** The game's sounds that belong to reading a scroll. */
+	private static final Set<String> OF_SCROLLS = Set.of(Assets.Sounds.READ, Assets.Sounds.LULLABY, Assets.Sounds.CHALLENGE, Assets.Sounds.BLAST, Assets.Sounds.CHARMS);
+	private static final Reading READING = new Reading(() -> SPEAKERS.effect("scroll.ogg", soundVolume), 1.15f);
+	private static final Worn WORN = new Worn();
+	/** Set while a sound that had to wait is played after all. */
+	private static boolean letThrough;
 	private static final BossWatch BOSSES = new BossWatch();
 	private static BossWatch.Boss lastBoss = BossWatch.Boss.NONE;
 	/** Whether the player has music on at all. */
@@ -38,7 +64,7 @@ public final class Soundtrack {
 
 	public static void on(boolean on) {
 		GameSettings.put(KEY, on);
-		if (!on) SCORE.clear();
+		if (!on) silence();
 		Music.INSTANCE.enable(music); // comes back through gameMusic
 	}
 
@@ -59,16 +85,28 @@ public final class Soundtrack {
 		if (where == Score.Where.DUNGEON) boss = boss(ordinary); // also while off, to be right when switched on
 		else if (where == Score.Where.MENU) BOSSES.forget();
 		if (!on()) return;
-		SPEAKERS.follow(music ? volume : 0, paused);
-		if (!paused) SCORE.tick(Math.min(0.2f, Gdx.graphics.getDeltaTime()), where, Dungeon.depth, boss);
+		float volumeOfSounds = Sample.INSTANCE.isEnabled() ? ((SampleAccess) (Object) Sample.INSTANCE).spdcoop$volume() : 0;
+		soundVolume = volumeOfSounds;
+		SPEAKERS.follow(music ? volume : 0, volumeOfSounds, paused);
+		if (paused) return;
+		float dt = Math.min(0.2f, Gdx.graphics.getDeltaTime());
+		SCORE.tick(dt, where, Dungeon.depth, boss);
+		boolean here = where == Score.Where.DUNGEON;
+		floor(dt, here ? Dungeon.level : null, volumeOfSounds);
+		READING.tick(dt);
+		if (here) equipment();
+		else WORN.forget();
+		if (here) DRIPS.tick(dt);
+		else if (where == Score.Where.MENU) DRIPS.clear();
 	}
 
 	/**
-	 * The game plays one of its short sounds, at this volume (0 if they are off). Returns whether ours takes
-	 * its place. While the better soundtrack is off, none does.
+	 * The game plays one of its short sounds. Returns whether ours takes its place. While the better soundtrack is off, none does.
+	 * @param loudness how loud this one is meant to be, 1 for most
+	 * @param volume   the player's volume for sounds, 0 if they are off
 	 */
-	public static boolean replaces(Object id, float volume) {
-		if (!(id instanceof String) || !on()) return false;
+	public static boolean replaces(Object id, float loudness, float right, float pitch, float volume) {
+		if (!(id instanceof String) || letThrough || !on()) return false;
 		if (id.equals(Assets.Sounds.CLICK)) {
 			if (where() != Score.Where.MENU) return false; // only the menu has a button sound of its own
 			SPEAKERS.effect("button_press.ogg", volume);
@@ -84,11 +122,56 @@ public final class Soundtrack {
 			SCORE.arrived();
 			return true;
 		}
+		// Steps are played at full loudness; an item that lands in water or grass is not.
+		if (loudness == 1 && where() == Score.Where.DUNGEON) {
+			// These are heard by what happens on the floor instead, see floor(). A step on short grass stays as it was.
+			if (id.equals(Assets.Sounds.WATER) || id.equals(Assets.Sounds.TRAMPLE) || id.equals(Assets.Sounds.OPEN)) return true;
+			if (id.equals(Assets.Sounds.UNLOCK)) {
+				String lock = lock();
+				if (lock != null) SPEAKERS.effect(lock, volume);
+				return lock != null;
+			}
+			if (OF_SCROLLS.contains(id)) return READING.waits(() -> {
+				letThrough = true;
+				Sample.INSTANCE.play(id, loudness, right, pitch);
+				letThrough = false;
+			});
+			if (id.equals(Assets.Sounds.DRINK)) {
+				SPEAKERS.effect("drinking.ogg", volume);
+				return true;
+			}
+			if (id.equals(Assets.Sounds.EAT)) {
+				SPEAKERS.effect("eating.ogg", volume);
+				return true;
+			}
+		}
 		return false;
 	}
 
-	public static void close() {
+	/** A hero in sight reads a scroll. */
+	public static void reads() { if (on() && where() == Score.Where.DUNGEON) READING.reads(); }
+
+	private static void equipment() {
+		Hero h = Dungeon.hero;
+		Belongings b = h.belongings;
+		try {
+			if (WORN.look(h, b, b.weapon, b.armor, b.artifact, b.misc, b.ring, b.secondWep)) SPEAKERS.effect("equipping.ogg", soundVolume);
+		} catch (ConcurrentModificationException e) {
+			// Turn-based rules run beside the window; the next frame looks again.
+		}
+	}
+
+	private static void silence() {
+		READING.clear();
+		WORN.forget();
 		SCORE.clear();
+		STEPS.clear();
+		DRIPS.clear();
+		SPEAKERS.quiet();
+	}
+
+	public static void close() {
+		silence();
 		SPEAKERS.close();
 	}
 
@@ -97,6 +180,63 @@ public final class Soundtrack {
 		if (s instanceof GameScene) return Dungeon.level != null && Dungeon.hero != null ? Score.Where.DUNGEON : Score.Where.BETWEEN;
 		if (s == null || s instanceof InterlevelScene || s instanceof AlchemyScene || s instanceof AmuletScene) return Score.Where.BETWEEN;
 		return Score.Where.MENU;
+	}
+
+	/** What anybody in sight does to the floor: water, tall grass, plants and doors. */
+	private static void floor(float dt, Level level, float volume) {
+		if (level == null) {
+			EAR.listen(null, null, null, null, null);
+			STEPS.tick(dt, WADERS.tick(dt, null, List.of()), false);
+			return;
+		}
+		Set<Char> all = everybody(level);
+		List<Waders.Walker> walkers = new ArrayList<>();
+		for (Char c : all) {
+			boolean mine = c == Dungeon.hero;
+			// Fish never leave the water, and would be heard all the time.
+			if (!c.isAlive() || c instanceof Piranha || !level.insideMap(c.pos) || !mine && !level.heroFOV[c.pos]) continue;
+			walkers.add(new Waders.Walker(c, c.pos, level.water[c.pos] && !c.flying, mine));
+		}
+		Set<FloorEar.Event> heard = EAR.listen(level, level.map, i -> level.plants.get(i) != null, level.heroFOV,
+				i -> all.stream().anyMatch(c -> level.insideMap(c.pos) && level.distance(c.pos, i) <= 1));
+		if (heard.contains(FloorEar.Event.OPENED)) SPEAKERS.effect("door_open.ogg", volume);
+		if (heard.contains(FloorEar.Event.SHUT)) SPEAKERS.effect("door_shut.ogg", volume);
+		STEPS.tick(dt, WADERS.tick(dt, level, walkers), heard.contains(FloorEar.Event.RUSTLED));
+	}
+
+	private static Set<Char> lastSeen = Set.of();
+
+	private static Set<Char> everybody(Level level) {
+		try {
+			Set<Char> all = new HashSet<>(Actor.chars());
+			all.addAll(level.mobs);
+			all.add(Dungeon.hero);
+			return lastSeen = all;
+		} catch (ConcurrentModificationException e) {
+			return lastSeen; // turn-based rules run beside the window
+		}
+	}
+
+	/**
+	 * The sound for what is being opened, or null if it is neither a door nor a chest: a few items share the
+	 * game's sound for it. A host does not say what it was, so in its game we go by what a hero stands beside.
+	 */
+	private static String lock() {
+		HeroAction mine = Dungeon.hero.curAction;
+		if (mine instanceof HeroAction.OpenChest) return "chest_open.ogg";
+		if (mine instanceof HeroAction.Unlock) return "door_unlock.ogg";
+		Level level = Dungeon.level;
+		boolean chest = false;
+		for (Char c : everybody(level)) {
+			if (!(c instanceof Hero) || !level.insideMap(c.pos)) continue;
+			for (int i : PathFinder.NEIGHBOURS9) {
+				int is = level.map[c.pos + i];
+				if (is == Terrain.LOCKED_DOOR || is == Terrain.HERO_LKD_DR || is == Terrain.CRYSTAL_DOOR || is == Terrain.LOCKED_EXIT) return "door_unlock.ogg";
+				Heap h = level.heaps.get(c.pos + i);
+				chest |= h != null && (h.type == Heap.Type.CHEST || h.type == Heap.Type.LOCKED_CHEST || h.type == Heap.Type.CRYSTAL_CHEST);
+			}
+		}
+		return chest ? "chest_open.ogg" : null;
 	}
 
 	private static BossWatch.Boss boss(boolean ordinary) {
