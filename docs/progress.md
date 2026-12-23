@@ -683,3 +683,18 @@ Not checked: two computers, the firewall prompt.
   time, since aiming can be called off. Only what the player can see gets into the list.
 - Protocol 7: `Delta` kind 11 tells the clients what was done, a party member has an AFK flag, and
   there is an AFK order. **Everyone has to update together.**
+
+### The inventory on a controller
+
+- L2 and R2 go between the quick items, what is worn and the bag; L1 and R1 change the bag. The cursor
+  comes back to where it was in each. `PaneFrame` draws the part and the slot in the gaps between slots.
+- X puts an item in a quickslot or takes it out, on both the inventory and the row. With the row full,
+  or with the wheel only, the player picks the slot. It is faded for what cannot go in one.
+- The search button (L3) presses the toolbar's: once to examine, twice to search. R3 waits in the
+  inventory and stays Auto / Manual in the dungeon. Holding Y opens the wheel; L4 does nothing.
+- Buttons are only shown in the row at the bottom left, never on slots (`PadHints` is gone).
+- Saved button layouts carry a version. An older one loses L4 for the wheel and R5 for swapping, but
+  only where those were still as they came.
+- The wheel opened by a controller is always ours (`ItemWheel`), also with the row on the screen.
+- Checks: `PadMapTest`, `PadTipsTest`; seen in windows with keys in place of a controller
+  (`SPDCOOP_KEYS_AS_PAD`), at interface sizes 0 and 2. Not tried with a real controller, nor with a full row.

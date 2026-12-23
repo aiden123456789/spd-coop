@@ -70,6 +70,22 @@ public final class WindowNav implements Signal.Listener<KeyEvent> {
 		if (n != null) n.focus.forget();
 	}
 
+	/** What the frame is on in this window, or null. */
+	static Spot current(Window w) {
+		WindowNav n = ALL.get(w);
+		return n == null ? null : n.focus.current();
+	}
+
+	static List<Spot> spots(Window w) {
+		WindowNav n = ALL.get(w);
+		return n == null ? List.of() : n.focus.spots();
+	}
+
+	static void go(Window w, Spot s) {
+		WindowNav n = ALL.get(w);
+		if (n != null) n.focus.go(s);
+	}
+
 	/** Lets go of a slider. False if none was held. */
 	static boolean letGo(Window w) {
 		WindowNav n = ALL.get(w);

@@ -11,7 +11,6 @@ import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet;
 import com.shatteredpixel.shatteredpixeldungeon.ui.QuickSlotButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RadialMenu;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Toolbar;
-import com.shatteredpixel.shatteredpixeldungeon.windows.WndBag;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndKeyBindings;
 import com.watabou.input.ControllerHandler;
 import com.watabou.input.GameAction;
@@ -34,8 +33,12 @@ public final class ItemWheel extends RadialMenu {
 	private boolean released;
 	private final Signal.Listener<KeyEvent> letGo = this::key;
 
-	private ItemWheel(String[] names, Image[] icons) {
-		super(Messages.get(Toolbar.class, "quickslot_prompt"), help(), names, icons);
+	/** What is looking for a slot, or null when the wheel is for using what is there. */
+	private final Item putting;
+
+	private ItemWheel(String[] names, Image[] icons, Item putting) {
+		super(putting == null ? Messages.get(Toolbar.class, "quickslot_prompt") : name(putting), putting == null ? help() : "Pick a slot for\n" + name(putting), names, icons);
+		this.putting = putting;
 		KeyEvent.addKeyListener(letGo); // comes before the window's own, which takes every key
 	}
 
@@ -47,14 +50,23 @@ public final class ItemWheel extends RadialMenu {
 			return;
 		}
 		GameScene.cancel();
+		show(null);
+	}
+
+	/** Opens it to pick a slot for this item. */
+	static void put(Item item) { show(item); }
+
+	boolean putting() { return putting != null; }
+
+	private static void show(Item putting) {
 		String[] names = new String[QuickSlot.SIZE];
 		Image[] icons = new Image[QuickSlot.SIZE];
 		for (int i = 0; i < names.length; i++) {
 			Item item = usable(i);
-			names[i] = item == null ? Messages.get(Toolbar.class, "quickslot_assign") : name(item);
+			names[i] = item == null ? putting != null ? "Empty" : Messages.get(Toolbar.class, "quickslot_assign") : name(item);
 			icons[i] = item == null ? new ItemSprite(ItemSpriteSheet.SOMETHING) : new ItemSprite(item);
 		}
-		Game.scene().addToFront(new ItemWheel(names, icons));
+		Game.scene().addToFront(new ItemWheel(names, icons, putting));
 	}
 
 	/** What is in that quickslot and still there, or null. */
@@ -70,7 +82,9 @@ public final class ItemWheel extends RadialMenu {
 		return Messages.titleCase(item.title()) + (charges == null ? "" : " " + charges);
 	}
 
+	/** Which buttons do what. The row of buttons at the bottom left already says it for a controller. */
 	private static String help() {
+		if (ControllerHandler.controllerActive && PadSettings.glyphs()) return "";
 		return line(SPDAction.LEFT_CLICK, "quickslot_select") + "\n" + line(SPDAction.RIGHT_CLICK, "quickslot_assign")
 				+ "\n" + line(SPDAction.BACK, "quickslot_cancel");
 	}
@@ -105,15 +119,15 @@ public final class ItemWheel extends RadialMenu {
 	/** Uses the item like the slot's own key does, and that waits until the hero is free. */
 	@Override
 	public void onSelect(int slot, boolean other) {
+		if (putting != null) {
+			QuickSlotButton.set(slot, putting);
+			return;
+		}
 		if (!other && usable(slot) != null) {
 			GameKeys.tap(GameKeys.slot(slot));
 			return;
 		}
-		GameScene.selectItem(new WndBag.ItemSelector() {
-			@Override public String textPrompt() { return Messages.get(QuickSlotButton.class, "select_item"); }
-			@Override public boolean itemSelectable(Item item) { return item.defaultAction() != null; }
-			@Override public void onSelect(Item item) { if (item != null) QuickSlotButton.set(slot, item); }
-		});
+		QuickSlots.choose(slot);
 	}
 
 	@Override

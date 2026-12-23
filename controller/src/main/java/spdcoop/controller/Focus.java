@@ -124,7 +124,8 @@ final class Focus {
 		go(near.get(to >= 0 ? to : HighlightNav.next(boxes(near), at, dx, dy)));
 	}
 
-	private void go(Spot s) {
+	/** Puts the frame on this spot. */
+	void go(Spot s) {
 		current = s;
 		s.show();
 		draw();

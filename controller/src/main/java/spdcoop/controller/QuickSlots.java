@@ -1,0 +1,43 @@
+package spdcoop.controller;
+
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
+import com.shatteredpixel.shatteredpixeldungeon.ui.QuickSlotButton;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndBag;
+
+/** Puts items in the quickslots and takes them out again. */
+final class QuickSlots {
+	private QuickSlots() {}
+
+	/** Whether this item could be in a quickslot at all. */
+	static boolean fits(Item item) { return item != null && item.quantity() > 0 && item.defaultAction() != null; }
+
+	static boolean has(Item item) { return item != null && Dungeon.quickslot.contains(item); }
+
+	static void takeOut(Item item) {
+		Dungeon.quickslot.clearItem(item);
+		Item.updateQuickslot();
+	}
+
+	static void takeOut(int slot) {
+		Dungeon.quickslot.clearSlot(slot);
+		Item.updateQuickslot();
+	}
+
+	/** The first empty one of those on the screen, or -1. */
+	static int free() {
+		for (int i = 0; i < QuickSlotButton.lastVisible; i++) if (Dungeon.quickslot.getItem(i) == null) return i;
+		return -1;
+	}
+
+	/** Lets the player pick an item for this slot. */
+	static void choose(int slot) {
+		GameScene.selectItem(new WndBag.ItemSelector() {
+			@Override public String textPrompt() { return Messages.get(QuickSlotButton.class, "select_item"); }
+			@Override public boolean itemSelectable(Item item) { return item.defaultAction() != null; }
+			@Override public void onSelect(Item item) { if (item != null) QuickSlotButton.set(slot, item); }
+		});
+	}
+}

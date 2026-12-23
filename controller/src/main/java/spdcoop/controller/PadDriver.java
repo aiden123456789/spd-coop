@@ -5,7 +5,6 @@ import com.shatteredpixel.shatteredpixeldungeon.SPDAction;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
-import com.shatteredpixel.shatteredpixeldungeon.items.EquipableItem;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.CellSelector;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
@@ -15,6 +14,7 @@ import com.shatteredpixel.shatteredpixeldungeon.ui.InventorySlot;
 import com.shatteredpixel.shatteredpixeldungeon.ui.QuickSlotButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RadialMenu;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndBag;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndGame;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndHero;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndTabbed;
@@ -24,25 +24,31 @@ import com.watabou.input.KeyBindings;
 import com.watabou.noosa.Game;
 import com.watabou.noosa.Gizmo;
 import com.watabou.noosa.Scene;
+import com.watabou.noosa.ui.Component;
 import com.watabou.utils.PointF;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import spdcoop.api.AttackMode;
 import spdcoop.api.HeroControl;
 import spdcoop.api.HeroControls;
 import spdcoop.controller.logic.HighlightNav;
 import spdcoop.controller.logic.PadAction;
 import spdcoop.controller.logic.PadReader;
+import spdcoop.controller.logic.PadTips;
 import spdcoop.controller.logic.SlotWalk;
 import spdcoop.controller.logic.StickFilter;
 import spdcoop.controller.logic.StickMath;
 import spdcoop.controller.mixin.ButtonAccess;
 import spdcoop.controller.mixin.GameSceneAccess;
+import spdcoop.controller.mixin.GameToolbarAccess;
 import spdcoop.controller.mixin.GroupAccess;
 import spdcoop.controller.mixin.InventoryPaneAccess;
 import spdcoop.controller.mixin.WheelAccess;
+import spdcoop.controller.mixin.WndBagAccess;
 import spdcoop.controller.mixin.WndTabbedAccess;
 
 /**
@@ -65,6 +71,13 @@ final class PadDriver {
 	private PointF paneBefore;
 	/** The full-size inventory at the bottom has the controller. */
 	private boolean inPane;
+	/** Where the cursor was in each part of the inventory. */
+	private final Map<Part, Button> places = new EnumMap<>(Part.class);
+	/** An item that waits for the player to pick one of the full quickslots, and where it was picked. */
+	private Item putting;
+	private Button puttingFrom;
+	/** Where to go back to in the inventory after looking at something, or null. */
+	private PointF paneAfter;
 	private Scene scene;
 
 	/** The button that opened the wheel, while it is still down, and for how long. */
@@ -98,6 +111,9 @@ final class PadDriver {
 			inPane = inWindow = false;
 			toolBefore = lastTool = null;
 			wheelBy = null;
+			putting = null;
+			paneAfter = null;
+			places.clear();
 			inventoryFor = -1;
 			searchFor = 0;
 		}
@@ -210,6 +226,7 @@ final class PadDriver {
 		inPane = false;
 		if (ControllerHandler.controllerActive && !PadCursor.shown()) WindowNav.focus(w);
 		steps(pad);
+		if (w instanceof WndBag bag && bag(pad, bag)) return;
 		int tab = pressed(pad, PadAction.BAG_LEFT, PadAction.BAG_RIGHT);
 		if (tab == 0) tab = pressed(pad, PadAction.SLOT_LEFT, PadAction.SLOT_RIGHT);
 		if (tab != 0 && w instanceof WndTabbed) {
@@ -224,6 +241,35 @@ final class PadDriver {
 		}
 		if (pad.pressed(PadAction.HERO) && w instanceof WndHero) GameKeys.tap(SPDAction.HERO_INFO); // and closes this
 		if (pad.pressed(PadAction.INVENTORY)) GameKeys.tap(SPDAction.INVENTORY); // closes the bag again
+	}
+
+	/** The bag as a window, on smaller interfaces: its parts and the quickslots work as in the inventory at the bottom. */
+	private static boolean bag(PadReader pad, WndBag w) {
+		int part = pressed(pad, PadAction.BAG_LEFT, PadAction.BAG_RIGHT);
+		Spot at = WindowNav.current(w);
+		if (part != 0) {
+			// The top row is what the hero wears. The list has no empty slots in it, so the place decides.
+			List<Spot> slots = new ArrayList<>(WindowNav.spots(w));
+			slots.removeIf(s -> !(s.item() instanceof InventorySlot));
+			float top = Float.MAX_VALUE;
+			for (Button b : WindowNav.buttonsIn(w)) if (b instanceof InventorySlot) top = Math.min(top, b.top());
+			boolean worn = at != null && at.item() instanceof InventorySlot && at.item().top() <= top;
+			for (Spot s : slots) {
+				if (s.item().top() <= top == worn) continue;
+				WindowNav.go(w, s);
+				break;
+			}
+			return true;
+		}
+		if (!pad.pressed(PadAction.QUICKSWAP) || ((WndBagAccess) w).spdcoop$selector() != null) return false;
+		if (at == null || !(at.item() instanceof InventorySlot s)) return true;
+		if (QuickSlots.has(s.item())) QuickSlots.takeOut(s.item());
+		else if (QuickSlots.fits(s.item())) {
+			int free = PadSettings.wheel() ? -1 : QuickSlots.free();
+			if (free >= 0) QuickSlotButton.set(free, s.item());
+			else ItemWheel.put(s.item());
+		}
+		return true;
 	}
 
 	private static void steps(PadReader pad) {
@@ -269,8 +315,18 @@ final class PadDriver {
 	private void dungeon(PadReader pad) {
 		InventoryPane pane = InventoryPaneAccess.spdcoop$instance();
 		// Whoever plays with the mouse keeps it.
-		if (pane == null || !pane.isVisible() || !ControllerHandler.controllerActive) inPane = false;
-		else if (pane.isSelecting() && !inPane) enterPane(pane); // it waits for an item
+		if (pane == null || !pane.isVisible() || !ControllerHandler.controllerActive) {
+			inPane = false;
+			paneAfter = null;
+		} else if (paneAfter != null && !examining()) {
+			if (Dungeon.hero.isAlive() && !aiming()) {
+				inPane = true;
+				PadCursor.to(paneAfter);
+			}
+			paneAfter = null;
+		}
+		if (!inPane) putting = null;
+		if (pane != null && pane.isVisible() && ControllerHandler.controllerActive && pane.isSelecting() && !inPane) enterPane(pane); // it waits for an item
 		if (inPane) {
 			still();
 			if (pane(pad, pane)) return;
@@ -331,7 +387,7 @@ final class PadDriver {
 		if (aiming()) GameScene.cancel();
 		wheelBy = by;
 		wheelFor = 0;
-		GameKeys.tap(SPDAction.QUICKSLOT_SELECTOR);
+		ItemWheel.open();
 	}
 
 	/**
@@ -381,6 +437,7 @@ final class PadDriver {
 	private static GameAction gameAction(PadAction a) {
 		return switch (a) {
 			case ATTACK -> SPDAction.TAG_ATTACK;
+			case MODE -> SPDAction.WAIT;
 			case ABILITY -> SPDAction.TAG_ACTION;
 			case JOURNAL -> SPDAction.JOURNAL;
 			case ZOOM_IN -> SPDAction.ZOOM_IN;
@@ -536,25 +593,106 @@ final class PadDriver {
 		PadCursor.hide();
 	}
 
-	/** In the inventory at the bottom of the screen the cursor goes from slot to slot. True if that was all. */
+	/** The parts of the open inventory that L2 and R2 go between. */
+	private enum Part { ROW, WORN, ITEMS }
+
+	private static List<Button> buttons(InventoryPane pane, Part part) {
+		if (part == Part.ROW) {
+			List<Button> out = new ArrayList<>();
+			for (ToolRow.Tool t : ToolRow.shown()) if (t.kind() == ToolRow.Kind.SLOT) out.add((Button) t.button());
+			return out;
+		}
+		InventoryPaneAccess p = (InventoryPaneAccess) pane;
+		List<Button> out = new ArrayList<>(part == Part.WORN ? p.spdcoop$worn() : p.spdcoop$items());
+		out.removeIf(b -> !b.visible);
+		return out;
+	}
+
+	/** The part the cursor is in, or null. The buttons of the bags belong to none. */
+	private static Part partUnder(InventoryPane pane) {
+		for (Part p : Part.values()) for (Button b : buttons(pane, p)) if (PadCursor.over(b)) return p;
+		return null;
+	}
+
+	/** What the cursor is on in the open inventory, or null. */
+	Component paneButton() {
+		InventoryPane pane = InventoryPaneAccess.spdcoop$instance();
+		if (!inPane || pane == null || !pane.isVisible()) return null;
+		ToolRow.Tool t = ToolRow.under();
+		if (t != null && t.kind() == ToolRow.Kind.SLOT) return t.button();
+		for (Button b : WindowNav.buttonsIn(pane)) if (PadCursor.over(b)) return b;
+		return null;
+	}
+
+	/** All the slots of the part it is in. */
+	List<Button> panePart() {
+		InventoryPane pane = InventoryPaneAccess.spdcoop$instance();
+		Part p = pane == null ? null : partUnder(pane);
+		return p == null ? List.of() : buttons(pane, p);
+	}
+
+	boolean putting() { return putting != null; }
+
+	/** For the row of tips. */
+	PadTips.Pane paneState() {
+		if (topWindow(Game.scene()) instanceof WndBag w) {
+			Spot in = WindowNav.current(w);
+			Item item = in != null && in.item() instanceof InventorySlot s ? s.item() : null;
+			return new PadTips.Pane(false, item != null, QuickSlots.has(item), QuickSlots.fits(item), true);
+		}
+		Component at = paneButton();
+		if (at == null) return PadTips.Pane.NONE;
+		HeroControl control = HeroControls.get();
+		boolean canWait = control == null || control.canWait();
+		ToolRow.Tool t = ToolRow.under();
+		Item item = t != null && t.slot() >= 0 ? Dungeon.quickslot.getItem(t.slot()) : at instanceof InventorySlot s ? s.item() : null;
+		return new PadTips.Pane(t != null, item != null, QuickSlots.has(item), QuickSlots.fits(item), canWait);
+	}
+
+	/**
+	 * In the inventory at the bottom of the screen the cursor goes from slot to slot, the row of quickslots
+	 * above it included. True if that was all.
+	 */
 	private boolean pane(PadReader pad, InventoryPane pane) {
-		int bag = pressed(pad, PadAction.BAG_LEFT, PadAction.BAG_RIGHT);
+		if (putting != null) {
+			put(pad, pane);
+			return true;
+		}
+		boolean selecting = pane.isSelecting();
+		int bag = pressed(pad, PadAction.SLOT_LEFT, PadAction.SLOT_RIGHT);
 		if (bag != 0) {
 			changeBag(pane, bag);
 			return true;
 		}
-		if (pane.isSelecting() && pad.pressed(PadAction.BACK)) {
+		int part = pressed(pad, PadAction.BAG_LEFT, PadAction.BAG_RIGHT);
+		if (part != 0) {
+			changePart(pane, part);
+			return true;
+		}
+		if (selecting && pad.pressed(PadAction.BACK)) {
 			GameKeys.tap(SPDAction.BACK); // picks nothing
 			leavePane();
 			return true;
 		}
-		int dx = pad.step(PadAction.MOVE_LEFT, PadAction.MOVE_RIGHT), dy = pad.step(PadAction.MOVE_UP, PadAction.MOVE_DOWN);
+		if (!selecting && pad.pressed(PadAction.SEARCH)) {
+			examine();
+			return true;
+		}
+		if (!selecting && pad.pressed(PadAction.MODE)) hold(PadAction.MODE);
+		int dx = stickSpent ? 0 : pad.step(PadAction.MOVE_LEFT, PadAction.MOVE_RIGHT), dy = stickSpent ? 0 : pad.step(PadAction.MOVE_UP, PadAction.MOVE_DOWN);
 		List<Button> all = WindowNav.buttonsIn(pane);
 		if (all.isEmpty()) return false;
+		if (!selecting) all.addAll(buttons(pane, Part.ROW));
 		int at = -1;
 		for (int i = 0; i < all.size(); i++) if (PadCursor.over(all.get(i))) at = i;
-		if (at >= 0 && pad.pressed(PadAction.QUICKSWAP)) {
-			swapToQuickslot(all.get(at));
+		Part in = partUnder(pane);
+		if (selecting && in == Part.ROW) { // the item to pick is in the bag
+			goTo(pane, Part.ITEMS);
+			return true;
+		}
+		if (in != null) places.put(in, all.get(Math.max(0, at)));
+		if (at >= 0 && !selecting && pad.pressed(PadAction.QUICKSWAP)) {
+			toggleQuick(all.get(at));
 			return true;
 		}
 		if (at < 0 && (!PadCursor.shown() || dx != 0 || dy != 0)) {
@@ -566,6 +704,87 @@ final class PadDriver {
 		if (to >= 0) PadCursor.to(all.get(to));
 		return false;
 	}
+
+	/** To the next part, and there to where the cursor was the last time. */
+	private void changePart(InventoryPane pane, int dir) {
+		List<Part> parts = new ArrayList<>();
+		for (Part p : Part.values()) if (!(p == Part.ROW && pane.isSelecting()) && !buttons(pane, p).isEmpty()) parts.add(p);
+		if (parts.isEmpty()) return;
+		int at = parts.indexOf(partUnder(pane));
+		if (at < 0) at = parts.indexOf(Part.WORN); // on the button of a bag, which is next to those
+		goTo(pane, parts.get(Math.floorMod(at + dir, parts.size())));
+	}
+
+	private void goTo(InventoryPane pane, Part part) {
+		List<Button> there = buttons(pane, part);
+		Button last = places.get(part);
+		if (!there.isEmpty()) PadCursor.to(there.contains(last) ? last : there.get(0));
+	}
+
+	/** An item goes to a quickslot or out of it again, and a quickslot is emptied or gets an item. */
+	private void toggleQuick(Button b) {
+		if (b instanceof InventorySlot s) {
+			if (QuickSlots.has(s.item())) QuickSlots.takeOut(s.item());
+			else if (QuickSlots.fits(s.item())) putAway(s.item(), b);
+			return;
+		}
+		ToolRow.Tool t = ToolRow.under();
+		if (t == null || t.slot() < 0) return;
+		if (Dungeon.quickslot.getItem(t.slot()) != null) QuickSlots.takeOut(t.slot());
+		else QuickSlots.choose(t.slot());
+	}
+
+	/** With only the wheel the player always picks the slot, otherwise just when all are full. */
+	private void putAway(Item item, Button from) {
+		int free = QuickSlots.free();
+		if (PadSettings.wheel() || buttonsOfRow().isEmpty()) {
+			ItemWheel.put(item);
+		} else if (free >= 0) {
+			QuickSlotButton.set(free, item);
+		} else {
+			putting = item;
+			puttingFrom = from;
+			goTo(InventoryPaneAccess.spdcoop$instance(), Part.ROW);
+		}
+	}
+
+	private static List<Button> buttonsOfRow() { return buttons(null, Part.ROW); }
+
+	/** The row is full, and the player picks what makes room. */
+	private void put(PadReader pad, InventoryPane pane) {
+		List<Button> row = buttonsOfRow();
+		ToolRow.Tool t = ToolRow.under();
+		boolean done = pad.pressed(PadAction.SELECT) || pad.pressed(PadAction.QUICKSWAP);
+		if (done && t != null && t.slot() >= 0) QuickSlotButton.set(t.slot(), putting);
+		if (done || pad.pressed(PadAction.BACK) || pad.pressed(PadAction.INVENTORY) || row.isEmpty() || putting.quantity() <= 0) {
+			putting = null;
+			if (puttingFrom.isVisible()) PadCursor.to(puttingFrom);
+			return;
+		}
+		int dx = pad.step(PadAction.MOVE_LEFT, PadAction.MOVE_RIGHT), dy = pad.step(PadAction.MOVE_UP, PadAction.MOVE_DOWN), at = -1;
+		for (int i = 0; i < row.size(); i++) if (PadCursor.over(row.get(i))) at = i;
+		if (at < 0) PadCursor.to(row.get(0));
+		else if (dx != 0 || dy != 0) {
+			int to = HighlightNav.next(WindowNav.boxes(row), at, dy != 0 ? 0 : dx, dy);
+			if (to >= 0) PadCursor.to(row.get(to));
+		}
+	}
+
+	// ---- the toolbar's search button from the inventory
+
+	/** Presses it: the player picks something to look at, or presses again and searches. */
+	private void examine() {
+		if (!(Game.scene() instanceof GameToolbarAccess g) || !Dungeon.hero.ready) return;
+		PointF from = ControllerHandler.getControllerPointerPos();
+		if (!(ToolRow.field(g.spdcoop$toolbar(), "btnSearch") instanceof Button b)) return;
+		((ButtonAccess) (Object) b).spdcoop$click();
+		if (!examining()) return;
+		inPane = false;
+		paneAfter = new PointF(from.x, from.y);
+		PadCursor.toHero();
+	}
+
+	static boolean examining() { return Game.scene() instanceof GameToolbarAccess g && g.spdcoop$toolbar() != null && g.spdcoop$toolbar().examining; }
 
 	/** The one nearest to the cursor, or the first if there is no cursor. */
 	private static Button nearest(List<Button> all) {
@@ -583,23 +802,14 @@ final class PadDriver {
 		return best;
 	}
 
-	/** What the cursor is on goes to a quickslot, or off the hero when it is being worn. */
-	private static void swapToQuickslot(Button b) {
-		if (!(b instanceof InventorySlot slot)) return;
-		Item item = slot.item();
-		if (item == null) return;
-		if (item.isEquipped(Dungeon.hero)) {
-			if (item instanceof EquipableItem eq) eq.execute(Dungeon.hero, EquipableItem.AC_UNEQUIP);
-		} else if (item.defaultAction() != null) { // the game's long-press on the slot holds the same
-			QuickSlotButton.set(item);
-		}
-	}
-
 	private static void changeBag(InventoryPane pane, int dir) {
 		List<Button> bags = new ArrayList<>();
 		for (Object b : ((InventoryPaneAccess) pane).spdcoop$bags()) if (((Button) b).visible) bags.add((Button) b);
 		int count = bags.size(), at = Dungeon.hero.belongings.getBags().indexOf(InventoryPane.lastBag);
-		if (count >= 2) ((ButtonAccess) bags.get(Math.floorMod(Math.max(0, at) + dir, count))).spdcoop$click();
+		if (count < 2) return;
+		// Another item is under the cursor now, which the game would only notice once the cursor moves.
+		for (Button b : WindowNav.buttonsIn(pane)) if (PadCursor.over(b)) b.killTooltip();
+		((ButtonAccess) bags.get(Math.floorMod(Math.max(0, at) + dir, count))).spdcoop$click();
 	}
 
 	// ---- helpers

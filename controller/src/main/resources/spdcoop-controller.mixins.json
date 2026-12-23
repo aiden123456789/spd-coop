@@ -14,6 +14,8 @@
     "ButtonTextAccess",
     "TextColourAccess",
     "WheelAccess",
+    "CursorMixin",
+    "WndBagAccess",
     "WheelKeysMixin",
     "ToolbarWheelMixin",
     "SettingsInputMixin",

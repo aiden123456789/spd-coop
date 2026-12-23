@@ -23,4 +23,7 @@ public interface HeroControl {
 
 	/** True while the real-time clock runs (on a floor, with real time switched on). */
 	boolean realTime();
+
+	/** Whether the Wait button does anything now. */
+	default boolean canWait() { return true; }
 }

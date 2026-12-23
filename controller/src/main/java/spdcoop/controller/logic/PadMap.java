@@ -9,6 +9,8 @@ import java.util.Set;
 
 /** Which inputs do what on one kind of controller. Can be written as a line of text and read back. */
 public final class PadMap {
+	/** Marks text written since the quick menu gave up its button. Older versions skip it. */
+	private static final String VERSION = "version=2";
 	private final boolean known;
 	private final Map<PadAction, List<String>> inputs = new EnumMap<>(PadAction.class);
 
@@ -77,8 +79,8 @@ public final class PadMap {
 
 	/** One line of text with everything in it. */
 	public String write() {
-		StringBuilder s = new StringBuilder();
-		for (PadAction a : PadAction.values()) s.append(s.length() == 0 ? "" : ";").append(a.name()).append('=').append(String.join(",", inputs.get(a)));
+		StringBuilder s = new StringBuilder(VERSION);
+		for (PadAction a : PadAction.values()) s.append(";").append(a.name()).append('=').append(String.join(",", inputs.get(a)));
 		return s.toString();
 	}
 
@@ -102,12 +104,21 @@ public final class PadMap {
 				chosen.add(a);
 			}
 		}
+		if (!(text == null ? "" : text).contains(VERSION)) m.renew(chosen);
 		// An action newer than the text gets its usual button only if the player has not given that away.
 		for (PadAction a : PadAction.values()) {
 			if (chosen.contains(a) || a.essential()) continue;
 			for (PadAction o : chosen) if (!a.shares(o)) m.inputs.get(a).removeAll(m.inputs.get(o));
 		}
 		return m;
+	}
+
+	/** Text from before: what still has its old button gets the new one, unless the player gave that something else to do. */
+	private void renew(Set<PadAction> chosen) {
+		if (inputs.get(PadAction.QUICK).equals(List.of("b17"))) inputs.get(PadAction.QUICK).clear();
+		if (!chosen.contains(PadAction.QUICKSWAP) || !inputs.get(PadAction.QUICKSWAP).equals(known ? List.of("b18") : List.of())) return;
+		for (PadAction o : chosen) if (o != PadAction.QUICKSWAP && !PadAction.QUICKSWAP.shares(o) && inputs.get(o).contains("b2")) return;
+		inputs.put(PadAction.QUICKSWAP, new ArrayList<>(List.of("b2")));
 	}
 
 	static boolean valid(String input) { return input.matches("b\\d{1,3}|a\\d{1,2}[+-]|h\\d[udlr]"); }
