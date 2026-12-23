@@ -529,6 +529,21 @@ final class NetCheck {
 		check.check("gear from a slain enemy is never doubled", gearAfter == gearBefore + 1,
 				gearAfter + " armors at " + armoredCell + ", " + gearBefore + " before");
 
+		// The kill that raises the killer past the enemy's last worthwhile level is still shared.
+		Hero hc = room.heroes().stream().filter(h -> h.id() == cal.welcome.heroId()).findFirst().orElseThrow();
+		int bobLevel = hb.lvl;
+		hc.exp = 0;
+		Rat last = rat(room, hb);
+		last.EXP = 9;
+		last.maxLvl = hb.lvl;
+		room.withHero(hb, () -> {
+			hb.exp = hb.maxExp() - 1;
+			last.die(null);
+			hb.HP = hb.HT = 1000; // a new level counts health anew
+		});
+		check.check("a kill that raises the killer's level is shared all the same", hb.lvl == bobLevel + 1 && hb.lvl > last.maxLvl && hc.exp == 5,
+				"bob from level " + bobLevel + " to " + hb.lvl + ", cal has " + hc.exp + " of 5");
+
 		// The joiners go back the way they came, and the floor is as the leaving checks expect it.
 		cal.conn.close(1000, "bye");
 		dan.conn.close(1000, "bye");
