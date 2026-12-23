@@ -60,9 +60,12 @@ import spdcoop.net.Messages.Delta;
 import spdcoop.net.ProtocolException;
 import spdcoop.realtime.Combat;
 import spdcoop.realtime.Heal;
+import spdcoop.realtime.Acts;
 import spdcoop.realtime.RealTime;
+import spdcoop.realtime.logic.Move;
 import spdcoop.realtime.RtHero;
 import spdcoop.realtime.Settings;
+import spdcoop.realtime.ui.TurnList;
 import spdcoop.realtime.ui.TurnTrack;
 import spdcoop.realtime.mixin.ActorStatics;
 import spdcoop.server.Carried;
@@ -110,6 +113,9 @@ public final class NetGame {
 	/** The last list of players on the screen, so that it is only said again when it changes. */
 	private String party = "";
 	/** Everyone playing and in the lobby, as the host last told. */
+	/** So many small icons there are for texts such as a damage. */
+	private static final int TEXT_ICONS = 144;
+
 	private List<Messages.Party.Member> all = List.of();
 	/** Everyone playing. */
 	private List<Messages.Party.Member> members = List.of();
@@ -308,6 +314,12 @@ public final class NetGame {
 	/** Everyone playing but the player at this window. */
 	static List<Messages.Party.Member> friends() {
 		return current == null ? List.of() : current.members.stream().filter(m -> m.playerId() != current.playerId).toList();
+	}
+
+	/** What the player of this hero is called, or null for anything else. */
+	static String nameOf(Char c) {
+		if (current != null && c instanceof Hero) for (Messages.Party.Member m : current.members) if (m.heroId() == c.id()) return m.name();
+		return null;
 	}
 
 	/** Whether anybody would read what the player writes. */
@@ -771,6 +783,11 @@ public final class NetGame {
 				float[] t = Deltas.readFoeTurn(d.payload());
 				float until = RealTime.replicaTime + t[1];
 				TurnTrack.LOG.add(d.entityId(), until - t[0], until);
+			}
+			case Delta.KIND_ACT -> {
+				Deltas.Act a = Deltas.readAct(d.payload());
+				Move what = Move.of(a.what());
+				if (what != null) TurnList.add(new Acts.Act(c, what, creatures.get(a.target()), a.damage(), a.icon() < TEXT_ICONS ? a.icon() : -1, a.item()));
 			}
 			case Delta.KIND_HIT -> TurnTrack.LOG.hit(d.entityId(), RealTime.replicaTime, Deltas.readHp(d.payload()));
 			case Delta.KIND_HP -> health(c, Deltas.readHp(d.payload()));

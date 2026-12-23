@@ -97,7 +97,7 @@ final class NetCheck {
 		boolean fighting;
 		int foeTurns;
 		List<Messages.Party.Member> members = List.of();
-		final Map<Integer, Integer> turns = new HashMap<>(), dealt = new HashMap<>();
+		final Map<Integer, Integer> turns = new HashMap<>(), dealt = new HashMap<>(), told = new HashMap<>();
 		float foeTurn;
 		/** The cells the last search was shown on. */
 		List<Integer> searched = List.of();
@@ -253,6 +253,7 @@ final class NetCheck {
 					if (c.entityId() == welcome.heroId()) fighting = (c.payload()[0] & Delta.STATE_FIGHTING) != 0;
 				}
 				case Delta.KIND_TURN -> turns.merge(c.entityId(), 1, Integer::sum);
+				case Delta.KIND_ACT -> { Deltas.Act x = Deltas.readAct(c.payload()); if (x.damage() > 0) told.merge(c.entityId(), x.damage(), Integer::sum); }
 				case Delta.KIND_HIT -> dealt.merge(c.entityId(), Deltas.readHp(c.payload()), Integer::sum);
 				case Delta.KIND_FOE_TURN -> {
 					if (c.entityId() == welcome.heroId()) { foeTurns++; foeTurn = Deltas.readFoeTurn(c.payload())[0]; }
@@ -457,6 +458,7 @@ final class NetCheck {
 		boolean all = true;
 		for (int id : ids) all &= a.turns.getOrDefault(id, 0) > 0 && a.turns.get(id).equals(b.turns.get(id));
 		check.check("each player is told of everyone's turns in the fight", all, a.turns + " and " + b.turns + ", heroes " + ids[0] + " " + ids[1] + ", rats " + ids[2] + " " + ids[3]);
+		check.check("both players are told who hit whom, with the same damage", a.told.equals(a.dealt) && b.told.equals(b.dealt), a.told + " and " + b.told);
 		check.check("both players are told who dealt how much", a.dealt.getOrDefault(ha.id(), 0) > 0 && a.dealt.getOrDefault(rats[0].id(), 0) + a.dealt.getOrDefault(rats[1].id(), 0) > 0 && a.dealt.equals(b.dealt), a.dealt + " and " + b.dealt);
 		da = differs(a);
 		db = differs(b);

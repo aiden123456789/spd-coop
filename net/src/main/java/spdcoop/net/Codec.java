@@ -152,6 +152,7 @@ public final class Codec {
                 w.zig(p.expMax());
                 w.zig(p.depth());
                 w.bool(p.alive());
+                w.bool(p.afk());
             }
         } else if (m instanceof Messages.Respawn x) {
             w.u8(Messages.Respawn.TYPE);
@@ -317,7 +318,7 @@ public final class Codec {
     }
 
     private static int order(int v) {
-        if (v < Messages.Order.SEARCH || v > Messages.Order.ENTER) {
+        if (v < Messages.Order.SEARCH || v > Messages.Order.AFK) {
             throw new ProtocolException("rule 7: bad order");
         }
         return v;
@@ -531,7 +532,7 @@ public final class Codec {
             }
             List<Messages.Party.Member> out = new ArrayList<>((int) n);
             for (long k = 0; k < n; k++) {
-                out.add(new Messages.Party.Member(zig(), zig(), string(), string(), zig(), zig(), zig(), zig(), zig(), zig(), zig(), bool()));
+                out.add(new Messages.Party.Member(zig(), zig(), string(), string(), zig(), zig(), zig(), zig(), zig(), zig(), zig(), bool(), bool()));
             }
             return new Messages.Party(out);
         }
@@ -606,6 +607,8 @@ public final class Codec {
                 if (q.zig() < 1 || q.i != p.length) {
                     throw new ProtocolException("rule 8: bad hit payload");
                 }
+            } else if (kind == Messages.Delta.KIND_ACT) {
+                Deltas.readAct(p);
             } else if (kind == Messages.Delta.KIND_STATE) {
                 if (p.length != 1) {
                     throw new ProtocolException("rule 8: bad state payload");

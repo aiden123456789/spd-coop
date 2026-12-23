@@ -7,6 +7,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHealing;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Dagger;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Greatsword;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
@@ -15,6 +16,7 @@ import com.watabou.utils.GameSettings;
 import java.util.ArrayList;
 import java.util.List;
 import spdcoop.api.Difficulty;
+import spdcoop.realtime.Acts;
 import spdcoop.realtime.Hits;
 import spdcoop.realtime.NextInput;
 import spdcoop.realtime.Pace;
@@ -24,6 +26,7 @@ import spdcoop.realtime.RtActor;
 import spdcoop.realtime.RtHero;
 import spdcoop.realtime.Settings;
 import spdcoop.realtime.logic.Beat;
+import spdcoop.realtime.logic.Move;
 import spdcoop.realtime.logic.TurnMeter;
 import spdcoop.server.headless.Stage;
 
@@ -52,6 +55,7 @@ final class TurnCheck {
 		c.keys();
 		c.inputs();
 		c.damage();
+		c.acts();
 		RealTime.start(false);
 	}
 
@@ -328,6 +332,45 @@ final class TurnCheck {
 		}
 		r.check("every blow is told with who dealt it", dealt > 0 && taken > 0 && dealt == its - rat.HP && taken >= lost && taken <= lost * 1.3f + 5, // points healed in the same moment hide some lost
 				dealt + " of " + (its - rat.HP) + ", " + taken + " of " + lost);
+	}
+
+	/** What the list of moves is told. */
+	private void acts() {
+		int row = open();
+		Rat rat = after(rat(row + 6));
+		rat.paralysed = 0;
+		rat.HP = rat.HT = 1000;
+		hero.HP = hero.HT = 1000;
+		RealTime.takeActs();
+		run(1);
+		int steps = 0, hits = 0, misses = 0, bites = 0, dodged = 0, dealt = 0;
+		if (hero.handle(rat.pos)) hero.next();
+		int its = rat.HP;
+		for (int i = 0; i < 1600; i++) {
+			RealTime.tick();
+			for (Acts.Act a : RealTime.takeActs()) {
+				if (a.what() == Move.STEP && a.by() == rat) steps++;
+				if (a.by() == hero && a.what() == Move.HIT && a.target() == rat) { hits++; dealt += a.damage(); }
+				if (a.by() == hero && a.what() == Move.MISS && a.target() == rat) misses++;
+				if (a.by() == rat && a.what() == Move.HIT) bites++;
+				if (a.by() == rat && a.what() == Move.MISS) dodged++;
+			}
+		}
+		r.check("steps, hits with their damage, and dodged attacks are all noted", steps > 0 && hits > 5 && misses > 0 && bites > 5 && dodged > 0 && dealt == its - rat.HP,
+				steps + " steps, " + hits + " hits for " + dealt + " of " + (its - rat.HP) + ", " + misses + " missed, " + bites + " bites, " + dodged + " dodged");
+		PotionOfHealing p = new PotionOfHealing();
+		p.collect();
+		RealTime.takeActs();
+		p.execute(hero, "DRINK");
+		run(1);
+		List<Acts.Act> drinks = RealTime.takeActs().stream().filter(a -> a.what() == Move.DRINK).toList();
+		r.check("a drink is noted once, by the name its drinker sees", drinks.size() == 1 && drinks.get(0).item().equals(new PotionOfHealing().name()), drinks.toString());
+		Acts.begins(hero, p, "THROW");
+		Acts.forget(hero);
+		hero.rest(false);
+		run(1);
+		List<Move> after = RealTime.takeActs().stream().filter(a -> a.by() == hero).map(Acts.Act::what).toList();
+		r.check("a throw that was called off is not noted, and waiting is", !after.contains(Move.THROW) && after.contains(Move.WAIT), after.toString());
 	}
 
 	// ---- the stage

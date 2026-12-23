@@ -939,10 +939,10 @@ public final class GameServer implements AutoCloseable {
 		for (Lobby.Slot slot : lobby.slots()) {
 			for (Session s : slot.players()) {
 				Hero h = slot.heroOf(s);
-				all.add(new Messages.Party.Member(s.id(), h.id(), s.name(), h.heroClass.name(), h.tier(), h.HP, h.HT, h.lvl, h.exp, h.maxExp(), slot.room().depth(), h.isAlive()));
+				all.add(new Messages.Party.Member(s.id(), h.id(), s.name(), h.heroClass.name(), h.tier(), h.HP, h.HT, h.lvl, h.exp, h.maxExp(), slot.room().depth(), h.isAlive(), false));
 			}
 		}
-		for (Guest g : guests) all.add(new Messages.Party.Member(g.session.id(), 0, g.session.name(), g.cls.name(), 0, 0, 0, 0, 0, 0, 0, true));
+		for (Guest g : guests) all.add(new Messages.Party.Member(g.session.id(), 0, g.session.name(), g.cls.name(), 0, 0, 0, 0, 0, 0, 0, true, false));
 		all.sort(Comparator.comparingInt(Messages.Party.Member::playerId));
 		if (!always && all.equals(party)) return;
 		party = all;

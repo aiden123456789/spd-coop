@@ -102,6 +102,8 @@ public final class Messages {
 		public static final int ARRIVED = 5;
 		/** Go down into the dungeon. Until then the player is in the lobby, and can only chat and see who is there. */
 		public static final int ENTER = 6;
+		/** Away from the keyboard, or back again. Only without an enemy in sight. */
+		public static final int AFK = 7;
 	}
 
 	/** Put an item in a quickslot; item 0 empties the slot. */
@@ -172,6 +174,9 @@ public final class Messages {
 		/** This creature or hero dealt damage with an attack: zigzag how much, never less than 1. */
 		public static final int KIND_HIT = 10;
 
+		/** This creature or hero did something: see {@link Deltas.Act}. */
+		public static final int KIND_ACT = 11;
+
 		public record Change(int entityId, int kind, byte[] payload) {}
 	}
 
@@ -208,7 +213,7 @@ public final class Messages {
 
 		/** Who is still in the lobby has no hero and depth 0. {@code armorTier} is what their portrait wears. {@code expMax} is what the next level takes. */
 		public record Member(int playerId, int heroId, String name, String heroClass, int armorTier, int hp, int hpMax, int level, int exp, int expMax,
-				int depth, boolean alive) {}
+				int depth, boolean alive, boolean afk) {}
 	}
 
 	/** The answer to a {@link Look}, after which the server closes the connection. */

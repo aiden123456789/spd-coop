@@ -122,6 +122,7 @@ on the kind:
 | `8` | changed | as `5`. Its effects, armour or what it is up to are new; its place and hit points are not in question |
 | `9` | turn | anyone who takes part in a fight began a turn. As `6`, but never zeros |
 | `10` | hit | they dealt damage with an attack: zigzag how much, at least 1, and nothing else. Belongs to the turn they are taking |
+| `11` | act | what they just did, for the list of moves: u8 what (the place in `spdcoop.realtime.logic.Move`; a client skips one it does not know) · zigzag target, an entity or 0 · varint damage · zigzag icon by the number, or -1 · string item, at most 40 characters |
 
 For kinds 1 and 2 the payload is not a fixed length: it is *exactly* the canonical
 varint encoding of those values, so validating means parsing the payload as varints in
@@ -160,7 +161,7 @@ fire, decoration, whether a boss has locked it. A gzip-compressed Bundle, writte
 `spdcoop.server.FloorNews`. It comes before the `Delta` of the same moment.
 
 **Party member** — `[zigzag playerId][zigzag heroId][string name][string heroClass][zigzag armorTier][zigzag hp]
-[zigzag hpMax][zigzag level][zigzag exp][zigzag expMax][zigzag depth][bool alive]`. `heroClass` is the name of
+[zigzag hpMax][zigzag level][zigzag exp][zigzag expMax][zigzag depth][bool alive][bool afk]`. `heroClass` is the name of
 the game's hero class, as in `Hello`. Everyone hears of everyone, on every floor, at most five times a second.
 
 ## 5. Event payloads
@@ -198,7 +199,7 @@ else with `ProtocolException`:
 4. Trailing bytes after the last field of the one message.
 5. A bool byte other than `0` or `1`.
 6. A varint that overflows: more than ten bytes, or a tenth byte of `0x02` or more.
-7. A mode byte above `2`; a delta kind outside `1`–`10`; an order outside `1`–`6`; a question kind outside `1`–`3`; an event subtype outside `1`–`8`;
+7. A mode byte above `2`; a delta kind outside `1`–`11`; an order outside `1`–`7`; a question kind outside `1`–`3`; an event subtype outside `1`–`8`;
    a `proto` field whose varint does not fit in an `int`, so that `4294967297` cannot
    arrive looking like protocol `1`.
 8. A delta payload that does not match its kind exactly (section 4).

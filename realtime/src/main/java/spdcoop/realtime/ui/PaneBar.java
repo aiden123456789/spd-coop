@@ -48,6 +48,14 @@ public final class PaneBar extends Component {
 		level(level);
 	}
 
+	/** How solid it is, from 0 to 1. */
+	public void alpha(float a) {
+		frame.alpha(a);
+		shade.alpha(a);
+		hollow.alpha(a);
+		bar.alpha(a);
+	}
+
 	/** How full it is, from 0 to 1. */
 	public void level(float to) {
 		level = Math.max(0, Math.min(1, to));

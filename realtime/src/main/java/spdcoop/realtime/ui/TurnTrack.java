@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import spdcoop.api.Balance;
+import spdcoop.api.TurnView;
 import spdcoop.realtime.Hits;
 import spdcoop.realtime.Pace;
 import spdcoop.realtime.RealTime;
@@ -68,16 +69,14 @@ public final class TurnTrack extends Component {
 	public void update() {
 		super.update();
 		if (RealTime.replica == null) for (Hits.Hit h : RealTime.takeHits()) LOG.hit(h.by(), h.real(), h.damage());
-		if (!Settings.turnTrack()) {
+		boolean fight = RealTime.showsFight();
+		if (fight && RealTime.replica == null) watch(); // the list of moves goes by these turns too
+		if (Settings.turnView() != TurnView.BARS) {
 			visible = false;
 			strength = 0;
 			return;
 		}
-		boolean fight = RealTime.showsFight();
-		if (fight) {
-			if (RealTime.replica == null) watch();
-			shown = fighters();
-		}
+		if (fight) shown = fighters();
 		// The rows stay for a moment when the fight is over, and fade out.
 		boolean on = fight && shown.size() > 1;
 		strength = Math.max(0, Math.min(1, strength + (on ? Game.elapsed : -Game.elapsed) / FADE));
@@ -99,7 +98,7 @@ public final class TurnTrack extends Component {
 	}
 
 	/** Only who the player can see, apart from friends: this must not tell of enemies round the corner. */
-	private static List<Char> fighters() {
+	static List<Char> fighters() {
 		float now = RealTime.shownTime();
 		List<Char> out = new ArrayList<>(), foes = new ArrayList<>();
 		out.add(Dungeon.hero);

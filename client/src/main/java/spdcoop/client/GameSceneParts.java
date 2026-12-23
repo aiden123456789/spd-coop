@@ -8,6 +8,7 @@ import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
 import com.shatteredpixel.shatteredpixeldungeon.ui.StatusPane;
 import com.watabou.noosa.Group;
+import spdcoop.realtime.ui.TurnList;
 
 /** The dungeon screen's creature and gas layers, handed over by a mixin while the screen exists. */
 public final class GameSceneParts {
@@ -18,6 +19,9 @@ public final class GameSceneParts {
 	public static void layers(Group creatures, Group clouds) {
 		mobs = creatures;
 		gases = clouds;
+		if (creatures != null) return;
+		TurnList.names = c -> null;
+		TurnList.below = () -> 0f;
 	}
 	/** Friends go to the top left, below the player's own pane if that is there too. */
 	public static void addPortraits(Group scene, StatusPane status) {
@@ -25,6 +29,8 @@ public final class GameSceneParts {
 		p.camera = PixelScene.uiCamera;
 		p.setPos(status.left() + 6, SPDSettings.interfaceSize() > 0 ? 6 : status.top() + 42);
 		scene.add(p);
+		TurnList.names = NetGame::nameOf;
+		TurnList.below = () -> p.bottom() + 4;
 	}
 
 	static boolean showing() { return mobs != null; }

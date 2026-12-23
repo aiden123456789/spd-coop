@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import spdcoop.net.Deltas;
 import spdcoop.net.Messages.Delta;
+import spdcoop.realtime.Acts;
 import spdcoop.realtime.Hits;
 import spdcoop.realtime.Pace;
 import spdcoop.realtime.RealTime;
@@ -66,6 +67,11 @@ final class Broadcaster {
 			}
 			if (!was.beat.equals(is.beat)) out.add(new Delta.Change(id, Delta.KIND_FOE_TURN, turn == null ? Deltas.foeTurn(0, 0)
 					: Deltas.foeTurn((turn.until() - turn.from()) * RealTime.turnSeconds(), (turn.until() - RealTime.world()) * RealTime.turnSeconds())));
+		}
+		// Before anyone is gone, since a blow may have been their last. Nobody sees what happens before they arrive.
+		for (Acts.Act a : RealTime.takeActs()) {
+			int by = a.by().id(), at = a.target() == null ? 0 : a.target().id();
+			if (last.containsKey(by)) out.add(new Delta.Change(by, Delta.KIND_ACT, Deltas.act(new Deltas.Act(a.what().ordinal(), at, a.damage(), a.icon(), a.item()))));
 		}
 		for (Integer id : last.keySet()) {
 			if (!now.containsKey(id)) out.add(new Delta.Change(id, Delta.KIND_REMOVE, new byte[0]));

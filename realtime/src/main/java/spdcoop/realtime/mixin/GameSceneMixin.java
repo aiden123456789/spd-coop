@@ -2,12 +2,14 @@ package spdcoop.realtime.mixin;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.SPDAction;
+import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Button;
 import com.shatteredpixel.shatteredpixeldungeon.ui.MenuPane;
 import com.shatteredpixel.shatteredpixeldungeon.ui.QuickSlotButton;
+import com.shatteredpixel.shatteredpixeldungeon.ui.StatusPane;
 import com.badlogic.gdx.Input;
 import com.watabou.input.GameAction;
 import com.watabou.input.KeyBindings;
@@ -32,11 +34,13 @@ import spdcoop.realtime.Settings;
 import spdcoop.realtime.ui.AttackModeButton;
 import spdcoop.realtime.ui.CombatBorder;
 import spdcoop.realtime.ui.TurnCircle;
+import spdcoop.realtime.ui.TurnList;
 import spdcoop.realtime.ui.TurnTrack;
 
 @Mixin(GameScene.class)
 public abstract class GameSceneMixin extends PixelScene {
 	@Shadow private MenuPane menu;
+	@Shadow private StatusPane status;
 	@Shadow private static Thread actorThread;
 	@Shadow private Group overFogEffects;
 
@@ -96,6 +100,12 @@ public abstract class GameSceneMixin extends PixelScene {
 		// Below the enemy count, which is 16 high.
 		track.setRect(menu.left() + AttackModeButton.WIDTH - TurnTrack.WIDTH, menu.top() + 21 + AttackModeButton.HEIGHT + 1 + 16 + 2, TurnTrack.WIDTH, 0);
 		add(track);
+
+		TurnList list = new TurnList();
+		list.camera = uiCamera;
+		// Top left, below the status pane on the screens that have it there. Friends' portraits push it down.
+		list.setPos(status.left() + 6, SPDSettings.interfaceSize() > 0 ? 3 : status.top() + 42);
+		add(list);
 
 		CombatBorder border = new CombatBorder();
 		border.camera = uiCamera;

@@ -668,3 +668,18 @@ Not checked: two computers, the firewall prompt.
   whether the Wandmaker's reward was taken is forgotten when the host ends; the original's public dungeon, where
   things come back, is not built. What has not been tried by hand is listed in `STATUS.md`.
 - Phases 6 (macOS and Linux) and 7 (web) are not started.
+
+## UI rework (branch `ui-rework`). Started 2026-12-23
+
+### Hero timer, AUTO button and the list of moves
+
+- The bar (default) or circle sits to the upper right of the hero and no longer covers them. Its
+  opacity is a setting, 10 to 100 %, 90 % by default. A choice of circle or bar made before is kept.
+- The AUTO button is 14 high instead of 17; the word and the bar are inside its frame.
+- `TurnList` shows a fight as sentences: what was done, what happens now in white, and who is next.
+  It is at the top left, below the friends' portraits. `TurnTrack`, the timing bars, is still there
+  as a choice (`TurnView`), and so is none. Whoever had turned the bars off gets none.
+- `Acts` notes what everyone does and `MoveLog` turns that into lines. An item counts once it takes
+  time, since aiming can be called off. Only what the player can see gets into the list.
+- Protocol 7: `Delta` kind 11 tells the clients what was done, a party member has an AFK flag, and
+  there is an AFK order. **Everyone has to update together.**

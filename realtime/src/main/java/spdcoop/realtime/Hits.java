@@ -13,10 +13,12 @@ public final class Hits {
 	private Hits() {}
 
 	/** {@code hurt} just lost this much to {@code src}, armour and all taken off. */
-	public static void dealt(Char hurt, Object src, int damage) {
+	public static void dealt(Char hurt, Object src, int damage, int icon) {
 		if (!RealTime.active() || damage <= 0) return;
 		Char by = attacker(hurt, src);
-		if (by != null && by != hurt) RealTime.hit(new Hit(by.id(), damage, RealTime.real()));
+		if (by == null || by == hurt) return;
+		RealTime.hit(new Hit(by.id(), damage, RealTime.real()));
+		Acts.hit(by, hurt, damage, icon);
 	}
 
 	private static Char attacker(Char hurt, Object src) {

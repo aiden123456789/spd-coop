@@ -54,6 +54,8 @@ public final class RealTime {
 		private int loopTrips;
 		/** What was dealt since somebody last looked. */
 		private final List<Hits.Hit> hits = new ArrayList<>();
+		/** What was done since then. */
+		private final List<Acts.Act> acts = new ArrayList<>();
 		private final Set<String> abandoned = new TreeSet<>();
 		private final Supplier<List<Hero>> heroes;
 		private final Function<Actor, Hero> heroFor;
@@ -152,6 +154,18 @@ public final class RealTime {
 		return out;
 	}
 
+	static void act(Acts.Act a) {
+		if (clock.acts.size() >= 200) clock.acts.clear(); // nobody looks
+		clock.acts.add(a);
+	}
+
+	/** What was done on this clock since the last time. */
+	public static List<Acts.Act> takeActs() {
+		List<Acts.Act> out = List.copyOf(clock.acts);
+		clock.acts.clear();
+		return out;
+	}
+
 	/** Whether the current clock belongs to a room, where other heroes play on when one dies. */
 	public static boolean inRoom() { return clock.heroFor != null; }
 	public static float world() { return clock.world; }
@@ -179,6 +193,7 @@ public final class RealTime {
 			NextInput.clear();
 		}
 		clock.hits.clear();
+		clock.acts.clear();
 		clock.world = Actor.now();
 		clock.real = clock.world;
 		clock.lastNow = clock.world;

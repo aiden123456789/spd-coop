@@ -69,6 +69,9 @@ final class PartyPortraits extends Component {
 		chat.setRect(x, y + rows.size() * ROW, 16, 16);
 	}
 
+	/** How far down the portraits and the button under them reach. */
+	@Override public float bottom() { return y + rows.size() * ROW + (chat.visible ? chat.height() : 0); }
+
 	static final class Portrait extends Component {
 		static final float WIDTH = 70;
 		private static final float FACE_W = 18, FACE_H = 20, BARS = 44;
