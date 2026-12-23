@@ -31,7 +31,7 @@ public final class Refill {
 
 	private Refill() {}
 
-	public static boolean on() { return GameSettings.getBoolean(SETTING, true); }
+	public static boolean on() { return GameSettings.getBoolean(SETTING, false); }
 	public static void on(boolean on) { GameSettings.put(SETTING, on); }
 
 	/** Called every frame, before anything can use a slot. */

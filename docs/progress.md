@@ -926,7 +926,7 @@ Not checked: two computers, the firewall prompt.
   3 to begin with. The lobby's chat always keeps 100 lines to scroll back through.
 - A quickslot that runs out of weapons to throw, bombs or food takes others of the kind from the bag, unless another slot has
   some (`Refill`). When the first item is back it gets its slot again. Never potions, scrolls, raw meat, junk or
-  what is known to be cursed. "Refill Quick Slots From Bag" in Interface Settings, on by default.
+  what is known to be cursed. "Refill Quick Slots From Bag" in Interface Settings, off by default.
 - What a hero threw comes back to them from the cells beside them too. Nobody else in the game can take it, and it looks faint to them.
   Dropping it gives it away, and what a player who has left threw is anyone's. The owner is in the item's own save
   (`Thrown`), so no message changed.
