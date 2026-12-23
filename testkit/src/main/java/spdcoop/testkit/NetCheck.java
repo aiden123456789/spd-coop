@@ -7,6 +7,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Hunger;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Acidic;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
@@ -17,6 +18,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.LeatherArmor;
 import com.shatteredpixel.shatteredpixeldungeon.items.food.Food;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfExperience;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHealing;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.Wand;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MagesStaff;
@@ -482,6 +484,46 @@ final class NetCheck {
 		check.check("a fallen hero earns nothing from the floor's kills", xpFallen,
 				"bob " + b.own.exp + " of " + (living + 1) + ", rows " + b.members + " " + a.members);
 
+		// The party's share of the drop. Ann lies dead and Bob stands alone, so a kill drops what it
+		// always would. Two more join, and the same enemy drops twice over; gear never scales.
+		Acidic lone = critter(room, hb, new Acidic());
+		int loneCell = lone.pos;
+		int oneBefore = drops(room, loneCell, PotionOfExperience.class);
+		room.withHero(hb, () -> lone.die(null));
+		int oneAfter = drops(room, loneCell, PotionOfExperience.class);
+		check.check("with one hero living, a slain enemy drops what it always would", oneAfter == oneBefore + 1,
+				oneAfter + " potions of experience at " + loneCell + ", " + oneBefore + " before");
+
+		Client cal = join("cal", "sesame", Protocol.VERSION);
+		Client dan = join("dan", "sesame", Protocol.VERSION);
+		boolean joined = until(2000, () -> room.heroes().stream().filter(Hero::isAlive).count() == 3);
+		Acidic pair = critter(room, hb, new Acidic());
+		int pairCell = pair.pos;
+		int twoBefore = drops(room, pairCell, PotionOfExperience.class);
+		room.withHero(hb, () -> pair.die(null));
+		int twoAfter = drops(room, pairCell, PotionOfExperience.class);
+		check.check("with three heroes living, the same enemy drops twice over", joined && twoAfter == twoBefore + 2,
+				"living " + room.heroes().stream().filter(Hero::isAlive).count() + ", " + twoAfter + " potions at "
+						+ pairCell + ", " + twoBefore + " before");
+
+		GearRat armored = critter(room, hb, new GearRat());
+		int armoredCell = armored.pos;
+		int gearBefore = drops(room, armoredCell, LeatherArmor.class);
+		room.withHero(hb, () -> armored.die(null));
+		int gearAfter = drops(room, armoredCell, LeatherArmor.class);
+		check.check("gear from a slain enemy is never doubled", gearAfter == gearBefore + 1,
+				gearAfter + " armors at " + armoredCell + ", " + gearBefore + " before");
+
+		// The joiners go back the way they came, and the floor is as the leaving checks expect it.
+		cal.conn.close(1000, "bye");
+		dan.conn.close(1000, "bye");
+		clients.remove(cal);
+		clients.remove(dan);
+		boolean guestsLeft = until(2000, () -> room.heroes().stream().filter(Hero::isAlive).count() == 1);
+		check.check("joiners who leave take their heroes along", guestsLeft,
+				room.heroes().size() + " heroes on the floor, "
+						+ room.heroes().stream().filter(Hero::isAlive).count() + " living");
+
 		// The first player leaves, and the hero goes with them.
 		int gone = a.welcome.heroId();
 		a.conn.close(1000, "bye");
@@ -730,20 +772,40 @@ final class NetCheck {
 		return all;
 	}
 
-	static Rat rat(Room room, Hero h) {
-		Rat rat = new Rat();
-		rat.HP = rat.HT = 100_000;
+	/** One critter beside the hero, on the first free neighbour cell. */
+	static <T extends Mob> T critter(Room room, Hero h, T mob) {
+		mob.HP = mob.HT = 100_000;
 		room.withGlobals(() -> {
 			for (int o : PathFinder.NEIGHBOURS8) {
 				if (!room.level().passable[h.pos + o] || Actor.findChar(h.pos + o) != null) continue;
-				rat.pos = h.pos + o;
+				mob.pos = h.pos + o;
 				break;
 			}
-			room.level().mobs.add(rat);
-			Stage.dress(rat);
-			Actor.add(rat);
+			room.level().mobs.add(mob);
+			Stage.dress(mob);
+			Actor.add(mob);
 		});
-		return rat;
+		return mob;
+	}
+
+	static Rat rat(Room room, Hero h) { return critter(room, h, new Rat()); }
+
+	/** A rat that drops leather armor, to prove that gear never scales with the party. */
+	static class GearRat extends Rat {
+		{
+			loot = LeatherArmor.class;
+			lootChance = 1f;
+		}
+	}
+
+	/** How many of one kind of thing lie on a cell's heap. */
+	private static int drops(Room room, int cell, Class<? extends Item> what) {
+		int[] n = {0};
+		room.withGlobals(() -> {
+			Heap heap = room.level().heaps.get(cell);
+			if (heap != null) for (Item i : heap.items) if (what.isInstance(i)) n[0] += i.quantity();
+		});
+		return n[0];
 	}
 
 	/** A cell some steps away with nothing on it that a click would do instead of walking. */

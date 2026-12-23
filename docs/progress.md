@@ -611,11 +611,24 @@ Not checked: two computers, the firewall prompt.
 - Checks: `net`, two of its own — a kill shared with the round-up proven (a nine pays its neighbour five), and a
   fallen hero left out of the next one; the eleven parts stay green, and `gradlew test repoRules`.
 
+## The party's share of the drop. Done 2026-12-22
+
+- In a run with others, the potions and scrolls an enemy drops come in greater number: half a copy more for each
+  living hero beyond the first, counted to five heroes at most - each whole copy sure, each half a chance. Gear,
+  food and gold do not scale, and neither does the chance of the drop itself; the enemy still drops, or does not,
+  as it always would. With one hero living, as in solo play, nothing changes.
+- `PartyLootMixin` redirects the game's own call to `createLoot` in `rollToDropLoot`: the enemy's drop is made by
+  the enemy's own rules and comes back as it was, and the extra copies are rolled and dropped on the same cell,
+  where the game drops its own. Only this roll is touched; what a ring adds on top stays as it is.
+- Checks: `net`, four of its own — with one hero living a slain enemy drops what it always would; with three
+  living the same enemy drops twice over; gear from a slain enemy is never doubled; and joiners who leave take
+  their heroes along. The net part is now forty-four. The eleven parts stay green, and `gradlew test repoRules`.
+
 ## What is left
 
 - Phase 5: playable monsters, and five people playing a run to its end. Everything else in the phase is built.
-- Co-op rules, one at a time: shared experience is done; next are potion and scroll yields scaling with the living
-  heroes, faster respawns in co-op, and server settings for quest rewards, boss masks and crowns, and boss scaling.
+- Co-op rules, one at a time: shared experience and the party's share of the drop are done; next are faster
+  respawns in co-op, and server settings for quest rewards, boss masks and crowns, and boss scaling.
 - Known gaps: going up stairs can need a second click; the Ghost's and the Imp's rewards are one for the party;
   whether the Wandmaker's reward was taken is forgotten when the host ends; the original's public dungeon, where
   things come back, is not built. What has not been tried by hand is listed in `STATUS.md`.

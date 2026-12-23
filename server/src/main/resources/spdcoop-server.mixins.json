@@ -12,6 +12,7 @@
     "HeroFallsMixin",
     "MagicMissileMixin",
     "MoreEmbersMixin",
+    "PartyLootMixin",
     "SampleMixin",
     "SharedXpMixin",
     "TenguDoorMixin",
