@@ -595,6 +595,17 @@ Not checked: two computers, the firewall prompt.
   packaged server with two games and types at it. Not tried: the question for the game's folder on the first
   start, closing its window instead of typing `stop`, and players from another computer.
 
+## Better soundtrack. Built 2026-12-22
+
+- "Better soundtrack" in the settings Audio tab, off by default, in solo and network games. The original music is untouched:
+  its player is kept disabled while ours is on, and still notes what it would play, so switching back works at any time.
+- Menu: its own ambience and button sound. Dungeon: the silent ambience never stops; alone for 10 to 20 s, then with one of
+  six overlays, all heard before any repeats. The broken piano plays on every way down.
+- Boss floors: the build-up until the boss is in sight, 3 s fade, boss music, 3 s fade at its death, then as elsewhere.
+- The recordings are levelled to one loudest moment (-18 LUFS momentary, peaks under -6 dB); `keep_lower` is 8 dB below.
+- `repoRules` lets `.ogg` files into the soundtrack's own folder only, and still compares them with the game's.
+- Checks: `ScoreTest`, `RepoRulesTest`. Not tried: hearing any of it in the game.
+
 ## What is left
 
 - Phase 5: playable monsters, and five people playing a run to its end. Everything else in the phase is built.

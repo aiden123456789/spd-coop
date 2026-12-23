@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "spdcoop-soundtrack",
+  "version": "${version}",
+  "name": "spd-coop better soundtrack",
+  "description": "A second soundtrack by a player, switched on in the settings Audio tab. The original music stays as it is.",
+  "license": "GPL-3.0-or-later",
+  "mixins": ["spdcoop-soundtrack.mixins.json"],
+  "depends": { "shatteredpd": "4.0.4" }
+}
