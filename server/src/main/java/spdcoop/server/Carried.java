@@ -1,5 +1,6 @@
 package spdcoop.server;
 
+import spdcoop.realtime.RtHero;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.QuickSlot;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
@@ -112,7 +113,7 @@ public final class Carried {
 			h.belongings = own;
 		}
 		for (String key : new String[] {"pos", "prev_pos", "HP", "time"}) b.remove(key);
-		b.put(STATE, new int[] {h.paralysed, h.rooted ? 1 : 0, h.flying ? 1 : 0, h.invisible, h.viewDistance});
+		b.put(STATE, new int[] {h.paralysed, h.rooted ? 1 : 0, h.flying ? 1 : 0, hidden(h), h.viewDistance});
 		return b;
 	}
 
@@ -257,9 +258,12 @@ public final class Carried {
 		settleAction(h);
 	}
 
+	/** What makes this creature invisible in the windows. Being AFK only hides a hero from the rules. */
+	static int hidden(Char c) { return c instanceof RtHero h && h.spdcoop$afk() ? c.invisible - 1 : c.invisible; }
+
 	/** The fields the actor bundle leaves out: paralysed, rooted, flying, invisible, alignment. */
 	static int[] fields(Char c) {
-		return new int[] { c.paralysed, c.rooted ? 1 : 0, c.flying ? 1 : 0, c.invisible,
+		return new int[] { c.paralysed, c.rooted ? 1 : 0, c.flying ? 1 : 0, hidden(c),
 				c.alignment == null ? -1 : c.alignment.ordinal() };
 	}
 

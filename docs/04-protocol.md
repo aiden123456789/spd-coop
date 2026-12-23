@@ -76,7 +76,9 @@ server does it only if that hero carries the item and the item offers the action
 
 `Order.what`: `1` search, `2` wait a turn, `3` put a point in the talent called `name`, `4` use the
 class ability whose action button is of class `name`, `5` this window now shows the floor of the last
-`Snapshot`, `6` go down into the dungeon. Any other value is invalid.
+`Snapshot`, `6` go down into the dungeon, `7` go away from the keyboard or come back.
+Order 7 is refused with a line of text while an enemy is in the hero's sight or after them; walking,
+acting, attacking, using an item or any other order but a talent ends it too. `Member.afk` tells everyone. Any other value is invalid.
 
 ## 4. Server to client
 

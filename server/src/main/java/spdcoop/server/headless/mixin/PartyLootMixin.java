@@ -1,5 +1,6 @@
 package spdcoop.server.headless.mixin;
 
+import spdcoop.realtime.RtHero;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
@@ -29,7 +30,7 @@ abstract class PartyLootMixin {
 		if (!(loot instanceof Potion) && !(loot instanceof Scroll)) return loot;
 		int living = 0;
 		for (Hero h : Stage.party.get()) {
-			if (h.isAlive()) living++;
+			if (h.isAlive() && !((RtHero) h).spdcoop$afk()) living++;
 		}
 		for (int i = PartyLoot.extra(1, living); i > 0; i--) {
 			Dungeon.level.drop(Generator.random((Class<? extends Item>) loot.getClass()), self.pos).sprite.drop();

@@ -28,6 +28,12 @@ public interface RtHero {
 	/** This hero's own button and mode in a server room, or null in solo play. */
 	HeroInput spdcoop$input();
 	void spdcoop$input(HeroInput input);
+	/**
+	 * Away from the keyboard: nobody finds this hero, nothing hurts them and everyone walks through them.
+	 * Only ever set in a network game.
+	 */
+	boolean spdcoop$afk();
+	void spdcoop$afk(boolean away);
 	/** The enemy the player last clicked or tapped, by actor id, or -1. */
 	int spdcoop$tapped();
 	void spdcoop$tapped(int id);

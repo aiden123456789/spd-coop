@@ -1,5 +1,6 @@
 package spdcoop.server.headless.mixin;
 
+import spdcoop.realtime.RtHero;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
@@ -35,7 +36,7 @@ abstract class SharedXpMixin {
 		if (share <= 0 || Stage.party == null || Stage.turn == null) return;
 		Hero slayer = Dungeon.hero;
 		for (Hero other : Stage.party.get()) {
-			if (other == slayer || !other.isAlive()) continue;
+			if (other == slayer || !other.isAlive() || ((RtHero) other).spdcoop$afk()) continue;
 			Stage.turn.accept(other, () -> other.earnExp(share, getClass()));
 		}
 	}

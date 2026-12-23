@@ -72,6 +72,22 @@ public abstract class HeroMixin implements RtHero {
 	@Override public RestRegen spdcoop$rest() { return spdcoop$rest; }
 	@Override public HeroInput spdcoop$input() { return spdcoop$input; }
 	@Override public void spdcoop$input(HeroInput input) { spdcoop$input = input; }
+	@Unique private boolean spdcoop$afk;
+	/** Counted among what makes them invisible. A window that only shows this hero does not count. */
+	@Unique private boolean spdcoop$hidden;
+	@Override public boolean spdcoop$afk() { return spdcoop$afk; }
+
+	@Override
+	public void spdcoop$afk(boolean away) {
+		spdcoop$afk = away;
+		boolean hide = away && RealTime.inRoom();
+		if (hide != spdcoop$hidden) ((Hero) (Object) this).invisible += hide ? 1 : -1;
+		spdcoop$hidden = hide;
+	}
+
+	@Inject(method = "damage", at = @At("HEAD"), cancellable = true)
+	private void spdcoop$unhurt(int dmg, Object src, CallbackInfo ci) { if (spdcoop$afk) ci.cancel(); }
+
 	@Override public int spdcoop$tapped() { return spdcoop$tapped; }
 	@Override public void spdcoop$tapped(int id) { spdcoop$tapped = id; }
 	@Override public int spdcoop$current() { return spdcoop$current; }

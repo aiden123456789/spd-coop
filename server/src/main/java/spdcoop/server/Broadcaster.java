@@ -130,7 +130,7 @@ final class Broadcaster {
 	 */
 	private static String sig(Char c) {
 		StringBuilder s = new StringBuilder(c.getClass().getName()).append('|').append(c.HT).append('|').append(c.alignment);
-		s.append(c.paralysed > 0 ? '1' : '0').append(c.rooted ? '1' : '0').append(c.flying ? '1' : '0').append(c.invisible > 0 ? '1' : '0');
+		s.append(c.paralysed > 0 ? '1' : '0').append(c.rooted ? '1' : '0').append(c.flying ? '1' : '0').append(Carried.hidden(c) > 0 ? '1' : '0');
 		List<String> buffs = new ArrayList<>();
 		for (Buff b : c.buffs()) buffs.add(b.getClass().getName());
 		Collections.sort(buffs); // the set keeps insertion order, which shifts with every add and remove

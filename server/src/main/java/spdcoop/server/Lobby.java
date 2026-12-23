@@ -1,5 +1,6 @@
 package spdcoop.server;
 
+import spdcoop.realtime.RtHero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import java.util.ArrayList;
@@ -121,10 +122,10 @@ public final class Lobby {
 		return to;
 	}
 
-	/** How many heroes of the run are alive, on any floor. */
+	/** How many heroes of the run are alive and at the keyboard, on any floor. */
 	private int living() {
 		int n = 0;
-		for (Slot each : slots) for (Hero h : each.heroes) if (h.isAlive()) n++;
+		for (Slot each : slots) for (Hero h : each.heroes) if (h.isAlive() && !((RtHero) h).spdcoop$afk()) n++;
 		return n;
 	}
 

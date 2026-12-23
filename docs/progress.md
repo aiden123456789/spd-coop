@@ -782,3 +782,34 @@ Not checked: two computers, the firewall prompt.
 - Checks: `gradlew test repoRules`, all 11 headless parts, and seen in a window at interface sizes 0 and 2
   and with the wheel; food put in slot 7 and eaten with key 7. The title screen and the Multiplayer window's
   two pages were seen too. Not tried: a real controller, a guest with the mod on a host without it.
+
+### AFK, in a network game
+
+- The Wait button goes away from the keyboard and back while no enemy is near. Next to one it does
+  nothing and its clock, and the "Wait" hint of a controller, are faded; with Hold Fast or Patient Strike it still
+  waits there. Alone it is always Wait. The button looks like Wait throughout.
+- `RtHero.spdcoop$afk` is all the rules know of it. `Actor.findChar` and `Actor.chars` leave such a hero out, so
+  enemies, gas, bolts and friends pass as if nobody stood there; damage to them is dropped. They count
+  neither for loot nor for shared XP, hold no boss door, and are no friend who could help a fallen hero.
+- Anything the hero is told to do ends it. If somebody stands on their cell by then, they get up beside it.
+- "Bob is AFK." and "Bob is back." in the log, "AFK" over the head and beside the portrait's name.
+- The key that waits or picks up only picks up when something lies there.
+
+### The log and the chat
+
+- `FadingLog` draws the game's log, alone as well: one message to a line, the turn list's size and line height,
+  the newest three solid, two older ones fading as they slide up. On the large interface it keeps the same
+  distance from the portrait as the turn list has from the friends'. Long messages keep it to about seven lines.
+- In place of the long "Playing: ..." line: who joined, entered the dungeon, changed floor or left.
+- Checks: `LogFadeTest`, six AFK checks in `NetCheck` over real sockets, `gradlew test repoRules`, all 11
+  headless parts, and two players in real windows at interface sizes 0 and 2: AFK and back, and a fight.
+
+### To try with a real controller
+
+1. Inventory: L2 and R2 go between quick items, worn and bag; L1 and R1 change the bag.
+2. X on a bag item: into the first free slot; on an item in a slot: out. With all twelve full: pick one to replace.
+3. The same with "Item Wheel Only": the wheel opens to pick a part, all twelve can be reached with the stick.
+4. Along the toolbar the cursor goes through the top row, then the lower one.
+5. Hold Y: quick menu. L4: nothing, unless it was given something. R3: Auto / Manual in the dungeon.
+6. L3 in the inventory: examine, again to search. R3 there: Wait, and in a network game AFK and back.
+7. Next to an enemy in a network game the "Wait" hint is faded.

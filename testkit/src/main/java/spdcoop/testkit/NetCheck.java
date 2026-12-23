@@ -426,6 +426,7 @@ final class NetCheck {
 		});
 		check.check("a click on the way takes the place of the one before", turned != before && back && on[0] == 0, "back " + back + ", elsewhere for " + on[0]);
 
+		away(room, ha, hb, a, b);
 		tooMuch(room, ha, hb, a, b);
 		items(room, ha, hb, a, b);
 
@@ -576,6 +577,57 @@ final class NetCheck {
 	}
 
 	/** Orders that reach too far, name what is not theirs, or come too often. */
+	private static boolean afk(Client c, Hero h) { return c.members.stream().anyMatch(m -> m.heroId() == h.id() && m.afk()); }
+
+	/** Bob goes away from the keyboard and comes back. */
+	private void away(Room room, Hero ha, Hero hb, Client a, Client b) throws IOException, InterruptedException {
+		int w = room.level().width(), at = hb.pos, exp = hb.exp;
+		b.send(new Messages.Order(Messages.Order.AFK, ""));
+		boolean told = until(200, () -> afk(a, hb) && afk(b, hb) && a.lines.stream().anyMatch(l -> l.contains("Bob is AFK.")));
+		check.check("everyone is told who is AFK", told, a.lines + "");
+
+		Rat rat = rat(room, hb);
+		room.withGlobals(() -> rat.aggro(hb));
+		int hp = hb.HP;
+		until(400, () -> false);
+		room.withHero(hb, () -> hb.damage(5, rat));
+		check.check("nothing hurts whoever is AFK, and nobody hunts them", hb.HP == hp && !b.fighting, "HP " + hb.HP + " of " + hp + ", fighting " + b.fighting);
+		rat.EXP = 4;
+		int annExp = ha.exp, annLevel = ha.lvl;
+		room.withHero(ha, () -> rat.die(null));
+		until(20, () -> false);
+		check.check("whoever is AFK earns nothing from the others' kills", hb.exp == exp && (ha.exp != annExp || ha.lvl != annLevel), hb.exp + " of " + exp);
+
+		a.send(new Messages.Act(at % w, at / w));
+		boolean through = until(4000, () -> ha.pos == at) && hb.pos == at;
+		until(40, () -> false);
+		b.send(new Messages.Order(Messages.Order.AFK, ""));
+		boolean back = until(200, () -> !afk(a, hb) && a.lines.stream().anyMatch(l -> l.contains("Bob is back.")));
+		until(20, () -> false);
+		check.check("others walk through whoever is AFK, who comes back beside them", through && back && hb.pos != ha.pos && hb.invisible == 0 && differs(a) == null && differs(b) == null,
+				"through " + through + ", back " + back + ", ann at " + ha.pos + ", bob at " + hb.pos + ", hidden " + hb.invisible);
+
+		b.send(new Messages.Order(Messages.Order.AFK, ""));
+		until(200, () -> afk(a, hb));
+		int from = hb.pos, dir = step(room, hb);
+		b.send(new Messages.Move((from + dir) % w - from % w, (from + dir) / w - from / w));
+		boolean moved = until(2000, () -> hb.pos == from + dir && !afk(a, hb));
+		check.check("moving ends being AFK", moved, "at " + hb.pos + " from " + from);
+
+		Rat near = rat(room, hb);
+		until(20, () -> false);
+		b.send(new Messages.Order(Messages.Order.AFK, ""));
+		boolean refused = until(200, () -> b.lines.stream().anyMatch(l -> l.contains("Not while an enemy")));
+		check.check("nobody goes AFK with an enemy in sight", refused && !afk(a, hb), "");
+		room.withGlobals(() -> {
+			Actor.remove(near);
+			room.level().mobs.clear();
+			ha.HP = ha.HT;
+			hb.HP = hb.HT;
+		});
+		until(80, () -> false);
+	}
+
 	private void tooMuch(Room room, Hero ha, Hero hb, Client a, Client b) throws IOException, InterruptedException {
 		int w = room.level().width();
 		Item staff = hb.belongings.weapon;

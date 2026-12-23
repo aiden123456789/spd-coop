@@ -532,13 +532,27 @@ public final class Room {
 	/** Points the rules at the hero {@code a}'s turn is about. */
 	private Hero turnOf(Actor a) { return about(heroFor(a)); }
 
+	/** Whether the rules can be about this hero: up, and at the keyboard. */
+	private static boolean present(Hero h) { return h.isAlive() && !((RtHero) h).spdcoop$afk(); }
+
+	/** A hero who is back may find somebody else standing where they stood. */
+	void back(Hero h) {
+		withHero(h, () -> {
+			int at = h.pos;
+			h.pos = -1;
+			h.pos = freeCell(at);
+			if (h.pos != at) level.occupyCell(h);
+			Dungeon.observe();
+		});
+	}
+
 	private Hero heroFor(Actor a) {
 		if (a instanceof Hero h) return h;
 		if (a instanceof Buff b && b.target instanceof Hero h) return h;
 		Hero best = heroes.get(0);
 		if (a instanceof Char c) {
 			for (Hero h : heroes) {
-				if (h.isAlive() && (!best.isAlive() || level.distance(c.pos, h.pos) < level.distance(c.pos, best.pos))) {
+				if (present(h) && (!present(best) || level.distance(c.pos, h.pos) < level.distance(c.pos, best.pos))) {
 					best = h;
 				}
 			}

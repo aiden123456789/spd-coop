@@ -1,5 +1,6 @@
 package spdcoop.client;
 
+import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
@@ -80,7 +81,7 @@ final class PartyPortraits extends Component {
 		private ColorBlock frame, inside;
 		private Image face, compass;
 		private Button press;
-		private RenderedTextBlock name;
+		private RenderedTextBlock name, afk;
 		private PaneBar health, exp;
 		private String look = "";
 		private Messages.Party.Member who;
@@ -90,6 +91,9 @@ final class PartyPortraits extends Component {
 			add(frame = new ColorBlock(FACE_W, FACE_H, FRAME));
 			add(inside = new ColorBlock(FACE_W - 2, FACE_H - 2, INSIDE));
 			add(name = PixelScene.renderTextBlock(6));
+			add(afk = PixelScene.renderTextBlock("AFK", 6));
+			afk.hardlight(CharSprite.NEUTRAL);
+			afk.visible = false;
 			add(health = PaneBar.health());
 			add(exp = PaneBar.exp());
 			compass = Icons.COMPASS.get();
@@ -116,6 +120,8 @@ final class PartyPortraits extends Component {
 			float left = x + FACE_W + 3;
 			name.setPos(left, y);
 			PixelScene.align(name);
+			afk.setPos(name.right() + 3, y);
+			PixelScene.align(afk);
 			health.setRect(left, y + 8, BARS, 6);
 			exp.setRect(left, y + 14, BARS, 5);
 			if (face != null) {
@@ -132,6 +138,7 @@ final class PartyPortraits extends Component {
 			boolean here = m.depth() == Dungeon.depth;
 			name.text(here ? m.name() : m.name() + ", floor " + m.depth());
 			name.hardlight(m.alive() ? 0xFFFFFF : DEAD);
+			afk.visible = m.afk();
 			health.level(m.hpMax() <= 0 ? 0 : m.alive() ? m.hp() / (float) m.hpMax() : 0);
 			exp.level(m.expMax() <= 0 ? 0 : m.exp() / (float) m.expMax());
 			String now = m.alive() ? m.heroClass() + m.armorTier() : "skull";
