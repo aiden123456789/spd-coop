@@ -936,6 +936,24 @@ Not checked: two computers, the firewall prompt.
 - Fixed: a friend who got their backpack back after a fall was drawn without armour in the other windows (`Carried.merge`).
 - Checks: `LogFadeTest`; `choices` for owners and junk with two players; `solo` for healing, order and armour; in windows for the rest.
 
+### A button for everything that is thrown or shot
+
+- R2, or B on the keyboard, takes the current ranged item in hand and locks on; pressed again it throws, as Select does. Pressed on quickly, thrown
+  weapons and the bow go on at the same enemy. Held, it opens a wheel of everything ranged in the bag, in a quickslot or not:
+  bow, thrown weapons, staff and wands, bombs, and the potions the game itself throws, once they are known (`Ranged`).
+- The wheel never throws by itself: Select or letting go aims, Attack or a right click only makes it the current item, Back cancels.
+- The hero cannot walk while aiming, and the stick only called the shot off. Now it goes to the next enemy that way (`TargetStep`), also
+  for items from a quickslot. The first enemy is the nearest one the stick pointed at in the last second. The right stick
+  still aims by hand. On the keyboard the movement keys pick the enemy, for the ranged button only.
+- The enemy that would be hit has four gold corners and its name (`LockMark`). They are grey with "No Clear Shot" when something, or a friend,
+  is in the way. The original's small crosshair is hidden meanwhile.
+- A second box by the portrait shows the current item, faint with nobody in sight. When it runs out another thrown weapon or the bow
+  takes over, never a wand, bomb or potion. Messages wrap before the boxes where they are side by side.
+- Next enemy moved from R2 to R5, and Previous enemy has no button to begin with. Saved layouts follow only where both were still as they came.
+- No change to the protocol.
+- Checks: `TargetStepTest`, `PadMapTest`; `solo` for what is offered and what comes next; in windows on both interface sizes, alone and with
+  two players, for the rest. Not yet with a real controller.
+
 ### To try with a real controller
 
 1. Inventory: L2 and R2 go between quick items, worn and bag; L1 and R1 change the bag.
@@ -945,3 +963,4 @@ Not checked: two computers, the firewall prompt.
 5. Hold Y: quick menu. L4: nothing, unless it was given something. R3: Auto / Manual in the dungeon.
 6. L3 in the inventory: examine, again to search. R3 there: Wait, and in a network game AFK and back.
 7. Next to an enemy in a network game the "Wait" hint is faded.
+8. R2: tap to lock on, left stick from enemy to enemy, R2 or A to throw, B to cancel. Hold R2 for the wheel. How fast a held stick steps.

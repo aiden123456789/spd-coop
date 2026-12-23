@@ -22,6 +22,9 @@ abstract class QuickBox extends Button {
 	private static final float WIDTH = 22, HEIGHT = 17, FADED = 0.4f, GAP = 2;
 	private static final int BOXES = 2;
 
+	/** Where the boxes begin while they are above the portrait's bars, next to the messages, or else far off. */
+	static float beside = Float.MAX_VALUE;
+
 	private final StatusPane status;
 	private final InventoryPane pane;
 	private final int place;
@@ -112,6 +115,7 @@ abstract class QuickBox extends Button {
 	/** Right of the portrait's bars, or over their end when the quickslots or the inventory need that room. */
 	private void place() {
 		float left, top, step = WIDTH + GAP;
+		boolean up = false;
 		if (SPDSettings.interfaceSize() == 0) {
 			left = status.left() + StatusPane.heroPaneExtraWidth + 33 + place * step;
 			top = status.top() + 24;
@@ -121,8 +125,10 @@ abstract class QuickBox extends Button {
 			if (status.left() + 162 + BOXES * step - GAP > freeUntil()) { // both go up there, to stay next to each other
 				left -= BOXES * step;
 				top = status.top() - HEIGHT - 1;
+				up = true;
 			}
 		}
+		if (place == 0) beside = up ? left : Float.MAX_VALUE;
 		if (left != x || top != y || width != WIDTH) setRect(left, top, WIDTH, HEIGHT);
 	}
 
