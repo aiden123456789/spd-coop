@@ -699,6 +699,15 @@ Not checked: two computers, the firewall prompt.
 - Everything in it sounds 15 % quieter, doors and picking up 25 %: `Loudness` is the one place to change that. The files stay as
   they were. Picking up an item has its own recording now, and no longer the equipping one.
 
+## The blacksmith's mine. Built 2026-12-23
+
+- A window in a network game was not told which quest it was, and drew the mine with the tiles of the caves, which have no
+  crystals or boulders: they blocked the way and could not be seen. `Saves.floor` carries the quest now.
+- The pad's select button did nothing beside gold. It mines gold, crystals and boulders beside the hero now (`Rock`); plain rock is
+  still mined by walking into it. A direction that is held goes on through what was mined.
+- Gold in the caves outside the mine looks the same and cannot be mined, in the original too. Now the log says so (`Veins`).
+- Checks: `QuestCheck` plays the whole quest over the network. Not seen in a window yet.
+
 ## What is left
 
 - Phase 5: playable monsters, and five people playing a run to its end. Everything else in the phase is built.

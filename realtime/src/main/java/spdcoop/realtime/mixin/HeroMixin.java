@@ -24,6 +24,7 @@ import spdcoop.realtime.RealTime;
 import spdcoop.realtime.RtActor;
 import spdcoop.realtime.RtHero;
 import spdcoop.realtime.Stairs;
+import spdcoop.realtime.Veins;
 import spdcoop.realtime.logic.AttackGate;
 import spdcoop.realtime.logic.Beat;
 import spdcoop.realtime.logic.PressBuffer;
@@ -179,7 +180,10 @@ public abstract class HeroMixin implements RtHero {
 
 	/** A click on the floor is a new wish: an item that was being aimed is not used after all. */
 	@Inject(method = "handle", at = @At("HEAD"))
-	private void spdcoop$otherWish(int cell, CallbackInfoReturnable<Boolean> cir) { Acts.forget((Hero) (Object) this); }
+	private void spdcoop$otherWish(int cell, CallbackInfoReturnable<Boolean> cir) {
+		Acts.forget((Hero) (Object) this);
+		Veins.wanted((Hero) (Object) this, cell);
+	}
 
 	/** What the player asked for begins now, and from here on goes by the usual rules. */
 	@Inject(method = "act", at = @At("HEAD"))
