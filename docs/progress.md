@@ -671,6 +671,14 @@ Not checked: two computers, the firewall prompt.
   Back at the common loudness: bass slide, bass sounds, 7 and 8, napkins. Search noise 3 dB louder.
 - Checks: `ScoreTest`, `StepsTest`, `RepoRulesTest`. Not heard in the game yet.
 
+## Better soundtrack: doors, and everybody's steps. Built 2026-12-23
+
+- Doors have a sound for opening, one for shutting and one for being unlocked (chests keep the game's).
+- `FloorEar` compares the floor with how it was a frame ago: doors, tall grass and plants are heard whoever goes through them,
+  hero, creature or another player, if the hero sees it. Windows of a network game need no message for it.
+- Short grass is only the game's own step again. `Waders`: water is heard for others while they walk in it, fish left out.
+- Bass slide is among the quiet ones. Checks: `StepsTest`. Not heard in the game yet.
+
 ## What is left
 
 - Phase 5: playable monsters, and five people playing a run to its end. Everything else in the phase is built.

@@ -5,8 +5,12 @@ import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroAction;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Piranha;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.AlchemyScene;
@@ -17,8 +21,13 @@ import com.watabou.noosa.Game;
 import com.watabou.noosa.Scene;
 import com.watabou.noosa.audio.Music;
 import com.watabou.utils.GameSettings;
+import com.watabou.utils.PathFinder;
+import java.util.ArrayList;
 import java.util.ConcurrentModificationException;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Random;
+import java.util.Set;
 
 /**
  * The better soundtrack's switch, and its link to the game. While it is on, the game's own music player
@@ -31,6 +40,8 @@ public final class Soundtrack {
 	private static final Score SCORE = new Score(SPEAKERS, new Random());
 	private static final Steps STEPS = new Steps(SPEAKERS);
 	private static final Drips DRIPS = new Drips(SPEAKERS, new Random());
+	private static final Waders WADERS = new Waders();
+	private static final FloorEar EAR = new FloorEar();
 	private static final BossWatch BOSSES = new BossWatch();
 	private static BossWatch.Boss lastBoss = BossWatch.Boss.NONE;
 	/** Whether the player has music on at all. */
@@ -63,13 +74,13 @@ public final class Soundtrack {
 		if (where == Score.Where.DUNGEON) boss = boss(ordinary); // also while off, to be right when switched on
 		else if (where == Score.Where.MENU) BOSSES.forget();
 		if (!on()) return;
-		float sounds = SPDSettings.SFXVol();
-		SPEAKERS.follow(music ? volume : 0, SPDSettings.soundFx() ? sounds * sounds / 100f : 0, paused);
+		float sounds = SPDSettings.SFXVol(), volumeOfSounds = SPDSettings.soundFx() ? sounds * sounds / 100f : 0;
+		SPEAKERS.follow(music ? volume : 0, volumeOfSounds, paused);
 		if (paused) return;
 		float dt = Math.min(0.2f, Gdx.graphics.getDeltaTime());
 		SCORE.tick(dt, where, Dungeon.depth, boss);
 		boolean here = where == Score.Where.DUNGEON;
-		STEPS.tick(dt, here && Dungeon.hero.isAlive() ? Dungeon.level : null, here ? Dungeon.hero.pos : -1, here ? ground() : Steps.Ground.OTHER);
+		floor(dt, here ? Dungeon.level : null, volumeOfSounds);
 		if (here) DRIPS.tick(dt);
 		else if (where == Score.Where.MENU) DRIPS.clear();
 	}
@@ -77,7 +88,7 @@ public final class Soundtrack {
 	/**
 	 * The game plays one of its short sounds. Returns whether ours takes its place. While the better soundtrack is off, none does.
 	 * @param loudness how loud this one is meant to be, 1 for most
-	 * @param volume   the player\'s volume for sounds, 0 if they are off
+	 * @param volume   the player's volume for sounds, 0 if they are off
 	 */
 	public static boolean replaces(Object id, float loudness, float volume) {
 		if (!(id instanceof String) || !on()) return false;
@@ -98,8 +109,12 @@ public final class Soundtrack {
 		}
 		// Steps are played at full loudness; an item that lands in water or grass is not.
 		if (loudness == 1 && where() == Score.Where.DUNGEON) {
-			if (id.equals(Assets.Sounds.WATER)) return ground() == Steps.Ground.WATER;
-			if (id.equals(Assets.Sounds.GRASS) || id.equals(Assets.Sounds.TRAMPLE)) return ground() == Steps.Ground.GRASS;
+			// These are heard by what happens on the floor instead, see floor(). A step on short grass stays as it was.
+			if (id.equals(Assets.Sounds.WATER) || id.equals(Assets.Sounds.TRAMPLE) || id.equals(Assets.Sounds.OPEN)) return true;
+			if (id.equals(Assets.Sounds.UNLOCK) && atLock()) {
+				SPEAKERS.effect("door_unlock.ogg", volume);
+				return true;
+			}
 		}
 		return false;
 	}
@@ -123,13 +138,53 @@ public final class Soundtrack {
 		return Score.Where.MENU;
 	}
 
-	private static Steps.Ground ground() {
+	/** What anybody in sight does to the floor: water, tall grass, plants and doors. */
+	private static void floor(float dt, Level level, float volume) {
+		if (level == null) {
+			EAR.listen(null, null, null, null, null);
+			STEPS.tick(dt, WADERS.tick(dt, null, List.of()), false);
+			return;
+		}
+		Set<Char> all = everybody(level);
+		List<Waders.Walker> walkers = new ArrayList<>();
+		for (Char c : all) {
+			boolean mine = c == Dungeon.hero;
+			// Fish never leave the water, and would be heard all the time.
+			if (!c.isAlive() || c instanceof Piranha || !level.insideMap(c.pos) || !mine && !level.heroFOV[c.pos]) continue;
+			walkers.add(new Waders.Walker(c, c.pos, level.water[c.pos] && !c.flying, mine));
+		}
+		Set<FloorEar.Event> heard = EAR.listen(level, level.map, i -> level.plants.get(i) != null, level.heroFOV,
+				i -> all.stream().anyMatch(c -> level.insideMap(c.pos) && level.distance(c.pos, i) <= 1));
+		if (heard.contains(FloorEar.Event.OPENED)) SPEAKERS.effect("door_open.ogg", volume);
+		if (heard.contains(FloorEar.Event.SHUT)) SPEAKERS.effect("door_shut.ogg", volume);
+		STEPS.tick(dt, WADERS.tick(dt, level, walkers), heard.contains(FloorEar.Event.RUSTLED));
+	}
+
+	private static Set<Char> lastSeen = Set.of();
+
+	private static Set<Char> everybody(Level level) {
+		try {
+			Set<Char> all = new HashSet<>(Actor.chars());
+			all.addAll(level.mobs);
+			all.add(Dungeon.hero);
+			return lastSeen = all;
+		} catch (ConcurrentModificationException e) {
+			return lastSeen; // turn-based rules run beside the window
+		}
+	}
+
+	/** Whether what is being unlocked is a door: chests have the same sound, and a host does not say which it was. */
+	private static boolean atLock() {
+		if (Dungeon.hero.curAction instanceof HeroAction.OpenChest) return false;
 		Level level = Dungeon.level;
-		int pos = Dungeon.hero.pos;
-		if (Dungeon.hero.flying || pos < 0 || pos >= level.length()) return Steps.Ground.OTHER;
-		if (level.water[pos]) return Steps.Ground.WATER;
-		int is = level.map[pos];
-		return is == Terrain.GRASS || is == Terrain.HIGH_GRASS || is == Terrain.FURROWED_GRASS ? Steps.Ground.GRASS : Steps.Ground.OTHER;
+		for (Char c : everybody(level)) {
+			if (!(c instanceof Hero) || !level.insideMap(c.pos)) continue;
+			for (int i : PathFinder.NEIGHBOURS8) {
+				int is = level.map[c.pos + i];
+				if (is == Terrain.LOCKED_DOOR || is == Terrain.HERO_LKD_DR || is == Terrain.CRYSTAL_DOOR || is == Terrain.LOCKED_EXIT) return true;
+			}
+		}
+		return false;
 	}
 
 	private static BossWatch.Boss boss(boolean ordinary) {
