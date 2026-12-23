@@ -81,6 +81,7 @@ public final class HeadlessMain {
 			ShotCheck.run(HeadlessMain::check, depth -> room(6100 + depth, depth, 1, 500).get(0));
 			PaceCheck.run(HeadlessMain::check, depth -> room(6100 + depth, depth, 1, 500).get(0));
 			QolCheck.run(HeadlessMain::check, depth -> room(6100 + depth, depth, 1, 500).get(0));
+			EffectCheck.run(HeadlessMain::check, depth -> room(6300 + depth, depth, 1, 500).get(0));
 		});
 		part("engine", () -> {
 			engine();

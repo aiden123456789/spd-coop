@@ -423,8 +423,8 @@ public final class NetGame {
 
 	private void frame() {
 		// Nothing ticks actors in this window, but animations and warnings still time against the
-		// clock, so advance it by this frame's share of real time.
-		ActorStatics.spdcoop$rtNow(Actor.now() + Game.elapsed);
+		// clock, and effects count down by it. A turn is shorter in a fight, so it goes as fast as the host says.
+		ActorStatics.spdcoop$rtNow(Actor.now() + Game.elapsed * RealTime.replicaPace);
 		boolean closed = conn.closed(); // looked at first, so that the last messages still count
 		List<byte[]> in = new ArrayList<>();
 		conn.drain(in);

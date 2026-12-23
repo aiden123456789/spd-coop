@@ -47,12 +47,13 @@ public final class Pace {
 
 	/**
 	 * With friends about who can still act, the floor's clock has to keep its pace. Then only what
-	 * holds this hero ends sooner. Called once a turn.
+	 * holds this hero ends sooner. Called every {@link #WAITING} of a turn, so that the turns left count
+	 * down one by one, as fast as they do for a hero who waits alone.
 	 */
 	static void hurry(Hero h) {
 		for (Class<? extends Buff> k : List.of(Paralysis.class, Frost.class)) {
 			Buff b = h.buff(k);
-			if (b != null) ((RtActor) b).spdcoop$rtTime(((RtActor) b).spdcoop$rtTime() - (1 / WAITING - 1));
+			if (b != null) ((RtActor) b).spdcoop$rtTime(((RtActor) b).spdcoop$rtTime() - (1 - WAITING));
 		}
 	}
 

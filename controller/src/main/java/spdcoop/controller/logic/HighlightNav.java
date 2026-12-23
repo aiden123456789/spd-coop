@@ -101,6 +101,28 @@ public final class HighlightNav {
         return best;
     }
 
+    /** The nearest one to the side at all, in whatever row, or {@code -1}. For screens whose columns do not line up. */
+    public static int beside(List<Box> boxes, int current, int dx) {
+        if (current < 0 || current >= boxes.size()) {
+            return -1;
+        }
+        Box cur = boxes.get(current);
+        int best = -1;
+        float bestScore = Float.MAX_VALUE;
+        for (int i = 0; i < boxes.size(); i++) {
+            Box b = boxes.get(i);
+            if (i == current || meet(cur.x(), cur.w(), b.x(), b.w()) || (b.cx() - cur.cx()) * dx <= 0) {
+                continue;
+            }
+            float score = (b.cx() - cur.cx()) * dx + 2 * gap(cur.y(), cur.h(), b.y(), b.h());
+            if (score < bestScore) {
+                bestScore = score;
+                best = i;
+            }
+        }
+        return best;
+    }
+
     /** How far apart two stretches are, or 0 if they touch. */
     private static float gap(float a, float aSize, float b, float bSize) {
         return Math.max(0, Math.max(a, b) - Math.min(a + aSize, b + bSize));

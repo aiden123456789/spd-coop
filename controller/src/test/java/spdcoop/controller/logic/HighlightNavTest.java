@@ -149,4 +149,15 @@ class HighlightNavTest {
         List<Box> boxes = List.of(new Box(0, 50, 20, 10), new Box(200, 0, 20, 10));
         assertEquals(1, HighlightNav.next(boxes, 0, 0, -1));
     }
+
+    /** Three slots under each other on the left, one arrow level with the middle one, what is made right of that. */
+    @Test
+    void besideReachesAnotherRow() {
+        List<Box> table = List.of(new Box(0, 0, 10, 10), new Box(0, 12, 10, 10), new Box(0, 24, 10, 10), new Box(30, 14, 10, 6), new Box(60, 12, 10, 10));
+        for (int slot = 0; slot < 3; slot++) assertEquals(3, HighlightNav.beside(table, slot, 1));
+        assertEquals(4, HighlightNav.beside(table, 3, 1));
+        assertEquals(1, HighlightNav.beside(table, 3, -1));
+        assertEquals(-1, HighlightNav.beside(table, 4, 1));
+        assertEquals(-1, HighlightNav.beside(table, 0, -1));
+    }
 }
