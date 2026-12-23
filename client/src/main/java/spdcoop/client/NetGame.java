@@ -623,7 +623,10 @@ public final class NetGame {
 		}
 		if (m instanceof Messages.Self s) {
 			int level = Dungeon.hero.lvl;
+			boolean lost = Dungeon.hero.belongings.lostInventory();
 			Carried.readSelf(Dungeon.hero, s.save());
+			// This may come later than the bag, and the slots only look at it when they are told to.
+			if (Dungeon.hero.belongings.lostInventory() != lost) Item.updateQuickslot();
 			if (Dungeon.hero.lvl > level && level > 0) {
 				Sample.INSTANCE.play(Assets.Sounds.LEVELUP);
 				StatusPane.talentBlink = 10f;

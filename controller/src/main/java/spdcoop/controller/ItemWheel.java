@@ -46,6 +46,7 @@ public final class ItemWheel extends RadialMenu {
 		super(Messages.get(Toolbar.class, "quickslot_prompt"), putting == null ? help() : "", names, icons);
 		this.putting = putting;
 		this.names = names;
+		((WheelAccess) (Object) this).spdcoop$title().align(RenderedTextBlock.CENTER_ALIGN);
 		if (putting != null) {
 			WheelAccess wheel = (WheelAccess) (Object) this;
 			wheel.spdcoop$title().visible = wheel.spdcoop$words().visible = false;
@@ -90,9 +91,10 @@ public final class ItemWheel extends RadialMenu {
 		String[] names = new String[QuickSlot.SIZE];
 		Image[] icons = new Image[QuickSlot.SIZE];
 		for (int i = 0; i < names.length; i++) {
-			Item item = usable(i);
-			names[i] = item == null ? putting != null ? "Empty" : Messages.get(Toolbar.class, "quickslot_assign") : name(item);
+			Item item = Dungeon.quickslot.getItem(i);
+			names[i] = item == null ? putting != null ? "Empty" : Messages.get(Toolbar.class, "quickslot_assign") : name(item) + (usable(i) != null ? "" : (putting == null ? "\n" : " ") + why(i));
 			icons[i] = item == null ? new ItemSprite(ItemSpriteSheet.SOMETHING) : new ItemSprite(item);
+			if (item != null && usable(i) == null) icons[i].tint(0x4A4A44, 0.75f); // its brightness is the wheel's to change
 		}
 		Game.scene().addToFront(new ItemWheel(names, icons, putting));
 	}
@@ -102,6 +104,11 @@ public final class ItemWheel extends RadialMenu {
 		Item item = Dungeon.quickslot.getItem(slot);
 		if (item == null || Dungeon.quickslot.isPlaceholder(slot)) return null;
 		return Dungeon.hero.belongings.lostInventory() && !item.keptThroughLostInventory() ? null : item;
+	}
+
+	/** What keeps the item in that slot from being used, as the row of slots shows it greyed out then. */
+	private static String why(int slot) {
+		return Dungeon.quickslot.isPlaceholder(slot) ? "(none left)" : "(in your backpack)";
 	}
 
 	/** With how many there are, or the charges: there is no row of slots to read that from. */

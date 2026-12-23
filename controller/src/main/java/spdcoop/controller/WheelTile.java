@@ -31,6 +31,7 @@ public final class WheelTile extends Button {
 	private static final float WIDTH = 22, HEIGHT = 24, RING = 7, SCALE = 0.4f;
 	/** The same for a ring of more than six. */
 	private static final float WIDE_RING = 9, WIDE_SCALE = 0.25f;
+	private static final float FAINT = 0.3f;
 	/** How many places the ring has: six as in the game, or all when a slot beyond those is filled. */
 	private int places = 6;
 	/** The one on the toolbar now, or null. */
@@ -40,6 +41,8 @@ public final class WheelTile extends Button {
 	/** The key was pressed. The wheel opens with the next frame, not while keys are being read. */
 	private boolean asked;
 	private final Item[] items = new Item[QuickSlot.SIZE];
+	/** Which of them cannot be used now. They are faint, as in the row of slots. */
+	private final boolean[] faint = new boolean[QuickSlot.SIZE];
 	private final Image[] icons = new Image[QuickSlot.SIZE];
 	private final Signal.Listener<KeyEvent> keys = this::key;
 
@@ -116,19 +119,22 @@ public final class WheelTile extends Button {
 			ItemWheel.open();
 		}
 		int want = 6;
-		for (int i = 6; i < icons.length; i++) if (ItemWheel.usable(i) != null) want = icons.length;
+		for (int i = 6; i < icons.length; i++) if (Dungeon.quickslot.getItem(i) != null) want = icons.length;
 		if (want != places) {
 			places = want;
 			layout();
 		}
 		for (int i = 0; i < icons.length; i++) {
-			Item item = ItemWheel.usable(i);
-			if (item == items[i] && (item == null || icons[i] != null)) continue;
+			Item item = Dungeon.quickslot.getItem(i);
+			boolean no = item != null && ItemWheel.usable(i) == null;
+			if (item == items[i] && no == faint[i] && (item == null || icons[i] != null)) continue;
 			items[i] = item;
+			faint[i] = no;
 			if (icons[i] != null) icons[i].killAndErase();
 			icons[i] = null;
 			if (item == null) continue;
 			icons[i] = new ItemSprite(item);
+			icons[i].alpha(no ? FAINT : 1);
 			add(icons[i]);
 			put(i);
 		}
@@ -136,7 +142,7 @@ public final class WheelTile extends Button {
 
 	public void alpha(float value) {
 		back.alpha(value);
-		for (Image icon : icons) if (icon != null) icon.alpha(value);
+		for (int i = 0; i < icons.length; i++) if (icons[i] != null) icons[i].alpha(faint[i] ? value * FAINT : value);
 	}
 
 	private boolean key(KeyEvent e) {

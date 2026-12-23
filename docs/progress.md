@@ -856,6 +856,15 @@ Not checked: two computers, the firewall prompt.
 - Left different on purpose: the game's own window corners; Stick Dead Zone has steps of 5%, as its default is
   35%; X is faded on gear that cannot go in a quick slot; Continue Saved Game is faded when there is none.
 
+### Quickslots after a fall
+
+- Reported: every item greyed out when picking one for a quickslot, and a wheel that did not match the row.
+  The hero had fallen: until the backpack is picked up only the weapon and armour can be used, and nothing said so.
+- Picking an item for a slot then says where the things are, and does not open an inventory with nothing to pick.
+- The wheel, and the small ring in place of the row, show the same slots as the row: an item that is used up or
+  in the lost backpack stays, greyed out, with "(none left)" or "(in your backpack)". They showed it as empty.
+- The slots are looked at again when the hero's lost things come back, also if that news comes after the bag.
+
 ### To try with a real controller
 
 1. Inventory: L2 and R2 go between quick items, worn and bag; L1 and R1 change the bag.
