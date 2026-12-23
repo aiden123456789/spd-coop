@@ -75,6 +75,8 @@ public final class Stage {
 	public static Mourner mourner;
 	/** Runs something with another hero of the current floor as the one it is about. */
 	public static java.util.function.BiConsumer<Hero, Runnable> turn;
+	/** All the heroes of the floor being run, for rules that share what one hero earned. Null in solo play. */
+	public static java.util.function.Supplier<java.util.List<Hero>> party;
 
 	/** A fight is about to seal behind the hero it is about: are all the other living heroes of
 	 *  the floor already past the given row? True lets the seal go ahead; false holds it open. */

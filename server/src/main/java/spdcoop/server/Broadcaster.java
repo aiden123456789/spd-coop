@@ -129,6 +129,7 @@ final class Broadcaster {
 		if (c instanceof Mob m) s.append('|').append(m.state == null ? "" : m.state.getClass().getName());
 		if (c instanceof Necromancer n) s.append('|').append(n.summoning);
 		if (c instanceof Goo g) s.append('|').append(pumped(g));
+		if (c instanceof Hero h) s.append('|').append(h.exp);
 		if (c instanceof Hero h && h.belongings != null) {
 			Belongings b = h.belongings;
 			s.append('|').append(b.armor == null ? -1 : b.armor.tier);

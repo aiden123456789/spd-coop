@@ -447,6 +447,19 @@ final class NetCheck {
 				"rats lost " + (rats[0].HT - rats[0].HP) + " and " + (rats[1].HT - rats[1].HP) + " HP, " + (a.swings - swings) + " swings seen"
 						+ (da == null ? "" : ", ann: " + da) + (db == null ? "" : ", bob: " + db));
 
+		// A kill on the floor pays the others half of it, rounded up. Ann slays; Bob stands by with
+		// what he had, and the share is half of nine, rounded up to five.
+		int annExp = ha.exp, bobExp = hb.exp;
+		Rat shared = rat(room, ha);
+		shared.EXP = 9;
+		room.withHero(ha, () -> shared.die(null));
+		boolean xpShared = until(2000, () -> a.own.exp == annExp + 9 && b.own.exp == bobExp + 5
+				&& a.members.stream().anyMatch(m -> m.heroId() == hb.id() && m.exp() == bobExp + 5 && m.level() == hb.lvl)
+				&& b.members.stream().anyMatch(m -> m.heroId() == ha.id() && m.exp() == annExp + 9 && m.level() == ha.lvl && m.alive()));
+		check.check("a kill on the floor is shared, half to each other hero", xpShared,
+				"ann " + a.own.exp + " of " + (annExp + 9) + ", bob " + b.own.exp + " of " + (bobExp + 5)
+						+ ", rows " + a.members + " " + b.members);
+
 		// One dies; the other keeps playing at the normal pace.
 		float clock = room.clock();
 		int turns = room.actions();
@@ -457,6 +470,17 @@ final class NetCheck {
 		int rate = Math.round((room.actions() - turns) / passed);
 		check.check("one hero's death leaves the floor running for the other", told && hb.isAlive() && passed >= 9.9f && rate < 200 && room.spins() == 0,
 				String.format("%.1f s played on, %d turns a second, %d stuck", passed, rate, room.spins()));
+
+		// A hero who has fallen earns nothing more from the floor's kills. Ann lies dead at her
+		// shared nine; the small kill pays Bob his one, and leaves her row untouched.
+		int living = hb.exp;
+		Rat fallen = rat(room, hb);
+		fallen.EXP = 1;
+		room.withHero(hb, () -> fallen.die(null));
+		boolean xpFallen = until(2000, () -> b.own.exp == living + 1
+				&& b.members.stream().anyMatch(m -> m.heroId() == ha.id() && m.exp() == annExp + 9 && !m.alive()));
+		check.check("a fallen hero earns nothing from the floor's kills", xpFallen,
+				"bob " + b.own.exp + " of " + (living + 1) + ", rows " + b.members + " " + a.members);
 
 		// The first player leaves, and the hero goes with them.
 		int gone = a.welcome.heroId();

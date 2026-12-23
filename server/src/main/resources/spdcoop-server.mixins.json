@@ -13,6 +13,7 @@
     "MagicMissileMixin",
     "MoreEmbersMixin",
     "SampleMixin",
+    "SharedXpMixin",
     "TenguDoorMixin",
     "WandmakerRewardMixin"
   ],

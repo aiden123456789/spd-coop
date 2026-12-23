@@ -595,9 +595,27 @@ Not checked: two computers, the firewall prompt.
   packaged server with two games and types at it. Not tried: the question for the game's folder on the first
   start, closing its window instead of typing `stop`, and players from another computer.
 
+## Shared experience. Done 2026-12-22
+
+- In a run with others, an enemy slain on a shared floor pays its killer its whole experience, as in solo play, and
+  half of it, rounded up, to each other living hero of the floor. Only the experience is shared: what the kill itself
+  feeds — a monk's energy, the vault's rings — stays with the killer, a hero who has fallen earns nothing, and the
+  others' bars move while the kill's experience popup shows only to the killer.
+- `SharedXpMixin` in the server reads the kill after the game has paid its own, works out what the kill was worth by
+  the game's own rules, ascension included, and pays each other hero through `Stage.turn`, so the rules point at the
+  hero being paid. `Room.withGlobals` installs the floor's heroes as `Stage.party`; in solo play it stays null and
+  nothing changes.
+- Experience now travels in every change the server notices: the broadcast signature carries a hero's experience, so
+  a partial gain reaches the other players' copies of the hero and anyone watching, not only a level-up. Experience
+  already rides the hero bundle to its player, and the party rows carry it.
+- Checks: `net`, two of its own — a kill shared with the round-up proven (a nine pays its neighbour five), and a
+  fallen hero left out of the next one; the eleven parts stay green, and `gradlew test repoRules`.
+
 ## What is left
 
 - Phase 5: playable monsters, and five people playing a run to its end. Everything else in the phase is built.
+- Co-op rules, one at a time: shared experience is done; next are potion and scroll yields scaling with the living
+  heroes, faster respawns in co-op, and server settings for quest rewards, boss masks and crowns, and boss scaling.
 - Known gaps: going up stairs can need a second click; the Ghost's and the Imp's rewards are one for the party;
   whether the Wandmaker's reward was taken is forgotten when the host ends; the original's public dungeon, where
   things come back, is not built. What has not been tried by hand is listed in `STATUS.md`.

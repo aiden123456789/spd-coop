@@ -500,6 +500,7 @@ public final class Room {
 		RealTime.Clock before = RealTime.use(clock);
 		Stage.sink = sink;
 		Stage.turn = this::turn;
+		Stage.party = this::heroes;
 		try {
 			if (!heroes.isEmpty()) about(heroes.get(0));
 			what.run();
@@ -507,6 +508,7 @@ public final class Room {
 			putAway();
 			Stage.sink = null;
 			Stage.turn = null;
+			Stage.party = null;
 			RealTime.use(before);
 			globals.harvest();
 		}
