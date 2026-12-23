@@ -716,7 +716,7 @@ Not checked: two computers, the firewall prompt.
   counts while it is open. With friends about, a paralysed hero's effect loses its turns one by one, no longer three at once.
 - With a controller the alchemy table starts with the frame on the first ingredient, and left and right reach every column.
 - An item used from the quick wheel leaves the cursor on its quickslot, as L1 and R1 do, so Select uses it again.
-- Checks: `EffectCheck`, `HighlightNavTest`. All 200 or so effects were also run once by hand. Not seen in a window yet.
+- Checks: `EffectCheck`, `HighlightNavTest`. A one-off run went through the 105 effects that have an icon and a count, at rest and in a fight. Not seen in a window yet.
 
 ## What is left
 
