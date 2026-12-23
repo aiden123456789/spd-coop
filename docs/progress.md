@@ -718,6 +718,15 @@ Not checked: two computers, the firewall prompt.
 - An item used from the quick wheel leaves the cursor on its quickslot, as L1 and R1 do, so Select uses it again.
 - Checks: `EffectCheck`, `HighlightNavTest`. A one-off run went through the 105 effects that have an icon and a count, at rest and in a fight. Not seen in a window yet.
 
+## Shots go past the other players. Built 2026-12-23
+
+- `Through`: what a hero, or a ward, throws, shoots or zaps no longer stops at another player on the way to its target. Enemies, allies
+  that are not players and walls still stop it. A player who is aimed at is still hit, so things can be thrown to a friend.
+- The beam of disintegration, the wand of fireblast and the potion of dragon's breath leave the other players out. Fire can
+  still spread to them over grass, and other things with an area, such as bombs and gas, are as they were.
+- Being knocked back, the gladiator's leap and the stone of blink never put two heroes on one cell.
+- Checks: `ShotCheck` with two heroes and a rat in a line. Not seen in a window yet.
+
 ## What is left
 
 - Phase 5: playable monsters, and five people playing a run to its end. Everything else in the phase is built.

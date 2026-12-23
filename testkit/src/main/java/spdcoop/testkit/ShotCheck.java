@@ -3,14 +3,22 @@ package spdcoop.testkit;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat;
+import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.items.stones.StoneOfBlink;
+import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfBlastWave;
+import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfDisintegration;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfMagicMissile;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.darts.Dart;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.shatteredpixel.shatteredpixeldungeon.mechanics.Ballistica;
+import com.shatteredpixel.shatteredpixeldungeon.mechanics.ConeAOE;
 import com.watabou.utils.Callback;
 import java.util.ArrayList;
+import java.util.List;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.Shots;
 import spdcoop.server.headless.Stage;
@@ -40,6 +48,7 @@ final class ShotCheck {
 		c.moving();
 		c.holding();
 		c.clicking();
+		c.passing();
 		RealTime.start(false);
 	}
 
@@ -114,6 +123,57 @@ final class ShotCheck {
 		rat.paralysed = 1;
 		run(0.5f);
 		r.check("a click on the cell an enemy just left means the enemy, for a moment", just && Shots.follow(from) == from, just + " " + (Shots.follow(from) == from));
+	}
+
+	/** The hero, a friend two cells on, and a rat three cells behind the friend. */
+	private void passing() {
+		int row = open(3);
+		int friendAt = row + 2, foe = row + 5;
+		Hero friend = friend(friendAt);
+		Rat rat = rat(foe);
+		rat.paralysed = 1;
+		int thrown = new Dart().throwPos(hero, foe), item = new Item().throwPos(hero, foe), zapped = new WandOfMagicMissile().targetingPos(hero, foe);
+		int back = new Ballistica(foe, row, Ballistica.PROJECTILE).collisionPos;
+		int aimed = new Item().throwPos(hero, friendAt), beyond = new Ballistica(row, row + 1, Ballistica.MAGIC_BOLT).collisionPos;
+		r.check("what a hero throws or zaps goes past another player and hits the enemy", thrown == foe && item == foe && zapped == foe && beyond == foe,
+				thrown - row + " " + (item - row) + " " + (zapped - row) + " " + (beyond - row));
+		r.check("an enemy's shot is still stopped by a player, and so is one aimed at them", back == friendAt && aimed == friendAt, back - row + " " + (aimed - row));
+
+		int hp = friend.HP, foeHp = rat.HP;
+		WandOfDisintegration beam = new WandOfDisintegration();
+		beam.execute(hero, "");
+		beam.onZap(new Ballistica(row, foe, beam.collisionProperties(foe)));
+		boolean spared = friend.HP == hp && rat.HP < foeHp;
+		ConeAOE fire = new ConeAOE(new Ballistica(row, foe, Ballistica.WONT_STOP), 6, 60, Ballistica.STOP_TARGET | Ballistica.STOP_SOLID | Ballistica.IGNORE_SOFT_SOLID);
+		spared &= !fire.cells.contains(friendAt) && fire.cells.contains(foe);
+		r.check("beams and fire spare another player on their way", spared, hp - friend.HP + " and " + (foeHp - rat.HP));
+
+		friend.pos = row + 4;
+		int blink = new StoneOfBlink().throwPos(hero, foe);
+		friend.pos = friendAt;
+		int free = new StoneOfBlink().throwPos(hero, foe);
+		Ballistica push = new Ballistica(row, foe, Ballistica.MAGIC_BOLT);
+		WandOfBlastWave.throwChar(hero, push, 2, false, false, this);
+		r.check("no hero leaps or is knocked onto another player", blink == row + 4 && free == foe && push.collisionPos == friendAt, blink - row + " " + (free - row) + " " + (push.collisionPos - row));
+
+		rat.pos = row + 3;
+		Rat second = rat(foe);
+		int stopped = new Item().throwPos(hero, foe);
+		r.check("another enemy in the way still stops the shot", stopped == row + 3, "" + (stopped - row));
+		Actor.remove(second);
+	}
+
+	private Hero friend(int cell) {
+		Hero shooter = hero, h = new Hero();
+		Dungeon.hero = h;
+		h.live();
+		HeroClass.MAGE.initHero(h);
+		h.pos = cell;
+		h.HP = h.HT = 100_000;
+		Dungeon.hero = shooter;
+		Actor.add(h);
+		Stage.dress(level, List.of(shooter, h));
+		return h;
 	}
 
 	// ---- the stage
