@@ -6,6 +6,7 @@ import com.shatteredpixel.shatteredpixeldungeon.Statistics;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Healing;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Hunger;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.LostInventory;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
@@ -15,6 +16,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.items.ItemStatusHandler;
 import com.shatteredpixel.shatteredpixeldungeon.items.Waterskin;
+import com.shatteredpixel.shatteredpixeldungeon.items.armor.LeatherArmor;
 import com.shatteredpixel.shatteredpixeldungeon.items.bombs.Bomb;
 import com.shatteredpixel.shatteredpixeldungeon.items.food.Food;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion;
@@ -34,12 +36,16 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.BiPredicate;
 import spdcoop.api.AttackMode;
+import spdcoop.api.Junk;
 import spdcoop.realtime.Heal;
+import spdcoop.realtime.Marks;
 import spdcoop.realtime.QuickKeys;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.Settings;
 import spdcoop.realtime.Stairs;
 import spdcoop.realtime.mixin.WaterskinAccess;
+import spdcoop.server.Carried;
+import spdcoop.server.Saves;
 import spdcoop.server.headless.Stage;
 
 /** The quality-of-life changes, played in real time with one hero. */
@@ -68,6 +74,9 @@ final class QolCheck {
 		c.hunger();
 		c.searching();
 		c.healing();
+		c.quickHeal();
+		c.order();
+		c.dressed();
 		c.stairs();
 		RealTime.start(false);
 	}
@@ -349,6 +358,80 @@ final class QolCheck {
 			QuickKeys.frame(RealTime.DT, n -> Heal.press());
 		}
 		r.check("pressed while busy, healing comes right after", busy && waits && !has(PotionOfHealing.class), busy + " " + waits);
+	}
+
+	/** What the player picked goes before what the button would take, and the wheel's choice is taken as it is. */
+	private void quickHeal() {
+		open(2);
+		hero.HT = hero.HP = 100;
+		PotionOfHealing potion = new PotionOfHealing();
+		potion.identify().collect(hero.belongings.backpack);
+		Waterskin water = hero.belongings.getItem(Waterskin.class);
+		if (water == null) (water = new Waterskin()).collect(hero.belongings.backpack);
+		((WaterskinAccess) water).spdcoop$volume(12);
+		String before = Settings.quickHeal();
+		Heal.choose(null);
+		hero.HP = 50;
+		boolean usual = Heal.next(hero) == water;
+		Heal.choose(potion);
+		boolean picked = Heal.next(hero) == potion && Heal.known(hero).size() == 2;
+		hero.HP = 95;
+		boolean kept = Heal.use(hero) == null && has(PotionOfHealing.class);
+		hero.HP = 50;
+		boolean used = Heal.use(hero) == potion;
+		run(3);
+		boolean falls = Heal.next(hero) == water;
+		hero.HP = 99;
+		Heal.take(water);
+		boolean taken = ((WaterskinAccess) water).spdcoop$volume() == 11;
+		Settings.quickHeal(before);
+		r.check("the healing button takes what the player has chosen", usual && picked && kept && used, usual + " " + picked + " " + kept + " " + used);
+		r.check("and something else when that has run out", falls && taken, falls + " " + taken);
+	}
+
+	/** By kind, the better ones first, junk behind everything. */
+	private void order() {
+		open(2);
+		hero.belongings.backpack.items.clear();
+		Item potion = new PotionOfHealing(), dagger = new Dagger(), sword = new Sword(), food = new Food(), second = new Sword();
+		second.level(2);
+		for (Item i : new Item[] {potion, dagger, food, sword, second}) i.identify().collect(hero.belongings.backpack);
+		List<Item> all = hero.belongings.backpack.items;
+		boolean sorted = all.equals(List.of(second, sword, dagger, food, potion));
+		String was = all.toString();
+		boolean offered = sword.actions(hero).contains(Marks.ACTION);
+		sword.execute(hero, Marks.ACTION);
+		boolean last = all.equals(List.of(second, dagger, food, potion, sword)) && Marks.junk(hero).equals(List.of(sword));
+		new Gold(1).doPickUp(hero);
+		com.watabou.utils.Bundle b = new com.watabou.utils.Bundle();
+		b.put("it", sword);
+		boolean saved = Junk.is(b.get("it"));
+		level.drop(sword.detachAll(hero.belongings.backpack), hero.pos + 1);
+		r.check("the bag is sorted by kind with junk last", sorted && offered && last && saved, was + " " + offered + " " + last + " " + saved);
+		r.check("junk that is dropped is not junk for whoever finds it", !Junk.is(sword), "");
+	}
+
+	/** A friend's hero in another window has their armour on again once they have their things back. */
+	private void dressed() {
+		open(2);
+		LeatherArmor armor = new LeatherArmor();
+		hero.belongings.armor = armor;
+		com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff.affect(hero, LostInventory.class);
+		armor.keptThoughLostInvent = true;
+		byte[] without = Saves.whole(hero);
+		hero.buff(LostInventory.class).detach();
+		armor.keptThoughLostInvent = false;
+		byte[] with = Saves.whole(hero);
+		int before = -1, after = -1;
+		try {
+			Hero friend = (Hero) Saves.readActor(without);
+			before = friend.tier();
+			Carried.merge(friend, with);
+			after = friend.tier();
+		} catch (java.io.IOException e) {
+			throw new IllegalStateException(e);
+		}
+		r.check("a friend who has their things back is dressed", before == hero.tier() && after == hero.tier() && after > 0, before + ", then " + after + " of " + hero.tier());
 	}
 
 	private static void forget(Potion p) {

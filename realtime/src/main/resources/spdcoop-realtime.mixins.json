@@ -21,7 +21,11 @@
     "ChasmMixin",
     "WaterskinAccess",
     "DefaultKeysMixin",
-    "KeyListMixin"
+    "KeyListMixin",
+    "MissileOwnerMixin",
+    "LevelDropMixin",
+    "ShopMenuMixin",
+    "WindowSize"
   ],
   "client": [
     "HeroSelectMixin",
@@ -38,7 +42,9 @@
     "QuickSlotButtonAccess",
     "QuickSlotButtonMixin",
     "SteadyBarMixin",
-    "ButtonPress"
+    "ButtonPress",
+    "ItemSlotMixin",
+    "HealWheelAccess"
   ],
   "injectors": {
     "defaultRequire": 1

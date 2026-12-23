@@ -8,28 +8,29 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import spdcoop.base.ui.Rows;
-import spdcoop.client.ChatLog;
+import spdcoop.realtime.Settings;
+import spdcoop.realtime.logic.LogFade;
 
-/** How many lines of the chat are kept, at the end of Interface Settings. */
+/** How many lines of the chat and the log stay above the last one before they fade out, at the end of Interface Settings. */
 @Mixin(targets = "com.shatteredpixel.shatteredpixeldungeon.windows.WndSettings$UITab", priority = 1100)
 abstract class ChatHistoryMixin extends Component {
 	@Unique private OptionSlider spdcoop$history;
 
 	@Inject(method = "createChildren", at = @At("TAIL"))
 	private void spdcoop$history(CallbackInfo ci) {
-		add(spdcoop$history = new OptionSlider("Chat History", "" + ChatLog.STEP, "" + ChatLog.STEP * ChatLog.MOST_STEPS, 1, ChatLog.MOST_STEPS) {
+		add(spdcoop$history = new OptionSlider("Chat History", "" + LogFade.LEAST, "" + LogFade.MOST, LogFade.LEAST, LogFade.MOST) {
 			@Override
 			protected void onChange() {
-				ChatLog.most(getSelectedValue() * ChatLog.STEP);
+				Settings.logLines(getSelectedValue());
 				spdcoop$name();
 			}
 		});
-		spdcoop$history.setSelectedValue(ChatLog.most() / ChatLog.STEP);
+		spdcoop$history.setSelectedValue(Settings.logLines());
 		spdcoop$name();
 	}
 
 	@Unique
-	private void spdcoop$name() { Rows.name(spdcoop$history, "Chat History: " + ChatLog.most() + " Lines"); }
+	private void spdcoop$name() { Rows.name(spdcoop$history, "Chat History: " + Settings.logLines() + (Settings.logLines() == 1 ? " Line" : " Lines") + " Above The Last"); }
 
 	@Inject(method = "layout", at = @At("TAIL"))
 	private void spdcoop$place(CallbackInfo ci) { height = new Rows(width).space(height).row(spdcoop$history).bottom(); }

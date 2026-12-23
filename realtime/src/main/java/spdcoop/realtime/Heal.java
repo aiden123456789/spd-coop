@@ -16,11 +16,12 @@ import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.watabou.input.GameAction;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import spdcoop.realtime.logic.HealChoice;
 import spdcoop.realtime.mixin.WaterskinAccess;
 
 /**
- * One button that uses whatever heals the hero best. It only knows what the player knows: a potion that
+ * One button that uses what the player has chosen to heal with, or whatever heals the hero best. It only knows what the player knows: a potion that
  * has not been identified is left alone.
  */
 public final class Heal {
@@ -42,36 +43,97 @@ public final class Heal {
 		if (first == ACTION) throw new AssertionError();
 	}
 
-	/** The button went down: now, or as soon as the hero is free. */
-	public static void press() {
+	/** What to do once the hero is free. */
+	private static Consumer<Hero> wish = Heal::use;
+
+	/** The button was pressed: now, or as soon as the hero is free. */
+	public static void press() { wish(Heal::use); }
+
+	/** Uses this item and no other, or whatever suits best when it is null. */
+	public static void take(Item item) {
+		wish(item == null ? h -> use(h, null) : h -> {
+			if (h.belongings.contains(item) && heals(h, item) > 0) item.execute(h);
+		});
+	}
+
+	private static void wish(Consumer<Hero> what) {
+		wish = what;
+		again();
+	}
+
+	/** Does what was last asked for, if the hero is free by now. */
+	public static void again() {
 		Hero h = Dungeon.hero;
 		if (h == null || !h.isAlive()) return;
-		if (h.ready || RealTime.replica != null) use(h); // the host waits by itself
+		if (h.ready || RealTime.replica != null) wish.accept(h); // the host waits by itself
 		else if (RealTime.active()) QuickKeys.key(QuickKeys.HEAL, true);
 	}
 
-	/** Uses the best item at once, or says why not. Returns what was used, or null. */
-	public static Item use(Hero h) {
+	/** Everything the hero carries that heals, as far as the player knows. */
+	public static List<Item> known(Hero h) {
+		List<Item> items = new ArrayList<>();
+		for (Item i : h.belongings.backpack) if (heals(h, i) > 0) items.add(i);
+		return items;
+	}
+
+	/** What the player wants used first, or null when they leave it to the button or have none left. */
+	public static Item chosen(Hero h) {
+		String name = Settings.quickHeal();
+		if (name.isEmpty()) return null;
+		for (Item i : known(h)) if (i.getClass().getName().equals(name)) return i;
+		return null;
+	}
+
+	/** Makes this the item to use first, or leaves it to the button when it is null. */
+	public static void choose(Item item) { Settings.quickHeal(item == null ? "" : item.getClass().getName()); }
+
+	/** What the button would use, whether or not it is needed now. Null if there is nothing. */
+	public static Item next(Hero h) {
+		Item first = chosen(h);
+		if (first != null) return first;
+		List<Item> items = known(h);
+		if (items.isEmpty()) return null;
+		int missing = h.HT - h.HP;
+		List<Item> sensible = sensible(h, items);
+		return best(h, sensible.isEmpty() ? items : sensible, missing);
+	}
+
+	/** Uses the item the player has chosen, or else the best one, or says why not. Returns what was used, or null. */
+	public static Item use(Hero h) { return use(h, chosen(h)); }
+
+	private static Item use(Hero h, Item first) {
 		int missing = h.HT - h.HP;
 		if (missing <= 0) {
 			GLog.i("You are not hurt.");
 			return null;
 		}
-		List<Item> items = new ArrayList<>();
-		for (Item i : h.belongings.backpack) if (heals(h, i) > 0) items.add(i);
+		List<Item> items = first == null ? known(h) : List.of(first);
 		if (items.isEmpty()) {
 			GLog.w("You have nothing you know of that heals.");
 			return null;
 		}
-		boolean healing = h.buff(Healing.class) != null, scratch = missing < h.HT * WORTH_IT;
-		items.removeIf(i -> !(i instanceof Waterskin) && (scratch || healing && !(i instanceof PhantomMeat)));
+		items = sensible(h, items);
 		if (items.isEmpty()) {
-			GLog.i(scratch ? "You are not hurt enough to use anything up." : "You are healing already.");
+			GLog.i(scratch(h) ? "You are not hurt enough to use anything up." : "You are healing already.");
 			return null;
 		}
-		Item best = items.get(HealChoice.pick(items.stream().mapToInt(i -> heals(h, i)).toArray(), missing));
+		Item best = best(h, items, missing);
 		best.execute(h);
 		return best;
+	}
+
+	private static boolean scratch(Hero h) { return h.HT - h.HP < h.HT * WORTH_IT; }
+
+	/** Without those that would be wasted now. */
+	private static List<Item> sensible(Hero h, List<Item> items) {
+		boolean healing = h.buff(Healing.class) != null, scratch = scratch(h);
+		List<Item> out = new ArrayList<>(items);
+		out.removeIf(i -> !(i instanceof Waterskin) && (scratch || healing && !(i instanceof PhantomMeat)));
+		return out;
+	}
+
+	private static Item best(Hero h, List<Item> items, int missing) {
+		return items.get(HealChoice.pick(items.stream().mapToInt(i -> heals(h, i)).toArray(), missing));
 	}
 
 	/** How much health using this gives back, 0 if none or if the player cannot know. */

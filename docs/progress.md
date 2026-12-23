@@ -920,6 +920,22 @@ Not checked: two computers, the firewall prompt.
 - Windows with tabs are one colour throughout: the darker rim inside them and the shadow on the tabs are gone.
 - Checks: `NextSlotTest`; `console` and `wait` for operators and the host; in windows for the rest.
 
+### Items without stopping to sort them
+
+- "Chat History" in Interface Settings is now how many lines stay above the last one in the dungeon before they fade out: 1 to 6,
+  3 to begin with. The lobby's chat always keeps 100 lines to scroll back through.
+- A quickslot that runs out of weapons to throw, bombs or food takes others of the kind from the bag, unless another slot has
+  some (`Refill`). When the first item is back it gets its slot again. Never potions, scrolls, raw meat, junk or
+  what is known to be cursed. "Refill Quick Slots From Bag" in Interface Settings, on by default.
+- What a hero threw comes back to them from the cells beside them too. Nobody else in the game can take it, and it looks faint to them.
+  Dropping it gives it away, and what a player who has left threw is anyone's. The owner is in the item's own save
+  (`Thrown`), so no message changed.
+- A box by the portrait shows what Heal takes next, and pulses red below a third of the health. Holding Heal (V, or L2) opens a wheel
+  of everything known to heal: Select or letting go uses it, Attack or a right click makes it the quick heal, Back cancels.
+- The bag is sorted by kind, better things first. "JUNK" on an item marks it with a coin and puts it last; shopkeepers have "Sell All Junk".
+- Fixed: a friend who got their backpack back after a fall was drawn without armour in the other windows (`Carried.merge`).
+- Checks: `LogFadeTest`; `choices` for owners and junk with two players; `solo` for healing, order and armour; in windows for the rest.
+
 ### To try with a real controller
 
 1. Inventory: L2 and R2 go between quick items, worn and bag; L1 and R1 change the bag.

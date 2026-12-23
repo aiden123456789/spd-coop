@@ -45,6 +45,7 @@ import com.watabou.noosa.Game;
 import java.io.IOException;
 import java.lang.reflect.Modifier;
 import java.net.InetAddress;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.ThrowingKnife;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -52,6 +53,10 @@ import java.util.TreeSet;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import java.util.zip.ZipFile;
+import spdcoop.api.Junk;
+import spdcoop.api.Thrown;
+import spdcoop.realtime.Marks;
+import spdcoop.realtime.PickUp;
 import spdcoop.net.Messages;
 import spdcoop.net.Protocol;
 import spdcoop.server.GameServer;
@@ -161,6 +166,8 @@ final class ChoiceCheck {
 		for (int i = 0; i < 10 && a.question != null; i++) { a.answer(0); until(20, () -> a.question != null); }
 
 		shop(room, ha, a, b);
+		junk(room, ha, a);
+		thrown(room, ha, hb, a, b);
 		windows(room, ha, a);
 		quests(room, ha, a);
 		flames(room, ha, hb, a, b);
@@ -240,6 +247,89 @@ final class ChoiceCheck {
 		check.check("a player buys and sells in a shop", offer && bought && menu && pick && price && sold && other.gold == 0 && other.question == null,
 				"offer " + offer + " bought " + bought + " menu " + menu + " pick " + pick + " price " + price + " sold " + sold + ", " + window.replace("\n", " "));
 		drain(c);
+	}
+
+	/** Marked in the bag by a client, and sold in one go by the host. The keeper from before is still there. */
+	private void junk(Room room, Hero h, NetCheck.Client c) throws Exception {
+		calm(room);
+		LeatherArmor old = new LeatherArmor();
+		give(room, h, old);
+		give(room, h, new ThrowingKnife().quantity(2));
+		until(400, () -> c.item(LeatherArmor.class) != null && c.item(ThrowingKnife.class) != null);
+		c.use(c.item(LeatherArmor.class), Marks.ACTION, 0); // one at a time: a hero does what was asked last
+		until(400, () -> Junk.is(c.item(LeatherArmor.class)));
+		c.use(c.item(ThrowingKnife.class), Marks.ACTION, 0);
+		boolean marked = until(400, () -> Junk.is(c.item(LeatherArmor.class)) && Junk.is(c.item(ThrowingKnife.class)));
+		c.use(c.item(ThrowingKnife.class), Marks.ACTION, 0);
+		boolean unmarked = until(400, () -> !Junk.is(c.item(ThrowingKnife.class)));
+		int gold = c.gold, worth = old.value();
+		Mob[] keeper = {null};
+		for (Mob m : room.level().mobs) if (m instanceof Shopkeeper) keeper[0] = m;
+		if (keeper[0] == null) {
+			int at = free(room, h, 1)[0];
+			room.withHero(h, () -> {
+				keeper[0] = new Shopkeeper();
+				keeper[0].pos = at;
+				com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene.add(keeper[0]);
+			});
+		}
+		until(20, () -> false);
+		click(room, c, keeper[0].pos);
+		boolean offer = until(4000, () -> offer(c, "Sell All Junk: 1 item, " + worth + " gold") >= 0);
+		String menu = c.question == null ? "" : c.question.choices().toString();
+		if (offer) c.answer(offer(c, "Sell All Junk"));
+		boolean sold = until(400, () -> c.item(LeatherArmor.class) == null && c.gold == gold + worth);
+		check.check("junk is marked by its player and sold all at once", marked && unmarked && offer && sold && c.item(ThrowingKnife.class) != null,
+				"marked " + marked + " unmarked " + unmarked + " offer " + offer + " sold " + sold + ", " + menu);
+		drain(c);
+	}
+
+	/** A weapon somebody threw can only be picked up by them, for as long as they are in the game. */
+	private void thrown(Room room, Hero ha, Hero hb, NetCheck.Client a, NetCheck.Client b) throws Exception {
+		calm(room);
+		int[] at = free(room, ha, 1);
+		a.use(a.item(ThrowingKnife.class), "THROW", 0);
+		boolean aim = until(400, () -> kind(a) == Messages.Question.KIND_CELL);
+		if (aim) a.answer(at[0]);
+		boolean landed = until(800, () -> room.level().heaps.get(at[0]) != null && room.level().heaps.get(at[0]).peek() instanceof ThrowingKnife);
+		boolean fewer = until(400, () -> a.item(ThrowingKnife.class).quantity() == 1);
+		int home = ha.pos, other = hb.pos;
+		boolean[] kept = {false, false}, sent = {false};
+		if (landed) {
+			room.withHero(hb, () -> {
+				hb.pos = at[0];
+				PickUp.sweep(hb);
+				Heap heap = room.level().heaps.get(at[0]);
+				kept[0] = heap != null && hb.belongings.getItem(ThrowingKnife.class) == null;
+				kept[1] = heap != null && !heap.peek().doPickUp(hb);
+				hb.pos = other;
+			});
+			Heap heap = room.level().heaps.get(at[0]);
+			sent[0] = heap != null && ((Thrown) heap.peek()).spdcoop$by() == ha.id();
+		}
+		boolean told = until(400, () -> b.lines.toString().contains("Only ann can take this."));
+		// One of somebody else's on the same cell stays apart from it, and beside it the thrower gets theirs back.
+		room.withHero(ha, () -> {
+			ha.pos = home;
+			PickUp.sweep(ha);
+		});
+		boolean back = room.level().heaps.get(at[0]) == null && until(400, () -> a.item(ThrowingKnife.class) != null && a.item(ThrowingKnife.class).quantity() == 2);
+		check.check("what a player throws is only theirs to pick up", aim && landed && kept[0] && kept[1] && sent[0] && told, "aim " + aim + " landed " + landed + " kept " + kept[0] + kept[1] + " owner " + sent[0] + " told " + told);
+		check.check("and comes back to them from the cell beside", fewer && back, "fewer " + fewer + ", adjacent " + room.level().adjacent(home, at[0]) + ", there " + room.level().heaps.get(at[0]));
+
+		ThrowingKnife free = new ThrowingKnife();
+		room.withHero(ha, () -> {
+			((Thrown) (Object) free).spdcoop$by(987654);
+			room.level().drop(free, at[0]);
+		});
+		boolean[] taken = {false};
+		room.withHero(hb, () -> {
+			hb.pos = at[0];
+			PickUp.sweep(hb);
+			taken[0] = hb.belongings.getItem(ThrowingKnife.class) == free && ((Thrown) (Object) free).spdcoop$by() == 0;
+			hb.pos = other;
+		});
+		check.check("what a player who is gone threw is anyone's", taken[0], "");
 	}
 
 	/** Windows the game opens at rare moments, built and read here without playing up to them. */

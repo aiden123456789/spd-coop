@@ -36,6 +36,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.Consumer;
 import spdcoop.api.Difficulty;
+import spdcoop.api.Thrown;
 import spdcoop.net.Codec;
 import spdcoop.net.Message;
 import spdcoop.net.Messages;
@@ -214,6 +215,12 @@ public final class GameServer implements AutoCloseable {
 	private int beats, failures;
 	private volatile boolean stopped;
 
+	/** What the player of the hero with this number is called, or null when they are not in the dungeon now. */
+	private String nameOf(int hero) {
+		for (Player p : players.values()) if (p.hero != null && p.hero.id() == hero) return p.seat.name;
+		return null;
+	}
+
 	/** Listens on {@code address}, or on every network interface when it is null. */
 	public GameServer(int port, InetAddress address, String password, long seed) throws IOException {
 		this(port, address, password, seed, null, false);
@@ -222,6 +229,7 @@ public final class GameServer implements AutoCloseable {
 	/** The run is saved in {@code file}, and goes on from there if {@code resume} is set and there is one. */
 	public GameServer(int port, InetAddress address, String password, long seed, Path file, boolean resume) throws IOException {
 		this.file = file;
+		Thrown.Party.names(this::nameOf);
 		this.password = password == null ? "" : password;
 		if (GamesInProgress.selectedClass == null) GamesInProgress.selectedClass = HeroClass.WARRIOR;
 		server.start(seed);

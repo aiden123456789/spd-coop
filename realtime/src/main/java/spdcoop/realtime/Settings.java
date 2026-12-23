@@ -5,6 +5,7 @@ import com.watabou.utils.GameSettings;
 import spdcoop.api.AttackMode;
 import spdcoop.api.Difficulty;
 import spdcoop.api.TurnView;
+import spdcoop.realtime.logic.LogFade;
 
 /** Player choices for real-time play, stored with the game's own settings. */
 public final class Settings {
@@ -16,6 +17,8 @@ public final class Settings {
 	/** From before there was a choice of three. Off then is off now. */
 	private static final String TURN_TRACK = "spdcoop_turn_track";
 	private static final String TURN_VIEW = "spdcoop_turn_view";
+	private static final String LOG_LINES = "spdcoop_log_lines";
+	private static final String QUICK_HEAL = "spdcoop_quick_heal";
 	private static final String TIMER_OPACITY = "spdcoop_timer_opacity";
 
 	private Settings() {}
@@ -91,4 +94,12 @@ public final class Settings {
 	}
 
 	public static void turnView(TurnView v) { GameSettings.put(TURN_VIEW, v.name()); }
+
+	/** How many messages above the newest stay before they fade out. */
+	public static int logLines() { return GameSettings.getInt(LOG_LINES, LogFade.USUAL, LogFade.LEAST, LogFade.MOST); }
+	public static void logLines(int count) { GameSettings.put(LOG_LINES, count); }
+
+	/** The class of the item the healing button uses first, or "" for whatever suits best. */
+	public static String quickHeal() { return GameSettings.getString(QUICK_HEAL, ""); }
+	public static void quickHeal(String item) { GameSettings.put(QUICK_HEAL, item); }
 }

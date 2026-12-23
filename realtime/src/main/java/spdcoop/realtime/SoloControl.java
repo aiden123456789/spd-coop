@@ -40,6 +40,7 @@ public final class SoloControl implements HeroControl {
 	}
 
 	@Override public void heal() { Heal.press(); }
+	@Override public void healWheel() { HealWheel.open(); }
 	@Override public void attackMode(AttackMode mode) { Settings.attackMode(mode); }
 	@Override public AttackMode attackMode() { return Settings.attackMode(); }
 	@Override public boolean realTime() { return RealTime.active(); }

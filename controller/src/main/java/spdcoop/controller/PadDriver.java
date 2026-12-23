@@ -36,6 +36,7 @@ import java.util.Map;
 import spdcoop.api.AttackMode;
 import spdcoop.api.HeroControl;
 import spdcoop.api.HeroControls;
+import spdcoop.base.Refill;
 import spdcoop.controller.logic.HighlightNav;
 import spdcoop.controller.logic.PadAction;
 import spdcoop.controller.logic.PadReader;
@@ -93,7 +94,7 @@ final class PadDriver {
 
 	/** Longest time between two presses that belong together, and how long one is ignored after a slot was marked by itself, in seconds. */
 	private static final float SPAM = 1, SETTLE = 0.5f;
-	private float sincePress = SPAM, settle;
+	private float sincePress = SPAM, settle, settleFor = SETTLE;
 	/** The quickslot whose item was used last, or -1. */
 	private int usedSlot = -1;
 	/** Where the last throw went: at an enemy, or else at a cell. */
@@ -108,6 +109,8 @@ final class PadDriver {
 	private boolean stickSpent;
 	/** How long Inventory has been down, or -1. A tap opens the inventory, holding it the wheel. */
 	private float inventoryFor = -1;
+	/** The same for Heal, which heals or opens the wheel of what does. */
+	private float healFor = -1;
 	/** How much longer the hero may take to finish what they do before a search is forgotten, in seconds. */
 	private float searchFor;
 	private static final float HOLD = 0.35f, SEARCH_WAITS = 1, AIM_WAITS = 2;
@@ -135,7 +138,7 @@ final class PadDriver {
 			putting = null;
 			paneAfter = null;
 			places.clear();
-			inventoryFor = -1;
+			inventoryFor = healFor = -1;
 			searchFor = aimFor = 0;
 			onRow = aimed = fireSoon = burst = again = false;
 			aimedFrom = null;
@@ -156,6 +159,7 @@ final class PadDriver {
 		boolean dungeon = s instanceof GameScene && Dungeon.hero != null && Dungeon.level != null;
 		Window window = topWindow(s);
 		windows(window != null, dungeon);
+		if (window != null || inPane) healFor = -1;
 		if (window instanceof RadialMenu wheel) {
 			wheel(pad, wheel);
 			return;
@@ -395,9 +399,22 @@ final class PadDriver {
 		for (PadAction a : new PadAction[] {PadAction.ATTACK, PadAction.ABILITY, PadAction.JOURNAL, PadAction.ZOOM_IN, PadAction.ZOOM_OUT})
 			if (pad.pressed(a)) hold(a);
 		HeroControl control = HeroControls.get();
-		if (pad.pressed(PadAction.HEAL) && control != null) control.heal();
+		if (control != null) healButton(pad, control);
 		if (pad.pressed(PadAction.MODE) && control != null && control.realTime())
 			control.attackMode(control.attackMode() == AttackMode.AUTO ? AttackMode.MANUAL : AttackMode.AUTO);
+	}
+
+	private void healButton(PadReader pad, HeroControl control) {
+		if (pad.pressed(PadAction.HEAL)) {
+			healFor = 0;
+		} else if (healFor >= 0 && !pad.held(PadAction.HEAL)) {
+			healFor = -1;
+			control.heal();
+		} else if (healFor >= 0 && (healFor += Game.elapsed) >= HOLD) {
+			healFor = -1;
+			wheelBy = PadAction.HEAL;
+			control.healWheel();
+		}
 	}
 
 	private void hero() {
@@ -458,7 +475,7 @@ final class PadDriver {
 		if (at < 0) return;
 		rest();
 		stickSpent = true;
-		if (!other && !(w instanceof ItemWheel i && i.putting())) toolBefore = null; // another slot is in use now
+		if (!other && w instanceof ItemWheel i && !i.putting()) toolBefore = null; // another slot is in use now
 		w.hide();
 		w.onSelect(at, other);
 	}
@@ -508,7 +525,7 @@ final class PadDriver {
 		if (sincePress >= SPAM) burst = false;
 		sincePress = 0;
 		if (settle > 0) { // still meant for the item that is used up
-			settle = SETTLE;
+			settle = settleFor;
 			return;
 		}
 		ToolRow.Tool tool = ToolRow.under();
@@ -568,12 +585,13 @@ final class PadDriver {
 	private void next() {
 		if (usedSlot < 0 || aiming() || !Dungeon.quickslot.isPlaceholder(usedSlot)) return;
 		int from = usedSlot, to = PadSettings.nextAlike() && !inPane ? Alike.next(from) : -1;
+		if (to < 0 && Refill.fill(from)) to = from;
 		usedSlot = -1;
 		QuickSlotButton.cancel(); // a press that came too late may have left its crosshair there
 		ToolRow.Tool at = onRow ? ToolRow.under() : null;
 		if (at == null || at.slot() != from) return;
 		if (to < 0) { // more presses of the same burst would ask for another item for the slot
-			settle = SETTLE;
+			settle = settleFor = SPAM + SETTLE; // a throw takes about a second, and so do the presses
 			aimFor = 0;
 			return;
 		}
@@ -589,7 +607,7 @@ final class PadDriver {
 				again = same;
 			} else {
 				aimFor = 0;
-				if (!Alike.thrown(Dungeon.quickslot.getItem(to))) settle = SETTLE;
+				if (!Alike.thrown(Dungeon.quickslot.getItem(to))) settle = settleFor = SETTLE;
 			}
 			return;
 		}

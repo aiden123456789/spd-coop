@@ -14,8 +14,11 @@ public interface HeroControl {
 	/** Picks an enemy by actor id, or -1 to clear it. */
 	void target(int actorId);
 
-	/** Uses the item that heals the hero best. */
+	/** Uses the item the player has chosen to heal with, or the one that heals the hero best. */
 	void heal();
+
+	/** Shows everything that heals, to use one or to choose what {@link #heal} takes first. */
+	default void healWheel() {}
 
 	void attackMode(AttackMode mode);
 

@@ -41,7 +41,7 @@ Its main flaw is that there is **one clock for the whole room**:
 | Vision | Fog and explored map are per hero | `engine/game/visited_cells.py` |
 | XP | Killer gets full XP. Other living heroes on that floor get half, rounded up | `engine/game/mob_death.py`, `_award_kill_xp` |
 | Gold | Per hero | `engine/game/npc_economy.py` |
-| Floor loot | First to pick it up owns it | `engine/game/items.py` |
+| Floor loot | First to pick it up owns it. In this mod a thrown weapon stays its thrower's | `engine/game/items.py` |
 | Friendly fire | Direct attacks cannot hit allies. **Bombs can** | `engine/game/bombs.py`, `_explosion_victims` |
 | Enemy targeting | Current aggro target, else the nearest visible hostile | `engine/game/ai_spd_common.py` |
 | Boss entry | Party vote for Tengu and Dwarf King only | `tengu_arena.py`, `ai_dwarf_king.py` |
