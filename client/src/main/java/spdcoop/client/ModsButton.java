@@ -3,22 +3,21 @@ package spdcoop.client;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Button;
-import com.watabou.noosa.BitmapText;
+import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
 import spdcoop.base.ui.UpdateCheck;
 import spdcoop.base.ui.WndMods;
 
 /** The "N Mods Installed" line on the title screen: plain text that opens the Mods window. */
 public final class ModsButton extends Button {
-	private final BitmapText text;
+	private final RenderedTextBlock text;
 	private int seen = UpdateCheck.changed();
 
 	/** Called when a background check finishes, so the title screen can lay itself out again. */
 	public Runnable onChanged;
 
 	public ModsButton(String words) {
-		text = new BitmapText(words, PixelScene.pixelFont);
-		text.measure();
-		text.hardlight(0x888888);
+		text = PixelScene.renderTextBlock(words, 6);
+		text.hardlight(0xE0E0D8);
 		add(text);
 	}
 
@@ -29,8 +28,8 @@ public final class ModsButton extends Button {
 	@Override
 	protected void layout() {
 		super.layout();
-		text.x = x;
-		text.y = y;
+		text.setPos(x, y);
+		PixelScene.align(text);
 	}
 
 	@Override
@@ -46,12 +45,10 @@ public final class ModsButton extends Button {
 	protected void onClick() { ShatteredPixelDungeon.scene().addToFront(new WndMods()); }
 
 	public void enable(boolean enabled) {
-		// Button doesn't have enable; we can use visible instead
-		visible = enabled;
+		visible = active = enabled;
 	}
 
 	public void alpha(float a) {
-		// Visual has alpha, but Button might not expose it; call it on the text
 		text.alpha(a);
 	}
 }

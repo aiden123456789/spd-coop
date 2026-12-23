@@ -804,6 +804,21 @@ Not checked: two computers, the firewall prompt.
 - Checks: `LogFadeTest`, six AFK checks in `NetCheck` over real sockets, `gradlew test repoRules`, all 11
   headless parts, and two players in real windows at interface sizes 0 and 2: AFK and back, and a fight.
 
+### Every window held against its picture
+
+- All pictures in `run/concepts` were compared with the build in real windows. Rebuilt to match: the Multiplayer
+  window's two pages, Edit Game, the lobby (as high as its party) and the Mods window. They share the
+  settings' width, title line, `Heading` and `Choice`; `Divider`, whose lines never showed, is gone.
+- The Mods window had no Check Now button, cut names short and wrote its footer over the frame. Fabric Loader
+  and MixinExtras are no longer counted as mods. "Up To Date" is only said of a page that answered.
+- Mod updates: one question per page, and by itself only once while the game runs. It was one per mod each time
+  the title screen opened, which used up GitHub's 60 an hour.
+- Title screen: the version lines are small, grey, and "N Mods Installed" is white.
+- Smaller: the swords on the Gameplay tab, words on tabs in the middle, the wheel says "Pick a slot for it" and
+  "Now: ..." while an item looks for a slot, X on an item in the bag is always "Quick slot on/off".
+- Left different on purpose: the game's own window corners; Stick Dead Zone has steps of 5%, as its default is
+  35%; X is faded on gear that cannot go in a quick slot; Continue Saved Game is faded when there is none.
+
 ### To try with a real controller
 
 1. Inventory: L2 and R2 go between quick items, worn and bag; L1 and R1 change the bag.

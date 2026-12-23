@@ -43,7 +43,7 @@ public final class GameplayTab extends Component {
 		title.hardlight(Window.TITLE_COLOR);
 		add(line = new ColorBlock(1, 1, 0xFF000000));
 		add(mods = new Heading("Mods"));
-		add(modsButton = new RedButton("Mods And Versions", 7) {
+		add(modsButton = new RedButton("Mods And Versions") {
 			@Override protected void onClick() { ShatteredPixelDungeon.scene().addToFront(new WndMods()); }
 		});
 		add(checkUpdates = box("Check For Updates", GameSettings.getBoolean(CHECK, true), on -> {

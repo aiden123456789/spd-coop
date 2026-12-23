@@ -2,19 +2,23 @@ package spdcoop.client;
 
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
+import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
-import com.shatteredpixel.shatteredpixeldungeon.ui.Button;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RedButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndMessage;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndTabbed;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndTextInput;
+import com.watabou.noosa.ColorBlock;
 import com.watabou.noosa.ui.Component;
 import com.watabou.utils.GameSettings;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import spdcoop.api.Difficulty;
+import spdcoop.base.ui.Choice;
+import spdcoop.base.ui.Heading;
+import spdcoop.base.ui.Rows;
 import spdcoop.net.Protocol;
 import spdcoop.realtime.Settings;
 import spdcoop.server.RunSave;
@@ -28,7 +32,10 @@ import spdcoop.server.ws.WsConnection;
  * and only one of them is ever being typed into.
  */
 public final class WndMultiplayer extends WndTabbed {
-	private static final int WIDTH = 200, GAP = 2, FIELD = 14, ROW = 20, LINE = 16;
+	private static final int ROW = 16, EDIT = 33, SHOWN = 4;
+	/** Room between the last row and the tabs. */
+	private static final int END = 6;
+	private static final int GREY = 0xB0B0A4, PALE = 0xE0C8C0;
 	static final String NAME = "spdcoop_name", CLASS = "spdcoop_class", ADDRESS = "spdcoop_address",
 			PORT = "spdcoop_port", OPEN = "spdcoop_open", LISTED = "spdcoop_listed";
 	/** Kept while the game runs, never written to disk. */
@@ -42,29 +49,28 @@ public final class WndMultiplayer extends WndTabbed {
 		}
 	};
 
+	private final int wide = Rows.window();
 	private final FieldBox.Fields fields = new FieldBox.Fields();
 	private final Component joinPage = new Component(), hostPage = new Component();
 	private final FieldBox nameBox;
 	private FieldBox addressBox, portBox, passBox, portBoxHost;
 	private Tab joinTab, hostTab;
-	private RedButton local, anyone, listedBtn, easy, normal;
 	private RenderedTextBlock note;
 	private String saved;
 
 	public WndMultiplayer() {
 		RenderedTextBlock title = PixelScene.renderTextBlock("Multiplayer", 9);
 		title.hardlight(TITLE_COLOR);
-		title.setPos((WIDTH - title.width()) / 2, 2);
 		add(title);
-		float top = title.bottom() + GAP;
+		ColorBlock line = new ColorBlock(1, 1, 0xFF000000);
+		add(line);
+		float top = new Rows(wide).title(title, line).bottom() + 1;
 
-		nameBox = new FieldBox(fields, "Name", WndMultiplayer::name, Protocol.NAME_MAX, v -> GameSettings.put(NAME, v));
-		nameBox.setRect(0, top, 116, FIELD);
+		nameBox = new FieldBox(fields, "Name", WndMultiplayer::name, Protocol.NAME_MAX, v -> GameSettings.put(NAME, v), false, true);
 		add(nameBox);
 		HeroBox hero = new HeroBox();
-		hero.setRect(118, top, 82, FIELD);
 		add(hero);
-		top += FIELD + GAP;
+		top = pair(top, ROW, nameBox, hero) + 1;
 
 		add(joinPage);
 		add(hostPage);
@@ -77,186 +83,186 @@ public final class WndMultiplayer extends WndTabbed {
 		hostTab = add(new LabeledTab("Host"));
 		select(joinTab);
 
-		resize(WIDTH, (int) Math.max(joinBottom, hostBottom));
+		resize(wide, (int) Math.ceil(Math.max(joinBottom, hostBottom)) + END);
 		layoutTabs();
+	}
+
+	/** Two side by side, or one below the other on a narrow screen. Returns where they end. */
+	private float pair(float y, float high, Component a, Component b) {
+		if (!Rows.wide(wide)) {
+			a.setRect(0, y, wide, high);
+			b.setRect(0, y + high + 1, wide, high);
+			return y + 2 * high + 1;
+		}
+		float half = (wide - 1) / 2f;
+		a.setRect(0, y, half, high);
+		b.setRect(half + 1, y, half, high);
+		return y + high;
+	}
+
+	private float heading(Component page, String words, float y) {
+		Heading h = new Heading(words);
+		h.setRect(0, y, wide, Heading.HEIGHT);
+		page.add(h);
+		return y + Heading.HEIGHT + 2;
 	}
 
 	/** The Join page: games remembered, then a new address to type in. Returns where the page ends. */
 	private float buildJoin(float top) {
-		float y = top;
-		Divider recent = new Divider("Recent Games");
-		recent.setRect(0, y, WIDTH, recent.height());
-		joinPage.add(recent);
-		y += recent.height() + GAP;
-
+		float y = heading(joinPage, "Recent Games", top);
 		List<RememberedGames.Game> games = RememberedGames.all();
 		if (games.isEmpty()) {
 			RenderedTextBlock none = PixelScene.renderTextBlock(6);
-			none.setHightlighting(false);
-			none.hardlight(0x888888);
-			none.text("Games you join are kept here, so one press joins them again.", WIDTH - 6);
-			none.setPos(3, y);
+			none.hardlight(GREY);
+			none.text("Games you join are kept here, so one press joins them again.", wide - 4);
+			none.setPos(2, y);
 			PixelScene.align(none);
 			joinPage.add(none);
-			y += none.height() + GAP;
+			y = none.bottom() + 3;
 		}
-		for (RememberedGames.Game g : games.subList(0, Math.min(4, games.size()))) {
-			Row row = new Row(g);
-			row.setRect(0, y, WIDTH - 40, ROW);
+		for (RememberedGames.Game g : games.subList(0, Math.min(SHOWN, games.size()))) {
+			Recent row = new Recent(g);
+			row.setRect(0, y, wide - EDIT - 1, ROW + 1);
 			joinPage.add(row);
-			RenderedTextBlock when = PixelScene.renderTextBlock(RememberedGames.playedWhen(g.lastPlayed()), 6);
-			when.setHightlighting(false);
-			when.hardlight(0xDDDDDD);
-			when.setPos(WIDTH - 42 - when.width(), y + (ROW - when.height()) / 2f);
-			PixelScene.align(when);
-			joinPage.add(when);
 			RedButton edit = new RedButton("Edit", 6) {
 				@Override protected void onClick() { edit(g); }
 			};
-			edit.setRect(WIDTH - 40, y + (ROW - 16) / 2f, 40, 16);
+			edit.setRect(wide - EDIT, y, EDIT, ROW + 1);
 			joinPage.add(edit);
-			y += ROW + GAP;
+			y += ROW + 2;
 		}
-
-		Divider fresh = new Divider("New Address");
-		fresh.setRect(0, y, WIDTH, fresh.height());
-		joinPage.add(fresh);
-		y += fresh.height() + GAP;
+		y = heading(joinPage, "New Address", y + 1);
 
 		addressBox = new FieldBox(fields, "Address", WndMultiplayer::hostOnly, 100, v -> GameSettings.put(ADDRESS, v));
-		addressBox.setRect(0, y, 80, FIELD);
-		joinPage.add(addressBox);
 		portBox = new FieldBox(fields, "Port", () -> Integer.toString(port()), 5, PORT_SET);
-		portBox.setRect(82, y, 40, FIELD);
-		joinPage.add(portBox);
 		RedButton join = new RedButton("Join", 6) {
 			@Override protected void onClick() { joinNew(); }
 		};
-		join.setRect(124, y, 28, FIELD);
-		joinPage.add(join);
 		RedButton list = new RedButton("List Games", 6) {
 			@Override protected void onClick() { look(); }
 		};
-		list.setRect(154, y, 46, FIELD);
+		joinPage.add(addressBox);
+		joinPage.add(portBox);
+		joinPage.add(join);
 		joinPage.add(list);
-		return y + FIELD;
+		if (Rows.wide(wide)) {
+			list.setRect(wide - 43, y, 43, ROW);
+			join.setRect(list.left() - 32, y, 31, ROW);
+			portBox.setRect(join.left() - 49, y, 48, ROW);
+			addressBox.setRect(0, y, portBox.left() - 1, ROW);
+			return y + ROW;
+		}
+		return pair(pair(y, ROW, addressBox, portBox) + 1, ROW, join, list);
 	}
 
 	/** The Host page: who may join, at what difficulty, on what port and password, and how it goes on. */
 	private float buildHost(float top) {
-		float y = top;
-		Divider yours = new Divider("Your Game");
-		yours.setRect(0, y, WIDTH, yours.height());
-		hostPage.add(yours);
-		y += yours.height() + GAP;
+		float y = heading(hostPage, "Your Game", top);
+		y = choice(y, new Choice(6, "Who Can Join", () -> !open() ? 0 : listed() ? 2 : 1, i -> {
+			GameSettings.put(OPEN, i > 0);
+			if (i > 0) GameSettings.put(LISTED, i == 2);
+			refreshNote();
+		}, "This Computer", "Anyone", "Anyone, Listed"));
+		y = choice(y, new Choice(6, "Difficulty", () -> Settings.chosenDifficulty().ordinal(),
+				i -> Settings.chooseDifficulty(Difficulty.values()[i]), "Easy", "Normal"));
 
-		hostPage.add(label("Who Can Join", 2, y));
-		local = choice("This Computer", 48, y, 52, () -> GameSettings.put(OPEN, false));
-		anyone = choice("Anyone", 102, y, 30, () -> { GameSettings.put(OPEN, true); GameSettings.put(LISTED, false); });
-		listedBtn = choice("Anyone, Listed", 134, y, 64, () -> { GameSettings.put(OPEN, true); GameSettings.put(LISTED, true); });
-		y += LINE + GAP;
-
-		hostPage.add(label("Difficulty", 2, y));
-		easy = choice("Easy", 46, y, 74, () -> Settings.chooseDifficulty(Difficulty.EASY));
-		normal = choice("Normal", 122, y, 74, () -> Settings.chooseDifficulty(Difficulty.NORMAL));
-		y += LINE + GAP;
-
-		portBoxHost = new FieldBox(fields, "Port", () -> Integer.toString(port()), 5, PORT_SET);
-		portBoxHost.setRect(0, y, 96, FIELD);
+		portBoxHost = new FieldBox(fields, "Port", () -> Integer.toString(port()), 5, v -> {
+			PORT_SET.accept(v);
+			refreshNote();
+		});
 		hostPage.add(portBoxHost);
-		passBox = new FieldBox(fields, "Password", () -> password, 64, v -> password = v, true);
-		passBox.setRect(100, y, 100, FIELD);
+		passBox = new FieldBox(fields, "Password", () -> password, 64, v -> password = v, true, false);
 		hostPage.add(passBox);
-		y += FIELD + GAP;
+		y = pair(y, ROW, portBoxHost, passBox) + 3;
 
 		note = PixelScene.renderTextBlock(6);
 		note.setHightlighting(false);
-		note.hardlight(0x888888);
-		refreshNote();
-		note.setPos(3, y);
-		PixelScene.align(note);
+		note.hardlight(GREY);
 		hostPage.add(note);
-		y += note.height() + GAP;
+		note.setPos(2, y);
+		refreshNote();
+		y = note.bottom() + 3;
 
 		saved = RunSave.summary(HostProcess.save());
-		RedButton cont = new RedButton("Continue Saved Game" + (saved == null ? "" : "\n" + rearrange(saved)), 6) {
-			@Override protected void onClick() { host(saved == null); }
-		};
-		cont.multiline = true;
-		cont.setRect(0, y, 118, 20);
+		RedButton cont = new Continue(saved == null ? null : rearrange(saved));
 		hostPage.add(cont);
 		RedButton start = new RedButton("Start New Game", 6) {
 			@Override protected void onClick() { host(true); }
 		};
-		start.setRect(120, y, 78, 20);
 		hostPage.add(start);
-		y += 20;
-
-		refreshChoices();
-		return y;
+		return pair(y, 20, cont, start);
 	}
 
-	/** One remembered game: pressing it joins, with its name and address shown and Edit beside it. */
-	private final class Row extends Button {
-		private final RememberedGames.Game game;
-		private final RenderedTextBlock name, addr;
+	private float choice(float y, Choice c) {
+		float high = c.wanted(ROW);
+		c.setRect(0, y, wide, high);
+		hostPage.add(c);
+		return y + high + 1;
+	}
 
-		Row(RememberedGames.Game g) {
+	/** Goes on with the saved game, and says below that which one it is. */
+	private final class Continue extends RedButton {
+		private final RenderedTextBlock which;
+
+		Continue(String run) {
+			super("Continue Saved Game", 6);
+			which = PixelScene.renderTextBlock(6);
+			which.setHightlighting(false);
+			which.text(run == null ? "None Yet" : run);
+			which.hardlight(PALE);
+			add(which);
+			enable(run != null);
+			which.alpha(run != null ? 1 : 0.3f);
+		}
+
+		@Override protected void onClick() { host(false); }
+
+		@Override protected void layout() {
+			super.layout();
+			if (which == null) return;
+			text.setPos(text.left(), y + height / 2 - text.height() - 1);
+			PixelScene.align(text);
+			which.setPos(x + (width - which.width()) / 2, y + height / 2 + 1);
+			PixelScene.align(which);
+		}
+	}
+
+	/** One remembered game: pressing it joins. Its name and address, and when it was last played. */
+	private final class Recent extends RedButton {
+		private final RememberedGames.Game game;
+		private final RenderedTextBlock address, when;
+
+		Recent(RememberedGames.Game g) {
+			super(" ", 6);
 			game = g;
-			name = PixelScene.renderTextBlock(g.name().isEmpty() ? g.address() : g.name(), 6);
-			name.setHightlighting(false);
-			name.hardlight(0xFFFFFF);
-			addr = PixelScene.renderTextBlock(g.address(), 6);
-			addr.setHightlighting(false);
-			addr.hardlight(0xAAAAAA);
-			add(name);
-			add(addr);
+			text.setHightlighting(false); // names are not markup
+			text.text(g.name().isEmpty() ? g.host() : g.name());
+			address = pale(g.address());
+			when = pale(RememberedGames.playedWhen(g.lastPlayed()));
+		}
+
+		private RenderedTextBlock pale(String what) {
+			RenderedTextBlock t = PixelScene.renderTextBlock(6);
+			t.setHightlighting(false);
+			t.text(what);
+			t.hardlight(PALE);
+			add(t);
+			return t;
 		}
 
 		@Override protected void onClick() { join(game.host(), game.port(), game.name()); }
 
 		@Override protected void layout() {
 			super.layout();
-			name.setPos(x + 3, y + 1);
-			PixelScene.align(name);
-			addr.setPos(x + 3, name.bottom() + 1);
-			PixelScene.align(addr);
+			if (when == null) return;
+			text.setPos(x + 5, y + height / 2 - text.height() - 1);
+			PixelScene.align(text);
+			address.setPos(x + 5, y + height / 2 + 1);
+			PixelScene.align(address);
+			when.setPos(x + width - 5 - when.width(), y + (height - when.height()) / 2);
+			PixelScene.align(when);
 		}
 	}
-
-	private static RenderedTextBlock label(String what, float x, float y) {
-		RenderedTextBlock t = PixelScene.renderTextBlock(what, 6);
-		t.setHightlighting(false);
-		t.hardlight(0xAAAAAA);
-		t.setPos(x, y + (LINE - t.height()) / 2f);
-		PixelScene.align(t);
-		return t;
-	}
-
-	private RedButton choice(String what, float x, float y, float w, Runnable pick) {
-		RedButton b = new RedButton(what, 6) {
-			@Override protected void onClick() {
-				pick.run();
-				refreshChoices();
-				refreshNote();
-			}
-		};
-		b.setRect(x, y, w, LINE);
-		hostPage.add(b);
-		return b;
-	}
-
-	private void refreshChoices() {
-		boolean open = open(), listed = listed();
-		color(local, !open);
-		color(anyone, open && !listed);
-		color(listedBtn, open && listed);
-		boolean easyNow = Settings.chosenDifficulty() == Difficulty.EASY;
-		color(easy, easyNow);
-		color(normal, !easyNow);
-	}
-
-	private static void color(RedButton b, boolean on) { b.textColor(on ? TITLE_COLOR : 0xFFFFFF); }
 
 	private void refreshNote() {
 		String what;
@@ -267,13 +273,16 @@ public final class WndMultiplayer extends WndTabbed {
 			what = at.isEmpty() ? "Hosting on port " + port() + "."
 					: "Others join at " + String.join(" or ", at) + ", port " + port() + ".";
 		}
-		note.text(what, WIDTH - 6);
+		note.text(what, wide - 4);
 	}
 
 	/** "Ann, Bob - floor 4" as "Floor 4: Ann, Bob", for the button that goes on with it. */
 	private static String rearrange(String saved) {
 		int dash = saved.indexOf(" - floor ");
-		return dash < 0 ? saved : "Floor " + saved.substring(dash + 9) + ": " + saved.substring(0, dash);
+		if (dash < 0) return saved;
+		List<String> names = new ArrayList<>();
+		for (String n : saved.substring(0, dash).split(", ")) names.add(Messages.capitalize(n));
+		return "Floor " + saved.substring(dash + 9) + ": " + String.join(", ", names);
 	}
 
 	@Override
@@ -291,6 +300,7 @@ public final class WndMultiplayer extends WndTabbed {
 		portBox.refresh();
 		if (portBoxHost != null) portBoxHost.refresh();
 		passBox.refresh();
+		refreshNote();
 	}
 
 	private void edit(RememberedGames.Game g) {

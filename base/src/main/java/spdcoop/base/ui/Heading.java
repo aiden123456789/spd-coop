@@ -7,7 +7,7 @@ import com.watabou.noosa.ui.Component;
 
 /** A line across the window with a word in the middle, above rows that belong together. */
 public final class Heading extends Component {
-	static final float HEIGHT = 8;
+	public static final float HEIGHT = 8;
 	private static final int GREY = 0xAAAAAA;
 
 	private final RenderedTextBlock text;

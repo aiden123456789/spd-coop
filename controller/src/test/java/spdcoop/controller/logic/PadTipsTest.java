@@ -47,7 +47,7 @@ class PadTipsTest {
 	@Test
 	void theInventorySaysWhatXWouldDoAndWhenWaitingDoesNothing() {
 		assertEquals("Quick slot on/off", label(pane(false, true, false, true), PadAction.QUICKSWAP));
-		assertEquals("Take out", label(pane(false, true, true, true), PadAction.QUICKSWAP));
+		assertEquals("Quick slot on/off", label(pane(false, true, true, true), PadAction.QUICKSWAP));
 		assertEquals("Take out", label(pane(true, true, true, true), PadAction.QUICKSWAP));
 		assertEquals("Choose item", label(pane(true, false, false, true), PadAction.QUICKSWAP));
 		assertEquals(null, label(pane(true, true, true, true), PadAction.SLOT_LEFT));

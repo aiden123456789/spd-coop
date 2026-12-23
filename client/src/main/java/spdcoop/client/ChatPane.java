@@ -54,7 +54,7 @@ final class ChatPane extends Component {
 			RenderedTextBlock t = PixelScene.renderTextBlock(6);
 			t.setHightlighting(false); // what players write is not markup
 			t.text(line, (int) width - 4);
-			t.setPos(0, at);
+			t.setPos(2, at);
 			PixelScene.align(t);
 			text.add(t);
 			at = t.bottom() + GAP;

@@ -17,11 +17,15 @@ import java.util.regex.Pattern;
 public final class UpdateCheck {
 	private static final Pattern TAG = Pattern.compile("\"tag_name\"\\s*:\\s*\"([^\"]+)\"");
 	private static final AtomicBoolean running = new AtomicBoolean();
+	/** By repo: its newest version, or "" if it has none yet. A repo that could not be asked is not in here. */
 	private static final Map<String, String> latest = new HashMap<>();
 	private static volatile int changed;
 	private static volatile boolean done;
 
 	private UpdateCheck() {}
+
+	/** The check the game makes by itself, once while it runs: GitHub answers only so many questions an hour. */
+	public static void startOnce() { if (!done) start(); }
 
 	/** Starts a check if one is not already going. */
 	public static void start() {
@@ -36,9 +40,9 @@ public final class UpdateCheck {
 		try {
 			Map<String, String> found = new HashMap<>();
 			for (Mods.Entry e : Mods.installed()) {
-				if (e.repo == null) continue;
+				if (e.repo == null || found.containsKey(e.repo)) continue; // several mods share a page
 				String tag = fetch(e.repo);
-				if (tag != null) found.put(e.name, tag);
+				if (tag != null) found.put(e.repo, tag);
 			}
 			synchronized (latest) {
 				latest.clear();
@@ -51,14 +55,16 @@ public final class UpdateCheck {
 		}
 	}
 
-	/** The newest release tag of a repo without its "v", or null if there is none or it failed. */
+	/** The newest release tag of a repo without its "v", "" if there is none, or null if it failed. */
 	private static String fetch(String repo) {
 		try {
 			HttpURLConnection c = (HttpURLConnection) URI.create("https://api.github.com/repos/" + repo + "/releases/latest").toURL().openConnection();
 			c.setRequestProperty("User-Agent", "spd-coop");
 			c.setConnectTimeout(8000);
 			c.setReadTimeout(8000);
-			if (c.getResponseCode() != 200) return null;
+			int code = c.getResponseCode();
+			if (code == 404) return "";
+			if (code != 200) return null;
 			try (InputStream in = c.getInputStream()) {
 				Matcher m = TAG.matcher(new String(in.readAllBytes(), StandardCharsets.UTF_8));
 				return m.find() ? strip(m.group(1)) : null;
@@ -76,18 +82,21 @@ public final class UpdateCheck {
 	/** Whether a check has finished at least once. */
 	public static boolean checked() { return done; }
 
+	/** Whether the entry's page could be asked. */
+	public static boolean known(Mods.Entry e) { return latest(e) != null; }
+
 	/** Counts up each time a check finishes, so a screen can tell when to look again. */
 	public static int changed() { return changed; }
 
-	/** The newest version found for an entry, or null if none was found. */
+	/** The newest version found for an entry, "" if none is out, or null if it is not known. */
 	public static String latest(Mods.Entry e) {
-		synchronized (latest) { return latest.get(e.name); }
+		synchronized (latest) { return latest.get(e.repo); }
 	}
 
 	/** Whether an entry has a newer version out there. */
 	public static boolean out(Mods.Entry e) {
 		String v = latest(e);
-		return v != null && newer(v, e.version);
+		return v != null && !v.isEmpty() && newer(v, e.version);
 	}
 
 	/** Whether version a is newer than version b, number by number. */

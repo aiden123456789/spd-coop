@@ -2,6 +2,7 @@ package spdcoop.client.mixin;
 
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.TitleScene;
+import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
 import com.shatteredpixel.shatteredpixeldungeon.ui.StyledButton;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndMessage;
 import com.watabou.noosa.BitmapText;
@@ -25,7 +26,9 @@ import spdcoop.client.TitleButton;
 /** Puts Multiplayer among the title screen's buttons, shows the mod's version and any updates under the game's own, and explains there why a network game ended. */
 @Mixin(TitleScene.class)
 abstract class TitleSceneMixin extends PixelScene {
-	private static final int GREY = 0x888888, YELLOW = 0xF2C05C;
+	private static final int GREY = 0x9A9A9A, YELLOW = 0xFFFF44;
+	/** From one line to the next. */
+	private static final float LINE = 7;
 
 	@Shadow private StyledButton btnPlay;
 	@Shadow private StyledButton btnSupport;
@@ -39,7 +42,7 @@ abstract class TitleSceneMixin extends PixelScene {
 	@Shadow private float uiAlpha;
 
 	@Unique private TitleButton spdcoop$multiplayer;
-	@Unique private final List<BitmapText> spdcoop$rows = new ArrayList<>();
+	@Unique private final List<RenderedTextBlock> spdcoop$rows = new ArrayList<>();
 	@Unique private ModsButton spdcoop$installed;
 	@Unique private float spdcoop$versionX, spdcoop$versionY;
 
@@ -52,7 +55,7 @@ abstract class TitleSceneMixin extends PixelScene {
 		spdcoop$multiplayer = b;
 		spdcoop$versionX = version.x;
 		spdcoop$versionY = version.y;
-		if (GameSettings.getBoolean("spdcoop_check_mod_updates", true)) UpdateCheck.start();
+		if (GameSettings.getBoolean("spdcoop_check_mod_updates", true)) UpdateCheck.startOnce();
 		spdcoop$stack();
 		String notice = NetGame.takeNotice();
 		if (notice != null) addToFront(new WndMessage(notice));
@@ -60,42 +63,38 @@ abstract class TitleSceneMixin extends PixelScene {
 
 	/** Under the game's version: our version, any mod with an update out, and how many mods are installed. */
 	@Unique private void spdcoop$stack() {
-		if (spdcoop$installed != null) spdcoop$installed.kill();
+		if (spdcoop$installed != null) spdcoop$installed.killAndErase();
 		spdcoop$installed = null;
-		for (BitmapText t : spdcoop$rows) t.kill();
+		for (RenderedTextBlock t : spdcoop$rows) t.killAndErase();
 		spdcoop$rows.clear();
-		version.y = spdcoop$versionY;
+		version.visible = false; // it is written again in the size of the lines below it
 
 		List<Mods.Entry> mods = Mods.installed();
-		List<BitmapText> lines = new ArrayList<>();
+		List<RenderedTextBlock> lines = new ArrayList<>();
+		lines.add(spdcoop$line(version.text(), GREY));
 		lines.add(spdcoop$line("Co-op v" + Mods.coopVersion(), GREY));
 		for (Mods.Entry e : mods)
 			if (UpdateCheck.out(e)) lines.add(spdcoop$line(e.name + " v" + UpdateCheck.latest(e) + " Is Out", YELLOW));
 
 		float right = spdcoop$versionX + version.width();
-		float cursor = spdcoop$versionY + version.height();
-		ModsButton count = new ModsButton(mods.size() + " Mods Installed");
-		cursor -= count.textHeight();
-		count.setRect(right - count.textWidth(), cursor, count.textWidth(), count.textHeight());
+		float top = spdcoop$versionY + version.height() - LINE;
+		ModsButton count = new ModsButton(mods.size() == 1 ? "1 Mod Installed" : mods.size() + " Mods Installed");
+		count.setRect(right - count.textWidth(), top, count.textWidth(), count.textHeight());
 		add(count);
 		spdcoop$installed = count;
 		count.onChanged = this::spdcoop$stack;
-		cursor -= 1;
 		for (int i = lines.size() - 1; i >= 0; i--) {
-			BitmapText t = lines.get(i);
-			cursor -= t.height();
-			t.x = right - t.width();
-			t.y = cursor;
+			RenderedTextBlock t = lines.get(i);
+			top -= LINE;
+			t.setPos(right - t.width(), top);
+			align(t);
 			add(t);
 			spdcoop$rows.add(t);
-			cursor -= 1;
 		}
-		version.y = cursor - version.height();
 	}
 
-	@Unique private BitmapText spdcoop$line(String words, int color) {
-		BitmapText t = new BitmapText(words, PixelScene.pixelFont);
-		t.measure();
+	@Unique private RenderedTextBlock spdcoop$line(String words, int color) {
+		RenderedTextBlock t = renderTextBlock(words, 6);
 		t.hardlight(color);
 		return t;
 	}
@@ -108,7 +107,7 @@ abstract class TitleSceneMixin extends PixelScene {
 			spdcoop$multiplayer.enable(alpha != 0);
 			spdcoop$multiplayer.alpha(alpha);
 		}
-		for (BitmapText t : spdcoop$rows) t.alpha(alpha);
+		for (RenderedTextBlock t : spdcoop$rows) t.alpha(alpha);
 		if (spdcoop$installed != null) {
 			spdcoop$installed.enable(alpha != 0);
 			spdcoop$installed.alpha(alpha);

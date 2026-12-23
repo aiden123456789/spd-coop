@@ -13,7 +13,10 @@ public final class TabArt {
 	/** The game's tabs, from bright to shaded, and what those colours are in the window above. */
 	private static final int[] TAB = {0x393B35, 0x333530, 0x2E2F2A}, WINDOW = {0x3E4039, 0x383A34, 0x32332E};
 	private static final String SWORDS = "spdcoop:swords";
-	private static final int SIZE = 15, BLADE = 0xD8DBCAFF, SHADE = 0x8F9484FF, EDGE = 0x1B1C19FF;
+	private static final int SIZE = 15, BLADE = 0x9DA68AFF, EDGE = 0x23241FFF;
+	private static final String[] PICTURE = {
+			"#.........#", "##.......##", ".##.....##.", "..##...##..", "...##.##...", "....###....",
+			".#.##.##.#.", ".###...###.", "..##...##..", ".#.#...#.#.", "#.........#"};
 
 	private static Pixmap tabs;
 
@@ -43,14 +46,12 @@ public final class TabArt {
 			SmartTexture t = TextureCache.create(SWORDS, 16, 16);
 			Pixmap p = new Pixmap(16, 16, Pixmap.Format.RGBA8888);
 			p.setBlending(Pixmap.Blending.None);
-			for (int pass = 0; pass < 2; pass++) for (boolean flip : new boolean[] {true, false}) {
-				for (int i = 0; i < 10; i++) {
-					dot(p, flip, 1 + i, 1 + i, pass, BLADE);
-					dot(p, flip, 2 + i, 1 + i, pass, SHADE);
-				}
-				for (int i = -2; i <= 2; i++) dot(p, flip, 10 + i, 10 - i, pass, SHADE);
-				dot(p, flip, 12, 12, pass, SHADE);
-				dot(p, flip, 13, 13, pass, BLADE);
+			for (int pass = 0; pass < 2; pass++) for (int y = 0; y < PICTURE.length; y++) for (int x = 0; x < PICTURE[y].length(); x++) {
+				if (PICTURE[y].charAt(x) != '#') continue;
+				// First the dark edge of all, then the swords on top.
+				p.setColor(pass == 0 ? EDGE : BLADE);
+				if (pass == 0) p.fillRectangle(x + 1, y + 1, 3, 3);
+				else p.drawPixel(x + 2, y + 2);
 			}
 			t.bitmap(p);
 			t.filter(com.watabou.glwrap.Texture.NEAREST, com.watabou.glwrap.Texture.NEAREST);
@@ -58,15 +59,5 @@ public final class TabArt {
 		Image i = new Image(SWORDS);
 		i.frame(0, 0, SIZE, SIZE);
 		return i;
-	}
-
-	/** First the dark edge of all, then the swords on top. */
-	private static void dot(Pixmap p, boolean flip, int x, int y, int pass, int color) {
-		if (flip) x = SIZE - 1 - x;
-		if (pass == 1) {
-			p.drawPixel(x, y, color);
-			return;
-		}
-		for (int[] d : new int[][] {{0, 1}, {1, 0}, {0, -1}, {-1, 0}}) p.drawPixel(x + d[0], y + d[1], EDGE);
 	}
 }

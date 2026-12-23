@@ -22,6 +22,9 @@ public final class Rows {
 
 	public Rows(float width) { this.width = width; }
 
+	/** How wide a window with settings in it is: like the game's own, or what the screen has room for. */
+	public static int window() { return (int) Math.min(223, PixelScene.uiCamera.width - 12); }
+
 	public static boolean wide(float width) { return width > WIDE; }
 
 	/** The name of the tab with the line under it. */

@@ -1,28 +1,17 @@
 package spdcoop.client;
 
-import com.shatteredpixel.shatteredpixeldungeon.Chrome;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
-import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
+import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.HeroSprite;
-import com.shatteredpixel.shatteredpixeldungeon.ui.Button;
-import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
-import com.watabou.noosa.Image;
-import com.watabou.noosa.NinePatch;
+import com.shatteredpixel.shatteredpixeldungeon.ui.RedButton;
 import com.watabou.utils.GameSettings;
 
 /** The hero to join or host as: a face and a class name, one press to the next class. */
-final class HeroBox extends Button {
-	private final NinePatch bg = Chrome.get(Chrome.Type.TOAST);
-	private final RenderedTextBlock text;
-	private Image face;
-
+final class HeroBox extends RedButton {
 	HeroBox() {
-		addToBack(bg);
-		text = PixelScene.renderTextBlock(6);
-		text.setHightlighting(false);
-		text.hardlight(0xCCCCCC);
-		add(text);
-		face(WndMultiplayer.heroClass());
+		super("", 6);
+		leftJustify = true;
+		show(WndMultiplayer.heroClass());
 	}
 
 	@Override
@@ -30,27 +19,11 @@ final class HeroBox extends Button {
 		HeroClass[] all = HeroClass.values();
 		HeroClass next = all[(WndMultiplayer.heroClass().ordinal() + 1) % all.length];
 		GameSettings.put(WndMultiplayer.CLASS, next.name());
-		face(next);
+		show(next);
 	}
 
-	private void face(HeroClass cls) {
-		if (face != null) remove(face);
-		face = HeroSprite.avatar(cls, 0);
-		add(face);
-		text.text("Hero: " + cls.title());
-		layout();
-	}
-
-	@Override
-	protected void layout() {
-		super.layout();
-		bg.size(width, height);
-		bg.x = x;
-		bg.y = y;
-		face.x = x + 2;
-		face.y = y + (height - face.height()) / 2f;
-		PixelScene.align(face);
-		text.setPos(face.x + face.width() + 3, y + (height - text.height()) / 2f);
-		PixelScene.align(text);
+	private void show(HeroClass cls) {
+		text("Hero: " + Messages.titleCase(cls.title()));
+		icon(HeroSprite.avatar(cls, 1));
 	}
 }

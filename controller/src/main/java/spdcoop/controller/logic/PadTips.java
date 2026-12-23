@@ -27,7 +27,7 @@ public final class PadTips {
 
 		/** What the quickslot button would do. */
 		private Tip swap() {
-			return new Tip(quick ? "Take out" : row ? "Choose item" : "Quick slot on/off", List.of(PadAction.QUICKSWAP), !quick && !row && !fits);
+			return new Tip(row ? quick ? "Take out" : "Choose item" : "Quick slot on/off", List.of(PadAction.QUICKSWAP), !quick && !row && !fits);
 		}
 	}
 

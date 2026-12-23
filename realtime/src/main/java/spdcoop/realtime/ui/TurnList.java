@@ -81,7 +81,7 @@ public final class TurnList extends Component {
 				}
 			}
 			float at = put(who, x + INDENT, top, alpha);
-			at = put(what, at, top, alpha);
+			at = put(what, at - 1, top, alpha);
 			if (icon != null) {
 				icon.visible = !came.isEmpty();
 				icon.x = at + 1;

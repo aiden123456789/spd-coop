@@ -48,8 +48,8 @@ public final class Mods {
 			{"spdcoop-shopkeeper", "Killable Shopkeeper"},
 			{"spdcoop-dropamount", "Drop Amount"}
 	};
-	/** Not our mods and not worth a line. */
-	private static final Set<String> HIDDEN = Set.of("shatteredpd", "fabric", "java");
+	/** What mods run on, and not mods to anyone who plays. */
+	private static final Set<String> HIDDEN = Set.of("shatteredpd", "fabric", "java", "fabricloader", "mixinextras");
 
 	private Mods() {}
 
