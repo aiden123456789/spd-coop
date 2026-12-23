@@ -867,7 +867,8 @@ Not checked: two computers, the firewall prompt.
 
 ### Moving in the inventory, the pick-up sound and the chat's place
 
-- "Stay In Section" in Control Settings, on by default: the D-pad and the stick stay among the quick items, what is
+- Moving never goes to the buttons of the bags, in the pane or the window: L1 and R1 change the bag.
+- "Stay In Section" in Control Settings, off by default: the D-pad and the stick stay among the quick items, what is
   worn or the bag, and only L2 and R2 go to another. Also in the bag as a window.
 - "D-Pad Only Inventory", off by default: the D-pad moves the cursor and the left stick walks while the inventory
   is open. Not while an item is being picked, nor in the bag as a window, as the game holds the hero then.

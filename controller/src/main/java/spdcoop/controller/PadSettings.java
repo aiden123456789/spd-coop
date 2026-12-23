@@ -29,7 +29,7 @@ public final class PadSettings {
 	public static void wheel(boolean on) { GameSettings.put(WHEEL, on); }
 
 	/** In the inventory, moving stays in the section the cursor is in, and only L2 and R2 go to another. */
-	public static boolean stay() { return GameSettings.getBoolean(STAY, true); }
+	public static boolean stay() { return GameSettings.getBoolean(STAY, false); }
 	public static void stay(boolean on) { GameSettings.put(STAY, on); }
 
 	/** Only the D-pad moves through the inventory, and the left stick walks while it is open. */

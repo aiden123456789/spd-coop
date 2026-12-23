@@ -586,8 +586,15 @@ final class PadDriver {
 
 	private void enterPane(InventoryPane pane) {
 		inPane = true;
-		List<Button> all = WindowNav.buttonsIn(pane);
+		List<Button> all = slots(pane);
 		if (!all.isEmpty()) PadCursor.to(all.get(HighlightNav.nearestTopLeft(WindowNav.boxes(all))));
+	}
+
+	/** What moving goes through. The buttons of the bags are left out: L1 and R1 are for those. */
+	private static List<Button> slots(InventoryPane pane) {
+		List<Button> all = WindowNav.buttonsIn(pane);
+		all.removeAll(((InventoryPaneAccess) pane).spdcoop$bags());
+		return all;
 	}
 
 	/** Puts the inventory away. */
@@ -690,7 +697,7 @@ final class PadDriver {
 		if (!selecting && pad.pressed(PadAction.MODE)) hold(PadAction.MODE);
 		PadReader mover = mover(pad);
 		int dx = stickSpent ? 0 : mover.step(PadAction.MOVE_LEFT, PadAction.MOVE_RIGHT), dy = stickSpent ? 0 : mover.step(PadAction.MOVE_UP, PadAction.MOVE_DOWN);
-		List<Button> all = WindowNav.buttonsIn(pane);
+		List<Button> all = slots(pane);
 		if (all.isEmpty()) return false;
 		if (!selecting) all.addAll(buttons(pane, Part.ROW));
 		Part in = partUnder(pane);

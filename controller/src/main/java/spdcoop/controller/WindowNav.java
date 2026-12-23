@@ -20,6 +20,7 @@ import spdcoop.controller.logic.HighlightNav;
 import spdcoop.controller.mixin.ButtonTextAccess;
 import spdcoop.controller.mixin.GroupAccess;
 import spdcoop.controller.mixin.TextColourAccess;
+import spdcoop.controller.mixin.WndTabbedAccess;
 
 /**
  * Highlight movement in a window: the D-pad moves a frame between what can be used in it and A
@@ -41,7 +42,7 @@ public final class WindowNav implements Signal.Listener<KeyEvent> {
 
 	public WindowNav(Window window) {
 		this.window = window;
-		focus = new Focus(window, all -> all, window instanceof WndUseItem ? WindowNav::mainAction : all -> all,
+		focus = new Focus(window, window instanceof WndBag ? this::noTabs : all -> all, window instanceof WndUseItem ? WindowNav::mainAction : all -> all,
 				window instanceof WndBag ? this::section : (all, from) -> all);
 		ALL.put(window, this);
 	}
@@ -57,6 +58,14 @@ public final class WindowNav implements Signal.Listener<KeyEvent> {
 		if (!out.isEmpty() || actions.isEmpty()) return out;
 		// Some have none, like armour. Drop and Throw always come first, and nobody should drop it by accident.
 		return List.of(actions.get(Math.min(2, actions.size() - 1)));
+	}
+
+	/** The tabs of the bag window are the other bags, which L1 and R1 are for. */
+	private List<Spot> noTabs(List<Spot> all) {
+		List<?> tabs = ((WndTabbedAccess) window).spdcoop$tabs();
+		List<Spot> out = new ArrayList<>(all);
+		out.removeIf(s -> tabs.contains(s.item()));
+		return out;
 	}
 
 	/** In the bag as a window: what the hero wears, or what is in the bag, whichever the frame is in. */
