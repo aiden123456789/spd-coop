@@ -29,7 +29,13 @@
     "StaffAccess",
     "BuffMixin",
     "BuffWordsMixin",
-    "CountedMixin"
+    "CountedMixin",
+    "BallisticaMixin",
+    "ConeMixin",
+    "BeamMixin",
+    "ThrownBackMixin",
+    "LeapMixin",
+    "BlinkMixin"
   ],
   "client": [
     "HeroSelectMixin",
