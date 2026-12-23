@@ -694,6 +694,11 @@ Not checked: two computers, the firewall prompt.
   either soundtrack. Now it goes down and up first. Sliders click too when they are taken and let go.
 - Checks: `ItemSoundsTest`. Not heard in the game yet.
 
+## Better soundtrack: levels. Built 2026-12-23
+
+- Everything in it sounds 15 % quieter, doors and picking up 25 %: `Loudness` is the one place to change that. The files stay as
+  they were. Picking up an item has its own recording now, and no longer the equipping one.
+
 ## What is left
 
 - Phase 5: playable monsters, and five people playing a run to its end. Everything else in the phase is built.
