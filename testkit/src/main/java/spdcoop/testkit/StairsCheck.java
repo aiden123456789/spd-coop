@@ -114,6 +114,8 @@ public final class StairsCheck {
 		a.send(new Messages.Act(down.cell() % w, down.cell() / w));
 		boolean gone = beatsUntil(4000, () -> slot(a).room() != first);
 		Room second = slot(a).room();
+		check.check("a new floor is stocked for every living hero of the run, wherever they are", first.stockedFor() == 1 && second.stockedFor() == 2,
+				"the first for " + first.stockedFor() + ", the second for " + second.stockedFor());
 		// Her window still shows the old floor, and a click in it must not move her on the new one.
 		int stood = ha.pos;
 		calm(second);

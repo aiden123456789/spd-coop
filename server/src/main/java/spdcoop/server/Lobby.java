@@ -29,6 +29,8 @@ public final class Lobby {
 	private final Stands.Sink sink;
 	private final List<Slot> slots = new ArrayList<>();
 	private int nextId = 1;
+	/** Players about to join a new run together, for whom its first floor is stocked. */
+	private int coming;
 
 	/**
 	 * One floor and the players on it. The hero list runs parallel to the player list, so
@@ -79,7 +81,8 @@ public final class Lobby {
 		// With nobody else playing, a new hero starts at the top of the run.
 		if (slot == null) slot = at(START_DEPTH, 0);
 		if (slot == null) {
-			Room room = server.open(START_DEPTH, 0, cls, sink);
+			Room room = server.open(START_DEPTH, 0, Room.hero(cls), Math.max(coming, living() + 1), sink);
+			coming = 0;
 			slot = new Slot(room);
 			slot.heroes.add(room.hero());
 			slots.add(slot);
@@ -108,7 +111,8 @@ public final class Lobby {
 	Slot enter(Session s, Hero h, Trip trip) {
 		Slot to = at(trip.depth(), trip.branch());
 		if (to == null) {
-			to = new Slot(server.open(trip.depth(), trip.branch(), h, sink));
+			// The hero on the way is on no floor just now.
+			to = new Slot(server.open(trip.depth(), trip.branch(), h, living() + 1, sink));
 			slots.add(to);
 		}
 		to.room.arrive(h, trip);
@@ -117,13 +121,21 @@ public final class Lobby {
 		return to;
 	}
 
+	/** How many heroes of the run are alive, on any floor. */
+	private int living() {
+		int n = 0;
+		for (Slot each : slots) for (Hero h : each.heroes) if (h.isAlive()) n++;
+		return n;
+	}
+
 	private Slot at(int depth, int branch) {
 		for (Slot each : slots) if (each.room.depth() == depth && each.room.branch() == branch) return each;
 		return null;
 	}
 
-	/** Ends the run: every floor closes, and the next player to join opens a new dungeon. */
-	void restart() {
+	/** Ends the run: every floor closes, and the next player to join opens a new dungeon, for {@code players} in all. */
+	void restart(int players) {
+		coming = players;
 		slots.clear();
 		server.restart();
 	}

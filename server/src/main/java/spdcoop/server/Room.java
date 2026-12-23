@@ -67,18 +67,21 @@ public final class Room {
 	private final RealTime.Clock clock;
 	/** What has changed about the floor since the last beat, for the windows on it. */
 	private final FloorNews news = new FloorNews();
+	/** How many living heroes this floor's potions and scrolls were counted for; 0 when read from a save. */
+	private int stockedFor;
 
 	/**
 	 * Builds a floor and puts {@code hero} on its entrance, with a stand-in for everything on it.
 	 * The caller must have run {@code Dungeon.init()} at least once; this room's floor is
-	 * generated from the game's current seed.
+	 * generated from the game's current seed, and stocked for {@code living} heroes.
 	 */
-	public static Room create(int depth, int branch, Hero hero, Stands.Sink sink) {
+	public static Room create(int depth, int branch, Hero hero, int living, Stands.Sink sink) {
 		Dungeon.depth = depth;
 		Dungeon.branch = branch;
 		Globals.fresh();
 		Dungeon.hero = hero;
 		Level level = Dungeon.newLevel();
+		PartyLoot.stock(level, living);
 		Dungeon.level = level;
 		Stands.enter(level);
 		hero.pos = spawn(level);
@@ -87,7 +90,9 @@ public final class Room {
 		Actor.init();
 		level.addRespawner();
 		Stands.standIns(level);
-		return new Room(depth, branch, level, hero, sink);
+		Room room = new Room(depth, branch, level, hero, sink);
+		room.stockedFor = living;
+		return room;
 	}
 
 	/**
@@ -500,6 +505,7 @@ public final class Room {
 		RealTime.Clock before = RealTime.use(clock);
 		Stage.sink = sink;
 		Stage.turn = this::turn;
+		Stage.party = this::heroes;
 		try {
 			if (!heroes.isEmpty()) about(heroes.get(0));
 			what.run();
@@ -507,6 +513,7 @@ public final class Room {
 			putAway();
 			Stage.sink = null;
 			Stage.turn = null;
+			Stage.party = null;
 			RealTime.use(before);
 			globals.harvest();
 		}
@@ -574,6 +581,7 @@ public final class Room {
 	public java.util.Set<String> abandoned() { return clock.abandoned(); }
 	public Hero hero() { return heroes.get(0); }
 	public List<Hero> heroes() { return List.copyOf(heroes); }
+	public int stockedFor() { return stockedFor; }
 	public float clock() { return clock.world(); }
 	/** Turns run so far, across every step. */
 	public int actions() { return clock.turns(); }

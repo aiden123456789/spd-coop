@@ -7,12 +7,15 @@
   "mixins": [
     "BlankedClasses",
     "CurseJokeMixin",
+    "DropCellAccess",
     "GameSceneMixin",
     "GameStageMixin",
     "HeroFallsMixin",
     "MagicMissileMixin",
     "MoreEmbersMixin",
+    "PartyLootMixin",
     "SampleMixin",
+    "SharedXpMixin",
     "TenguDoorMixin",
     "WandmakerRewardMixin"
   ],

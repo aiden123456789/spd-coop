@@ -1,14 +1,18 @@
 # Status
 
-Where the project stands: **everything planned for phase 5 is built but playable monsters**, which are a batch
-of their own. Up to five players share a whole run: many floors, falling and rejoining, saves, the ending, a
-lobby and a chat, a list of games and a dedicated server for Windows. It has been played by scripts and
-bots only, so what is missing before Release 3 is people playing it; see the unchecked items below.
+Where the project stands: **the phase 5 screens and systems are built**, and of the co-op rules of
+`docs/01-gameplay.md` shared XP and loot scaling are too. The faster respawns and the reward and boss
+settings are not yet, and playable monsters are deferred to a batch of their own. Up to five players share a
+whole run: many floors, falling and rejoining, saves, the ending, a lobby and a chat, a list of games
+and a dedicated server for Windows. It has been played by scripts and bots only, so before Release 3
+the other co-op rules come first, then people playing it; see the unchecked items below.
 
-- Version 0.3.0. Releases so far: 1 (0.2.0, solo real time, Windows), 2 (0.3.0, controller).
+- Version 0.3.0 in the build, but **nothing has been published yet**: no tag and no GitHub release
+  exists. The releases 1 (0.2.0) and 2 (0.3.0) named in the phase table are plan labels, not
+  published downloads. The first published release is planned at Release 3.
 - The plan lives in `docs/03-java-mod-plan.md` §8; the per-phase log of what was checked and
   what was learned is `docs/progress.md`. This file is the summary and the to-do list.
-- Last updated 2026-12-22, after the interface and phase 5 batch on the branch `play-fixes-2`.
+- Last updated 2026-12-22, with shared XP and loot scaling.
 
 ## Plan and status of each phase
 
@@ -16,10 +20,10 @@ bots only, so what is missing before Release 3 is people playing it; see the unc
 |---|---|---|---|---|
 | 0 | — | Foundation: loader, api, headless testkit, repo rules, balance.json | The Windows game starts through the loader and plays as normal | Done 2026-12-20 |
 | 1 | 1 real-time | Real-time core: clock, walking, attack modes, enemy timings | Floors 1 to 5 play in Auto and Manual | Done 2026-12-20 |
-| 2 | 1 real-time | Real-time complete: per-second enemy counters, bosses, item timing | Bots finish runs with every class | Done 2026-12-20 — **Release 1 (0.2.0)** |
-| 3 | 2 controller | Pad-only menus and windows, stick click as the Auto/Manual switch, highlight nav | A full run needs no mouse in all three modes | Done — **Release 2 (0.3.0)** |
+| 2 | 1 real-time | Real-time complete: per-second enemy counters, bosses, item timing | Bots finish runs with every class | Done 2026-12-20; the 0.2.0 release was never cut |
+| 3 | 2 controller | Pad-only menus and windows, stick click as the Auto/Manual switch, highlight nav | A full run needs no mouse in all three modes | Done; the 0.3.0 release was never cut |
 | 4 | 3 multiplayer | First connection: protocol, codec, transport, rooms, lobby, replica | **Two Windows players fight on one floor** | Done 2026-12-22; not released on its own |
-| 5 | 3 multiplayer | Full multiplayer: many floors, rejoin, saves, command checks, public dungeon, playable monsters, lobby/chat/party screens | Five players split up, drop, rejoin and finish | Built, except playable monsters. Five players finishing a run has not been played — **Release 3** planned here (multiplayer + dedicated server, Windows) |
+| 5 | 3 multiplayer | Full multiplayer: many floors, rejoin, saves, command checks, public dungeon, playable monsters, lobby/chat/party screens | Five players split up, drop, rejoin and finish | Screens and systems built, and of the co-op rules of `docs/01-gameplay.md` shared XP and loot scaling. Respawns and the reward and boss settings are not built, and playable monsters are deferred. Five players finishing a run has not been played — **Release 3** planned here (multiplayer + dedicated server, Windows) |
 | 6 | — | macOS and Linux: launch and runtime differences, controller drivers, packaging | All three systems share a room | Not started (no Mac to test on) |
 | 7 | 4 web | TeaVM build, browser graphics and sound, touch layout | A phone, a browser and a desktop finish a floor together | Not started — **Release 4** planned here |
 
@@ -58,14 +62,17 @@ hero gets up again, players who leave get their hero back, and the run is saved.
 
 The run can be won together, with the Amulet's ending or by carrying it out. Friends have portraits with
 health, experience and a compass, and can be watched. A hero belongs to the player who first took the name.
-What one player can ask of the server is limited, and joining goes through a lobby with a chat.
+What one player can ask of the server is limited, and joining goes through a lobby with a chat. A kill's
+experience is shared with the heroes on the floor, and potions and scrolls grow in number with the party.
 
-Not yet: playing as a monster; the public dungeon of the other fork, whose items and bosses come back;
-quests of the Ghost and the Imp for each player; rankings and badges for a run won together.
+Not yet: playing as a monster; the public dungeon of the other fork, whose items, chests and bosses
+come back; the co-op rules of `docs/01-gameplay.md` that are left — the faster co-op respawns, and the server settings for quest rewards (the Ghost and
+the Imp), mask and crown drops and boss scaling; rankings and badges for a run won together.
 
 ## After phase 4
 
-- **Phase 5** (Release 3): playable monsters, and a run played by hand with several people.
+- **Phase 5** (Release 3): the rest of the co-op rules (respawn pacing, the reward and boss
+  settings), then playable monsters, then a run played by hand with several people.
 - **Phase 6**: macOS and Linux launch and runtime differences, controller drivers, packaging
   scripts, Docker file, install guide.
 - **Phase 7** (Release 4): TeaVM build, browser graphics and sound, speed; touch layout,
@@ -84,7 +91,7 @@ quests of the Ghost and the Imp for each player; rankings and badges for a run w
 | `controller/` | SDL 3 input, a button map the player can change, quickslots, bags, pad-only menus and windows | Done, not tried with a real controller yet. Since then button hints at the bottom of the screen and a wheel in place of the quickslots |
 | `shopkeeper/` | Shopkeepers throw monsters out of the shop, and can be fought: stats and spells drawn from the region's own creatures. Checked headless in `ShopkeeperCheck` | Rules done; the menu button, sprites and spell effects have not been watched in a window |
 | `soundtrack/` | "Better soundtrack" in the settings Audio tab, off by default. `Score` decides what plays, `BossWatch` follows a boss from what the window sees, `Speakers` plays several recordings at once | Rules unit-tested; not yet heard in the game |
-| `net/` | Protocol 5, message records, wire codec, WebSocket frame layer and handshake, delta payloads; browser-safe | Done for phase 5 |
+| `net/` | Protocol 6, message records, wire codec, WebSocket frame layer and handshake, delta payloads; browser-safe | Done for phase 5 |
 | `server/` | Room runtime, WebSocket transport (`ws/`), `Session`, `Lobby`, `GameServer`, `ServerMain`, the operator's `Console` and `Bans`, the no-window patches (`headless/`) | Done for phase 5, without playable monsters |
 | `client/` | Multiplayer window, list of games, lobby, chat, hosting, portraits, watching a friend, and the picture of the host's floor | Done for phase 5 |
 | `testkit/` | Headless game with bots; not shipped | Done; two players over real sockets added in part 6 |

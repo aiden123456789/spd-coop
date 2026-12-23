@@ -619,6 +619,8 @@ final class FallCheck {
 		check.check("when everyone has fallen the run is lost and a new one starts", deleted && anew && server.lobby().roomCount() == 1 && slot.size() == 2 && !slot.heroes().contains(ha)
 				&& slot.heroes().get(0).lvl == 1 && Files.exists(SAVE) && server.failures() == 0, "deleted " + deleted + ", anew " + anew + ", " + server.lobby().roomCount() + " floors");
 
+		check.check("a new run's first floor is stocked for everyone who starts it", slot.room().stockedFor() == 2, "for " + slot.room().stockedFor());
+
 		// A file that is no save is refused, and left alone.
 		for (NetCheck.Client c : clients) c.conn.close(1000, "");
 		clients.clear();
