@@ -32,13 +32,18 @@ public final class QuickKeys {
 			return true;
 		}
 		Hero h = Dungeon.hero;
-		if (h == null || !h.isAlive() || h.ready) return false;
+		if (h == null || !h.isAlive()) return false;
+		if (h.ready) {
+			// A step that waits for the next beat gives way to the item.
+			if (pressed && h.curAction != null) NextInput.drop(h);
+			return false;
+		}
 		// Also when the key went down in time but comes up too late: the toolbar would miss that click.
 		if (pressed) down = n;
 		slot = n;
 		left = REMEMBER;
 		// Stop walking after this step: the player wants to do something else now.
-		if (h.curAction != null) h.interrupt();
+		NextInput.drop(h);
 		return true;
 	}
 

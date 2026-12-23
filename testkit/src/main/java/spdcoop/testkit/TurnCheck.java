@@ -15,9 +15,12 @@ import com.watabou.utils.GameSettings;
 import java.util.ArrayList;
 import java.util.List;
 import spdcoop.api.Difficulty;
+import spdcoop.realtime.Hits;
+import spdcoop.realtime.NextInput;
 import spdcoop.realtime.Pace;
 import spdcoop.realtime.QuickKeys;
 import spdcoop.realtime.RealTime;
+import spdcoop.realtime.RtActor;
 import spdcoop.realtime.RtHero;
 import spdcoop.realtime.Settings;
 import spdcoop.realtime.logic.Beat;
@@ -47,6 +50,8 @@ final class TurnCheck {
 		c.together();
 		c.steps();
 		c.keys();
+		c.inputs();
+		c.damage();
 		RealTime.start(false);
 	}
 
@@ -250,6 +255,79 @@ final class TurnCheck {
 			QuickKeys.frame(RealTime.DT, used::add);
 		}
 		r.check("a key let go of too late still counts", down && used.equals(List.of(1)), "used " + used);
+	}
+
+	/** The latest click counts, and is what comes right after the turn under way. */
+	private void inputs() {
+		StringBuilder seen = new StringBuilder();
+		boolean ok = true;
+		for (int k = 0; k < 3; k++) {
+			Settings.chooseDifficulty(k == 2 ? Difficulty.EASY : Difficulty.NORMAL);
+			int row = open();
+			if (k > 0) after(rat(row + 5));
+			hero.pos = row + 2;
+			Dungeon.observe();
+			run(0.5f);
+			if (hero.handle(row)) hero.next();
+			for (int i = 0; i < 80 && hero.pos == row + 2; i++) RealTime.tick();
+			int first = hero.pos;
+			float began = RealTime.real(), turned = 0;
+			RealTime.tick();
+			NextInput.click(row);
+			NextInput.click(row + 3); // thinks better of it
+			hero.interrupt(); // is hit
+			int least = first;
+			for (int i = 0; i < 160; i++) {
+				RealTime.tick();
+				least = Math.min(least, hero.pos);
+				if (turned == 0 && hero.pos != first) turned = RealTime.real() - began;
+			}
+			ok &= first == row + 1 && least == first && hero.pos == row + 3 && Math.abs(turned - (k == 1 ? 0.75f : 0.15f)) < 0.08f;
+			seen.append(String.format("%s: at %d, no further than %d, ends at %d, turned after %.2f s; ", new String[] {"quiet", "fight", "easy"}[k], first - row, least - row, hero.pos - row, turned));
+		}
+		Settings.chooseDifficulty(Difficulty.NORMAL);
+		r.check("a click during a step takes the place of the one before, even when the hero is hit", ok, seen.toString());
+
+		int row = open();
+		hero.busy(); // opens a chest, say
+		((RtActor) hero).spdcoop$parked(true);
+		((RtActor) hero).spdcoop$parkedAt(RealTime.real());
+		NextInput.click(row + 2);
+		NextInput.click(row + 1);
+		for (int i = 0; i < 20; i++) frame();
+		boolean waited = hero.pos == row;
+		hero.spendAndNext(0);
+		for (int i = 0; i < 40; i++) frame();
+		r.check("what is half done ends first, and then the last click counts", waited && hero.pos == row + 1, waited + ", at " + (hero.pos - row));
+	}
+
+	private static void frame() {
+		RealTime.tick();
+		NextInput.frame(RealTime.DT);
+	}
+
+	/** What the bars of the fight show adds up to what was lost. */
+	private void damage() {
+		int row = open();
+		hero.belongings.weapon = new Dagger();
+		hero.belongings.weapon.identify();
+		Rat rat = after(rat(row + 1));
+		rat.paralysed = 0;
+		int its = rat.HP;
+		RealTime.takeHits();
+		if (hero.handle(rat.pos)) hero.next();
+		int dealt = 0, taken = 0, lost = 0;
+		for (int i = 0; i < 1200; i++) {
+			int before = hero.HP;
+			RealTime.tick();
+			for (Hits.Hit h : RealTime.takeHits()) {
+				if (h.by() == hero.id()) dealt += h.damage();
+				if (h.by() == rat.id()) taken += h.damage();
+			}
+			lost += Math.max(0, before - hero.HP);
+		}
+		r.check("every blow is told with who dealt it", dealt > 0 && taken > 0 && dealt == its - rat.HP && taken >= lost && taken <= lost * 1.3f + 5, // points healed in the same moment hide some lost
+				dealt + " of " + (its - rat.HP) + ", " + taken + " of " + lost);
 	}
 
 	// ---- the stage

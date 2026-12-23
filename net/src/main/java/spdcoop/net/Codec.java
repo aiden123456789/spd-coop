@@ -601,6 +601,11 @@ public final class Codec {
                 if (q.i != p.length) {
                     throw new ProtocolException("rule 8: bad hp payload");
                 }
+            } else if (kind == Messages.Delta.KIND_HIT) {
+                R q = new R(p);
+                if (q.zig() < 1 || q.i != p.length) {
+                    throw new ProtocolException("rule 8: bad hit payload");
+                }
             } else if (kind == Messages.Delta.KIND_STATE) {
                 if (p.length != 1) {
                     throw new ProtocolException("rule 8: bad state payload");

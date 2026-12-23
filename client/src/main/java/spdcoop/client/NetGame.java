@@ -772,6 +772,7 @@ public final class NetGame {
 				float until = RealTime.replicaTime + t[1];
 				TurnTrack.LOG.add(d.entityId(), until - t[0], until);
 			}
+			case Delta.KIND_HIT -> TurnTrack.LOG.hit(d.entityId(), RealTime.replicaTime, Deltas.readHp(d.payload()));
 			case Delta.KIND_HP -> health(c, Deltas.readHp(d.payload()));
 			case Delta.KIND_CHANGED -> {
 				// The local hero's own fields arrive through the Self message instead.

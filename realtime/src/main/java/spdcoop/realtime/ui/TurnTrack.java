@@ -5,40 +5,49 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
+import com.watabou.noosa.BitmapText;
 import com.watabou.noosa.ColorBlock;
 import com.watabou.noosa.Game;
+import com.watabou.noosa.Group;
 import com.watabou.noosa.Image;
 import com.watabou.noosa.ui.Component;
+import com.watabou.utils.PointF;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import spdcoop.api.Balance;
+import spdcoop.realtime.Hits;
 import spdcoop.realtime.Pace;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.RtHero;
 import spdcoop.realtime.RtMob;
+import spdcoop.realtime.Settings;
 import spdcoop.realtime.logic.TurnLog;
 import spdcoop.realtime.logic.TurnMeter;
 
 /**
  * Who takes which turn in a fight, a row for each: the player, their friends, then the closest enemies.
  * The turns run from right to left through a line that stands for now. What is over fades out behind it,
- * and what will probably come next waits, faded, ahead.
+ * and what will probably come next waits, faded, ahead. A turn that hurt somebody has the damage on it.
  */
 public final class TurnTrack extends Component {
-	public static final float WIDTH = 74;
+	public static final float WIDTH = 84;
 	/** The turns of everyone on the floor, on {@link RealTime#shownTime}. A host's window adds them as it is told. */
 	public static final TurnLog LOG = new TurnLog();
 
 	private static final int ROWS = 6;
-	private static final float ROW = 10, ICON = 11, PAST = 1.4f, AHEAD = 2.9f, SOFT = 0.25f, FADE = 0.3f;
+	private static final float ROW = 10, ICON = 11, PAST = 2.3f, AHEAD = 2f, SOFT = 0.25f, FADE = 0.3f;
 	private static final int MINE = 0xF2C05C, FRIEND = 0x6FB7E0, FOE = 0xD0503F;
 
 	private final ColorBlock back = new ColorBlock(1, 1, 0xFF000000), line = new ColorBlock(1, 1, 0xFFFFFFFF);
 	private final List<Image> icons = new ArrayList<>();
+	private final Group bars = new Group(), numbers = new Group();
 	private final List<ColorBlock> blocks = new ArrayList<>();
+	/** Each number twice, the first of the two being its shadow. */
+	private final List<BitmapText> texts = new ArrayList<>();
 	private List<Char> shown = List.of();
-	private int used;
+	private int used, written;
 	private float strength;
 
 	public TurnTrack() {
@@ -49,13 +58,21 @@ public final class TurnTrack extends Component {
 			icons.add(icon);
 			add(icon);
 		}
+		add(bars);
 		add(line);
+		add(numbers);
 		visible = false;
 	}
 
 	@Override
 	public void update() {
 		super.update();
+		if (RealTime.replica == null) for (Hits.Hit h : RealTime.takeHits()) LOG.hit(h.by(), h.real(), h.damage());
+		if (!Settings.turnTrack()) {
+			visible = false;
+			strength = 0;
+			return;
+		}
 		boolean fight = RealTime.showsFight();
 		if (fight) {
 			if (RealTime.replica == null) watch();
@@ -97,7 +114,7 @@ public final class TurnTrack extends Component {
 	}
 
 	private void arrange() {
-		used = 0;
+		used = written = 0;
 		float now = RealTime.shownTime(), beat = Balance.get().combatTurn();
 		float left = x + ICON, scale = (width - ICON - 1) / ((PAST + AHEAD) * beat), at = left + PAST * beat * scale;
 		float onBeat = LOG.end(shown.get(shown.size() - 1).id()); // an enemy's
@@ -112,7 +129,9 @@ public final class TurnTrack extends Component {
 			Char c = shown.get(row);
 			float top = y + 1 + row * ROW;
 			icon.copy(c.sprite);
-			icon.scale.set(Math.min(0.6f, (ROW - 1) / Math.max(c.sprite.width, c.sprite.height)));
+			// A copy shares its size with the original: changing that one would shrink the creature itself.
+			float size = Math.min(0.6f, (ROW - 1) / Math.max(c.sprite.width, c.sprite.height));
+			icon.scale = new PointF(size, size);
 			icon.x = x + (ICON - icon.width()) / 2;
 			icon.y = top + (ROW - 1 - icon.height()) / 2;
 			icon.alpha(strength);
@@ -121,14 +140,16 @@ public final class TurnTrack extends Component {
 				float from = Math.max(left, at + (t.from() - now) * scale), until = Math.min(x + width - 1, at + (t.until() - now) * scale - 1);
 				if (until - from < 0.5f) continue;
 				block(from, top + 1, until - from, color, strength * alpha(t, now, beat));
+				int damage = LOG.damage(c.id(), t);
+				if (damage > 0) number(damage, (from + until) / 2, top + 1, left, strength * Math.min(1, 2 * (1 - (now - t.until()) / (PAST * beat))));
 			}
 		}
 		for (int i = used; i < blocks.size(); i++) blocks.get(i).visible = false;
+		for (int i = written; i < texts.size(); i++) texts.get(i).visible = false;
 		line.x = at;
 		line.y = y;
 		line.size(1, back.height());
 		line.alpha(0.9f * strength);
-		bringToFront(line);
 	}
 
 	/** Bright while it is being taken, softer before and after, and gone at the edges. */
@@ -143,7 +164,7 @@ public final class TurnTrack extends Component {
 		if (used == blocks.size()) {
 			ColorBlock b = new ColorBlock(1, 1, 0xFFFFFFFF);
 			blocks.add(b);
-			add(b);
+			bars.add(b);
 		}
 		ColorBlock b = blocks.get(used++);
 		b.visible = true;
@@ -152,5 +173,27 @@ public final class TurnTrack extends Component {
 		b.size(w, ROW - 3);
 		b.hardlight(color);
 		b.alpha(alpha);
+	}
+
+	/** In the middle of its turn, as far as there is room. */
+	private void number(int damage, float middle, float top, float left, float alpha) {
+		String is = Integer.toString(damage);
+		for (int i = 0; i < 2; i++) {
+			if (written == texts.size()) {
+				BitmapText t = new BitmapText(PixelScene.pixelFont);
+				t.hardlight(i == 0 ? 0x000000 : 0xFFFFFF);
+				texts.add(t);
+				numbers.add(t);
+			}
+			BitmapText t = texts.get(written++);
+			if (!is.equals(t.text())) {
+				t.text(is);
+				t.measure();
+			}
+			t.x = PixelScene.align(PixelScene.uiCamera, Math.max(left, Math.min(x + width - t.width(), middle - t.width() / 2))) + (1 - i) * 0.5f;
+			t.y = PixelScene.align(PixelScene.uiCamera, top + (ROW - 3 - t.baseLine()) / 2) + (1 - i) * 0.5f;
+			t.alpha(Math.max(0, alpha));
+			t.visible = true;
+		}
 	}
 }

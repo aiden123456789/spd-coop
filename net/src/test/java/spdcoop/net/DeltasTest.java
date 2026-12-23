@@ -90,6 +90,9 @@ class DeltasTest {
 		assertThrows(ProtocolException.class, () -> throughTheCodec(7, Messages.Delta.KIND_TURN, new byte[] {0, 0}));
 		assertArrayEquals(Deltas.foeTurn(0.76f, 0.5f), throughTheCodec(7, Messages.Delta.KIND_TURN, Deltas.foeTurn(0.76f, 0.5f)).payload());
 		assertThrows(ProtocolException.class, () -> throughTheCodec(7, Messages.Delta.KIND_FOE_TURN, new byte[1]));
+		assertEquals(300, Deltas.readHp(throughTheCodec(7, Messages.Delta.KIND_HIT, Deltas.hp(300)).payload()));
+		assertThrows(ProtocolException.class, () -> throughTheCodec(7, Messages.Delta.KIND_HIT, Deltas.hp(0)));
+		assertThrows(ProtocolException.class, () -> throughTheCodec(7, Messages.Delta.KIND_HIT, Deltas.move(3, 4)));
 	}
 
 	@Test
