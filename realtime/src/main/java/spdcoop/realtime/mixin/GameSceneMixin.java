@@ -29,6 +29,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import spdcoop.api.Controls;
 import spdcoop.api.HeroControls;
+import spdcoop.realtime.ClassButton;
 import spdcoop.realtime.Combat;
 import spdcoop.realtime.Heal;
 import spdcoop.realtime.HoldKey;
@@ -93,6 +94,10 @@ public abstract class GameSceneMixin extends PixelScene {
 		if (n == QuickKeys.ABILITY) {
 			ActionIndicator.Action ability = ActionIndicator.action;
 			if (ability != null) ability.doAction(); // what it needed may be gone by now
+			return;
+		}
+		if (n == QuickKeys.CLASS_ITEM) {
+			ClassButton.press();
 			return;
 		}
 		QuickSlotButton b = QuickSlotButtonAccess.spdcoop$quickslots()[n];

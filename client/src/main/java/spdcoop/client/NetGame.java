@@ -62,6 +62,7 @@ import spdcoop.net.Message;
 import spdcoop.net.Messages;
 import spdcoop.net.Messages.Delta;
 import spdcoop.net.ProtocolException;
+import spdcoop.realtime.ClassButton;
 import spdcoop.realtime.Combat;
 import spdcoop.realtime.Heal;
 import spdcoop.realtime.HealWheel;
@@ -985,6 +986,7 @@ public final class NetGame {
 		@Override public void rangedWheel() { RangedWheel.open(); }
 		@Override public boolean rangedAims() { return Ranged.aims(); }
 		@Override public boolean locksOn() { return Ranged.locksOn(); }
+		@Override public boolean classItem() { return ClassButton.press(); }
 		@Override public void attackMode(AttackMode mode) { Settings.attackMode(mode); }
 		@Override public AttackMode attackMode() { return Settings.attackMode(); }
 		@Override public boolean realTime() { return true; }

@@ -9,7 +9,7 @@ import com.shatteredpixel.shatteredpixeldungeon.ui.StatusPane;
 import spdcoop.api.HeroControls;
 import spdcoop.realtime.Ranged;
 
-/** What the ranged button takes in hand, next to the healing box. */
+/** What the ranged button takes in hand, next to the quickslots. */
 public final class RangedBox extends QuickBox {
 	public RangedBox(StatusPane status, InventoryPane pane) { super(status, pane, 1, Icons.TARGET.get()); }
 

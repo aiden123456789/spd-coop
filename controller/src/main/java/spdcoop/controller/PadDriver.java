@@ -38,6 +38,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import spdcoop.api.AttackMode;
+import spdcoop.api.ClassItem;
 import spdcoop.api.Controls;
 import spdcoop.api.HeroControl;
 import spdcoop.api.HeroControls;
@@ -90,6 +91,8 @@ final class PadDriver {
 	/** Where to go back to in the inventory after looking at something, or null. */
 	private PointF paneAfter;
 	private Scene scene;
+	/** What the mouse is on over the dungeon. */
+	private Focus over;
 
 	/** L1 or R1 has marked what the cursor is on. The cursor itself does not show then. */
 	private boolean onRow;
@@ -187,6 +190,7 @@ final class PadDriver {
 		Window window = topWindow(s);
 		WndPadLayout.settle(window);
 		windows(window != null, dungeon);
+		mouse(s, dungeon && window == null);
 		if (window != null) pause.forget();
 		if (window != null || inPane) {
 			heal.forget();
@@ -203,6 +207,17 @@ final class PadDriver {
 		if (window != null) window(pad, window);
 		else if (dungeon) dungeon(pad);
 		else menu(pad);
+	}
+
+	/** Marks what the mouse is on over the dungeon. Windows and menus do that for themselves. */
+	private void mouse(Scene s, boolean here) {
+		if (here && !ControllerHandler.controllerActive) {
+			if (over == null || over.root() != s) over = new Focus(s, all -> all, all -> all);
+			over.hover();
+		} else if (over != null) {
+			over.hide();
+			if (over.root() != s) over = null;
+		}
 	}
 
 	/** The game waits for a key to bind. A controller cannot give one, but it can press the window's buttons. */
@@ -492,16 +507,30 @@ final class PadDriver {
 
 	private static boolean modes(HeroControl control) { return control != null && control.realTime(); }
 
-	/** The class ability with modern controls, and the attack mode with classic ones. */
+	/** The class ability or the item of the class with modern controls, and the attack mode with classic ones. */
 	private void modeButton(PadReader pad, HeroControl control) {
 		if (!pad.pressed(PadAction.MODE)) return;
 		if (!Controls.modern) {
 			if (modes(control)) switchMode(control);
 		} else if (ActionIndicator.action != null) {
 			GameKeys.tap(SPDAction.TAG_ACTION);
-		} else {
+		} else if (!classItem(control)) {
 			GLog.i("No ability is ready.");
 		}
+	}
+
+	/** Without an ability the button uses the item of the hero's class, like the rogue's cloak. False if there is none. */
+	private boolean classItem(HeroControl control) {
+		Item item = ClassItem.of(Dungeon.hero);
+		if (item == null) return false;
+		if (aiming()) return true; // it is in hand already
+		if (item.usesTargeting) {
+			leaveSlots();
+			firstTarget();
+		}
+		if (control != null) return control.classItem();
+		if (Dungeon.hero.ready) item.execute(Dungeon.hero);
+		return true;
 	}
 
 	private static void switchMode(HeroControl control) { control.attackMode(control.attackMode() == AttackMode.AUTO ? AttackMode.MANUAL : AttackMode.AUTO); }

@@ -38,6 +38,9 @@ public interface HeroControl {
 	/** False while an item is aimed that is not meant for enemies. */
 	default boolean locksOn() { return true; }
 
+	/** Uses the {@link ClassItem}, or takes it in hand if it has to be aimed. False if there is none. */
+	default boolean classItem() { return false; }
+
 	void attackMode(AttackMode mode);
 
 	AttackMode attackMode();

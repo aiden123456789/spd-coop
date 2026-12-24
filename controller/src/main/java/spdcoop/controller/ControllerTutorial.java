@@ -123,7 +123,12 @@ public final class ControllerTutorial implements TutorialPart {
 	private static final class PickUp extends PadLesson {
 		PickUp() { super(25, "controller-pickup", "Picking Things Up", PadAction.SELECT); }
 
-		@Override public String text() { return "Walk onto the food with the _" + stick(PadAction.MOVE_LEFT) + "_ and press " + press(PadAction.SELECT) + ". It also opens doors and chests, and talks to people."; }
+		/** In real time the hero takes things while walking, whatever the preset. */
+		@Override public String text() {
+			String walk = "Walk onto the food with the _" + stick(PadAction.MOVE_LEFT) + "_";
+			return real() ? walk + " to pick it up. " + press(PadAction.SELECT) + " is for chests, things for sale and people to talk to."
+					: walk + " and press " + press(PadAction.SELECT) + " to pick it up. The same button opens chests and talks to people.";
+		}
 
 		@Override public void begin(Room room) { room.leave(new SmallRation(), 4); }
 		@Override public boolean done(Room room) { return Dungeon.hero.belongings.getItem(SmallRation.class) != null; }
@@ -246,9 +251,9 @@ public final class ControllerTutorial implements TutorialPart {
 		return List.of(
 				new GuidePage("Your Controller", ItemSpriteSheet.KIT, () -> "_Show Controller_ in the _Control Settings_ shows your controller with what each button does, and lights up what you press. Click on a label there to change its button.\n\n"
 						+ "You use the _" + (PadSettings.modern() ? "Modern" : "Classic") + "_ preset. The other one is in the _Control Settings_ too."),
-				new GuidePage("Moving And Selecting", ItemSpriteSheet.ARTIFACT_BOOTS, () -> "Walk with the _" + stick(PadAction.MOVE_LEFT) + "_. " + press(PadAction.SELECT) + " picks up, opens and attacks what is beside you, and "
+				new GuidePage("Moving And Selecting", ItemSpriteSheet.ARTIFACT_BOOTS, () -> "Walk with the _" + stick(PadAction.MOVE_LEFT) + "_. " + press(PadAction.SELECT) + (real() ? " opens and attacks what is beside you. Things on the floor are picked up as you walk over them. " : " picks up, opens and attacks what is beside you. ")
 						+ press(PadAction.BACK) + " goes back. The _" + stick(PadAction.CURSOR_LEFT) + "_ moves a cursor for everything further away.\n\n"
-						+ (PadSettings.modern() ? "Hold " + press(PadAction.HERO) + " for the journal" + (real() ? " and " + press(PadAction.PAUSE) + " for Auto / Manual" : "") + ". " + press(PadAction.MODE) + " uses your class ability."
+						+ (PadSettings.modern() ? "Hold " + press(PadAction.HERO) + " for the journal" + (real() ? " and " + press(PadAction.PAUSE) + " for Auto / Manual" : "") + ". " + press(PadAction.MODE) + " uses your class ability. While you have none, it uses the item of your class: the cloak, the holy tome, the staff or the bow."
 								: real() ? press(PadAction.MODE) + " switches between Auto and Manual." : "")),
 				new GuidePage("Aiming", ItemSpriteSheet.THROWING_KNIFE, () -> "While something is aimed, the _" + stick(PadAction.MOVE_LEFT) + "_ goes from enemy to enemy and " + press(PadAction.SELECT) + " throws. "
 						+ "To aim at any other place, move the cursor with the _" + stick(PadAction.CURSOR_LEFT) + "_. " + press(PadAction.BACK) + " cancels."),

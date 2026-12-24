@@ -5,8 +5,10 @@ import com.shatteredpixel.shatteredpixeldungeon.GamesInProgress;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.CloakOfShadows;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHealing;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Dagger;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Greatsword;
@@ -17,6 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 import spdcoop.api.Difficulty;
 import spdcoop.realtime.Acts;
+import spdcoop.realtime.ClassButton;
 import spdcoop.realtime.HeldWay;
 import spdcoop.realtime.Hits;
 import spdcoop.realtime.NextInput;
@@ -56,6 +59,7 @@ final class TurnCheck {
 		c.keys();
 		c.inputs();
 		c.damage();
+		c.classItem();
 		c.acts();
 		c.heldKey();
 		RealTime.start(false);
@@ -347,6 +351,35 @@ final class TurnCheck {
 		}
 		r.check("every blow is told with who dealt it", dealt > 0 && taken > 0 && dealt == its - rat.HP && taken >= lost && taken <= lost * 1.3f + 5, // points healed in the same moment hide some lost
 				dealt + " of " + (its - rat.HP) + ", " + taken + " of " + lost);
+	}
+
+	/** The ability button of a rogue without an ability. */
+	private void classItem() {
+		open();
+		HeroClass was = hero.heroClass;
+		CloakOfShadows cloak = new CloakOfShadows();
+		boolean none = !ClassButton.press() || was != HeroClass.WARRIOR;
+		hero.heroClass = HeroClass.ROGUE;
+		hero.belongings.artifact = cloak;
+		cloak.identify();
+		cloak.activate(hero);
+		run(1.5f);
+		boolean used = ClassButton.press();
+		RealTime.tick();
+		boolean hidden = hero.invisible > 0;
+		run(1.5f);
+		hero.spendAndNext(1); // busy: it has to wait
+		RealTime.tick();
+		ClassButton.press();
+		boolean still = hero.invisible > 0;
+		for (int i = 0; i < 80; i++) {
+			RealTime.tick();
+			QuickKeys.frame(RealTime.DT, n -> { if (n == QuickKeys.CLASS_ITEM) ClassButton.press(); });
+		}
+		r.check("the ability button uses the rogue's cloak, now or when the hero is free", none && used && hidden && still && hero.invisible == 0,
+				none + " " + used + " " + hidden + " " + still + " " + hero.invisible);
+		hero.belongings.artifact = null;
+		hero.heroClass = was;
 	}
 
 	/** What the list of moves is told. */
