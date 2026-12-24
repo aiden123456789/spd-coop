@@ -1108,8 +1108,9 @@ Not checked: two computers, the firewall prompt.
 - `Director` runs the scenes between two beats: what is asked of the bots, and the rats and things put on the floor. The window writes `SCENE name` to the
   server and is told `SCENE STEP name n` and `SCENE DONE name`; `CoopLessons` has the words. Everything the bots do has a time limit (`Script`).
 - If the server does not start, the two pages to read take their place. Its output is in `logs/practice.log`.
-- Checks: `ScriptTest`; `coop` plays every scene, and skips each at four different moments; `tutorial` for the files. In windows so far: the choice, the
-  lobby, watching the room, loot. Still to be seen there: the other scenes, a controller, the small interface, the pages instead of bots.
+- Checks: `ScriptTest`; `coop` plays every scene, and skips each at four different moments; `tutorial` for the files. In windows: the
+  lobby and every scene, with keyboard and mouse at both interface sizes and with a controller; the pages when the server is stopped as it starts;
+  closing the window in the middle, which ends the server too; a run played alone afterwards.
 
 ### Fixes from playing together, 2026-12-24
 
@@ -1160,6 +1161,13 @@ Not checked: two computers, the firewall prompt.
 - Developer keys: F9 goes on to the next of four pretended controllers; `SPDCOOP_SPLIT_SCREEN="x y width height"` is used as the screen.
 - Checks: `split`, `alone`, `SplitTest`, `EarsTest`, `KnockTest`, `PeopleTest`, `KeyGridTest`; in windows two, three and four players, hosting, joining another host, playing, leaving, closing,
   joining later, coming back as another number, from a run alone and back to it, and fullscreen. In a hidden test window the first player's part stays white; on the screen it does not.
+
+### Together with main and the tutorial, 2026-12-24
+
+- The branch has main's new sounds and the tutorial with its bots. The hints for the better soundtrack (`SoundCue`, `DropSound`) reach player 1's window from
+  the others like any sound. From another floor the game's own sounds are kept, and the hints are left out.
+- Nobody can join with another controller while the tutorial is on.
+- On a narrow screen the boxes for healing and throwing lay over the upper row of quickslots. They end before it now.
 
 Not checked: real controllers, vibration, sound by ear, slower computers with four players.
 With a controller, chat can only be written in the lobby.

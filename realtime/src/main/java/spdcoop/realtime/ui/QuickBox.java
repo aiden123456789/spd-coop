@@ -120,12 +120,14 @@ abstract class QuickBox extends Button {
 		} else {
 			left = status.left() + 162 + place * step;
 			top = status.top() + 39 - HEIGHT;
+			QuickSlotButton first = firstSlot();
 			if (status.left() + 162 + BOXES * step - GAP > freeUntil()) { // both go up there, to stay next to each other
 				left -= BOXES * step;
 				top = status.top() - HEIGHT - 1;
 				up = true;
+				// A second row of quickslots can reach over the bars on a narrow screen.
+				if (first != null && first.top() < top + HEIGHT) left = Math.min(left, first.left() - (BOXES - place) * step);
 			} else if (place == 1) {
-				QuickSlotButton first = firstSlot();
 				if (first != null) { // it goes up with them when the inventory opens
 					left = first.left() - GAP - WIDTH;
 					top = first.bottom() - HEIGHT;
