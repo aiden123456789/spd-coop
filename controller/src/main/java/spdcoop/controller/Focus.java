@@ -30,11 +30,16 @@ final class Focus {
 	private Spot current;
 	private HighlightNav.Box last;
 	private boolean holding, moved;
+	/** Left and right also go to what is in another row, when there is nothing in this one. */
+	private final boolean anyRow;
 
 	Focus(Group root, Function<List<Spot>, List<Spot>> usable, Function<List<Spot>, List<Spot>> first) { this(root, usable, first, (all, from) -> all); }
 
-	Focus(Group root, Function<List<Spot>, List<Spot>> usable, Function<List<Spot>, List<Spot>> first, BiFunction<List<Spot>, Spot, List<Spot>> near) {
+	Focus(Group root, Function<List<Spot>, List<Spot>> usable, Function<List<Spot>, List<Spot>> first, BiFunction<List<Spot>, Spot, List<Spot>> near) { this(root, usable, first, near, false); }
+
+	Focus(Group root, Function<List<Spot>, List<Spot>> usable, Function<List<Spot>, List<Spot>> first, BiFunction<List<Spot>, Spot, List<Spot>> near, boolean anyRow) {
 		this.near = near;
+		this.anyRow = anyRow;
 		this.root = root;
 		this.usable = usable;
 		this.first = first;
@@ -129,6 +134,7 @@ final class Focus {
 		List<Spot> near = new ArrayList<>();
 		for (Spot s : all) if (s.equals(current) || s.inView()) near.add(s);
 		int at = near.indexOf(current), to = HighlightNav.direct(boxes(near), at, dx, dy);
+		if (to < 0 && dx != 0 && anyRow) to = HighlightNav.beside(boxes(near), at, dx);
 		if (to < 0 && dy != 0 && scrollText(all, dy)) return;
 		go(near.get(to >= 0 ? to : HighlightNav.next(boxes(near), at, dx, dy)));
 	}

@@ -103,6 +103,8 @@ public final class RealTime {
 	public static boolean replicaFighting;
 	/** The turn of the enemy this window's hero faces, as the host last told. Never begun if there is none. */
 	public static final TurnMeter replicaFoe = new TurnMeter();
+	/** Turns that go by in a second on that floor, as the host last told. */
+	public static float replicaPace = 1;
 	/** Seconds this window has shown that floor for. The clock itself stands still here. */
 	public static float replicaTime;
 
@@ -178,6 +180,8 @@ public final class RealTime {
 	 * pace for everyone on the floor, since they share its clock.
 	 */
 	public static float turnSeconds() { return clock.turnSeconds; }
+	/** How many turns go by in a second right now: none while a hero has stopped time. */
+	public static float turnsPerSecond() { return frozen() ? 0 : 1 / turnSeconds(); }
 	/** The creature whose turn is running, or null. */
 	public static Actor acting() { return acting; }
 	/** How often a creature had to be stopped for acting too often. Tests expect zero. */
@@ -229,9 +233,9 @@ public final class RealTime {
 		List<Hero> waiting = living.stream().filter(Pace::waits).toList();
 		boolean allWait = waiting.size() == living.size();
 		c.turnSeconds = allWait ? Pace.WAITING : (float) living.stream().mapToDouble(Pace::turnSeconds).min().orElse(1);
-		int turn = (int) c.world;
+		int part = (int) (c.world / Pace.WAITING);
 		if (!frozen) c.world += DT / c.turnSeconds;
-		if (!allWait && (int) c.world > turn) waiting.forEach(Pace::hurry);
+		if (!allWait && (int) (c.world / Pace.WAITING) > part) waiting.forEach(Pace::hurry);
 
 		for (Hero h : all) {
 			c.hero(h);

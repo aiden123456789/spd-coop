@@ -7,6 +7,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.AlchemyScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.CellSelector;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.ui.ActionIndicator;
@@ -156,6 +157,7 @@ final class PadDriver {
 			usedSlot = shotCell = -1;
 			shotAt = null;
 			settle = 0;
+			if (s instanceof AlchemyScene) PadCursor.hide(); // left over from the dungeon; the frame takes its place
 		}
 		sincePress += Game.elapsed;
 		settle -= Game.elapsed;
@@ -578,9 +580,23 @@ final class PadDriver {
 		if (at < 0) return;
 		rest();
 		stickSpent = true;
-		if (!other && w instanceof ItemWheel i && !i.putting()) toolBefore = null; // another slot is in use now
 		w.hide();
+		if (!other && w instanceof ItemWheel i && !i.putting()) mark(at); // another slot is in use now
 		w.onSelect(at, other);
+	}
+
+	/** Leaves the cursor on this quickslot, as if L1 or R1 had gone there: Select then uses it again. */
+	private void mark(int slot) {
+		toolBefore = null; // the cursor goes there when the wheel is gone
+		if (ItemWheel.usable(slot) == null) return;
+		for (ToolRow.Tool t : ToolRow.quick()) {
+			if (t.slot() != slot) continue;
+			toolBefore = lastTool = aimedFrom = t;
+			onRow = true;
+			settle = 0;
+			PadCursor.to(t.button());
+			return;
+		}
 	}
 
 	/** The key goes down now and comes up when the button does, so that holding works too. */
@@ -662,6 +678,8 @@ final class PadDriver {
 			} else {
 				GameScene.handleCell(c.pos); // walk up to it, as a click would
 			}
+		} else if (Rock.beside() >= 0) {
+			GameScene.handleCell(Rock.beside());
 		} else {
 			GameScene.handleCell(Dungeon.hero.pos); // pick up, use the stairs, or trample the grass
 		}

@@ -1,5 +1,6 @@
 package spdcoop.controller;
 
+import com.shatteredpixel.shatteredpixeldungeon.scenes.AlchemyScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.HeroSelectScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.TitleScene;
@@ -54,7 +55,7 @@ public final class MenuNav implements Signal.Listener<KeyEvent> {
 		if (!e.pressed) return true; // the press already did the work
 		used = true;
 		if (focus == null || focus.root() != s) {
-			focus = new Focus(s, s instanceof TitleScene ? MenuNav::wide : s instanceof HeroSelectScene ? MenuNav::heroSelect : all -> all, MenuNav::first);
+			focus = focus(s);
 			framed = false;
 		}
 		if (press) {
@@ -68,10 +69,21 @@ public final class MenuNav implements Signal.Listener<KeyEvent> {
 		return true;
 	}
 
+	private static Focus focus(Group s) {
+		if (s instanceof AlchemyScene) return new Focus(s, all -> all, MenuNav::ingredients, (all, from) -> all, true);
+		return new Focus(s, s instanceof TitleScene ? MenuNav::wide : s instanceof HeroSelectScene ? MenuNav::heroSelect : all -> all, MenuNav::first);
+	}
+
 	/** Keeps the frame on its button while the screen changes. Called every frame. */
 	static void refresh() {
-		if (instance == null || instance.focus == null || !instance.framed) return;
+		if (instance == null) return;
 		Group s = Game.scene();
+		// The alchemy table is played like the inventory: the player sees at once where they are.
+		if (s instanceof AlchemyScene && ControllerHandler.controllerActive && (instance.focus == null || instance.focus.root() != s)) {
+			instance.focus = focus(s);
+			instance.framed = true;
+		}
+		if (instance.focus == null || !instance.framed) return;
 		if (instance.focus.root() == s && !hasWindow(s) && !PadCursor.shown()) instance.focus.refresh(-1);
 	}
 
@@ -96,6 +108,9 @@ public final class MenuNav implements Signal.Listener<KeyEvent> {
 		Object arrow = ((HeroSelectAccess) Game.scene()).spdcoop$hides();
 		return some(all, s -> s.item() != arrow);
 	}
+
+	/** What goes into the pot, before the pages of the guide beside it. */
+	private static List<Spot> ingredients(List<Spot> all) { return some(all, s -> s.item().getClass().getName().contains("$InputButton")); }
 
 	/** The heroes, where there are some to choose from; the button that leaves the screen never comes first. */
 	private static List<Spot> first(List<Spot> all) {

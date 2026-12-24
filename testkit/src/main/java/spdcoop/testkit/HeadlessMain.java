@@ -71,6 +71,7 @@ public final class HeadlessMain {
 		part("console", () -> ConsoleCheck.run(HeadlessMain::check));
 		part("wait", () -> WaitCheck.run(HeadlessMain::check));
 		part("stairs", () -> StairsCheck.run(HeadlessMain::check));
+		part("quest", () -> QuestCheck.run(HeadlessMain::check));
 		part("fall", () -> FallCheck.run(HeadlessMain::check, FallCheck::play));
 		part("gear", () -> FallCheck.run(HeadlessMain::check, FallCheck::mage));
 		part("solo", () -> {
@@ -80,6 +81,7 @@ public final class HeadlessMain {
 			ShotCheck.run(HeadlessMain::check, depth -> room(6100 + depth, depth, 1, 500).get(0));
 			PaceCheck.run(HeadlessMain::check, depth -> room(6100 + depth, depth, 1, 500).get(0));
 			QolCheck.run(HeadlessMain::check, depth -> room(6100 + depth, depth, 1, 500).get(0));
+			EffectCheck.run(HeadlessMain::check, depth -> room(6300 + depth, depth, 1, 500).get(0));
 		});
 		part("engine", () -> {
 			engine();

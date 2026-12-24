@@ -699,6 +699,34 @@ Not checked: two computers, the firewall prompt.
 - Everything in it sounds 15 % quieter, doors and picking up 25 %: `Loudness` is the one place to change that. The files stay as
   they were. Picking up an item has its own recording now, and no longer the equipping one.
 
+## The blacksmith's mine. Built 2026-12-23
+
+- A window in a network game was not told which quest it was, and drew the mine with the tiles of the caves, which have no
+  crystals or boulders: they blocked the way and could not be seen. `Saves.floor` carries the quest now.
+- The pad's select button did nothing beside gold. It mines gold, crystals and boulders beside the hero now (`Rock`); plain rock is
+  still mined by walking into it. A direction that is held goes on through what was mined.
+- Gold in the caves outside the mine looks the same and cannot be mined, in the original too. Now the log says so (`Veins`).
+- Checks: `QuestCheck` plays the whole quest over the network. Not seen in a window yet.
+
+## Turns left on effects, the alchemy table and the wheel. Built 2026-12-23
+
+- Effects always ran for the right number of turns, but showed it wrongly: parts of a turn, one turn too many at first, numbers that
+  stood still while the hero walked or was paralysed, and in network games a clock that ran at one turn a second whatever the floor
+  did. `TurnsLeft` rounds a begun turn up and keeps the icons fresh, `Carried` sends the floor's pace, and the window about an effect
+  counts while it is open. With friends about, a paralysed hero's effect loses its turns one by one, no longer three at once.
+- With a controller the alchemy table starts with the frame on the first ingredient, and left and right reach every column.
+- An item used from the quick wheel leaves the cursor on its quickslot, as L1 and R1 do, so Select uses it again.
+- Checks: `EffectCheck`, `HighlightNavTest`. A one-off run went through the 105 effects that have an icon and a count, at rest and in a fight. Not seen in a window yet.
+
+## Shots go past the other players. Built 2026-12-23
+
+- `Through`: what a hero, or a ward, throws, shoots or zaps no longer stops at another player on the way to its target. Enemies, allies
+  that are not players and walls still stop it. A player who is aimed at is still hit, so things can be thrown to a friend.
+- The beam of disintegration, the wand of fireblast and the potion of dragon's breath leave the other players out. Fire can
+  still spread to them over grass, and other things with an area, such as bombs and gas, are as they were.
+- Being knocked back, the gladiator's leap and the stone of blink never put two heroes on one cell.
+- Checks: `ShotCheck` with two heroes and a rat in a line. Not seen in a window yet.
+
 ## What is left
 
 - Phase 5: playable monsters, and five people playing a run to its end. Everything else in the phase is built.
