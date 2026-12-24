@@ -1015,6 +1015,8 @@ Not checked: two computers, the firewall prompt.
 - While no ability is ready, the ability button of the Modern preset uses the item of the class (`ClassItem`): cloak, holy tome, staff or bow. A busy
   hero uses it as soon as they are free. Warriors and duelists have no such item.
 - The tutorial and the guide say that things are picked up by walking over them in real time, and with the select button otherwise.
+- New Game and Menu on the game over screen can be reached with the direction pad or stick and pressed with the select button (`GameOver`).
+  With the Modern preset New Game is marked by itself, a second after it appears.
 - The attack mode is Auto or Manual. Off is gone; a saved Off, or one from a player with an older version, counts as Manual.
 - Every game and the tutorial start with the full-size inventory closed (`InventoryClosedMixin`). Once open, it stays open from floor to floor.
 - Quickslots 11 and 12 have the keys - and =. The game's zoom moves to [ and ], and to - and + on the number pad.

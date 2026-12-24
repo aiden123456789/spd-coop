@@ -93,6 +93,9 @@ final class PadDriver {
 	private Scene scene;
 	/** What the mouse is on over the dungeon. */
 	private Focus over;
+	private final GameOver gameOver = new GameOver();
+	/** Its buttons are on the screen. */
+	private boolean ended;
 
 	/** L1 or R1 has marked what the cursor is on. The cursor itself does not show then. */
 	private boolean onRow;
@@ -155,7 +158,7 @@ final class PadDriver {
 			selectUp = null;
 			clicking = false;
 			sent.clear();
-			inPane = inWindow = false;
+			inPane = inWindow = ended = false;
 			toolBefore = lastTool = null;
 			wheelBy = null;
 			putting = null;
@@ -191,6 +194,7 @@ final class PadDriver {
 		WndPadLayout.settle(window);
 		windows(window != null, dungeon);
 		mouse(s, dungeon && window == null);
+		ended(s, dungeon, window == null);
 		if (window != null) pause.forget();
 		if (window != null || inPane) {
 			heal.forget();
@@ -218,6 +222,16 @@ final class PadDriver {
 			over.hide();
 			if (over.root() != s) over = null;
 		}
+	}
+
+	/** The buttons after the end of a run. What was going on until then is over. */
+	private void ended(Scene s, boolean dungeon, boolean free) {
+		boolean before = ended;
+		ended = gameOver.frame(dungeon && !Dungeon.hero.isAlive() ? (GameScene) s : null, free && !inPane && ControllerHandler.controllerActive && !PadCursor.shown());
+		if (!ended || before || !Controls.modern || !ControllerHandler.controllerActive) return;
+		if (aiming()) GameScene.cancel();
+		inPane = onRow = false;
+		PadCursor.hide();
 	}
 
 	/** The game waits for a key to bind. A controller cannot give one, but it can press the window's buttons. */
@@ -443,6 +457,8 @@ final class PadDriver {
 			if (PadSettings.dpadOnly()) walkBeside(pad);
 			else still();
 			if (pane(pad, pane)) return;
+		} else if (ended) {
+			still();
 		} else if (!pickTarget(pad)) {
 			walk(pad);
 		}
@@ -450,6 +466,11 @@ final class PadDriver {
 		if (!Dungeon.hero.isAlive()) { // nowhere to walk: with friends about, this goes from one to the next
 			int dx = pad.step(PadAction.MOVE_LEFT, PadAction.MOVE_RIGHT);
 			if (dx != 0) GameKeys.tap(dx > 0 ? SPDAction.E : SPDAction.W);
+			int dy = ended && !inPane ? pad.step(PadAction.MOVE_UP, PadAction.MOVE_DOWN) : 0;
+			if (dy != 0) {
+				PadCursor.hide();
+				gameOver.move(dy);
+			}
 		}
 
 		int slots = pressed(pad, PadAction.SLOT_LEFT, PadAction.SLOT_RIGHT);
@@ -733,6 +754,10 @@ final class PadDriver {
 	private static void still() { ControllerHandler.leftStickPosition.set(0, 0); }
 
 	private void select() {
+		if (ended && !PadCursor.shown() && (gameOver.marked() || gameOver.fresh())) {
+			if (!gameOver.fresh()) gameOver.press();
+			return;
+		}
 		if (sincePress >= SPAM) burst = false;
 		sincePress = 0;
 		if (settle > 0) { // still meant for the item that is used up
