@@ -4,6 +4,7 @@ import java.util.function.LongSupplier;
 import org.lwjgl.system.JNI;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
+import org.lwjgl.system.windows.MSG;
 import org.lwjgl.system.windows.POINT;
 import org.lwjgl.system.windows.RECT;
 import org.lwjgl.system.windows.User32;
@@ -22,7 +23,7 @@ final class Win32 {
 	static final int NO_SIZE = 1, NO_MOVE = 2, NO_ORDER = 4, NO_FOCUS = 0x10, FRAME_CHANGED = 0x20, SHOW = 0x40, HIDE = 0x80;
 	private static final int GET_ICON = 0x7F, SET_ICON = 0x80, ARROW = 32512, OWN_DC = 0x20;
 
-	private static final long SET_PARENT = address("SetParent"), FOREGROUND = address("GetForegroundWindow"), SET_FOCUS = address("SetFocus"),
+	private static final long SET_PARENT = address("SetParent"), FOREGROUND = address("GetForegroundWindow"), SET_FOCUS = address("SetFocus"), ACTIVE = address("SetActiveWindow"),
 			TO_FRONT = address("SetForegroundWindow"), INSIDE = address("GetClientRect"), SEND = address("SendMessageW");
 
 	private Win32() {}
@@ -56,6 +57,20 @@ final class Win32 {
 	/** The window that the user works with. */
 	static long front() { return JNI.callP(FOREGROUND); }
 	static void toFront(long window) { JNI.callPI(window, TO_FRONT); }
+
+	/** Makes it the one that this process works with, whether or not the user does. */
+	static void active(long window) { JNI.callPP(window, ACTIVE); }
+
+	/** Handles whatever the system has to tell this thread's windows. */
+	static void messages() {
+		try (MemoryStack stack = MemoryStack.stackPush()) {
+			MSG m = MSG.malloc(stack);
+			while (User32.PeekMessage(m, 0, 0, 0, 1)) {
+				User32.TranslateMessage(m);
+				User32.DispatchMessage(m);
+			}
+		}
+	}
 
 	/** Gives a part of our window the keyboard. */
 	static void keyboard(long window) { JNI.callPP(window, SET_FOCUS); }

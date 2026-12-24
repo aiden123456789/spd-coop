@@ -209,6 +209,8 @@ public final class GameServer implements AutoCloseable {
 	private final List<Hero> risen = new ArrayList<>();
 	/** Where the run is saved, or null when it is not. */
 	private final Path file;
+	/** The run is somebody's own that others have joined, or null. */
+	private final SoloRun solo;
 	private long time, savedAt;
 	/** When the next run starts because everyone has fallen, or 0. */
 	private long overAt;
@@ -231,7 +233,13 @@ public final class GameServer implements AutoCloseable {
 
 	/** The run is saved in {@code file}, and goes on from there if {@code resume} is set and there is one. */
 	public GameServer(int port, InetAddress address, String password, long seed, Path file, boolean resume) throws IOException {
+		this(port, address, password, seed, file, resume, null);
+	}
+
+	/** Goes on with {@code solo} instead, unless that is null, and keeps it up to date. */
+	public GameServer(int port, InetAddress address, String password, long seed, Path file, boolean resume, SoloRun solo) throws IOException {
 		this.file = file;
+		this.solo = solo;
 		Thrown.Party.names(this::nameOf);
 		this.password = password == null ? "" : password;
 		if (GamesInProgress.selectedClass == null) GamesInProgress.selectedClass = HeroClass.WARRIOR;
@@ -280,10 +288,11 @@ public final class GameServer implements AutoCloseable {
 			}
 		};
 		lobby = new Lobby(server, sink);
-		if (resume && file != null && Files.exists(file)) {
+		if (solo != null || resume && file != null && Files.exists(file)) {
 			List<Room> rooms = new ArrayList<>();
 			List<Seat> seats = new ArrayList<>();
-			RunSave.read(file, sink, rooms, seats);
+			if (solo != null) solo.read(file, sink, rooms, seats);
+			else RunSave.read(file, sink, rooms, seats);
 			lobby.resume(rooms);
 			for (Seat s : seats) away.put(Seat.key(s.name), s);
 		}
@@ -582,6 +591,7 @@ public final class GameServer implements AutoCloseable {
 		if (seat.owner.isEmpty()) seat.owner = Seat.print(g.token);
 		Player p = new Player(s, seat, now);
 		players.put(s, p);
+		if (solo != null) solo.begin();
 		tell(name + " is in the dungeon" + (back ? " again." : "."));
 		if (saveFailed) say(p, GLog.WARNING + NOT_SAVED);
 		send(s, new Messages.Welcome(s.id(), Protocol.VERSION, p.hero.id()));
@@ -973,7 +983,7 @@ public final class GameServer implements AutoCloseable {
 	private void save() {
 		savedAt = time;
 		saveDue = false;
-		if (file == null || overAt > 0) return;
+		if (file == null || overAt > 0 || solo != null && !solo.begun()) return;
 		List<Seat> seats = new ArrayList<>(away.values());
 		for (Player p : players.values()) {
 			where(p);
@@ -982,6 +992,7 @@ public final class GameServer implements AutoCloseable {
 		if (seats.isEmpty()) return;
 		try {
 			RunSave.write(file, lobby.rooms(), seats);
+			if (solo != null) solo.write(lobby.rooms(), seats);
 			saveFailed = false;
 		} catch (IOException | RuntimeException e) {
 			Game.reportException(e);
@@ -995,6 +1006,7 @@ public final class GameServer implements AutoCloseable {
 		if (file == null) return;
 		try {
 			Files.deleteIfExists(file);
+			if (solo != null) solo.forget();
 		} catch (IOException e) {
 			Game.reportException(e);
 		}

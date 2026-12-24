@@ -157,6 +157,15 @@ public final class NetGame {
 		}, Guest.name(), Guest.password(), Guest.hero(), List.of()), null, null);
 	}
 
+	/** Everybody who is in the game or in its lobby. */
+	public static List<Messages.Party.Member> people() { return current == null ? Arrival.people() : current.members; }
+
+	/** Whether this window's own server has the game. */
+	public static boolean hosting() { return HostProcess.running(); }
+
+	/** The seed of the dungeon that this player is in, or that their own server goes on with. 0 if it is not known, or a new one. */
+	public static long run() { return current != null ? Dungeon.seed : hosting() ? HostProcess.run() : 0; }
+
 	/** The floor that a player of this name is on, or 0. */
 	public static int floorOf(String name) {
 		if (current != null) for (Messages.Party.Member m : current.members) if (m.name().equalsIgnoreCase(name.strip())) return m.depth();
@@ -282,6 +291,8 @@ public final class NetGame {
 		g.conn.close(1000, "left");
 		HostProcess.stop();
 		Splitscreen.stop();
+		HostProcess.settle();
+		GamesInProgress.setUnknown(g.slot);
 	}
 
 	/** Keeps the connection alive even while the window is minimised and draws nothing. */

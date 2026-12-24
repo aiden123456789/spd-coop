@@ -64,6 +64,7 @@ public final class Pads {
 		LocalPads.all = Pads::all;
 		LocalPads.current = Pads::number;
 		LocalPads.rumble = Pads::shake;
+		LocalPads.named = (p, button) -> PadNames.of(button, PadNames.Family.valueOf(p.family()), true);
 		if (LocalPads.handed != null) return true; // the first player's window reads them all
 		try {
 			sdl = new SdlPads();

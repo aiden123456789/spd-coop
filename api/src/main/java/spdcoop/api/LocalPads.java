@@ -33,6 +33,9 @@ public final class LocalPads {
 	/** Set by the controller mod: shakes one of them. */
 	public static Rumble rumble = (id, strength, ms) -> { };
 
+	/** Set by the controller mod: what is printed on this button of it, where the button goes by the name it has on a usual controller. */
+	public static java.util.function.BiFunction<Pad, String, String> named = (pad, button) -> button;
+
 	/** The controller this window's player has. */
 	public static int mine = ANY;
 	/** A window reads all of them by itself for now, and they do nothing else. */

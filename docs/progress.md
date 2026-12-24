@@ -1090,17 +1090,28 @@ Not checked: two computers, the firewall prompt.
 
 - Multiplayer, Splitscreen: up to four players on one computer. Pressing A on a controller sits its player down; each has a name, a hero and a controller of
   their own. The first may use keyboard and mouse. Two players: side by side or above and below.
-- The game can only show one hero, so each further player has a window without a frame beside the first: the same installation once more, with its own
+- The game can only show one hero, so each further player is the same installation once more, with its own
   folder (`spd-coop-p2` to `p4`). They join over the usual connection, so the lobby, Ready, Kick and chat treat them like anybody else, in a game hosted here or elsewhere.
 - The first window reads all controllers and tells the others what theirs does (`LocalPads`, `PadLine`). They end when its pipe closes. When one leaves, the rest share the room.
-- Music comes from the first window; another one only makes sounds while its player is on another floor.
+- On Windows all are parts of one window (`Frame`, `Win32`): dragged, resized, minimised, switched to and closed as one. Elsewhere, or with `SPDCOOP_SPLIT_APART=1`,
+  each has a window without a frame beside the others. Fullscreen and sound can only be set by player 1.
+- GLFW in another process crashes on player 1's window, so the others read their messages by themselves (`SplitPollMixin`).
+- Only the first player has music and makes sounds. The others send theirs there, and what several of them hear is played once (`Ears`).
 - A keyboard for controllers (`PadKeyboard`) opens for every text box: names, address, port, password, chat, item names.
 - Moving a window inside a click brings new input into the list being read, which crashed the game. `SplitWindow` waits for the end of the frame.
 - The lobby starts a controller on Ready or Start Game (`MainButton`), and goes back to it once it can be pressed.
+- Joining later: in a hosted or joined game, its lobby, or a run played alone, the menu button on another controller joins; any other button says so.
+  `WndJoin` then offers the characters last played here, those of this run first, or a new one.
+- In the menus any controller will do. From the start of a game each belongs to its player, until they leave or are back at the menus. Only a player without
+  one, or whose controller is gone, can be given another: A on it, after the hint. What a pretend Xbox copy repeats does not count (`Knock`).
+- A character belongs to its name, not to the player's number (`People`, `Identity`): player 2 of last time can be player 4 now.
+- A run played alone (`TogetherScene`, `SoloRun`): it is saved, copied to `before-coop`, and goes on in a server of its own. That keeps the slot up to date, so its player can
+  go on alone afterwards; the others' heroes wait in `coop-gameN.dat`. Not for daily runs and challenges. If player 1 lies fallen when they leave, the slot is as it was before that.
 - Developer keys: F9 goes on to the next of four pretended controllers; `SPDCOOP_SPLIT_SCREEN="x y width height"` is used as the screen.
-- Checks: `split`, `SplitTest`, `KeyGridTest`; in windows two, three and four players, hosting, joining another host, playing, leaving and closing.
+- Checks: `split`, `alone`, `SplitTest`, `EarsTest`, `KnockTest`, `PeopleTest`, `KeyGridTest`; in windows two, three and four players, hosting, joining another host, playing, leaving, closing,
+  joining later, coming back as another number, from a run alone and back to it, and fullscreen. In a hidden test window the first player's part stays white; on the screen it does not.
 
-Not checked: real controllers, vibration and sound with several windows, a real screen with the taskbar, slower computers with four windows.
+Not checked: real controllers, vibration, sound by ear, slower computers with four players.
 With a controller, chat can only be written in the lobby.
 
 ### To try with a real controller

@@ -128,6 +128,9 @@ final class Arrival {
 		return false;
 	}
 
+	/** Who is in the game that the player waits for, as far as is known. */
+	static List<Messages.Party.Member> people() { return open == null || open.party == null ? List.of() : open.party.members(); }
+
 	/** Everyone in the game and in its lobby, this player too, or null until the host has let them in. */
 	Messages.Party party() { return party; }
 

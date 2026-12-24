@@ -108,7 +108,11 @@ public final class SplitWindow {
 	}
 
 	/** Once it has drawn a few times in its place. */
-	static void again() { if (in != 0) Win32.again(GLFWNativeWin32.glfwGetWin32Window(handle())); }
+	static void again() {
+		if (in == 0) return;
+		Win32.again(GLFWNativeWin32.glfwGetWin32Window(handle()));
+		if (frame != null) frame.taken(); // a hidden window loses the keyboard
+	}
 
 	/** The settings say something about the window: fullscreen, or its size. That is for the window that all are in. */
 	public static void apply() {

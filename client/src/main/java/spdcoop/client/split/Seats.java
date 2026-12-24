@@ -78,6 +78,15 @@ final class Seats {
 		return out;
 	}
 
+	/** Whether this may be a pretend one. */
+	static boolean pretend(LocalPads.Pad p) { return p.known() && xbox(p); }
+
+	/** The first player whose controller is not there, or who has none; or null. */
+	Seat without(Collection<LocalPads.Pad> pads) {
+		for (Seat s : all) if (pads.stream().noneMatch(p -> p.id() == s.pad)) return s;
+		return null;
+	}
+
 	private static boolean xbox(LocalPads.Pad p) { return p.family().startsWith("XBOX"); }
 
 	/** Finds those again that were unplugged. True if somebody's controller has changed. */

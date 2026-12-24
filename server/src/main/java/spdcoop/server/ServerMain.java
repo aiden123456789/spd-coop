@@ -33,6 +33,8 @@ public final class ServerMain {
 	public static final String ROOM = "SPDCOOP_ROOM";
 	/** Who hosts: the {@link GameServer#fingerprint} of the player whose window started this. */
 	public static final String HOST = "SPDCOOP_HOST";
+	/** What that player is called, for a run they have played alone so far. */
+	public static final String NAME = "SPDCOOP_NAME";
 	public static final int DEFAULT_PORT = 25570;
 	/** Before every line that is meant for whoever runs the server, and not for the log. */
 	private static final String SAYS = "SPDCOOP SAYS ";
@@ -50,7 +52,7 @@ public final class ServerMain {
 		try {
 			GameServer server = new GameServer(port, open ? null : InetAddress.getLoopbackAddress(),
 					System.getenv(PASSWORD), Long.getLong("spdcoop.seed", DungeonSeed.randomSeed()),
-					Path.of(System.getProperty("spdcoop.save", "saves/multiplayer.dat")), !Boolean.getBoolean("spdcoop.new"));
+					Path.of(System.getProperty("spdcoop.save", "saves/multiplayer.dat")), !Boolean.getBoolean("spdcoop.new"), solo());
 			String room = System.getenv(ROOM);
 			server.list(room == null ? "" : room, ports(System.getProperty("spdcoop.beside", "")));
 			server.limit(Integer.getInteger("spdcoop.players", Lobby.MAX_PLAYERS));
@@ -83,6 +85,12 @@ public final class ServerMain {
 			System.err.println(save ? e.getMessage() : FAILED + port + ": " + e.getMessage());
 			System.exit(3);
 		}
+	}
+
+	/** The run that the hosting player has played alone so far, if that is what others join. */
+	private static SoloRun solo() {
+		String folder = System.getProperty("spdcoop.solo");
+		return folder == null ? null : new SoloRun(Path.of(folder), System.getenv(NAME), System.getenv(HOST));
 	}
 
 	private static int[] ports(String list) {

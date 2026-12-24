@@ -127,7 +127,7 @@ public final class WndSplitscreen extends Window {
 		y = how.bottom() + 3;
 		RenderedTextBlock help = PixelScene.renderTextBlock(6);
 		help.hardlight(GREY);
-		help.text("On each controller: A joins, left and right change the hero, Y writes the name, up and down turn the screens, B leaves, Menu goes on. On a Nintendo one A is B and Y is X.", wide - 4);
+		help.text("On each controller: A joins, left and right change the hero, Y writes the name, LB and RB pick somebody who has played here before, up and down turn the screens, B leaves, Menu goes on. On a Nintendo one A is B and Y is X.", wide - 4);
 		help.setPos(2, y);
 		PixelScene.align(help);
 		rows.add(help);
@@ -162,6 +162,19 @@ public final class WndSplitscreen extends Window {
 		HeroClass[] all = HeroClass.values();
 		s.hero = all[Math.floorMod(cls(s).ordinal() + by, all.length)].name();
 		if (s == seats().all.get(0)) GameSettings.put(WndMultiplayer.CLASS, s.hero);
+		build();
+	}
+
+	/** The next or the last of the characters that were played here before. */
+	private void known(Seats.Seat s, int by) {
+		if (s == seats().all.get(0)) return;
+		java.util.List<People.Person> all = Splitscreen.people().free(0, seats().all.stream().filter(o -> o != s).map(o -> o.name).toList());
+		if (all.isEmpty()) return;
+		int now = -1;
+		for (int i = 0; i < all.size(); i++) if (all.get(i).is(s.name)) now = i;
+		People.Person p = all.get(now < 0 ? by > 0 ? 0 : all.size() - 1 : Math.floorMod(now + by, all.size()));
+		s.name = p.name();
+		s.hero = p.hero();
 		build();
 	}
 
@@ -209,6 +222,8 @@ public final class WndSplitscreen extends Window {
 				Splitscreen.stacked(!Splitscreen.stacked());
 				changed = true;
 			}
+			if (down.contains("b9")) known(s, -1);
+			else if (down.contains("b10")) known(s, 1);
 			if (down.contains("b13") || down.contains("a0-")) turn(s, -1);
 			else if (down.contains("b14") || down.contains("a0+")) turn(s, 1);
 		}
@@ -230,7 +245,7 @@ public final class WndSplitscreen extends Window {
 		} else {
 			for (LocalPads.Pad p : seats().joining(pads, Game.elapsed)) {
 				if (seats().all.size() >= Seats.MOST) break;
-				Seats.give(Splitscreen.sit(), p);
+				Seats.give(Splitscreen.sit(seats().all.size() + 1), p);
 				changed = true;
 			}
 		}

@@ -42,7 +42,8 @@ there until everyone is ready and the first player starts the game. Who comes la
 goes down when they like. Up to five players share one run, from the first floor to the Amulet. The
 connection is not encrypted, so use a network you trust.
 
-On one computer, choose **Splitscreen** there first: each player presses A on their controller, up to four.
+On one computer up to four can play, in one window. Press the menu button (Start) on another controller at any time, also in a
+run you play alone, and pick a character. Or choose **Splitscreen** under Multiplayer first.
 
 To run games on a computer nobody plays on, build the server download with `./gradlew distWindowsServer`
 and read the `README.txt` in it.

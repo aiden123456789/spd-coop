@@ -127,8 +127,11 @@ final class Frame {
 	/** Where the first player's own window belongs afterwards. */
 	Panes.Pane usual() { return usual; }
 
-	/** The first player's window is in it now. */
-	void taken() { if (front()) Win32.keyboard(first); }
+	/** The first player's window is in it now, and must not stay the active one: see {@link Guest#messages}. */
+	void taken() {
+		Win32.active(id);
+		if (front()) Win32.keyboard(first);
+	}
 
 	/** Whether the players look at it. */
 	boolean front() { return Win32.front() == id; }

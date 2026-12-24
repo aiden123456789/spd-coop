@@ -28,6 +28,7 @@
     "SplitFrameMixin",
     "SplitLauncherMixin",
     "SplitPlaceMixin",
+    "SplitPollMixin",
     "SplitSizeMixin",
     "SplitSoundMixin",
     "TitleSceneMixin",

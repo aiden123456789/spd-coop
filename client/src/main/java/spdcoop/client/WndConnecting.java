@@ -7,6 +7,7 @@ import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndMessage;
 import java.util.Locale;
+import spdcoop.client.split.Guest;
 
 /**
  * Waits for the host to let the player in, and then {@link WndLobby} takes over. Closing the window gives up. When the host turns the player away
@@ -69,6 +70,7 @@ public final class WndConnecting extends Window {
 	private static void failed(Window w, Arrival arrival, Retry retry) {
 		if (arrival.problem() == null || w.parent == null) return;
 		String problem = arrival.problem();
+		Guest.refused();
 		w.hide();
 		if (retry != null && problem.toLowerCase(Locale.ROOT).contains("password")) retry.ask();
 		else ShatteredPixelDungeon.scene().addToFront(new WndMessage(problem));
