@@ -733,6 +733,7 @@ Not checked: two computers, the firewall prompt.
   weapons too) have their own sound, the rest a thud. They take the place of the game's landing sound. Thrown items and what enemies
   leave behind sound as before.
 - `DropSound` names the kind from `Item.doDrop`; a host passes it on like any sound, so other players in sight hear it. `Drops` times it.
+- Later the same day: the metal is an octave lower, played at half speed and so twice as long, and the potion 25 % louder twice over (6.4 dB in all, in the file, which is as loud as a file can be).
 - Checks: `ItemSoundsTest`. Not heard in the game yet.
 
 ## What is left
