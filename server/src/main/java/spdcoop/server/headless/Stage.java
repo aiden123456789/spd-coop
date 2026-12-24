@@ -138,7 +138,7 @@ public final class Stage {
 			h.fieldOfView = new boolean[level.length()];
 		}
 		for (Mob m : level.mobs) dress(m);
-		for (Blob b : level.blobs.values()) b.use(new BlobEmitter(b));
+		for (Blob b : level.blobs.values()) emit(b);
 		for (Heap h : level.heaps.valueList()) add(h);
 	}
 
@@ -148,7 +148,12 @@ public final class Stage {
 
 	public static void add(Blob gas) {
 		Actor.add(gas);
-		gas.use(new BlobEmitter(gas));
+		emit(gas);
+	}
+
+	/** Gives gas or water an emitter, which never emits without a window. Some rules add an effect beside it, so it is somewhere. */
+	public static void emit(Blob gas) {
+		new BlobEmitter(gas).parent = new Effects(); // its constructor hands it to the blob
 	}
 
 	public static void add(Mob mob, float delay) {

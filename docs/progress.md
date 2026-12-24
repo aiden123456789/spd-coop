@@ -1077,6 +1077,8 @@ Not checked: two computers, the firewall prompt.
 - A controller SDL doesn't know that was made for the first Switch counts Y, B, A, X, so A and Y were swapped (`PadNames.switchOrder`).
 - Switch 2 controllers on a cable: SDL needs libusb for them, which the build takes from the pyOCD project's package, by its checksum (LGPL 2.1, unchanged).
   They do not work over Bluetooth. Not tried with a real one.
+- A well of awareness broke the floor for everyone on it, as its effect was added to nothing on a host without a window. And what landed on a hosted floor
+  pressed nothing: wells ignored it, traps stayed set and doors shut (`LandedMixin`). Both are as in the original now.
 - The rot lashers of floor 7 heal, notice and strike as often as turn by turn: the original's own, meant to be gone round or burned.
 - Checks: `net`, `fall`, `choices`, `solo` (`lasher`), `PadReaderTest`; in windows striking, falling, watching, a resize and a minimised window.
 

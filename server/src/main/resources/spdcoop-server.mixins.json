@@ -11,6 +11,7 @@
     "GameSceneMixin",
     "GameStageMixin",
     "HeroFallsMixin",
+    "LandedMixin",
     "MagicMissileMixin",
     "MoreEmbersMixin",
     "PartyLootMixin",
