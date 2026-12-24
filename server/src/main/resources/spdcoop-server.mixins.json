@@ -17,6 +17,7 @@
     "MoreEmbersMixin",
     "MusicMixin",
     "PartyLootMixin",
+    "PracticeStageMixin",
     "SampleMixin",
     "ScrollReadMixin",
     "SharedXpMixin",

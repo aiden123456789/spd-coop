@@ -22,6 +22,9 @@ public interface TutorialPart {
 	/** What there is to learn. The player is asked again when something new is among it, such as a controller that was not there before. */
 	default List<String> topics() { return List.of(name()); }
 
+	/** What to call these lessons if they also make sense without all the others, or null. The player can choose then. */
+	default String alone() { return null; }
+
 	/** To be done in the practice room. The lessons of all mods are mixed, by their own numbers. */
 	default List<Lesson> lessons() { return List.of(); }
 

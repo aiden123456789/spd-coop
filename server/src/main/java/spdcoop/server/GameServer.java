@@ -36,6 +36,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.Consumer;
+import java.util.function.LongConsumer;
 import spdcoop.api.Difficulty;
 import spdcoop.api.Thrown;
 import spdcoop.net.Codec;
@@ -218,6 +219,7 @@ public final class GameServer implements AutoCloseable {
 	private boolean won;
 	private boolean saveDue, saveFailed;
 	private int beats, failures;
+	private LongConsumer after = now -> { };
 	private volatile boolean stopped;
 
 	/** What the player of the hero with this number is called, or null when they are not in the dungeon now. */
@@ -363,7 +365,9 @@ public final class GameServer implements AutoCloseable {
 		long step = (long) (RealTime.DT * 1e9);
 		long next = System.nanoTime();
 		while (!stopped) {
-			beat(System.currentTimeMillis());
+			long now = System.currentTimeMillis();
+			beat(now);
+			after.accept(now);
 			next += step;
 			long wait = next - System.nanoTime();
 			if (wait < -5 * step) next = System.nanoTime();
@@ -377,6 +381,9 @@ public final class GameServer implements AutoCloseable {
 		}
 		close();
 	}
+
+	/** Has this called with the time after every beat, on the same thread. */
+	public void after(LongConsumer what) { after = what; }
 
 	/** Asks {@link #run} to end. Safe from any thread. */
 	public void stop() { stopped = true; }
@@ -615,7 +622,7 @@ public final class GameServer implements AutoCloseable {
 	}
 
 	/** Everyone who takes up a place, in the dungeon or in the lobby. */
-	private int count() { return lobby.playerCount() + guests.size(); }
+	public int count() { return lobby.playerCount() + guests.size(); }
 
 	private Guest guest(String name) {
 		for (Guest g : guests) if (Seat.key(g.session.name()).equals(Seat.key(name))) return g;
@@ -821,6 +828,12 @@ public final class GameServer implements AutoCloseable {
 		slot.room().withHero(p.hero, () -> p.hero.spendAndNext(Reviving.TURNS));
 		say(p, GLog.POSITIVE + friend.seat.name + " is back up!");
 		raise(friend, slot, Room.Rise.HELPED, now);
+	}
+
+	/** Gets this player up where they lie, if they have fallen, as a friend would. Call it between two beats. */
+	public void help(String name) {
+		Player p = playing(name);
+		if (p != null && p.down && !p.dying) raise(p, lobby.slotOf(p.session), Room.Rise.HELPED, time);
 	}
 
 	private void raise(Player p, Lobby.Slot slot, Room.Rise how, long now) {

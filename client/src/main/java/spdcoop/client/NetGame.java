@@ -54,6 +54,7 @@ import spdcoop.api.GameRules;
 import spdcoop.api.HeroControl;
 import spdcoop.api.HeroControls;
 import spdcoop.api.Thrown;
+import spdcoop.base.tutorial.Practice;
 import spdcoop.client.split.Guest;
 import spdcoop.client.split.Splitscreen;
 import spdcoop.dropamount.DropAmount;
@@ -180,6 +181,28 @@ public final class NetGame {
 
 	/** Shows the floor in {@code s} and starts playing on it. */
 	static void start(WsConnection conn, int playerId, int heroId, Messages.Snapshot s, HeroClass cls, List<String> greetings) throws IOException {
+		if (!(Game.scene() instanceof GameScene)) {
+			load(conn, playerId, heroId, s, cls, greetings);
+			ShatteredPixelDungeon.switchScene(GameScene.class);
+			return;
+		}
+		// From the practice room: that dungeon screen could not cope with another hero, so it goes first.
+		Game.switchScene(GameScene.class, new Game.SceneChangeCallback() {
+			@Override public void beforeCreate() {
+				try {
+					load(conn, playerId, heroId, s, cls, greetings);
+				} catch (IOException | RuntimeException e) {
+					Game.reportException(e);
+					notice = "The host's game could not be loaded.";
+					conn.close(1000, "left");
+					Dungeon.hero = null; // the dungeon screen then goes to the title screen by itself
+				}
+			}
+			@Override public void afterCreate() {}
+		});
+	}
+
+	private static void load(WsConnection conn, int playerId, int heroId, Messages.Snapshot s, HeroClass cls, List<String> greetings) throws IOException {
 		leave();
 		// Anything solo play still had to write goes out now; nothing is written until this game ends.
 		Badges.saveGlobal();
@@ -209,7 +232,7 @@ public final class NetGame {
 		loaded();
 		RealTime.replica = this::frame;
 		HeroControls.set(new NetControl());
-		boolean hosting = HostProcess.running();
+		boolean hosting = HostProcess.running() && !Practice.on(); // what the bots are at is not up to the player
 		if (hosting) Settings.newGame(); // the server was started with what was picked last
 		GameRules.set(new GameRules() {
 			@Override public Role role() { return hosting ? Role.HOSTING : Role.JOINED; }
@@ -218,7 +241,6 @@ public final class NetGame {
 		Thread t = new Thread(this::ping, "net-ping");
 		t.setDaemon(true);
 		t.start();
-		ShatteredPixelDungeon.switchScene(GameScene.class);
 	}
 
 	/** A floor has just been read: these are its creatures. */

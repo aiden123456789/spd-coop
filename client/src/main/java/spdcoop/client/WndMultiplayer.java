@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import spdcoop.api.Difficulty;
+import spdcoop.base.tutorial.Tutorials;
 import spdcoop.base.ui.Choice;
 import spdcoop.base.ui.Heading;
 import spdcoop.base.ui.Rows;
@@ -34,7 +35,7 @@ import spdcoop.server.ws.WsConnection;
  * and only one of them is ever being typed into.
  */
 public final class WndMultiplayer extends WndTabbed {
-	private static final int ROW = 16, EDIT = 33, SHOWN = 4;
+	private static final int ROW = 16, EDIT = 33, SHOWN = 4, TUTORIAL = 38;
 	/** Room between the last row and the tabs. */
 	private static final int END = 6;
 	private static final int GREY = 0xB0B0A4, PALE = 0xE0C8C0;
@@ -67,6 +68,14 @@ public final class WndMultiplayer extends WndTabbed {
 		ColorBlock line = new ColorBlock(1, 1, 0xFF000000);
 		add(line);
 		float top = new Rows(wide).title(title, line).bottom() + 1;
+		RedButton tutorial = new RedButton("Tutorial", 6) {
+			@Override protected void onClick() {
+				WndMultiplayer.this.hide();
+				Tutorials.begin(CoopTutorial.class);
+			}
+		};
+		tutorial.setRect(wide - TUTORIAL, 0, TUTORIAL, line.y - 1);
+		add(tutorial);
 
 		nameBox = new FieldBox(fields, "Name", WndMultiplayer::name, Protocol.NAME_MAX, v -> GameSettings.put(NAME, v), false, true);
 		add(nameBox);

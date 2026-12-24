@@ -6,8 +6,8 @@ import java.io.IOException;
 import java.net.ConnectException;
 import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
-import java.util.ArrayList;
 import java.util.List;
+import spdcoop.base.tutorial.Practice;
 import spdcoop.client.split.Splitscreen;
 import spdcoop.net.Codec;
 import spdcoop.net.Message;
@@ -31,7 +31,7 @@ final class Arrival {
 	private final List<String> greetings;
 	private final Thread worker;
 	private int playerId, heroId;
-	private boolean welcomed, entering;
+	private boolean welcomed, entering, gaveUp;
 	/** Since when an answer is due, or 0 while none is. */
 	private long since;
 	private Messages.Party party;
@@ -49,13 +49,15 @@ final class Arrival {
 		return open;
 	}
 
-	Arrival(Connector how, String name, String password, HeroClass cls, List<String> greetings) {
+	Arrival(Connector how, String name, String password, HeroClass cls, List<String> greetings) { this(how, name, password, cls, greetings, Identity.token()); }
+
+	/** {@code token} is what the host knows this player by when they come back. */
+	Arrival(Connector how, String name, String password, HeroClass cls, List<String> greetings, String token) {
 		open = this;
 		this.cls = cls;
 		this.name = name;
 		this.greetings = greetings;
 		ChatLog.clear();
-		String token = Identity.token();
 		worker = new Thread(() -> {
 			try {
 				WsConnection c = how.connect();
@@ -114,7 +116,7 @@ final class Arrival {
 					welcomed = true;
 				} else if (m instanceof Messages.Snapshot s && welcomed) {
 					done = true;
-					NetGame.start(c, playerId, heroId, s, cls, new ArrayList<>(greetings));
+					NetGame.start(c, playerId, heroId, s, cls, Practice.on() ? List.of() : greetings); // those of the tutorial are about the lobby
 					worker.interrupt();
 					return true;
 				}
@@ -173,9 +175,12 @@ final class Arrival {
 		return true;
 	}
 
+	/** Whether this came to nothing, because of the {@link #problem} or because the player did not want to go on. */
+	boolean gaveUp() { return gaveUp; }
+
 	void giveUp() {
 		if (done) return;
-		done = true;
+		done = gaveUp = true;
 		worker.interrupt();
 		if (conn != null) conn.close(1000, "cancelled");
 		HostProcess.stop();

@@ -1,20 +1,31 @@
 package spdcoop.client;
 
 import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 import spdcoop.api.Buttons;
 import spdcoop.api.tutorial.GuidePage;
 import spdcoop.api.tutorial.Lesson;
+import spdcoop.api.tutorial.Room;
 import spdcoop.api.tutorial.Tip;
 import spdcoop.api.tutorial.TutorialPart;
 
-/** Tells how to play together. That cannot be practised alone, so there is only something to read. */
+/** Teaches how to play together, with bots for friends: {@link CoopLessons}. If they cannot be had, there is still something to read. */
 public final class CoopTutorial implements TutorialPart {
 	@Override public String name() { return "Co-op Multiplayer"; }
 	@Override public String news() { return "Up to five players share one run, from the first floor to the Amulet."; }
 	@Override public int order() { return 30; }
 	@Override public boolean asks() { return true; }
-	@Override public List<String> topics() { return List.of("coop"); }
+	@Override public List<String> topics() { return List.of("coop-bots"); }
+	@Override public String alone() { return "Co-op"; }
+	@Override public void begins() { CoopLessons.reset(); }
+	/** Before the player's own things are read again. */
+	@Override
+	public void ends() {
+		NetGame.leave();
+		HostProcess.stop();
+	}
 
 	private static String joining() {
 		return "Choose _Multiplayer_ on the title screen. One player opens a game under _Host_ and tells the others the address and the password, and they enter them under _Join_.\n\n"
@@ -31,7 +42,25 @@ public final class CoopTutorial implements TutorialPart {
 
 	@Override
 	public List<Lesson> lessons() {
-		return List.of(Lesson.read(100, "coop-joining", "Hosting And Joining", CoopTutorial::joining), Lesson.read(101, "coop-together", "Playing Together", CoopTutorial::together));
+		List<Lesson> all = new ArrayList<>(CoopLessons.all());
+		all.add(new Text(110, "coop-read-joining", "Hosting And Joining", CoopTutorial::joining));
+		all.add(new Text(111, "coop-read-together", "Playing Together", CoopTutorial::together));
+		return all;
+	}
+
+	/** Instead of the bots, if they did not come. */
+	private static final class Text extends Lesson {
+		private final Supplier<String> words;
+
+		Text(int order, String id, String title, Supplier<String> words) {
+			super(order, id, title);
+			this.words = words;
+		}
+
+		@Override public boolean offered() { return CoopLessons.broken(); }
+		@Override public String text() { return words.get(); }
+		@Override public boolean reads() { return true; }
+		@Override public boolean done(Room room) { return false; }
 	}
 
 	@Override
@@ -41,6 +70,6 @@ public final class CoopTutorial implements TutorialPart {
 
 	@Override
 	public List<Tip> tips() {
-		return List.of(new Tip("coop-together", NetGame::active, () -> "How loot, falling and being away work with friends is in the journal's Guide."));
+		return List.of(new Tip("coop-loot", NetGame::active, () -> "How loot, falling and being away work with friends is in the journal's Guide."));
 	}
 }
