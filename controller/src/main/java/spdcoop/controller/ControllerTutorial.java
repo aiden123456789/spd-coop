@@ -154,32 +154,42 @@ public final class ControllerTutorial implements TutorialPart {
 		@Override public boolean done(Room room) { return !rat.isAlive(); }
 	}
 
+	/** A move of the combo was made, see {@code ComboMixin}. */
+	public static boolean usedAbility;
+
 	private static final class Ability extends PadLesson {
+		/** Enough for the first two moves. */
+		private static final int HITS = 4;
 		private Char rat;
-		private boolean seen;
 		Ability() { super(50, "controller-ability", "Your Class Ability", PadAction.MODE); }
 
 		@Override public boolean offered() { return super.offered() && PadSettings.modern(); }
 
 		@Override
 		public String text() {
-			return "Later on your class gets an ability, and its symbol shows when it is ready. For now you are a gladiator with a combo: press " + press(PadAction.MODE) + " to see its moves.";
+			if (PadDriver.topWindow(Game.scene()) instanceof WndCombo) return "These are the moves of your combo. Pick one that is lit with " + press(PadAction.SELECT) + ".";
+			if (PadDriver.aiming()) return "Now press " + press(PadAction.SELECT) + " to use it on the rat.";
+			if (!Dungeon.level.adjacent(Dungeon.hero.pos, rat.pos)) return "Go back to the rat first.";
+			return "Later on your class gets an ability, and its symbol shows when it is ready. For now you are a gladiator with a combo: press " + press(PadAction.MODE) + ", and use a move on the rat.";
 		}
 
 		@Override
 		public void begin(Room room) {
 			Dungeon.hero.subClass = HeroSubClass.GLADIATOR;
 			rat = room.rat(1, 500, true);
-			seen = false;
+			usedAbility = false;
 		}
 
+		/** The combo does not run out while the player is still reading. */
 		@Override
 		public void frame(Room room) {
-			if (PadDriver.topWindow(Game.scene()) instanceof WndCombo) seen = true;
-			else if (!seen && ActionIndicator.action == null) Buff.affect(Dungeon.hero, Combo.class).hit(rat);
+			if (GameScene.showingWindow()) return;
+			Combo c = Buff.affect(Dungeon.hero, Combo.class);
+			if (ActionIndicator.action == null) for (int i = c.getComboCount(); i < HITS; i++) c.hit(rat);
+			else c.addTime(Game.elapsed);
 		}
 
-		@Override public boolean done(Room room) { return seen && !GameScene.showingWindow(); }
+		@Override public boolean done(Room room) { return usedAbility && !GameScene.showingWindow(); }
 
 		@Override
 		public void end() {

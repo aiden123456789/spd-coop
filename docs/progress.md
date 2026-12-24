@@ -1001,6 +1001,9 @@ Not checked: two computers, the firewall prompt.
 - The view slides just far enough to show the enemy that is locked on when it is off the screen or behind the interface, and goes back a second after
   aiming ends (`Reveal`, `TargetView`). Not with the mouse, and not once the player has dragged the view.
 - "Sticky Aiming Cursor": aiming by hand, the cursor goes at 45% of its speed over an enemy. It is never pulled anywhere. On by default.
+- With Modern the cursor is only there for aiming and in the inventory. Elsewhere the stick has to be pushed for a second, so that pressing R3 does
+  not bring it up, and it goes away after two seconds without moving.
+- With Modern every menu screen shows at once which button is marked, and so does the title after the tutorial with either preset.
 - Vibration: a light tick when another enemy is locked on, two short ones for nothing to throw, an empty wand or no clear shot (`Feel`).
 - "Step Speed": how fast a held stick or D-pad goes from one thing to the next. The middle is how it was.
 - Checks: `TapHoldTest`, `RevealTest`, `PadReaderTest`, `PadTipsTest`; `engine` for the ability; in windows for the rest. Not yet with a real controller.
@@ -1016,6 +1019,12 @@ Not checked: two computers, the firewall prompt.
 - Drawn in code (`PadShapes`, `PadArt`), without the desktop classes of Java, which the game's own Java may not have. `PadWords` has the words,
   `PadSheet` the places.
 - Checks: `PadSheetTest` for every controller, page and preset, and that the tips at the bottom of the screen name nothing that is missing here; in windows for the rest.
+
+### Extra quickslots to begin with
+
+- Whoever has never chosen gets one long row with as many extra slots as fit on their screen then, up to six (`SlotRoom`, `SlotBar.begin`). The number is
+  kept, so that no item is lost from sight when the window gets smaller. A choice made before stays.
+- Known, and older than this: `quest` fails about once in 25 runs, when the question at the ladder to the mine does not come.
 
 ### The tutorial
 

@@ -13,6 +13,6 @@ public final class SlotsTutorial implements TutorialPart {
 
 	@Override
 	public List<GuidePage> pages() {
-		return List.of(new GuidePage("More Quickslots", ItemSpriteSheet.HOLSTER, () -> "_Extra Quick Slots_ in the _Interface Settings_ adds up to six more, in a second row or all in one. The first four have the keys _7_, _8_, _9_ and _0_, and all of them can be given others in the key bindings."));
+		return List.of(new GuidePage("More Quickslots", ItemSpriteSheet.HOLSTER, () -> "_Extra Quick Slots_ in the _Interface Settings_ sets how many more there are, up to six, and whether they go in one long row or a second one. The first four have the keys _7_, _8_, _9_ and _0_, and all of them can be given others in the key bindings."));
 	}
 }

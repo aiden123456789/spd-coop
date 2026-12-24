@@ -3,6 +3,7 @@ package spdcoop.controller;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.AlchemyScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.HeroSelectScene;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.InterlevelScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.TitleScene;
 import com.shatteredpixel.shatteredpixeldungeon.ui.ExitButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
@@ -67,6 +68,15 @@ public final class MenuNav implements Signal.Listener<KeyEvent> {
 		}
 		framed = true;
 		return true;
+	}
+
+	/** Another screen has opened. {@code frame}: the player sees at once where they are, and not only once they go somewhere. */
+	static void arrived(boolean frame) {
+		attach();
+		if (!frame || !ControllerHandler.controllerActive || Game.scene() instanceof InterlevelScene) return;
+		PadCursor.hide(); // left over from the dungeon
+		instance.focus = focus(Game.scene());
+		instance.framed = true;
 	}
 
 	private static Focus focus(Group s) {

@@ -25,6 +25,7 @@ import com.shatteredpixel.shatteredpixeldungeon.windows.WndTabbed;
 import com.watabou.input.ControllerHandler;
 import com.watabou.input.GameAction;
 import com.watabou.input.KeyBindings;
+import com.watabou.noosa.Camera;
 import com.watabou.noosa.Game;
 import com.watabou.noosa.Gizmo;
 import com.watabou.noosa.Scene;
@@ -40,6 +41,7 @@ import spdcoop.api.AttackMode;
 import spdcoop.api.Controls;
 import spdcoop.api.HeroControl;
 import spdcoop.api.HeroControls;
+import spdcoop.base.tutorial.Practice;
 import spdcoop.api.LockOn;
 import spdcoop.base.Refill;
 import spdcoop.controller.logic.HighlightNav;
@@ -119,6 +121,12 @@ final class PadDriver {
 	private final TapHold hero = new TapHold(), pause = new TapHold();
 	/** Where the left stick pointed last, and how long ago in seconds. */
 	private float wayX, wayY, sinceWay = WAY;
+	/** Modern controls: how long the cursor's stick has been pushed without a cursor, and how long the cursor has been left alone, in seconds. */
+	private float pushed, idle;
+	/** How long it has to be pushed, which pressing the stick by accident never does, and when the cursor goes away again. */
+	private static final float MEANT = 1, LEFT_ALONE = 2;
+	/** The dungeon on the screen is the practice room. */
+	private boolean practised;
 	/** The left stick was still held from walking when aiming began, and does nothing until it is let go. */
 	private boolean walkedIn;
 	/** The cursor has been moved since aiming began. Before that it may be on the hero, who is no target. */
@@ -158,6 +166,9 @@ final class PadDriver {
 			usedSlot = shotCell = -1;
 			shotAt = null;
 			settle = 0;
+			if (!(s instanceof GameScene)) MenuNav.arrived(Controls.modern || practised);
+			practised = false;
+			pushed = idle = 0;
 			if (s instanceof AlchemyScene) PadCursor.hide(); // left over from the dungeon; the frame takes its place
 		}
 		sincePress += Game.elapsed;
@@ -172,6 +183,7 @@ final class PadDriver {
 		if (stickSpent && Math.abs(pad.axis(PadAction.MOVE_LEFT, PadAction.MOVE_RIGHT)) < 0.3f && Math.abs(pad.axis(PadAction.MOVE_UP, PadAction.MOVE_DOWN)) < 0.3f
 				&& Math.abs(pad.axis(PadAction.CURSOR_LEFT, PadAction.CURSOR_RIGHT)) < 0.3f && Math.abs(pad.axis(PadAction.CURSOR_UP, PadAction.CURSOR_DOWN)) < 0.3f) stickSpent = false;
 		boolean dungeon = s instanceof GameScene && Dungeon.hero != null && Dungeon.level != null;
+		if (dungeon && Practice.on()) practised = true;
 		Window window = topWindow(s);
 		windows(window != null, dungeon);
 		if (window != null) pause.forget();
@@ -240,6 +252,13 @@ final class PadDriver {
 		float far = spent(StickMath.magnitude(x, y, PadSettings.deadZone())), length = (float) Math.sqrt(x * x + y * y);
 		if (far <= 0) {
 			ControllerHandler.rightStickPosition.set(0, 0);
+			pushed = 0;
+			if (dungeon) leftAlone();
+			return;
+		}
+		idle = 0;
+		if (dungeon && !wanted() && (onRow || !PadCursor.shown()) && (pushed += Game.elapsed) < MEANT) {
+			ControllerHandler.rightStickPosition.set(0, 0);
 			return;
 		}
 		onRow = false;
@@ -252,6 +271,18 @@ final class PadDriver {
 		float speed = 0.3f + 0.7f * far;
 		if (dungeon && Controls.modern && PadSettings.sticky() && aiming() && !examining() && Foes.underCursor()) speed = StickMath.sticky(speed);
 		ControllerHandler.rightStickPosition.set(x / length * speed, y / length * speed);
+	}
+
+	/** Whether the cursor has something to do at once. With modern controls that is only aiming and the inventory. */
+	private boolean wanted() { return !Controls.modern || aiming() || inPane || !Dungeon.hero.isAlive(); }
+
+	/** With modern controls a cursor in the dungeon goes away when it is not moved for a while. A marked quickslot stays marked. */
+	private void leftAlone() {
+		if (wanted() || onRow || clicking || !PadCursor.shown()) idle = 0;
+		else if ((idle += Game.elapsed) >= LEFT_ALONE) {
+			PadCursor.hide();
+			Camera.main.panFollow(Dungeon.hero.sprite, 5); // it may have moved the view
+		}
 	}
 
 	/** Nothing, as long as the stick is still where it was when the wheel closed. */
@@ -780,6 +811,7 @@ final class PadDriver {
 		if (aimFor <= 0) fireSoon = again = false;
 		if (!aimed) return;
 		aimed = false;
+		if (!wanted() && !clicking && PadCursor.shown() && ToolRow.under() == null) PadCursor.hide(); // it was only for aiming
 		if (aimedFrom != null && !inPane && ToolRow.under() == null && Dungeon.hero.isAlive() && aimedFrom.button().isVisible()) {
 			PadCursor.to(aimedFrom.button());
 			onRow = true;
