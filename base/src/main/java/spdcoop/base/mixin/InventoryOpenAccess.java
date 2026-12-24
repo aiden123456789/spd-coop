@@ -8,8 +8,5 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 @Mixin(GameScene.class)
 public interface InventoryOpenAccess {
 	@Accessor("invVisible")
-	static boolean spdcoop$open() { throw new AssertionError(); }
-
-	@Accessor("invVisible")
 	static void spdcoop$open(boolean open) { throw new AssertionError(); }
 }

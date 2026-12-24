@@ -89,7 +89,7 @@ public final class Combat {
 
 	private static void autoSwing(Hero h, RtHero x, float world) {
 		AttackMode mode = mode(h);
-		if (mode == AttackMode.OFF || x.spdcoop$afk()) return;
+		if (x.spdcoop$afk()) return;
 		boolean pressed = x.spdcoop$presses().pending(world);
 		if (mode == AttackMode.MANUAL && !pressed && !held(h)) return;
 		int tapped = pressed && x.spdcoop$presses().target() >= 0 ? x.spdcoop$presses().target() : x.spdcoop$tapped();

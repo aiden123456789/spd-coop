@@ -3,8 +3,10 @@ package spdcoop.controller;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.ui.OptionSlider;
 import com.shatteredpixel.shatteredpixeldungeon.ui.ScrollPane;
+import com.watabou.input.PointerEvent;
 import com.watabou.noosa.Group;
 import com.watabou.noosa.audio.Sample;
+import com.watabou.utils.PointF;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiFunction;
@@ -72,6 +74,21 @@ final class Focus {
 			current = start >= 0 && start < all.size() ? all.get(start) : last != null ? nearest(all, last) : begin(all);
 		}
 		draw();
+	}
+
+	/** The mouse is what is used: the frame goes where that is, or away. False if it is on nothing. */
+	boolean hover() {
+		letGo();
+		PointF mouse = PointerEvent.currentHoverPos();
+		Spot on = null;
+		for (Spot s : spots()) if (s.under(mouse) && (on == null || s.area() < on.area())) on = s;
+		if (on == null) {
+			frame.hide();
+			return false;
+		}
+		current = on;
+		draw();
+		return true;
 	}
 
 	private Spot begin(List<Spot> all) {

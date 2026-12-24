@@ -21,7 +21,6 @@ import spdcoop.api.RealTimeToggle;
 import spdcoop.api.RealTimeToggles;
 import spdcoop.api.tutorial.GuidePage;
 import spdcoop.api.tutorial.Lesson;
-import spdcoop.api.tutorial.Question;
 import spdcoop.api.tutorial.Room;
 import spdcoop.api.tutorial.Tip;
 import spdcoop.api.tutorial.TutorialPart;
@@ -29,7 +28,7 @@ import spdcoop.controller.logic.PadAction;
 import spdcoop.controller.logic.PadNames;
 import spdcoop.controller.sdl.PadDevice;
 
-/** Teaches the controller, with the preset the player picks first. All of it is only for whoever has one connected. */
+/** Teaches the controller, beginning with a picture of it, where the player also picks a preset. All of it is only for whoever has one connected. */
 public final class ControllerTutorial implements TutorialPart {
 	@Override public String name() { return "Controller Support"; }
 
@@ -44,18 +43,6 @@ public final class ControllerTutorial implements TutorialPart {
 	@Override public List<String> topics() { return there() ? List.of("controller", "controller-pad") : List.of("controller"); }
 
 	private static boolean there() { return Pads.device() != null; }
-
-	@Override
-	public Question question() {
-		if (!there()) return null;
-		String now = PadSettings.modern() ? "Modern" : "Classic";
-		return new Question("Choose Your Controls",
-				"_Classic:_ every button does one thing" + (real() ? ", and " + press(PadAction.MODE) + " switches between Auto and Manual" : "") + ".\n\n"
-						+ "_Modern:_ " + press(PadAction.MODE) + " uses your class ability. Holding " + press(PadAction.HERO) + " opens the journal"
-						+ (real() ? ", and holding " + press(PadAction.PAUSE) + " switches between Auto and Manual" : "") + ". The view follows your target, and aiming by hand is steadier.\n\n"
-						+ "You have _" + now + "_ now, and can change it at any time in the _Control Settings_. The tutorial goes by what you choose.",
-				List.of("Classic", "Modern"), i -> PadSettings.modern(i == 1));
-	}
 
 	// ---- names
 
@@ -120,18 +107,17 @@ public final class ControllerTutorial implements TutorialPart {
 
 	private static final class Picture extends PadLesson {
 		private boolean open;
-		private WndPadLayout window;
 		Picture() { super(10, "controller-picture", "Your Controller", PadAction.SELECT); }
 
-		@Override public String text() { return "This is what every button does. Press some to see them light up. Hold " + press(PadAction.BACK) + " to go on."; }
+		@Override public String text() { return "Press any button to see what it does. Hold " + press(PadAction.SELECT) + " to switch between _Classic_ and _Modern_, and " + press(PadAction.BACK) + " to go on."; }
 
 		@Override
 		public void begin(Room room) {
-			GameScene.show(window = new WndPadLayout());
+			GameScene.show(new WndPadLayout());
 			open = true;
 		}
 
-		@Override public boolean done(Room room) { return open && window.parent == null; }
+		@Override public boolean done(Room room) { return open && !WndPadLayout.isOpen(); }
 	}
 
 	private static final class PickUp extends PadLesson {

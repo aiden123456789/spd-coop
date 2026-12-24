@@ -2,11 +2,13 @@ package spdcoop.controller;
 
 import com.badlogic.gdx.graphics.Pixmap;
 import com.shatteredpixel.shatteredpixeldungeon.Chrome;
+import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Button;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RedButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndSettings;
 import com.watabou.gltextures.SmartTexture;
 import com.watabou.gltextures.TextureCache;
 import com.watabou.glwrap.Texture;
@@ -18,6 +20,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import spdcoop.api.Controls;
 import spdcoop.controller.logic.PadAction;
 import spdcoop.controller.logic.PadArt;
 import spdcoop.controller.logic.PadMap;
@@ -29,13 +32,15 @@ import spdcoop.controller.sdl.PadDevice;
 
 /**
  * The player's controller with what each button does. Whatever is pressed lights up, so the controller does
- * nothing else meanwhile, except that L1 and R1 change the page and holding Back closes the window.
+ * nothing else meanwhile, except that L1 and R1 change the page, holding Select switches between the two
+ * presets and holding Back closes the window.
  */
 public final class WndPadLayout extends Window {
 	private static final String TEXTURE = "spdcoop-pad-layout";
 	private static final int TAB = 13, TABS_Y = 12;
-	/** Seconds that Back has to be held. */
-	private static final float CLOSES = 0.6f;
+	private static final int PRESET = 38;
+	/** Seconds that Back or Select has to be held. */
+	private static final float HELD = 0.6f;
 
 	private final String profile;
 	private final boolean known;
@@ -50,9 +55,11 @@ public final class WndPadLayout extends Window {
 
 	private Set<String> lit = Set.of();
 	private float[] tilt = new float[4];
-	/** Back has been up since this opened, and for how long it is down now. */
-	private boolean armed;
-	private float back;
+	/** Each has been up since this opened, and for how long it is down now. */
+	private boolean backWasUp, selectWasUp;
+	private float back, select;
+	/** The preset was changed here, and the settings behind this do not show it yet. */
+	private static boolean stale;
 
 	/** The one that is open, if any. */
 	private static WndPadLayout open;
@@ -75,11 +82,19 @@ public final class WndPadLayout extends Window {
 		across = wide ? PadSheet.WIDE : Math.min(200, roomX);
 		picture = wide || across >= PadSheet.NARROW && PadSheet.narrow(family, labels, lit, tilt, across, true).height + foot <= roomY;
 
-		RenderedTextBlock title = PixelScene.renderTextBlock((d == null ? "Controller" : d.name()) + (PadSettings.modern() ? ": Modern Controls" : ": Classic Controls"), 6);
+		RenderedTextBlock title = PixelScene.renderTextBlock(d == null ? "Controller" : d.name(), 6);
 		title.hardlight(TITLE_COLOR);
-		title.setPos((across - title.width()) / 2, 0);
+		title.setPos(0, 1);
 		PixelScene.align(title);
 		add(title);
+		for (boolean modern : new boolean[] {false, true}) {
+			RedButton b = new RedButton(modern ? "Modern" : "Classic", 6) {
+				@Override protected void onClick() { preset(modern); }
+			};
+			if (modern == PadSettings.modern()) b.textColor(TITLE_COLOR);
+			b.setRect(across - (modern ? 1 : 2) * PRESET + 0.5f, -1, PRESET - 1, 12);
+			add(b);
+		}
 
 		PadWords.Page[] pages = PadWords.Page.values();
 		float tab = Math.min(62, across / (float) pages.length);
@@ -103,7 +118,7 @@ public final class WndPadLayout extends Window {
 		add(new Image(texture));
 		for (PadSheet.Text t : s.texts) word(t);
 
-		String close = "Hold " + PadNames.of(map.input(PadAction.BACK, 0), family, known) + " to close.";
+		String close = "Hold " + PadNames.of(map.input(PadAction.BACK, 0), family, known) + " to close, " + PadNames.of(map.input(PadAction.SELECT, 0), family, known) + " for " + (PadSettings.modern() ? "Classic" : "Modern") + ".";
 		RenderedTextBlock text = PixelScene.renderTextBlock(note != null ? note : its == null ? "This controller doesn't say what it is, so this is a guess. " + close
 				: wide ? close + " Click a label to change its button." : close, 6);
 		text.maxWidth(across);
@@ -154,6 +169,23 @@ public final class WndPadLayout extends Window {
 		}
 	}
 
+	private void preset(boolean modern) {
+		if (modern == PadSettings.modern()) return;
+		PadSettings.modern(modern);
+		Controls.modern = modern;
+		stale = true;
+		reopen(page, null);
+	}
+
+	/** Called every frame that this is not open. Shows the settings anew if they are what it was opened from. */
+	static void settle(Window top) {
+		if (!stale || top != null && !(top instanceof WndSettings)) return;
+		stale = false;
+		if (top != null) ShatteredPixelDungeon.seamlessResetScene();
+	}
+
+	static boolean isOpen() { return open != null && open.parent != null; }
+
 	private void reopen(PadWords.Page p, String note) {
 		hide();
 		Game.scene().addToFront(new WndPadLayout(p, note));
@@ -167,7 +199,8 @@ public final class WndPadLayout extends Window {
 
 	/** Shows what is pressed. True while the controller belongs to this window. */
 	static boolean capture(Map<String, Float> inputs, PadReader pad) {
-		if (open == null || open.parent == null) return false;
+		if (!isOpen()) return false;
+		WindowNav.hover(PadDriver.topWindow(Game.scene()));
 		open.see(inputs, pad);
 		return true;
 	}
@@ -189,10 +222,16 @@ public final class WndPadLayout extends Window {
 				right |= pages && (in.equals("b10") || in.equals("b14"));
 			}
 		}
-		if (!pad.held(PadAction.BACK)) armed = true;
-		back = armed && pad.held(PadAction.BACK) ? back + Game.elapsed : 0;
-		if (back >= CLOSES) {
+		backWasUp |= !pad.held(PadAction.BACK);
+		selectWasUp |= !pad.held(PadAction.SELECT);
+		back = backWasUp && pad.held(PadAction.BACK) ? back + Game.elapsed : 0;
+		select = selectWasUp && pad.held(PadAction.SELECT) ? select + Game.elapsed : 0;
+		if (back >= HELD) {
 			hide();
+			return;
+		}
+		if (select >= HELD) {
+			preset(!PadSettings.modern());
 			return;
 		}
 		boolean fresh = now.stream().anyMatch(k -> !lit.contains(k));

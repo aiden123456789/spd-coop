@@ -185,6 +185,7 @@ final class PadDriver {
 		boolean dungeon = s instanceof GameScene && Dungeon.hero != null && Dungeon.level != null;
 		if (dungeon && Practice.on()) practised = true;
 		Window window = topWindow(s);
+		WndPadLayout.settle(window);
 		windows(window != null, dungeon);
 		if (window != null) pause.forget();
 		if (window != null || inPane) {
@@ -311,7 +312,10 @@ final class PadDriver {
 	private void window(PadReader pad, Window w) {
 		still();
 		inPane = false;
-		if (ControllerHandler.controllerActive && !PadCursor.shown()) WindowNav.focus(w);
+		if (!ControllerHandler.controllerActive) {
+			MenuNav.hideFrame();
+			WindowNav.hover(w);
+		} else if (!PadCursor.shown()) WindowNav.focus(w);
 		steps(pad);
 		if (w instanceof WndBag bag && bag(pad, bag)) return;
 		int tab = pressed(pad, PadAction.BAG_LEFT, PadAction.BAG_RIGHT);

@@ -1006,7 +1006,12 @@ Not checked: two computers, the firewall prompt.
 - With Modern every menu screen shows at once which button is marked, and so does the title after the tutorial with either preset.
 - With either preset the mouse's pointer is only there for whoever uses mouse or keyboard (`MousePointer`). Any button or stick of the controller
   hides it, and moving or clicking the mouse or pressing a key brings it back at once. The window hides it: a see-through picture is a black square on Windows.
-- The tutorial starts with the inventory closed, and leaves it as it was afterwards.
+- The yellow frame of the menus and windows is also there for the mouse, around whatever it is on (`Focus.hover`).
+- The picture of the controller has both presets at the top: a click, or holding Select, switches and shows the other one at once. The tutorial begins
+  with that picture, and no longer asks before it. The settings have it too, beside the preset button they already had.
+- The items in the boxes for the quick heal and the ranged button are never faded, just like in the quickslots.
+- The attack mode is Auto or Manual. Off is gone; a saved Off, or one from a player with an older version, counts as Manual.
+- Every game and the tutorial start with the full-size inventory closed (`InventoryClosedMixin`). Once open, it stays open from floor to floor.
 - Quickslots 11 and 12 have the keys - and =. The game's zoom moves to [ and ], and to - and + on the number pad.
 - The menus can be used with a controller again after a dungeon. The game's loading screen forgets every key listener, and `MenuNav` only registered once.
 - Back on the title asks before it closes the game when a controller is in use (`Quit`). Mouse and keyboard close it at once, as before.

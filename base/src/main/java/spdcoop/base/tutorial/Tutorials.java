@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.stream.Stream;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.entrypoint.EntrypointContainer;
-import spdcoop.api.tutorial.Question;
 import spdcoop.api.tutorial.TutorialPart;
 
 /** Collects what every installed mod teaches, and asks new players whether they want to learn it. */
@@ -69,22 +68,10 @@ public final class Tutorials {
 		});
 	}
 
-	/** Asks what there is to choose, one after the other, and then opens the practice room. */
-	public static void begin() { ask(parts().stream().map(TutorialPart::question).filter(q -> q != null).toList(), 0); }
-
-	private static void ask(List<Question> questions, int at) {
-		if (at >= questions.size()) {
-			learnt();
-			Practice.start();
-			return;
-		}
-		Question q = questions.get(at);
-		ShatteredPixelDungeon.scene().addToFront(new WndOptions(q.title(), q.text(), q.answers().toArray(new String[0])) {
-			@Override protected void onSelect(int index) {
-				q.pick().accept(index);
-				ask(questions, at + 1);
-			}
-		});
+	/** Opens the practice room. */
+	public static void begin() {
+		learnt();
+		Practice.start();
 	}
 
 	/** Nobody is asked twice about the same things. */

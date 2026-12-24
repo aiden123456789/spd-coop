@@ -82,10 +82,27 @@ public final class MenuNav implements Signal.Listener<KeyEvent> {
 		return new Focus(s, s instanceof TitleScene ? MenuNav::wide : s instanceof HeroSelectScene ? MenuNav::heroSelect : all -> all, MenuNav::first);
 	}
 
-	/** Keeps the frame on its button while the screen changes. Called every frame. */
+	/** Marks what the mouse is on. A controller goes on from there. */
+	private static void hover(Group s) {
+		if (hasWindow(s)) {
+			hideFrame();
+			return;
+		}
+		if (instance.focus == null || instance.focus.root() != s) {
+			instance.focus = focus(s);
+			instance.framed = false;
+		}
+		instance.framed |= instance.focus.hover();
+	}
+
+	/** Keeps the frame on its button while the screen changes, or under the mouse. Called every frame. */
 	static void refresh() {
 		if (instance == null) return;
 		Group s = Game.scene();
+		if (!ControllerHandler.controllerActive) {
+			hover(s);
+			return;
+		}
 		// The alchemy table is played like the inventory: the player sees at once where they are.
 		if (s instanceof AlchemyScene && ControllerHandler.controllerActive && (instance.focus == null || instance.focus.root() != s)) {
 			instance.focus = focus(s);

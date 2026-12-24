@@ -46,6 +46,7 @@ abstract class QuickBox extends Button {
 		this.pane = pane;
 		this.place = place;
 		add(this.none = none);
+		none.alpha(FADED); // an item is as solid as in a quickslot
 	}
 
 	@Override
@@ -78,8 +79,6 @@ abstract class QuickBox extends Button {
 
 	/** What the button takes next, or null. */
 	abstract Item next(Hero h);
-	/** Whether pressing it would do any good now. */
-	abstract boolean useful(Hero h, Item item);
 	/** Colours the box itself. */
 	void paint(Hero h, NinePatch back) {}
 
@@ -103,10 +102,6 @@ abstract class QuickBox extends Button {
 			count.text(text);
 			layout();
 		}
-		float solid = now == null || !useful(h, now) ? FADED : 1;
-		sprite.alpha(solid);
-		none.alpha(solid);
-		count.alpha(solid);
 		paint(h, back);
 	}
 

@@ -95,6 +95,14 @@ public final class WindowNav implements Signal.Listener<KeyEvent> {
 		start = -1;
 	}
 
+	/** Marks what the mouse is on, in this window and none under it. With a controller in use it marks nothing. */
+	static void hover(Window w) {
+		for (Map.Entry<Window, WindowNav> e : ALL.entrySet()) {
+			if (e.getKey() != w || ControllerHandler.controllerActive) e.getValue().focus.hide();
+			else e.getValue().focus.hover();
+		}
+	}
+
 	/** The window shows something else now, like another tab. */
 	static void startOver(Window w) {
 		WindowNav n = ALL.get(w);

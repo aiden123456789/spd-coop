@@ -266,7 +266,7 @@ public final class HeadlessMain {
 			return;
 		}
 		HeroInput first = ((RtHero) h[0]).spdcoop$input(), second = ((RtHero) h[1]).spdcoop$input();
-		first.mode = AttackMode.OFF;
+		first.mode = AttackMode.MANUAL;
 		second.mode = AttackMode.MANUAL;
 		int[] off = swings(server, h);
 		second.held = true;
@@ -277,7 +277,7 @@ public final class HeadlessMain {
 		int[] auto = swings(server, h);
 		check("each player in a room has their own controls",
 				off[0] == 0 && off[1] == 0 && held[0] == 0 && held[1] >= 9 && auto[0] >= 9 && auto[1] <= 1,
-				"swings in 10 s: Off/Manual " + off[0] + "/" + off[1] + ", second holds attack " + held[0] + "/" + held[1]
+				"swings in 10 s: both on Manual " + off[0] + "/" + off[1] + ", second holds attack " + held[0] + "/" + held[1]
 						+ ", first on Auto " + auto[0] + "/" + auto[1]);
 	}
 
@@ -414,11 +414,6 @@ public final class HeadlessMain {
 		check("Manual does nothing until attack is pressed", idle == 0, idle + " swings without a press");
 		check("Manual keeps swinging while attack is held", heldSwings >= 9, heldSwings + " swings in 10 s held");
 
-		Settings.attackMode(AttackMode.OFF);
-		arena(new Dagger());
-		run(10);
-		int off = Stage.attacks(Dungeon.hero);
-		check("Off never swings", off == 0, off + " swings");
 		Settings.attackMode(AttackMode.AUTO);
 
 		difficultyPerGame();
@@ -462,7 +457,7 @@ public final class HeadlessMain {
 	/** A quiet floor with one sturdy hero, for the shopkeeper checks. */
 	private static Hero shopFloor(int depth) {
 		Hero hero = room(4200 + depth, depth, 1, 100_000).get(0);
-		Settings.attackMode(AttackMode.OFF);
+		Settings.attackMode(AttackMode.MANUAL);
 		RealTime.start(true);
 		return hero;
 	}
@@ -492,7 +487,7 @@ public final class HeadlessMain {
 	/** Seconds per enemy turn on each difficulty; quick enemies keep their edge on both. */
 	private static void enemySpeeds(Difficulty d, int turns) {
 		Settings.difficulty(d);
-		Settings.attackMode(AttackMode.OFF);
+		Settings.attackMode(AttackMode.MANUAL);
 		for (Mob m : new Mob[] {new Rat(), new com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Skeleton(),
 				new com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Monk()}) {
 			Rat rat = arena(new Dagger());

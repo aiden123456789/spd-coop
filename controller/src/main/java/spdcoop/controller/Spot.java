@@ -9,6 +9,7 @@ import com.watabou.noosa.Camera;
 import com.watabou.noosa.Gizmo;
 import com.watabou.noosa.Group;
 import com.watabou.noosa.ui.Component;
+import com.watabou.utils.PointF;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -104,6 +105,17 @@ record Spot(Component item, ScrollPane pane, int part) {
 		float y = box().cy();
 		return pane == null || y >= pane.top() && y <= pane.bottom();
 	}
+
+	/** Whether this point of the screen is on the part of it that can be seen. */
+	boolean under(PointF screen) {
+		Camera c = pane == null ? item.camera() : pane.camera();
+		if (c == null) return false;
+		PointF p = c.screenToCamera((int) screen.x, (int) screen.y);
+		HighlightNav.Box b = box();
+		return p.x >= b.x() && p.x < b.x() + b.w() && p.y >= b.y() && p.y < b.y() + b.h() && (pane == null || p.y >= pane.top() && p.y < pane.bottom()) && inView();
+	}
+
+	float area() { return width() * item.height(); }
 
 	/** Scrolls its list, if need be, until all of it can be seen. */
 	void show() {
