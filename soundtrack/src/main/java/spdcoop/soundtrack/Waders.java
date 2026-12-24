@@ -4,41 +4,25 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Whether anybody in sight wades through water. */
+/** Whether anybody in sight steps into water: every cell of it counts, but standing in it does not. */
 final class Waders {
-	/** {@code mine} is the hero of this window. */
-	record Walker(Object who, int pos, boolean inWater, boolean mine) {}
-
-	private static final class Track {
-		int pos;
-		float left;
-	}
+	record Walker(Object who, int pos, boolean inWater) {}
 
 	private Object floor;
-	private Map<Object, Track> tracks = new HashMap<>();
+	private Map<Object, Integer> were = new HashMap<>();
 
-	/** One's own hero is heard until they are out of the water; others until a turn goes by without a step in it. */
-	boolean tick(float dt, Object floor, List<Walker> inSight) {
-		if (floor != this.floor) tracks.clear();
+	/** Whoever only now came into sight has not stepped anywhere yet. */
+	boolean look(Object floor, List<Walker> inSight) {
+		if (floor != this.floor) were.clear();
 		this.floor = floor;
-		Map<Object, Track> now = new HashMap<>();
-		boolean heard = false;
+		Map<Object, Integer> now = new HashMap<>();
+		boolean splashed = false;
 		for (Walker w : inSight) {
-			Track t = tracks.get(w.who);
-			if (t == null) {
-				t = new Track();
-			} else if (!w.inWater) {
-				t.left = 0;
-			} else if (w.pos != t.pos) {
-				t.left = w.mine ? Float.POSITIVE_INFINITY : Steps.TURN;
-			} else {
-				t.left -= dt;
-			}
-			t.pos = w.pos;
-			now.put(w.who, t);
-			heard |= t.left > 0;
+			Integer was = were.get(w.who);
+			splashed |= w.inWater && was != null && was != w.pos;
+			now.put(w.who, w.pos);
 		}
-		tracks = now;
-		return heard;
+		were = now;
+		return splashed;
 	}
 }

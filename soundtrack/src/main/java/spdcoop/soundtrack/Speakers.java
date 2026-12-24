@@ -83,7 +83,7 @@ final class Speakers implements Deck {
 		try {
 			if (water == null) water = new Recording("water_dripping.wav").readBytes();
 			endDrip();
-			drip = Gdx.audio.newMusic(new Recording("water_dripping.wav", Wave.cut(water, from, Drips.SECONDS, 0.4f)));
+			drip = Gdx.audio.newMusic(new Recording("water_dripping.wav", Wave.cut(water, from, Drips.SECONDS, 0.4f, Loudness.WATER)));
 			drip.setVolume(volume * Loudness.USUAL);
 			if (!paused) drip.play();
 		} catch (RuntimeException e) {
@@ -144,7 +144,11 @@ final class Speakers implements Deck {
 	}
 
 	/** Whatever drips, stops. */
-	void quiet() { endDrip(); }
+	void quiet() {
+		endDrip();
+		Sound cave = effects.get("cave_dripping.ogg");
+		if (cave != null) cave.stop();
+	}
 
 	void close() {
 		for (Voice v : voices.values()) v.music.dispose();

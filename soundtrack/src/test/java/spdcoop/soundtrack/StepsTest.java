@@ -30,40 +30,31 @@ class StepsTest {
 	}
 
 	private final Tape tape = new Tape();
-	private final Steps steps = new Steps(tape);
+	private int splashes;
+	private final Steps steps = new Steps(tape, () -> splashes++);
 	private final Waders waders = new Waders();
 	private final Object floor = new Object();
 
-	private void run(float seconds, boolean wading) { for (float t = 0; t < seconds; t += DT) steps.tick(DT, wading, false); }
+	private void run(float seconds, boolean splashing) { for (float t = 0; t < seconds; t += DT) steps.tick(DT, splashing, false); }
 
-	private boolean wade(float seconds, int pos, boolean inWater, boolean mine) {
-		boolean heard = false;
-		for (float t = 0; t < seconds; t += DT) heard = waders.tick(DT, floor, List.of(new Waders.Walker("someone", pos, inWater, mine)));
-		return heard;
+	private boolean at(int pos, boolean inWater) { return waders.look(floor, List.of(new Waders.Walker("someone", pos, inWater))); }
+
+	@Test void everyWetTileSplashesOnce() {
+		int[] walk = {10, 11, 11, 11, 12, 13, 14, 14}; // however quickly they come
+		for (int pos : walk) steps.tick(DT, at(pos, true), false);
+		assertEquals(4, splashes);
 	}
 
-	@Test void theCupsTakeTurns() {
-		run(30, true);
-		assertEquals(List.of(Clip.CUP_OF_ICE, Clip.CUP_OF_ICE_2, Clip.CUP_OF_ICE), tape.started.subList(0, 3));
-		int before = tape.started.size();
-		run(0.5f, false);
-		assertEquals(Set.of(), tape.heard);
-		Clip last = tape.started.get(before - 1);
-		run(0.1f, true);
-		assertTrue(tape.started.get(before) != last, "the next puddle has the other one");
-	}
-
-	@Test void onesOwnHeroIsHeardUntilOutOfTheWaterAndOthersWhileTheyWalk() {
-		assertFalse(wade(3, 10, true, true), "arrived in it, but has not waded yet");
-		assertTrue(wade(30, 11, true, true));
-		assertFalse(wade(DT, 12, false, true));
-		waders.tick(DT, null, List.of());
-		wade(DT, 20, true, false);
-		assertTrue(wade(0.5f, 21, true, false));
-		assertTrue(wade(0.5f, 22, true, false));
-		assertFalse(wade(1, 22, true, false), "stands in it");
-		assertTrue(wade(DT, 23, true, false));
-		assertFalse(waders.tick(DT, floor, List.of()), "out of sight");
+	@Test void onlyAStepIntoWaterSplashes() {
+		assertFalse(at(10, true), "arrived in it");
+		assertTrue(at(11, true));
+		assertFalse(at(11, true), "stands in it");
+		assertTrue(at(12, true), "the next cell of it");
+		assertFalse(at(13, false));
+		assertTrue(at(14, true));
+		waders.look(floor, List.of());
+		assertFalse(at(15, true), "came into sight");
+		assertFalse(waders.look(new Object(), List.of(new Waders.Walker("someone", 16, true))), "another floor");
 	}
 
 	@Test void grassStopsWhenATurnGoesByWithoutIt() {
@@ -109,7 +100,8 @@ class StepsTest {
 	}
 
 	@Test void itDripsNowAndThen() {
-		Drips drips = new Drips(tape, new Random(3));
+		Random random = new Random(3);
+		Drips drips = new Drips(() -> tape.drip(random.nextFloat()), Drips.SECONDS, random);
 		float last = 0, least = 99, most = 0;
 		int n = 0;
 		for (float t = 0; t < 7200; t += DT) {
@@ -132,13 +124,13 @@ class StepsTest {
 		b.put("RIFF".getBytes()).putInt(36 + 2 * n).put("WAVEfmt ".getBytes()).putInt(16).putShort((short) 1).putShort((short) 1);
 		b.putInt(rate).putInt(2 * rate).putShort((short) 2).putShort((short) 16).put("data".getBytes()).putInt(2 * n);
 		for (int i = 0; i < n; i++) b.putShort((short) i);
-		ByteBuffer cut = ByteBuffer.wrap(Wave.cut(b.array(), 0.5f, 5, 0.1f)).order(ByteOrder.LITTLE_ENDIAN);
+		ByteBuffer cut = ByteBuffer.wrap(Wave.cut(b.array(), 0.5f, 5, 0.1f, 1)).order(ByteOrder.LITTLE_ENDIAN);
 		assertEquals(44 + 10_000, cut.capacity());
 		assertEquals(10_000, cut.getInt(40));
 		assertEquals(0, (int) cut.getShort(44));
 		assertEquals(2500 + 2000, (int) cut.getShort(44 + 2 * 2000));
 		assertEquals(0, (int) cut.getShort(44 + 2 * 4999));
-		assertEquals(5000 + 2500, (int) ByteBuffer.wrap(Wave.cut(b.array(), 1, 5, 0.1f)).order(ByteOrder.LITTLE_ENDIAN).getShort(44 + 2 * 2500));
-		assertThrows(IllegalArgumentException.class, () -> Wave.cut(new byte[100], 0, 1, 0));
+		assertEquals(5000 + 2500, (int) ByteBuffer.wrap(Wave.cut(b.array(), 1, 5, 0.1f, 1)).order(ByteOrder.LITTLE_ENDIAN).getShort(44 + 2 * 2500));
+		assertThrows(IllegalArgumentException.class, () -> Wave.cut(new byte[100], 0, 1, 0, 1));
 	}
 }

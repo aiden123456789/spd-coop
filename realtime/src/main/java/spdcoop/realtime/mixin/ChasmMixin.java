@@ -10,6 +10,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import spdcoop.realtime.RealTime;
+import spdcoop.realtime.SoundCue;
 import spdcoop.realtime.logic.EdgeGate;
 
 /**
@@ -24,4 +25,8 @@ abstract class ChasmMixin {
 	private static void spdcoop$onlyIfMeant(Hero hero, CallbackInfo ci) {
 		if (RealTime.active() && !spdcoop$gates.computeIfAbsent(hero, h -> new EdgeGate()).tried(hero.pos, RealTime.real())) ci.cancel();
 	}
+
+	/** Whoever falls like a feather does not hit the ground. */
+	@Inject(method = "heroLand", at = @At(value = "INVOKE", target = "Lcom/shatteredpixel/shatteredpixeldungeon/scenes/PixelScene;shake(FF)V"))
+	private static void spdcoop$landed(CallbackInfo ci) { SoundCue.play(SoundCue.FELL); }
 }

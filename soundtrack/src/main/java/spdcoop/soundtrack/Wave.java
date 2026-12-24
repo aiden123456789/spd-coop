@@ -10,8 +10,8 @@ final class Wave {
 
 	private Wave() {}
 
-	/** {@code from} is 0 for the first piece of that length and 1 for the last. It fades in and out for {@code fade} seconds. */
-	static byte[] cut(byte[] wav, float from, float seconds, float fade) {
+	/** {@code from} is 0 for the first piece of that length and 1 for the last. It fades in and out for {@code fade} seconds and is {@code gain} times as strong. */
+	static byte[] cut(byte[] wav, float from, float seconds, float fade, float gain) {
 		ByteBuffer in = ByteBuffer.wrap(wav).order(ByteOrder.LITTLE_ENDIAN);
 		if (in.getInt(0) != 0x46464952 || in.getShort(20) != 1 || in.getShort(22) != 1 || in.getShort(34) != 16 || in.getInt(36) != 0x61746164)
 			throw new IllegalArgumentException("not a plain wav file");
@@ -23,7 +23,7 @@ final class Wave {
 		out.putInt(40, 2 * n);
 		for (int i = 0; i < n; i++) {
 			float level = Math.min(1, Math.min(i, n - 1 - i) / (float) edge);
-			out.putShort(HEAD + 2 * i, (short) (in.getShort(HEAD + 2 * (first + i)) * level));
+			out.putShort(HEAD + 2 * i, (short) Math.max(-32768, Math.min(32767, in.getShort(HEAD + 2 * (first + i)) * level * gain)));
 		}
 		return out.array();
 	}

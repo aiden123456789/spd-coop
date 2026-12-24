@@ -727,6 +727,44 @@ Not checked: two computers, the firewall prompt.
 - Being knocked back, the gladiator's leap and the stone of blink never put two heroes on one cell.
 - Checks: `ShotCheck` with two heroes and a rat in a line. Not seen in a window yet.
 
+## Sounds for putting things down. Built 2026-12-23
+
+- With the better soundtrack, an item that is dropped is heard as it lands: scrolls, potions and weapons (wands, bows and thrown
+  weapons too) have their own sound, the rest a thud. They take the place of the game's landing sound. Thrown items and what enemies
+  leave behind sound as before.
+- `DropSound` names the kind from `Item.doDrop`; a host passes it on like any sound, so other players in sight hear it. `Drops` times it.
+- Later the same day: the metal is an octave lower, played at half speed and so twice as long, and the potion 25 % louder twice over (6.4 dB in all, in the file, which is as loud as a file can be).
+- Checks: `ItemSoundsTest`. Not heard in the game yet.
+
+## Sounds for hits, falls, wet feet and pickups. Built 2026-12-24
+
+- All of it with the better soundtrack only. `Blows`: a hit sounds sharp (the game's slash, stab and arrow, and the pickaxe) or blunt
+  (the rest, fists and enemies too), and a sneak attack with a dagger, dirk or assassin's blade has its own sound. The game's extra sound for
+  a strong hit is left out when a hit comes with it. Spells, wands, blocks and misses sound as before.
+- `SoundCue`: names the game does not know, played by the rules right before a sound that needs explaining (dewdrop, key, sneak attack,
+  pickaxe, smite, landing after a fall). A host passes them on like `DropSound`.
+- Falling: silent on the way down, then the landing. No piano for that floor, and nothing for whoever falls like a feather.
+- `Steps`: one wet footstep for each cell of water somebody in sight steps onto. Its peak, as played, is that of the game's own step (-7.1 dB). The cups of ice are gone.
+- `Drips` runs twice, the second with the cave dripping, each with its own pauses of 5 to 30 s.
+- Dewdrops, keys and dropped seeds have their own sounds. Equipping sounds like picking up an item.
+- Checks: `ItemSoundsTest`, `StepsTest`, `ScoreTest`, and a one-off hosted game with two players that listed the sounds each was sent. Not heard in the game yet.
+
+## Blows of the same turn, one after the other. Built 2026-12-24
+
+- With the better soundtrack, in real time: `Exchange` plays the player's own blow first and then each one struck back, 0.15 s apart, or
+  closer when many strike. Misses and parries take their turn too. Only the sounds are spaced; damage and animations are as before.
+- `SoundCue.strikes` tells whose blow the next sound is. An enemy's blow that comes first waits up to 0.22 s for the player's while they
+  are fighting, as a click may still count for that turn; otherwise it is heard at once.
+- Checks: `ItemSoundsTest`, and a one-off hosted fight with two rats. Not heard in the game yet.
+
+## Sounds for thrown items and seeds. Built 2026-12-24
+
+- With the better soundtrack, a thrown item that lands as it is sounds as it does when dropped (`DropSound`, from `Item.onThrow` and
+  `MissileWeapon.rangedHit`). What breaks, bursts or changes keeps its own sound: potions, honeypots, stones, liquid metal, burning and tipped darts.
+- A seed that is thrown or planted and grows has the blooming sound (`SoundCue.BLOOM`). One that cannot grow there lands like a dropped seed.
+- The cave drips 30 % quieter again, the older water 25 % louder.
+- Checks: `ItemSoundsTest`, and a one-off hosted game that listed the sounds of each throw. Not heard in the game yet.
+
 ## What is left
 
 - Phase 5: playable monsters, and five people playing a run to its end. Everything else in the phase is built.

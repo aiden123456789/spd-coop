@@ -15,6 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import spdcoop.api.Junk;
 import spdcoop.realtime.Acts;
+import spdcoop.realtime.DropSound;
 import spdcoop.realtime.Marks;
 import spdcoop.realtime.RealTime;
 
@@ -36,6 +37,13 @@ abstract class ItemMixin implements Junk {
 		}
 		Acts.begins(hero, (Item) (Object) this, action);
 	}
+
+	@Inject(method = "doDrop", at = @At("HEAD"))
+	private void spdcoop$dropped(Hero hero, CallbackInfo ci) { DropSound.dropped((Item) (Object) this); }
+
+	/** Only what lands as it is. Potions, honeypots, seeds and most stones never get here. */
+	@Inject(method = "onThrow", at = @At(value = "INVOKE", target = "Lcom/shatteredpixel/shatteredpixeldungeon/sprites/ItemSprite;drop(I)V"))
+	private void spdcoop$landed(int cell, CallbackInfo ci) { DropSound.dropped((Item) (Object) this); }
 
 	@Inject(method = "pickupDelay", at = @At("HEAD"), cancellable = true)
 	private void spdcoop$instant(CallbackInfoReturnable<Float> cir) {
