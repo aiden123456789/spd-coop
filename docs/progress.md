@@ -749,6 +749,14 @@ Not checked: two computers, the firewall prompt.
 - Dewdrops, keys and dropped seeds have their own sounds. Equipping sounds like picking up an item.
 - Checks: `ItemSoundsTest`, `StepsTest`, `ScoreTest`, and a one-off hosted game with two players that listed the sounds each was sent. Not heard in the game yet.
 
+## Blows of the same turn, one after the other. Built 2026-12-24
+
+- With the better soundtrack, in real time: `Exchange` plays the player's own blow first and then each one struck back, 0.15 s apart, or
+  closer when many strike. Misses and parries take their turn too. Only the sounds are spaced; damage and animations are as before.
+- `SoundCue.strikes` tells whose blow the next sound is. An enemy's blow that comes first waits up to 0.22 s for the player's while they
+  are fighting, as a click may still count for that turn; otherwise it is heard at once.
+- Checks: `ItemSoundsTest`, and a one-off hosted fight with two rats. Not heard in the game yet.
+
 ## What is left
 
 - Phase 5: playable monsters, and five people playing a run to its end. Everything else in the phase is built.

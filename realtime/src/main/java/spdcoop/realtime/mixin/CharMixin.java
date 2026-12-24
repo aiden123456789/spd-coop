@@ -18,6 +18,7 @@ import spdcoop.realtime.RealTime;
 import spdcoop.realtime.RtActor;
 import spdcoop.realtime.RtChar;
 import spdcoop.realtime.RtMob;
+import spdcoop.realtime.SoundCue;
 
 @Mixin(Char.class)
 public abstract class CharMixin implements RtChar {
@@ -45,7 +46,9 @@ public abstract class CharMixin implements RtChar {
 
 	@Inject(method = "attack(Lcom/shatteredpixel/shatteredpixeldungeon/actors/Char;FFF)Z", at = @At("HEAD"))
 	private void spdcoop$strikes(Char enemy, float multiplier, float bonus, float accuracy, CallbackInfoReturnable<Boolean> cir) {
-		if (enemy != null) Acts.strikes((Char) (Object) this);
+		if (enemy == null) return;
+		Acts.strikes((Char) (Object) this);
+		SoundCue.strikes((Char) (Object) this);
 	}
 
 	/** One strike uses up the chance to surprise. */

@@ -57,7 +57,8 @@ public final class Soundtrack {
 	/** What {@code spdcoop.realtime.DropSound} calls an item that is put down; the rest is the name of ours. */
 	private static final String PUT_DOWN = "spdcoop_drop_";
 	private static final Set<String> LANDING = Set.of(Assets.Sounds.WATER, Assets.Sounds.STURDY, Assets.Sounds.GRASS, Assets.Sounds.STEP);
-	private static final Blows BLOWS = new Blows(file -> SPEAKERS.effect(file, soundVolume));
+	private static final Exchange EXCHANGE = new Exchange();
+	private static final Blows BLOWS = new Blows(file -> EXCHANGE.sound(() -> SPEAKERS.effect(file, soundVolume)));
 	/** What {@code spdcoop.realtime.SoundCue} says about the sound that comes next. */
 	private static final String CUE = "spdcoop_cue_";
 	/** Our sound for what is being picked up, and for how long that is still about the next sound. */
@@ -111,8 +112,13 @@ public final class Soundtrack {
 		else DROPS.clear();
 		if (here) equipment();
 		else WORN.forget();
-		if (here) BLOWS.tick(dt);
-		else BLOWS.clear();
+		if (here) {
+			BLOWS.tick(dt);
+			EXCHANGE.tick(dt);
+		} else {
+			BLOWS.clear();
+			EXCHANGE.clear();
+		}
 		pickedUpLeft -= dt;
 		if (here) {
 			DRIPS.tick(dt);
@@ -174,6 +180,10 @@ public final class Soundtrack {
 			if (id.equals(Assets.Sounds.HIT_STAB)) return BLOWS.hit(true, true);
 			if (id.equals(Assets.Sounds.HIT_STRONG)) return BLOWS.strong(original);
 			if (id.equals(Assets.Sounds.HIT_MAGIC)) BLOWS.magic();
+			if ((id.equals(Assets.Sounds.MISS) || id.equals(Assets.Sounds.HIT_PARRY)) && EXCHANGE.told()) {
+				EXCHANGE.sound(original);
+				return true;
+			}
 			if (id.equals(Assets.Sounds.FALLING)) { // heard when they land instead
 				SCORE.fell();
 				return true;
@@ -201,6 +211,10 @@ public final class Soundtrack {
 	}
 
 	private static void cue(String about, float volume) {
+		if (about.startsWith("by_")) {
+			EXCHANGE.swings(Dungeon.hero != null && about.equals("by_" + Dungeon.hero.id()));
+			return;
+		}
 		switch (about) {
 			case "sneak" -> BLOWS.sneak();
 			case "sharp" -> BLOWS.sharp();
@@ -234,6 +248,7 @@ public final class Soundtrack {
 		READING.clear();
 		DROPS.clear();
 		BLOWS.clear();
+		EXCHANGE.clear();
 		pickedUpLeft = 0;
 		WORN.forget();
 		SCORE.clear();
