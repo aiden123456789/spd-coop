@@ -37,7 +37,12 @@
     "GroupAccess",
     "StatusPaneAccess",
     "GameSceneAccess",
-    "AimedMixin"
+    "AimedMixin",
+    "CursorAccess",
+    "PointerSetMixin",
+    "MouseMovedMixin",
+    "QuitButtonMixin",
+    "QuitBackMixin"
   ],
   "injectors": {
     "defaultRequire": 1

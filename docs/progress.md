@@ -1004,6 +1004,10 @@ Not checked: two computers, the firewall prompt.
 - With Modern the cursor is only there for aiming and in the inventory. Elsewhere the stick has to be pushed for a second, so that pressing R3 does
   not bring it up, and it goes away after two seconds without moving.
 - With Modern every menu screen shows at once which button is marked, and so does the title after the tutorial with either preset.
+- With either preset the mouse's pointer is only there for whoever uses the mouse (`MousePointer`). Any button or stick of the controller hides it,
+  and moving or clicking the mouse brings it back. A bump of the desk does not (`MouseMoves`).
+- The menus can be used with a controller again after a dungeon. The game's loading screen forgets every key listener, and `MenuNav` only registered once.
+- Back on the title asks before it closes the game when a controller is in use (`Quit`). Mouse and keyboard close it at once, as before.
 - Vibration: a light tick when another enemy is locked on, two short ones for nothing to throw, an empty wand or no clear shot (`Feel`).
 - "Step Speed": how fast a held stick or D-pad goes from one thing to the next. The middle is how it was.
 - Checks: `TapHoldTest`, `RevealTest`, `PadReaderTest`, `PadTipsTest`; `engine` for the ability; in windows for the rest. Not yet with a real controller.

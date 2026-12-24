@@ -85,7 +85,12 @@ public final class Pads {
 		if (second >= 0 && (second -= Game.elapsed) < 0) light(0.6f, 50);
 		reader.speed(Controls.modern ? PadSettings.stepSpeed() : 3);
 		reader.update(inputs, d == null ? map(PadDevice.GAMEPAD, true) : map(d.profile(), d.known()), Game.elapsed);
-		if (inputs.values().stream().anyMatch(v -> v >= PadReader.DOWN)) ControllerHandler.controllerActive = true;
+		MousePointer.MOVES.frame(Game.elapsed);
+		if (inputs.values().stream().anyMatch(v -> v >= PadReader.DOWN)) {
+			ControllerHandler.controllerActive = true;
+			MousePointer.MOVES.pad();
+		}
+		MousePointer.frame();
 		if (WndPadButtons.capture(inputs)) {
 			driver.rest();
 			return;

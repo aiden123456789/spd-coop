@@ -32,12 +32,10 @@ public final class MenuNav implements Signal.Listener<KeyEvent> {
 	private boolean framed;
 	private boolean used;
 
-	/** Registers the one listener; called when a menu scene is created. */
+	/** Registers the one listener, unless it is there. Called every frame: the game forgets all of them whenever a dungeon has loaded. */
 	public static void attach() {
-		if (instance == null) {
-			instance = new MenuNav();
-			KeyEvent.addKeyListener(instance);
-		}
+		if (instance == null) instance = new MenuNav();
+		KeyEvent.addKeyListener(instance);
 	}
 
 	@Override
