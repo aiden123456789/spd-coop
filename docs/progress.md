@@ -727,6 +727,14 @@ Not checked: two computers, the firewall prompt.
 - Being knocked back, the gladiator's leap and the stone of blink never put two heroes on one cell.
 - Checks: `ShotCheck` with two heroes and a rat in a line. Not seen in a window yet.
 
+## Sounds for putting things down. Built 2026-12-23
+
+- With the better soundtrack, an item that is dropped is heard as it lands: scrolls, potions and weapons (wands, bows and thrown
+  weapons too) have their own sound, the rest a thud. They take the place of the game's landing sound. Thrown items and what enemies
+  leave behind sound as before.
+- `DropSound` names the kind from `Item.doDrop`; a host passes it on like any sound, so other players in sight hear it. `Drops` times it.
+- Checks: `ItemSoundsTest`. Not heard in the game yet.
+
 ## What is left
 
 - Phase 5: playable monsters, and five people playing a run to its end. Everything else in the phase is built.

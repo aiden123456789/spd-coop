@@ -51,6 +51,10 @@ public final class Soundtrack {
 	private static final Set<String> OF_SCROLLS = Set.of(Assets.Sounds.READ, Assets.Sounds.LULLABY, Assets.Sounds.CHALLENGE, Assets.Sounds.BLAST, Assets.Sounds.CHARMS);
 	private static final Reading READING = new Reading(() -> SPEAKERS.effect("scroll.ogg", soundVolume), 1.15f);
 	private static final Worn WORN = new Worn();
+	private static final Drops DROPS = new Drops(file -> SPEAKERS.effect(file, soundVolume));
+	/** What {@code spdcoop.realtime.DropSound} calls an item that is put down; the rest is the name of ours. */
+	private static final String PUT_DOWN = "spdcoop_drop_";
+	private static final Set<String> LANDING = Set.of(Assets.Sounds.WATER, Assets.Sounds.STURDY, Assets.Sounds.GRASS, Assets.Sounds.STEP);
 	/** Set while a sound that had to wait is played after all. */
 	private static boolean letThrough;
 	private static final BossWatch BOSSES = new BossWatch();
@@ -94,6 +98,8 @@ public final class Soundtrack {
 		boolean here = where == Score.Where.DUNGEON;
 		floor(dt, here ? Dungeon.level : null, volumeOfSounds);
 		READING.tick(dt);
+		if (here) DROPS.tick(dt);
+		else DROPS.clear();
 		if (here) equipment();
 		else WORN.forget();
 		if (here) DRIPS.tick(dt);
@@ -107,6 +113,11 @@ public final class Soundtrack {
 	 */
 	public static boolean replaces(Object id, float loudness, float right, float pitch, float volume) {
 		if (!(id instanceof String) || letThrough || !on()) return false;
+		if (((String) id).startsWith(PUT_DOWN)) {
+			if (where() == Score.Where.DUNGEON) DROPS.dropped("drop_" + ((String) id).substring(PUT_DOWN.length()) + ".ogg");
+			return true;
+		}
+		if (loudness == 0.8f && LANDING.contains(id)) return DROPS.lands(); // only items that land are this loud
 		if (id.equals(Assets.Sounds.CLICK)) {
 			if (where() != Score.Where.MENU) return false; // only the menu has a button sound of its own
 			SPEAKERS.effect("button_press.ogg", volume);
@@ -167,6 +178,7 @@ public final class Soundtrack {
 
 	private static void silence() {
 		READING.clear();
+		DROPS.clear();
 		WORN.forget();
 		SCORE.clear();
 		STEPS.clear();

@@ -15,6 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import spdcoop.api.Junk;
 import spdcoop.realtime.Acts;
+import spdcoop.realtime.DropSound;
 import spdcoop.realtime.Marks;
 import spdcoop.realtime.RealTime;
 
@@ -36,6 +37,10 @@ abstract class ItemMixin implements Junk {
 		}
 		Acts.begins(hero, (Item) (Object) this, action);
 	}
+
+	/** Only what is put down: throwing goes another way. */
+	@Inject(method = "doDrop", at = @At("HEAD"))
+	private void spdcoop$dropped(Hero hero, CallbackInfo ci) { DropSound.dropped((Item) (Object) this); }
 
 	@Inject(method = "pickupDelay", at = @At("HEAD"), cancellable = true)
 	private void spdcoop$instant(CallbackInfoReturnable<Float> cir) {
