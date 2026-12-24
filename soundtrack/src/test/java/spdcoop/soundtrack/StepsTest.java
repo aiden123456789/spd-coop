@@ -39,13 +39,10 @@ class StepsTest {
 
 	private boolean at(int pos, boolean inWater) { return waders.look(floor, List.of(new Waders.Walker("someone", pos, inWater))); }
 
-	@Test void wetFootstepsFollowEachOther() {
-		steps.tick(DT, true, false);
-		assertEquals(1, splashes, "at once");
-		run(5, false);
-		assertEquals(1, splashes, "standing in it");
-		run(3, true); // running through a lake
-		assertEquals(1 + 6, splashes);
+	@Test void everyWetTileSplashesOnce() {
+		int[] walk = {10, 11, 11, 11, 12, 13, 14, 14}; // however quickly they come
+		for (int pos : walk) steps.tick(DT, at(pos, true), false);
+		assertEquals(4, splashes);
 	}
 
 	@Test void onlyAStepIntoWaterSplashes() {
