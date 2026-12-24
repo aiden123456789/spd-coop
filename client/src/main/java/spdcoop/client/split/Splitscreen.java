@@ -1,7 +1,9 @@
 package spdcoop.client.split;
 
+import com.badlogic.gdx.Gdx;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.watabou.noosa.Game;
+import com.watabou.noosa.audio.Sample;
 import com.watabou.utils.FileUtils;
 import com.watabou.utils.GameSettings;
 import java.io.BufferedReader;
@@ -22,6 +24,7 @@ import java.util.Properties;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import spdcoop.api.Elsewhere;
 import spdcoop.api.LocalPads;
 import spdcoop.client.NetGame;
 
@@ -33,10 +36,10 @@ import spdcoop.client.NetGame;
  */
 public final class Splitscreen {
 	/** What the other windows are told, each at the start of a line. */
-	static final String JOIN = "JOIN", PAD = "PAD ", PANE = "PANE ", FRONT = "FRONT ", QUIET = "QUIET ";
+	static final String JOIN = "JOIN", PAD = "PAD ", PANE = "PANE ", FRONT = "FRONT ";
 	/** What they tell. Everything else they print goes to their log. */
-	static final String TOLD = "SPLIT ", FOCUS = "FOCUS ", SHAKE = "SHAKE ";
-	static final String PROPERTY = "spdcoop.split", NAME = "SPDCOOP_SPLIT_NAME", HERO = "SPDCOOP_SPLIT_HERO", HOST = "SPDCOOP_SPLIT_HOST", PASSWORD = "SPDCOOP_SPLIT_PASSWORD";
+	static final String TOLD = "SPLIT ", FOCUS = "FOCUS ", SHAKE = "SHAKE ", SOUND = "SOUND ";
+	static final String PROPERTY = "spdcoop.split", INSIDE = "spdcoop.split.in", NAME = "SPDCOOP_SPLIT_NAME", HERO = "SPDCOOP_SPLIT_HERO", HOST = "SPDCOOP_SPLIT_HOST", PASSWORD = "SPDCOOP_SPLIT_PASSWORD";
 	private static final String STACKED = "spdcoop_split_stacked", PLAYER = "spdcoop_split_name_", CLASS = "spdcoop_split_hero_";
 	/** Seconds that none of the windows is in front before they stop covering the taskbar. One is not for a moment whenever the player goes to another. */
 	private static final float AWAY = 0.3f;
@@ -45,10 +48,12 @@ public final class Splitscreen {
 	private static final class Other {
 		final Seats.Seat seat;
 		final Process process;
+		final int number;
 		volatile boolean focused;
-		String pad = "", quiet = "";
+		String pad = "";
 
-		Other(Seats.Seat seat, Process process) {
+		Other(int number, Seats.Seat seat, Process process) {
+			this.number = number;
 			this.seat = seat;
 			this.process = process;
 		}
@@ -66,7 +71,13 @@ public final class Splitscreen {
 
 	static final Seats seats = new Seats();
 	private static final List<Other> others = new ArrayList<>();
+	private static final Ears ears = new Ears();
+	/** The room there is for all, or null while this player has a window of their own. */
 	private static Panes.Pane screen;
+	/** The first player is in the game, so that others can come at once. */
+	private static boolean joined;
+	/** Counts the games, so that what was planned for one does not happen in the next. */
+	private static int game;
 	private static float away;
 	private static boolean front;
 
@@ -97,32 +108,43 @@ public final class Splitscreen {
 		}
 	}
 
-	/** Shares out the screen and opens the other windows, if more than one play here. They wait for {@link #join}. */
+	/** Shares out the window and opens a view for each of the others, if more than one play here. They wait for {@link #join}. */
 	public static void begin(String host, int port, String password, String first) {
 		if (guest()) return;
 		stop();
 		if (seats.all.size() < 2) return;
 		seats.all.get(0).name = first;
 		for (Seats.Seat s : seats.all) if (s != seats.all.get(0)) s.name = seats.free(s.name, s);
-		screen = SplitWindow.screen();
-		List<Panes.Pane> panes = Panes.share(screen, seats.all.size(), stacked());
+		int now = game;
+		Gdx.app.postRunnable(() -> {
+			if (now != game) return;
+			widen();
+			for (int i = 1; i < seats.all.size(); i++) {
+				try {
+					others.add(open(i + 1, seats.all.get(i), host, port, password));
+				} catch (IOException e) {
+					Game.reportException(e);
+				}
+			}
+			if (others.isEmpty()) stop();
+			else shareOut();
+		});
+	}
+
+	/** One window for all, with this player's own in it. */
+	private static void widen() {
+		screen = SplitWindow.open(room -> {
+			screen = room;
+			shareOut();
+		});
 		LocalPads.mine = seats.all.get(0).pad;
 		LocalPads.front = () -> front;
 		front = true;
 		away = 0;
 		SplitWindow.front(true);
-		SplitWindow.place(panes.get(0));
-		for (int i = 1; i < seats.all.size(); i++) {
-			try {
-				others.add(open(i + 1, seats.all.get(i), panes.get(i), host, port, password));
-			} catch (IOException e) {
-				Game.reportException(e);
-			}
-		}
-		if (others.isEmpty()) stop();
 	}
 
-	private static Other open(int number, Seats.Seat seat, Panes.Pane pane, String host, int port, String password) throws IOException {
+	private static Other open(int number, Seats.Seat seat, String host, int port, String password) throws IOException {
 		String game = System.getProperty("spdcoop.game");
 		if (game == null) throw new IOException("Cannot find the game to open another window of");
 		String own = System.getProperty("spdcoop.profile", ""), profile = (own.isEmpty() ? "" : own + "-") + "p" + number;
@@ -130,17 +152,18 @@ public final class Splitscreen {
 		String java = Path.of(System.getProperty("java.home"), "bin", File.separatorChar == '\\' ? "java.exe" : "java").toString();
 		String classPath = Stream.of(System.getProperty("java.class.path").split(File.pathSeparator))
 				.map(p -> Path.of(p).toAbsolutePath().toString()).collect(Collectors.joining(File.pathSeparator));
-		ProcessBuilder b = new ProcessBuilder(java, "-Xmx1g", "-D" + PROPERTY + "=" + pane.write(), "-Dspdcoop.profile=" + profile,
+		ProcessBuilder b = new ProcessBuilder(java, "-Xmx1g", "-D" + PROPERTY + "=" + screen.write(), "-D" + INSIDE + "=" + SplitWindow.in(), "-Dspdcoop.profile=" + profile,
 				"-cp", classPath, "spdcoop.loader.Main", "--game", game);
 		b.environment().put(NAME, seat.name);
 		b.environment().put(HERO, seat.hero);
 		b.environment().put(HOST, host + ":" + port);
 		b.environment().put(PASSWORD, password);
 		b.redirectErrorStream(true);
-		Other o = new Other(seat, b.start());
+		Other o = new Other(number, seat, b.start());
 		Thread t = new Thread(() -> read(o, number), "split-output-" + number);
 		t.setDaemon(true);
 		t.start();
+		if (joined) o.tell(JOIN);
 		return o;
 	}
 
@@ -166,6 +189,7 @@ public final class Splitscreen {
 			p.setProperty(same, is);
 		}
 		p.setProperty("music", "false");
+		p.setProperty("spdcoop_better_soundtrack", "false");
 		p.setProperty("fullscreen", "false");
 		p.setProperty("window_maximized", "false");
 		Files.createDirectories(theirs.getParent());
@@ -187,7 +211,11 @@ public final class Splitscreen {
 						String[] s = line.substring((TOLD + SHAKE).length()).split(" ");
 						float strength = Float.parseFloat(s[0]);
 						int ms = Integer.parseInt(s[1]);
-						com.badlogic.gdx.Gdx.app.postRunnable(() -> LocalPads.rumble.shake(o.seat.pad, strength, ms));
+						Gdx.app.postRunnable(() -> LocalPads.rumble.shake(o.seat.pad, strength, ms));
+					} else if (line.startsWith(TOLD + SOUND)) {
+						String[] s = line.substring((TOLD + SOUND).length()).split(" ", 4);
+						float left = Float.parseFloat(s[0]), right = Float.parseFloat(s[1]), pitch = Float.parseFloat(s[2]);
+						Gdx.app.postRunnable(() -> play(o, s[3], left, right, pitch));
 					} else log.println(line);
 				}
 			}
@@ -197,7 +225,27 @@ public final class Splitscreen {
 	}
 
 	/** This player is in the game's lobby, so the others may come. */
-	public static void join() { for (Other o : others) o.tell(JOIN); }
+	public static void join() {
+		joined = true;
+		for (Other o : others) o.tell(JOIN);
+	}
+
+	/** Which player's sound is being played here. */
+	private static int whose = 1;
+
+	/** Whether this window is to play a sound, and it is not one that everybody has heard already. */
+	public static boolean hears(Object id) { return others.isEmpty() || ears.fresh(whose, id, System.currentTimeMillis()); }
+
+	private static void play(Other o, String id, float left, float right, float pitch) {
+		whose = o.number;
+		Elsewhere.sounds = NetGame.active() && NetGame.floorOf(o.seat.name) != Dungeon.depth;
+		try {
+			Sample.INSTANCE.play(id, left, right, pitch);
+		} finally {
+			whose = 1;
+			Elsewhere.sounds = false;
+		}
+	}
 
 	/** Called on every frame of the first player's window. */
 	public static void frame() {
@@ -213,7 +261,7 @@ public final class Splitscreen {
 		if (seats.replug(pads)) LocalPads.mine = seats.all.get(0).pad;
 		Map<Integer, LocalPads.Pad> by = new HashMap<>();
 		for (LocalPads.Pad p : pads) by.put(p.id(), p);
-		boolean looking = SplitWindow.focused() || SplitWindow.given();
+		boolean looking = SplitWindow.focused();
 		for (Other o : others) looking |= o.focused;
 		away = looking ? 0 : away + Game.elapsed;
 		boolean was = front;
@@ -223,14 +271,12 @@ public final class Splitscreen {
 			if (front != was) o.tell(FRONT + (front ? 1 : 0));
 			String line = PadLine.write(by.get(o.seat.pad));
 			if (!line.equals(o.pad)) o.tell(PAD + (o.pad = line));
-			// Two windows on the same floor would play every sound twice.
-			String quiet = NetGame.active() && NetGame.floorOf(o.seat.name) != Dungeon.depth ? "0" : "1";
-			if (!quiet.equals(o.quiet)) o.tell(QUIET + (o.quiet = quiet));
 		}
 	}
 
 	/** Whoever is left gets the room of those who have gone. */
 	private static void shareOut() {
+		if (others.isEmpty()) return;
 		List<Panes.Pane> panes = Panes.share(screen, others.size() + 1, stacked());
 		SplitWindow.place(panes.get(0));
 		for (int i = 0; i < others.size(); i++) others.get(i).tell(PANE + panes.get(i + 1).write());
@@ -239,6 +285,7 @@ public final class Splitscreen {
 	/** Closes the other windows, and gives this one its place back. */
 	public static void stop() {
 		if (guest()) return;
+		List<Process> going = others.stream().map(o -> o.process).toList();
 		for (Other o : others) {
 			try {
 				o.process.getOutputStream().close(); // it ends itself when its input does
@@ -248,8 +295,20 @@ public final class Splitscreen {
 			o.process.onExit().orTimeout(10, TimeUnit.SECONDS).exceptionally(e -> { o.process.destroy(); return o.process; });
 		}
 		others.clear();
+		game++;
+		joined = false;
 		LocalPads.mine = LocalPads.ANY;
 		LocalPads.front = null;
-		SplitWindow.restore();
+		if (screen == null) return;
+		screen = null;
+		// A window of its own is safe for GLFW only once no other process has a part in it.
+		long until = System.currentTimeMillis() + 3000;
+		Gdx.app.postRunnable(new Runnable() {
+			@Override public void run() {
+				if (screen != null) return; // the next game has the same window
+				if (going.stream().anyMatch(Process::isAlive) && System.currentTimeMillis() < until) Gdx.app.postRunnable(this);
+				else SplitWindow.restore();
+			}
+		});
 	}
 }

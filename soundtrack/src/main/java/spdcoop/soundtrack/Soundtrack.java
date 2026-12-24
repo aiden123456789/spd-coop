@@ -30,6 +30,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
+import spdcoop.api.Elsewhere;
 import spdcoop.soundtrack.mixin.SampleAccess;
 
 /**
@@ -106,7 +107,7 @@ public final class Soundtrack {
 	 * @param volume   the player's volume for sounds, 0 if they are off
 	 */
 	public static boolean replaces(Object id, float loudness, float right, float pitch, float volume) {
-		if (!(id instanceof String) || letThrough || !on()) return false;
+		if (!(id instanceof String) || letThrough || Elsewhere.sounds || !on()) return false;
 		if (id.equals(Assets.Sounds.CLICK)) {
 			if (where() != Score.Where.MENU) return false; // only the menu has a button sound of its own
 			SPEAKERS.effect("button_press.ogg", volume);

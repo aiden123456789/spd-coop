@@ -22,10 +22,10 @@ import spdcoop.client.mixin.MembersAccess;
 public final class Guest {
 	private static final CountDownLatch JOIN = new CountDownLatch(1);
 	private static volatile LocalPads.Pad pad;
-	private static volatile boolean front = true, quiet = true;
+	private static volatile boolean front = true;
 	private static volatile Panes.Pane pane;
 	private static boolean focused, listening, begun;
-	private static float gain = -1;
+	private static boolean silent;
 
 	private Guest() {}
 
@@ -48,6 +48,7 @@ public final class Guest {
 		LocalPads.front = () -> front;
 		LocalPads.shake = (id, strength, ms) -> tell(Splitscreen.SHAKE + strength + " " + ms);
 		pane = Panes.Pane.read(System.getProperty(Splitscreen.PROPERTY));
+		SplitWindow.in(Long.getLong(Splitscreen.INSIDE, 0));
 		Thread t = new Thread(Guest::listen, "split-input");
 		t.setDaemon(true);
 		t.start();
@@ -60,19 +61,11 @@ public final class Guest {
 				else if (line.startsWith(Splitscreen.PAD)) pad = PadLine.read(line.substring(Splitscreen.PAD.length()));
 				else if (line.startsWith(Splitscreen.PANE)) pane = Panes.Pane.read(line.substring(Splitscreen.PANE.length()));
 				else if (line.startsWith(Splitscreen.FRONT)) front = line.endsWith("1");
-				else if (line.startsWith(Splitscreen.QUIET)) quiet = line.endsWith("1");
 			}
 		} catch (IOException | RuntimeException e) {
 			e.printStackTrace();
 		}
-		// The first player's window has closed, or wants this one gone.
-		if (Gdx.app == null) Runtime.getRuntime().halt(0); // it has not even opened yet
-		Gdx.app.postRunnable(() -> Gdx.app.exit());
-		try {
-			Thread.sleep(5000);
-		} catch (InterruptedException e) {
-			// then at once
-		}
+		// The first player's window has closed, or wants this one gone. Settings are written as they change, so nothing is lost.
 		Runtime.getRuntime().halt(0);
 	}
 
@@ -85,6 +78,11 @@ public final class Guest {
 		}
 	}
 
+	/** This window's game plays a sound, which the first window does for it. */
+	public static void sound(Object id, float left, float right, float pitch) {
+		if (id instanceof String s) tell(Splitscreen.SOUND + left + " " + right + " " + pitch + " " + s);
+	}
+
 	private static void tell(String what) { System.out.println(Splitscreen.TOLD + what); }
 
 	/** Whether the title screen is to go on into the game. Only the first time. */
@@ -94,16 +92,17 @@ public final class Guest {
 		return first;
 	}
 
+	private static final int AGAIN = 30;
+	private static int drawn;
 	private static Panes.Pane placed;
 	private static LocalPads.Pad seen;
 
 	/** Called on every frame. */
 	public static void frame() {
 		if (pane != placed) {
-			boolean first = placed == null;
 			SplitWindow.place(placed = pane);
-			if (first) SplitWindow.show();
 		}
+		if (drawn < AGAIN && (++drawn == 3 || drawn == AGAIN)) SplitWindow.again();
 		SplitWindow.front(front);
 		if (SplitWindow.focused() != focused) tell(Splitscreen.FOCUS + ((focused = !focused) ? 1 : 0));
 		// The player has nothing but the controller, so its buttons and frames show from the beginning.
@@ -111,8 +110,9 @@ public final class Guest {
 		if (now != null && seen == null) ControllerHandler.controllerActive = true;
 		seen = now;
 		if (Music.INSTANCE.isEnabled()) Music.INSTANCE.enable(false);
-		float want = quiet ? 0 : 1;
-		if (gain != want) AL10.alListenerf(AL10.AL_GAIN, gain = want);
+		// Whatever does not go through sound() is not to be heard either.
+		if (!silent) AL10.alListenerf(AL10.AL_GAIN, 0);
+		silent = true;
 		if (begun && !Game.switchingScene() && !NetGame.active() && Game.scene() instanceof TitleScene t && !anyWindow(t)) Gdx.app.exit();
 	}
 
