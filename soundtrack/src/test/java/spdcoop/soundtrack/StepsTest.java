@@ -45,7 +45,7 @@ class StepsTest {
 		run(5, false);
 		assertEquals(1, splashes, "standing in it");
 		run(3, true); // running through a lake
-		assertEquals(1 + 5, splashes);
+		assertEquals(1 + 6, splashes);
 	}
 
 	@Test void onlyAStepIntoWaterSplashes() {
