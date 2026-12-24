@@ -989,6 +989,10 @@ Not checked: two computers, the firewall prompt.
 
 ### Smoother controls
 
+- All of this is the **Modern** preset. **Classic** is what everybody starts with, and there everything works as it did before: the same buttons, tips,
+  pause menu, cursor and view (`Controls.modern`, "Preset" in Control Settings). Each preset keeps its own button layout; Modern begins as a copy
+  of Classic's.
+- With Modern the quick menu leaves the cursor on the slot only for what is aimed, so that Select does not use a second potion or scroll by accident.
 - R3 in the dungeon: a tap uses the class ability, holding it switches Auto / Manual. Menu: a tap pauses, holding it opens the journal, at the page
   that flashes if one does. Both belong to the actions that had those buttons, so saved layouts need no change. `TapHold` is the one
   place that tells a tap from holding; Heal, Ranged and Inventory use it too.
@@ -1001,7 +1005,21 @@ Not checked: two computers, the firewall prompt.
 - "Step Speed": how fast a held stick or D-pad goes from one thing to the next. The middle is how it was.
 - Checks: `TapHoldTest`, `RevealTest`, `PadReaderTest`, `PadTipsTest`; `engine` for the ability; in windows for the rest. Not yet with a real controller.
 
+### The controller, with what each button does
+
+- "Show Controller" in Control Settings, and "Controls" in the pause menu with Modern: the player's own kind of controller, one of eight, with a line from
+  every button to what it does. Pages for the dungeon, aiming, the inventory and the wheels. For both presets, and always the player's own layout: what
+  they have changed is green, what does nothing is faded.
+- Whatever is pressed lights up, so it also shows whether a button works. L1 and R1 change the page (the D-pad on a GameCube controller),
+  holding Back closes it, and clicking a label changes its button.
+- Smaller screens get the words in two columns below the controller, or alone.
+- Drawn in code (`PadShapes`, `PadArt`), without the desktop classes of Java, which the game's own Java may not have. `PadWords` has the words,
+  `PadSheet` the places.
+- Checks: `PadSheetTest` for every controller, page and preset, and that the tips at the bottom of the screen name nothing that is missing here; in windows for the rest.
+
 ### To try with a real controller
+
+Items 5 and 9 are for the Modern preset. With Classic, R3 switches Auto / Manual at once and Menu only pauses.
 
 1. Inventory: L2 and R2 go between quick items, worn and bag; L1 and R1 change the bag.
 2. X on a bag item: into the first free slot; on an item in a slot: out. With all of them full: pick one to replace.

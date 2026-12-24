@@ -37,6 +37,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import spdcoop.api.AttackMode;
+import spdcoop.api.Controls;
 import spdcoop.api.HeroControl;
 import spdcoop.api.HeroControls;
 import spdcoop.api.LockOn;
@@ -249,7 +250,7 @@ final class PadDriver {
 		MenuNav.hideFrame();
 		// The game ignores anything under 0.2.
 		float speed = 0.3f + 0.7f * far;
-		if (dungeon && PadSettings.sticky() && aiming() && !examining() && Foes.underCursor()) speed = StickMath.sticky(speed);
+		if (dungeon && Controls.modern && PadSettings.sticky() && aiming() && !examining() && Foes.underCursor()) speed = StickMath.sticky(speed);
 		ControllerHandler.rightStickPosition.set(x / length * speed, y / length * speed);
 	}
 
@@ -404,9 +405,10 @@ final class PadDriver {
 		int slots = pressed(pad, PadAction.SLOT_LEFT, PadAction.SLOT_RIGHT);
 		if (slots != 0) alongTools(slots);
 		inventoryButton(pad, pane);
-		pauseButton(pad);
-		if (pad.pressed(PadAction.BACK)) back();
+		if (!Controls.modern && pad.pressed(PadAction.PAUSE)) GameScene.show(new WndGame());
+		else if (pad.pressed(PadAction.BACK)) back();
 		else if (pad.pressed(PadAction.SELECT)) select();
+		if (Controls.modern) pauseButton(pad);
 		if (inPane) return;
 		if (pad.pressed(PadAction.QUICK)) openWheel(PadAction.QUICK);
 		if (pad.pressed(PadAction.HERO)) hero();
@@ -438,19 +440,25 @@ final class PadDriver {
 	}
 
 	private void modeButton(PadReader pad, HeroControl control) {
-		if (pad.pressed(PadAction.MODE)) mode.press();
 		boolean modes = control != null && control.realTime();
+		if (!Controls.modern) {
+			if (pad.pressed(PadAction.MODE) && modes) switchMode(control);
+			return;
+		}
+		if (pad.pressed(PadAction.MODE)) mode.press();
 		switch (mode.frame(pad.held(PadAction.MODE), Game.elapsed)) {
 			case TAP -> {
 				if (ActionIndicator.action != null) GameKeys.tap(SPDAction.TAG_ACTION);
 				else GLog.i(modes ? "No ability is ready. Hold the button to switch Auto / Manual." : "No ability is ready.");
 			}
 			case HOLD -> {
-				if (modes) control.attackMode(control.attackMode() == AttackMode.AUTO ? AttackMode.MANUAL : AttackMode.AUTO);
+				if (modes) switchMode(control);
 			}
 			default -> {}
 		}
 	}
+
+	private static void switchMode(HeroControl control) { control.attackMode(control.attackMode() == AttackMode.AUTO ? AttackMode.MANUAL : AttackMode.AUTO); }
 
 	private void healButton(PadReader pad, HeroControl control) {
 		if (pad.pressed(PadAction.HEAL)) heal.press();
@@ -585,10 +593,14 @@ final class PadDriver {
 		w.onSelect(at, other);
 	}
 
-	/** Leaves the cursor on this quickslot, as if L1 or R1 had gone there: Select then uses it again. */
+	/**
+	 * Leaves the cursor on this quickslot, as if L1 or R1 had gone there: Select then uses it again. With modern
+	 * controls only what is aimed, so that Select does not drink a second potion when it was meant to attack.
+	 */
 	private void mark(int slot) {
 		toolBefore = null; // the cursor goes there when the wheel is gone
-		if (ItemWheel.usable(slot) == null) return;
+		Item item = ItemWheel.usable(slot);
+		if (item == null || Controls.modern && !item.usesTargeting) return;
 		for (ToolRow.Tool t : ToolRow.quick()) {
 			if (t.slot() != slot) continue;
 			toolBefore = lastTool = aimedFrom = t;

@@ -144,7 +144,7 @@ class PadReaderTest {
 		PadMap known = new PadMap(true), other = new PadMap(false);
 		for (PadAction a : PadAction.values()) {
 			if (a == PadAction.MODE || known.inputs(a).isEmpty() || other.inputs(a).isEmpty()) continue;
-			assertEquals(PadNames.of(known.input(a, 0), PadNames.Family.XBOX, true), PadNames.of(other.input(a, 0), PadNames.Family.XBOX, false), a.title);
+			assertEquals(PadNames.of(known.input(a, 0), PadNames.Family.XBOX, true), PadNames.of(other.input(a, 0), PadNames.Family.XBOX, false), a.name());
 		}
 	}
 

@@ -38,9 +38,10 @@ public final class PadTips {
 	 * @param near and within reach
 	 * @param auto whether the hero attacks by itself, or null in turn-based play
 	 * @param ability the class ability can be used
+	 * @param modern the modern controls, where some buttons do more when they are held
 	 * @param pane for the inventory
 	 */
-	public static List<Tip> list(Place place, boolean foe, boolean near, Boolean auto, boolean ability, Pane pane) {
+	public static List<Tip> list(Place place, boolean foe, boolean near, Boolean auto, boolean ability, boolean modern, Pane pane) {
 		List<Tip> out = new ArrayList<>();
 		switch (place) {
 			case WINDOW, TABS -> {
@@ -113,17 +114,17 @@ public final class PadTips {
 				if (place != Place.WALKING) out.add(new Tip("Back", PadAction.BACK));
 				if (foe) out.add(new Tip("Attack", PadAction.ATTACK));
 				String mode = auto == null ? null : auto ? "Set manual" : "Set auto";
-				if (ability) out.add(new Tip(mode == null ? "Ability" : "Ability, hold: " + mode, PadAction.MODE));
+				if (modern && ability) out.add(new Tip(mode == null ? "Ability" : "Ability, hold: " + mode, PadAction.MODE));
 				if (foe) out.add(new Tip("Enemy", PadAction.TARGET_LEFT, PadAction.TARGET_RIGHT));
 				out.add(new Tip("Ranged, hold: Choose", PadAction.RANGED));
 				out.add(new Tip("Heal, hold: Choose", PadAction.HEAL));
 				out.add(new Tip("Quickslots", PadAction.SLOT_LEFT, PadAction.SLOT_RIGHT));
 				out.add(new Tip("Inventory, hold: Quick menu", PadAction.INVENTORY));
 				out.add(new Tip("Search", PadAction.SEARCH));
-				if (!ability && mode != null) out.add(new Tip("Hold: " + mode, PadAction.MODE));
+				if (mode != null && !(modern && ability)) out.add(new Tip(modern ? "Hold: " + mode : mode, PadAction.MODE));
 				out.add(new Tip("Quick menu", PadAction.QUICK));
 				out.add(new Tip("Hero", PadAction.HERO));
-				out.add(new Tip("Menu, hold: Journal", PadAction.PAUSE));
+				out.add(new Tip(modern ? "Menu, hold: Journal" : "Menu", PadAction.PAUSE));
 			}
 		}
 		return out;

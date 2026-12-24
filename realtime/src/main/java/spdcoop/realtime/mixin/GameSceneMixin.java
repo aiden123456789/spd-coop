@@ -27,6 +27,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import spdcoop.api.Controls;
 import spdcoop.api.HeroControls;
 import spdcoop.realtime.Combat;
 import spdcoop.realtime.Heal;
@@ -190,7 +191,7 @@ public abstract class GameSceneMixin extends PixelScene {
 					return true;
 				}
 			}
-			if (KeyBindings.getActionForKey(event) == SPDAction.TAG_ACTION && ActionIndicator.action != null && RealTime.active() && RealTime.replica == null
+			if (Controls.modern && KeyBindings.getActionForKey(event) == SPDAction.TAG_ACTION && ActionIndicator.action != null && RealTime.active() && RealTime.replica == null
 					&& !GameScene.showingWindow() && QuickKeys.key(QuickKeys.ABILITY, event.pressed)) return true;
 			int slot = spdcoop$slotFor(KeyBindings.getActionForKey(event));
 			return slot >= 0 && spdcoop$there(slot) && RealTime.active() && !GameScene.showingWindow() && QuickKeys.key(slot, event.pressed);

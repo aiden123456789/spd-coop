@@ -19,9 +19,9 @@ public enum PadAction {
 
 	SELECT("Select", Page.BUTTONS, "b0", "b0"),
 	BACK("Back", Page.BUTTONS, "b1", "b1"),
-	PAUSE("Pause, journal", Page.BUTTONS, "b6", "b9"),
-	SLOT_LEFT("Slot / bag left", Page.BUTTONS, "b9", "b4"),
-	SLOT_RIGHT("Slot / bag right", Page.BUTTONS, "b10", "b5"),
+	PAUSE("Pause", "Pause, journal", Page.BUTTONS, "b6", "b9"),
+	SLOT_LEFT("Quickslot / bag left", Page.BUTTONS, "b9", "b4"),
+	SLOT_RIGHT("Quickslot / bag right", Page.BUTTONS, "b10", "b5"),
 	INVENTORY("Inventory", Page.BUTTONS, "b3", "b3"),
 	BAG_LEFT("Previous section", Page.BUTTONS, "a4+", "b6"),
 	BAG_RIGHT("Next section", Page.BUTTONS, "a5+", "b7"),
@@ -35,7 +35,7 @@ public enum PadAction {
 	RANGED("Ranged", Page.MORE, "a5+", "b7"),
 	TARGET_LEFT("Previous enemy", Page.MORE, "", ""),
 	TARGET_RIGHT("Next enemy", Page.MORE, "b18", ""),
-	MODE("Ability / auto", Page.MORE, "b8", "b11"),
+	MODE("Auto / manual, wait", "Ability / auto", Page.MORE, "b8", "b11"),
 	ABILITY("Class ability", Page.MORE, "", ""),
 	JOURNAL("Journal", Page.MORE, "", ""),
 	ZOOM_IN("Zoom in", Page.MORE, "", ""),
@@ -51,16 +51,22 @@ public enum PadAction {
 	/** Most inputs one action can have. */
 	public static final int INPUTS = 2;
 
-	public final String title;
+	private final String classic, modern;
 	public final Page page;
 	private final String gamepad, other;
 
-	PadAction(String title, Page page, String gamepad, String other) {
-		this.title = title;
+	PadAction(String title, Page page, String gamepad, String other) { this(title, title, page, gamepad, other); }
+
+	PadAction(String classic, String modern, Page page, String gamepad, String other) {
+		this.classic = classic;
+		this.modern = modern;
 		this.page = page;
 		this.gamepad = gamepad;
 		this.other = other;
 	}
+
+	/** What it is called: some buttons do more with modern controls. */
+	public String title(boolean modern) { return modern ? this.modern : classic; }
 
 	/** What the action starts with: on a controller SDL knows, or a guess for any other. */
 	public List<String> defaults(boolean known) {
