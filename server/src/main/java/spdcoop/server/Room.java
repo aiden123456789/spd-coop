@@ -257,7 +257,8 @@ public final class Room {
 
 	/**
 	 * Gets a fallen hero of this floor back on their feet. What they do not keep waits in a backpack
-	 * where they fell, which works as after an ankh in the original.
+	 * where they fell, which works as after an ankh in the original. Nothing goes into a bag until that one is
+	 * found, so a hero who falls again before that has nothing more to lose: the first backpack stays as it is.
 	 *
 	 * @param out whether an earlier backpack of theirs is still lying somewhere
 	 * @param pack made if this fall leaves one, and returned then
@@ -283,7 +284,7 @@ public final class Room {
 				if (lost != null) lost.detach();
 				for (Item i : h.belongings) if (i != null) i.keptThoughLostInvent = false;
 				h.updateHT(false);
-			} else if (!all) {
+			} else if (!all && !out) {
 				level.drop(left[0] = pack, fell);
 			}
 			if (how != Rise.ANKH) h.HP = Math.max(1, h.HT / 2);
@@ -331,18 +332,9 @@ public final class Room {
 	/** A floor can change under someone who lies there: a boss builds walls, the ground falls in. */
 	void rest(Hero h) { h.pos = Reviving.resting(level, h.pos); }
 
-	/** Takes this hero's backpack off the floor, and says whether there was one. */
-	boolean dropPack(Hero h, boolean remove) {
-		for (Heap heap : level.heaps.valueList()) {
-			for (Item i : new ArrayList<>(heap.items)) {
-				if (!(i instanceof Backpack b) || !b.of(h)) continue;
-				if (remove) {
-					kept = null;
-					withGlobals(() -> heap.remove(i));
-				}
-				return true;
-			}
-		}
+	/** Whether this hero's backpack lies on this floor. */
+	boolean holdsPack(Hero h) {
+		for (Heap heap : level.heaps.valueList()) for (Item i : heap.items) if (i instanceof Backpack b && b.of(h)) return true;
 		return false;
 	}
 

@@ -31,6 +31,9 @@ public final class PadTips {
 		}
 	}
 
+	/** Only of use while somebody can be watched. */
+	public static final String OTHERS = "Switch Player";
+
 	private PadTips() {}
 
 	/**
@@ -81,6 +84,7 @@ public final class PadTips {
 				out.add(new Tip("Cancel", PadAction.BACK));
 			}
 			case FALLEN -> {
+				out.add(new Tip(OTHERS, PadAction.HEAL, PadAction.RANGED));
 				out.add(new Tip("Select", PadAction.SELECT));
 				out.add(new Tip("Menu", PadAction.PAUSE));
 			}

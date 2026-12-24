@@ -8,7 +8,6 @@
     "ComboMixin"
   ],
   "client": [
-    "PauseMenuMixin",
     "MenuNavMixin",
     "HeroSelectFadeMixin",
     "HeroSelectAccess",

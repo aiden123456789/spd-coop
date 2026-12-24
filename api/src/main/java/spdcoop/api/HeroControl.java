@@ -48,6 +48,12 @@ public interface HeroControl {
 	/** True while the real-time clock runs (on a floor, with real time switched on). */
 	boolean realTime();
 
+	/** Whether the view of another player is on the screen. */
+	default boolean watching() { return false; }
+
+	/** Goes to the view of the next player, or of the one before. */
+	default void watchNext(int dir) {}
+
 	/** Whether the Wait button does anything now. */
 	default boolean canWait() { return true; }
 }

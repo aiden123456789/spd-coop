@@ -296,6 +296,18 @@ public final class NetGame {
 		current.steps.asked(RealTime.replicaTime);
 	}
 
+	/**
+	 * A click on this cell of the dungeon. With attacks by hand it strikes a friend who stands there within reach.
+	 * True if it did; every other click is an ordinary one.
+	 */
+	public static boolean strike(int cell) {
+		Hero h = Dungeon.hero;
+		if (current == null || current.watched >= 0 || h == null || !h.isAlive() || Settings.attackMode() != AttackMode.MANUAL) return false;
+		if (!(Actor.findChar(cell) instanceof Hero friend) || friend == h || !friend.isAlive() || ((RtHero) friend).spdcoop$afk() || !h.canAttack(friend)) return false;
+		current.send(new Messages.Target(friend.id()));
+		return true;
+	}
+
 	/** Whether the hero's last step is still going on, so that a held key must not ask for another yet. */
 	public static boolean stepping() { return current != null && current.steps.waiting(RealTime.replicaTime); }
 
@@ -991,5 +1003,7 @@ public final class NetGame {
 		@Override public AttackMode attackMode() { return Settings.attackMode(); }
 		@Override public boolean realTime() { return true; }
 		@Override public boolean canWait() { return NetGame.canWait(); }
+		@Override public boolean watching() { return NetGame.watching(); }
+		@Override public void watchNext(int dir) { NetGame.watchNext(dir); }
 	}
 }

@@ -261,9 +261,13 @@ final class FallCheck {
 
 		// Two returns are left after the first one. Then only a friend helps.
 		move(b, hb, 2);
-		int returns = 0;
+		int returns = 0, first = -1;
 		for (int i = 0; i < 4; i++) {
 			int f = a.floors;
+			if (i == 1) {
+				first = pack(l);
+				room.withHero(ha, () -> ha.pos = away(room, ha.pos)); // the next fall is somewhere else
+			}
 			a.respawn = -1;
 			room.withHero(ha, () -> ha.damage(5000, new Gold()));
 			until(20, () -> false);
@@ -274,7 +278,8 @@ final class FallCheck {
 		int f = a.floors;
 		boolean stays = !until(500, () -> a.floors > f);
 		long packs = l.heaps.valueList().stream().mapToLong(h -> h.items.stream().filter(i -> i instanceof LostBackpack).count()).sum();
-		check.check("the fourth time nobody gets up alone", returns == 2 && stays && !ha.isAlive() && packs == 1, returns + " more returns, " + packs + " backpacks");
+		check.check("the fourth time nobody gets up alone", returns == 2 && stays && !ha.isAlive(), returns + " more returns");
+		check.check("the first backpack stays where it is, and falling again leaves no other", first >= 0 && packs == 1 && pack(l) == first, packs + " backpacks, first at " + first + ", now at " + pack(l));
 
 		move(b, hb, 1);
 		// Ann leaves as she lies there, and comes back under the same name, whatever class she picks.

@@ -8,6 +8,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.RotLasher;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.CloakOfShadows;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHealing;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Dagger;
@@ -54,6 +55,7 @@ final class TurnCheck {
 		TurnCheck c = new TurnCheck(r, floors);
 		c.circle();
 		c.rhythm();
+		c.lasher();
 		c.together();
 		c.steps();
 		c.keys();
@@ -121,6 +123,29 @@ final class TurnCheck {
 		((RtHero) hero).spdcoop$current(far.id());
 		boolean chosen = Pace.foe(hero) == far;
 		r.check("the host sends the beat of the enemy the hero fights, else the closest that is after them", none && closest && chosen, none + " " + closest + " " + chosen);
+	}
+
+	/** Rooted, strong, and meant to be gone round or burned. In real time it must not be any stronger than that. */
+	private void lasher() {
+		int row = open();
+		RotLasher plant = new RotLasher();
+		plant.pos = row + 6;
+		com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene.add(plant);
+		plant.HP = 10;
+		run(10);
+		int healed = plant.HP - 10;
+		float turn = RealTime.turnSeconds();
+		int turns = Math.round(10 / turn);
+		hero.HP = hero.HT = 5000;
+		hero.pos = row + 5;
+		Dungeon.observe();
+		int first = 0;
+		while (Stage.attacks(plant) == 0 && first < 400) { RealTime.tick(); first++; }
+		int before = Stage.attacks(plant);
+		run(10);
+		int blows = Stage.attacks(plant) - before;
+		r.check("a rot lasher heals, notices and strikes no faster than turn by turn", healed >= 5 * (turns - 2) && healed <= 5 * (turns + 1) && first / 40f >= 1.9f * turn && blows >= turns - 2 && blows <= turns + 1,
+				healed + " HP in " + turns + " turns, first blow after " + first / 40f / turn + ", then " + blows + " in " + turns);
 	}
 
 	/** Whatever moment the player picks, what they do and what every enemy does happens on the same beat. */

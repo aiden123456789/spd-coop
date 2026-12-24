@@ -1030,7 +1030,7 @@ Not checked: two computers, the firewall prompt.
 
 ### The controller, with what each button does
 
-- "Show Controller" in Control Settings, and "Controls" in the pause menu with Modern: the player's own kind of controller, one of eight, with a line from
+- "Show Controller" in Control Settings: the player's own kind of controller, one of eight, with a line from
   every button to what it does. Pages for the dungeon, aiming, the inventory and the wheels. For both presets, and always the player's own layout: what
   they have changed is green, what does nothing is faded.
 - Whatever is pressed lights up, so it also shows whether a button works. L1 and R1 change the page (the D-pad on a GameCube controller),
@@ -1060,6 +1060,25 @@ Not checked: two computers, the firewall prompt.
 - "Tips During Play": one line in the log the first time something is useful, once ever and at most one a minute. Whoever has done the lesson gets no tip.
 - Checks: `CourseTest`; `tutorial` for every mod's part, and that all files are the same after practice; in windows both presets, the keyboard, and an
   installation with only some of the mods. Not yet with a real controller.
+
+### Fixes from playing together, 2026-12-24
+
+- An item, throw or ability asked for in a network game waits for the hero in a place of its own (`Player.order`). A held stick asks for steps many times
+  a second and used to take its place, so that a heal was lost. Walking now waits behind it.
+- A hero who falls again before they have their backpack back leaves no second one, and the first stays where it lies. It used to move. Nothing goes into a
+  bag until the backpack is found, so there is never anything more to lose.
+- With attacks by hand, a click or the cursor on a friend within reach strikes them (`NetGame.strike`, sent as the target; an older host ignores it).
+  Walking into them, a held attack and Auto never do. Throws and wands already hit a friend they are aimed right at.
+- The game's own end screen came up whenever the dungeon screen was made anew with a fallen hero in it, as after a resize. Not in a network game any more.
+- A fallen player goes from friend to friend with L1/R1, L2/R2, the D-pad or the left stick. The tips show L2 and R2.
+- What a hero threw is not picked up from the cell beside if it lies in a door, which it may be holding open.
+- Modern: the cursor shows after 0.1 s of its stick. The pause menu is the game's own again.
+- A minimised window has no pixels, and the game made its texts in size 0: "No cap character found in font", and empty names later (`PixelScaleMixin`).
+- A controller SDL doesn't know that was made for the first Switch counts Y, B, A, X, so A and Y were swapped (`PadNames.switchOrder`).
+- Switch 2 controllers on a cable: SDL needs libusb for them, which the build takes from the pyOCD project's package, by its checksum (LGPL 2.1, unchanged).
+  They do not work over Bluetooth. Not tried with a real one.
+- The rot lashers of floor 7 heal, notice and strike as often as turn by turn: the original's own, meant to be gone round or burned.
+- Checks: `net`, `fall`, `choices`, `solo` (`lasher`), `PadReaderTest`; in windows striking, falling, watching, a resize and a minimised window.
 
 ### To try with a real controller
 

@@ -131,9 +131,9 @@ public final class GlyphStrip extends Group {
 		HeroControl control = HeroControls.get();
 		Boolean auto = control != null && control.realTime() ? control.attackMode() == AttackMode.AUTO : null;
 		List<PadTips.Tip> tips = PadTips.list(place(), foe != null, foe != null && Dungeon.hero.canAttack(foe), auto, ActionIndicator.action != null || ClassItem.of(Dungeon.hero) != null, Controls.modern, Pads.driver().paneState());
-		if (!PadSettings.wheel()) return tips;
-		// Then there is no row of slots to go along.
-		return tips.stream().filter(t -> !t.label().equals("Quickslots")).toList();
+		boolean others = control != null && control.watching();
+		// With the wheel only there is no row of slots to go along.
+		return tips.stream().filter(t -> (others || !t.label().equals(PadTips.OTHERS)) && !(PadSettings.wheel() && t.label().equals("Quickslots"))).toList();
 	}
 
 	private static PadTips.Place place() {

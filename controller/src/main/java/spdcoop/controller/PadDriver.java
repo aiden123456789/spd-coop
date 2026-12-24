@@ -129,8 +129,8 @@ final class PadDriver {
 	private float wayX, wayY, sinceWay = WAY;
 	/** Modern controls: how long the cursor's stick has been pushed without a cursor, and how long the cursor has been left alone, in seconds. */
 	private float pushed, idle;
-	/** How long it has to be pushed, which pressing the stick by accident never does, and when the cursor goes away again. */
-	private static final float MEANT = 1, LEFT_ALONE = 2;
+	/** How long it has to be pushed, so that a knock does nothing, and when the cursor goes away again. */
+	private static final float MEANT = 0.1f, LEFT_ALONE = 2;
 	/** The dungeon on the screen is the practice room. */
 	private boolean practised;
 	/** The left stick was still held from walking when aiming began, and does nothing until it is let go. */
@@ -464,8 +464,7 @@ final class PadDriver {
 		}
 
 		if (!Dungeon.hero.isAlive()) { // nowhere to walk: with friends about, this goes from one to the next
-			int dx = pad.step(PadAction.MOVE_LEFT, PadAction.MOVE_RIGHT);
-			if (dx != 0) GameKeys.tap(dx > 0 ? SPDAction.E : SPDAction.W);
+			if (!inPane && !ended) watchOthers(pad);
 			int dy = ended && !inPane ? pad.step(PadAction.MOVE_UP, PadAction.MOVE_DOWN) : 0;
 			if (dy != 0) {
 				PadCursor.hide();
@@ -474,7 +473,7 @@ final class PadDriver {
 		}
 
 		int slots = pressed(pad, PadAction.SLOT_LEFT, PadAction.SLOT_RIGHT);
-		if (slots != 0) alongTools(slots);
+		if (slots != 0 && Dungeon.hero.isAlive()) alongTools(slots);
 		inventoryButton(pad, pane);
 		if (!Controls.modern && pad.pressed(PadAction.PAUSE)) GameScene.show(new WndGame());
 		else if (pad.pressed(PadAction.BACK)) back();
@@ -484,6 +483,7 @@ final class PadDriver {
 		if (inPane) return;
 		if (pad.pressed(PadAction.QUICK)) openWheel(PadAction.QUICK);
 		heroButton(pad);
+		if (!Dungeon.hero.isAlive()) return; // the rest is for a hero who stands
 		search(pad.pressed(PadAction.SEARCH));
 
 		int foe = pressed(pad, PadAction.TARGET_LEFT, PadAction.TARGET_RIGHT);
@@ -499,6 +499,16 @@ final class PadDriver {
 			rangedButton(pad, control);
 		}
 		modeButton(pad, control);
+	}
+
+	/** A fallen hero needs neither steps, quickslots nor triggers, so all of them go from one friend to the next. */
+	private static void watchOthers(PadReader pad) {
+		int dir = pad.step(PadAction.MOVE_LEFT, PadAction.MOVE_RIGHT);
+		if (dir == 0) dir = pressed(pad, PadAction.SLOT_LEFT, PadAction.SLOT_RIGHT);
+		if (dir == 0) dir = pressed(pad, PadAction.HEAL, PadAction.RANGED);
+		if (dir == 0) dir = pressed(pad, PadAction.BAG_LEFT, PadAction.BAG_RIGHT);
+		HeroControl control = HeroControls.get();
+		if (dir != 0 && control != null) control.watchNext(dir);
 	}
 
 	private void heroButton(PadReader pad) {
