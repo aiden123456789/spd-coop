@@ -40,6 +40,9 @@ final class Score {
 	/** The floor we were on last, 0 when we come from the menu. */
 	private int depth;
 	private boolean inDungeon, fromMenu, arrival;
+	/** Seconds in the dungeon for which there is no piano. */
+	private float noPiano;
+	private static final float FALL = 2;
 
 	Score(Deck deck, Random random) {
 		this.deck = deck;
@@ -55,6 +58,13 @@ final class Score {
 	/** The game would play its own sound for going down: a new floor, or a new run. The piano takes its place. */
 	void arrived() { arrival = true; }
 
+	/** The hero falls, which is another way down and has a sound of its own. The new floor may have been there a moment before we are told. */
+	void fell() {
+		arrival = false;
+		noPiano = FALL;
+		if (overlay == Clip.BROKEN_PIANO && left > overlay.seconds - FALL) endOverlay(CUT);
+	}
+
 	/** Stops everything and forgets where we were. */
 	void clear() {
 		for (Clip c : lines.keySet()) deck.stop(c);
@@ -64,6 +74,7 @@ final class Score {
 		overlay = last = null;
 		depth = 0;
 		inDungeon = fromMenu = arrival = false;
+		noPiano = 0;
 	}
 
 	private void menu() {
@@ -91,7 +102,8 @@ final class Score {
 		// A network game starts without the game's sound for it, so the first floor counts by itself.
 		boolean entered = fromMenu && depth == 1;
 		// Where a boss waits, the build-up says it all.
-		if ((arrival || entered || this.depth != 0 && depth > this.depth) && boss == BossWatch.Boss.NONE) piano();
+		if ((arrival || entered || this.depth != 0 && depth > this.depth) && boss == BossWatch.Boss.NONE && noPiano <= 0) piano();
+		noPiano -= dt;
 		fromMenu = arrival = false;
 		this.depth = depth;
 

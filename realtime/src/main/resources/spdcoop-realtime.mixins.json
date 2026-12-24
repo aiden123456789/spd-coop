@@ -35,7 +35,11 @@
     "BeamMixin",
     "ThrownBackMixin",
     "LeapMixin",
-    "BlinkMixin"
+    "BlinkMixin",
+    "PickedUpCueMixin",
+    "SneakCueMixin",
+    "SharpCueMixin",
+    "SmiteCueMixin"
   ],
   "client": [
     "HeroSelectMixin",

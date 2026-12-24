@@ -109,6 +109,21 @@ class ScoreTest {
 		assertEquals(Set.of(Clip.SILENT), now());
 	}
 
+	@Test void aFallHasNoPiano() {
+		run(5, Where.DUNGEON, 1, Boss.NONE);
+		run(20, Where.DUNGEON, 2, Boss.NONE);
+		int before = tape.started.size();
+		score.fell();
+		run(1, Where.DUNGEON, 3, Boss.NONE);
+		assertFalse(tape.started.subList(before, tape.started.size()).contains(Clip.BROKEN_PIANO));
+		run(20, Where.DUNGEON, 3, Boss.NONE);
+		run(0.1f, Where.DUNGEON, 4, Boss.NONE);
+		assertTrue(now().contains(Clip.BROKEN_PIANO));
+		score.fell(); // in a network game the floor is there first
+		run(1, Where.DUNGEON, 4, Boss.NONE);
+		assertFalse(now().contains(Clip.BROKEN_PIANO));
+	}
+
 	@Test void aBossFightFromTheStairsToTheEnd() {
 		run(5, Where.DUNGEON, 4, Boss.NONE);
 		score.arrived();
