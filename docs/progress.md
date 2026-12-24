@@ -757,6 +757,14 @@ Not checked: two computers, the firewall prompt.
   are fighting, as a click may still count for that turn; otherwise it is heard at once.
 - Checks: `ItemSoundsTest`, and a one-off hosted fight with two rats. Not heard in the game yet.
 
+## Sounds for thrown items and seeds. Built 2026-12-24
+
+- With the better soundtrack, a thrown item that lands as it is sounds as it does when dropped (`DropSound`, from `Item.onThrow` and
+  `MissileWeapon.rangedHit`). What breaks, bursts or changes keeps its own sound: potions, honeypots, stones, liquid metal, burning and tipped darts.
+- A seed that is thrown or planted and grows has the blooming sound (`SoundCue.BLOOM`). One that cannot grow there lands like a dropped seed.
+- The cave drips 30 % quieter again, the older water 25 % louder.
+- Checks: `ItemSoundsTest`, and a one-off hosted game that listed the sounds of each throw. Not heard in the game yet.
+
 ## What is left
 
 - Phase 5: playable monsters, and five people playing a run to its end. Everything else in the phase is built.

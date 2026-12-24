@@ -15,6 +15,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import spdcoop.api.Thrown;
+import spdcoop.realtime.DropSound;
 
 /** A thrown weapon belongs to whoever threw it until they have it back. Its save says so, and so does what a host sends. */
 @Mixin(MissileWeapon.class)
@@ -27,6 +28,10 @@ abstract class MissileOwnerMixin extends Weapon implements Thrown {
 
 	@Inject(method = {"rangedHit", "rangedMiss"}, at = @At("HEAD"))
 	private void spdcoop$landed(CallbackInfo ci) { if (curUser != null) spdcoop$by = curUser.id(); }
+
+	/** After a hit it falls to the floor, if it does not stick or break. */
+	@Inject(method = "rangedHit", at = @At(value = "INVOKE", target = "Lcom/shatteredpixel/shatteredpixeldungeon/sprites/ItemSprite;drop()V"))
+	private void spdcoop$falls(CallbackInfo ci) { DropSound.dropped(this); }
 
 	@Inject(method = "onThrow", at = @At("HEAD"))
 	private void spdcoop$thrown(int cell, CallbackInfo ci) { if (curUser != null) spdcoop$by = curUser.id(); }

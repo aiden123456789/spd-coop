@@ -9,7 +9,7 @@ import com.watabou.noosa.audio.Sample;
  */
 public final class SoundCue {
 	/** Right before the sound of the thing itself. */
-	public static final String DEW = "spdcoop_cue_dew", KEY = "spdcoop_cue_key", SNEAK = "spdcoop_cue_sneak", SHARP = "spdcoop_cue_sharp";
+	public static final String DEW = "spdcoop_cue_dew", KEY = "spdcoop_cue_key", SNEAK = "spdcoop_cue_sneak", SHARP = "spdcoop_cue_sharp", BLOOM = "spdcoop_cue_bloom";
 	/** A spell that strikes with the weapon: its own sounds are left alone. */
 	public static final String SPELL = "spdcoop_cue_spell";
 	/** A hero hits the ground after a fall. */

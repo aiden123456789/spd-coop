@@ -64,6 +64,8 @@ public final class Soundtrack {
 	/** Our sound for what is being picked up, and for how long that is still about the next sound. */
 	private static String pickedUp;
 	private static float pickedUpLeft;
+	/** For how long a plant that grows is a seed somebody threw or planted. */
+	private static float bloomLeft;
 	/** Set while a sound that had to wait is played after all. */
 	private static boolean letThrough;
 	private static final BossWatch BOSSES = new BossWatch();
@@ -120,6 +122,7 @@ public final class Soundtrack {
 			EXCHANGE.clear();
 		}
 		pickedUpLeft -= dt;
+		bloomLeft -= dt;
 		if (here) {
 			DRIPS.tick(dt);
 			CAVE.tick(dt);
@@ -193,6 +196,11 @@ public final class Soundtrack {
 				SPEAKERS.effect(pickedUp, volume);
 				return true;
 			}
+			if (id.equals(Assets.Sounds.PLANT) && bloomLeft > 0) {
+				bloomLeft = 0;
+				SPEAKERS.effect("seed_blooming.ogg", volume);
+				return true;
+			}
 			if (id.equals(Assets.Sounds.ITEM)) { // picked up
 				SPEAKERS.effect(pickedUpLeft > 0 ? pickedUp : "item_pickup.ogg", volume);
 				pickedUpLeft = 0;
@@ -219,6 +227,7 @@ public final class Soundtrack {
 			case "sneak" -> BLOWS.sneak();
 			case "sharp" -> BLOWS.sharp();
 			case "spell" -> BLOWS.spell();
+			case "bloom" -> bloomLeft = 0.1f;
 			case "dew", "key" -> {
 				pickedUp = about + "_pickup.ogg";
 				pickedUpLeft = 0.1f;
@@ -249,7 +258,7 @@ public final class Soundtrack {
 		DROPS.clear();
 		BLOWS.clear();
 		EXCHANGE.clear();
-		pickedUpLeft = 0;
+		pickedUpLeft = bloomLeft = 0;
 		WORN.forget();
 		SCORE.clear();
 		STEPS.clear();
