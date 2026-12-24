@@ -22,7 +22,8 @@ public final class Main {
 		Path dir = Path.of("").toAbsolutePath();
 		// Mods read this to tell a server or a test from a player's window.
 		System.setProperty("spdcoop.headless", Boolean.toString(headless));
-		if (!headless) keepLog(dir.resolve("logs").resolve("latest.log"));
+		// The first player's window keeps the log of the others on this computer.
+		if (!headless && System.getProperty("spdcoop.split") == null) keepLog(dir.resolve("logs").resolve("latest.log"));
 		try {
 			SpdGameProvider.game = GameLocator.locate(game, dir, !headless);
 		} catch (GameLocator.NotFound e) {

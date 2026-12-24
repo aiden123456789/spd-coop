@@ -6,6 +6,7 @@ dependencies {
     compileOnly project(':dropamount')
     compileOnly project(':realtime')
     compileOnly project(':controller')
+    compileOnly project(':client')
     compileOnly project(':server')
     compileOnly project(':shopkeeper')
     compileOnly "net.fabricmc:fabric-loader:$fabric_loader"

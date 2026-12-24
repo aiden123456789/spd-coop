@@ -37,7 +37,9 @@
     "StatusPaneAccess",
     "GameSceneAccess",
     "AimedMixin",
+    "AskToTypeMixin",
     "MouseMovedMixin",
+    "TextFocusMixin", "TextInputAccess",
     "QuitButtonMixin",
     "QuitBackMixin"
   ],

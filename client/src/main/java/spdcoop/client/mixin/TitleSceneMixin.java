@@ -22,6 +22,8 @@ import spdcoop.base.ui.UpdateCheck;
 import spdcoop.client.ModsButton;
 import spdcoop.client.NetGame;
 import spdcoop.client.TitleButton;
+import spdcoop.client.split.Guest;
+import spdcoop.client.split.Splitscreen;
 
 /** Puts Multiplayer among the title screen's buttons, shows the mod's version and any updates under the game's own, and explains there why a network game ended. */
 @Mixin(TitleScene.class)
@@ -59,6 +61,7 @@ abstract class TitleSceneMixin extends PixelScene {
 		spdcoop$stack();
 		String notice = NetGame.takeNotice();
 		if (notice != null) addToFront(new WndMessage(notice));
+		if (Splitscreen.guest() && Guest.begins()) addToFront(NetGame.guest());
 	}
 
 	/** Under the game's version: our version, any mod with an update out, and how many mods are installed. */

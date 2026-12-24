@@ -1086,6 +1086,23 @@ Not checked: two computers, the firewall prompt.
 - The rot lashers of floor 7 heal, notice and strike as often as turn by turn: the original's own, meant to be gone round or burned.
 - Checks: `net`, `fall`, `choices`, `solo` (`lasher`), `PadReaderTest`; in windows striking, falling, watching, a resize and a minimised window.
 
+## Splitscreen. Done 2026-12-24, on branch `splitscreen`
+
+- Multiplayer, Splitscreen: up to four players on one computer. Pressing A on a controller sits its player down; each has a name, a hero and a controller of
+  their own. The first may use keyboard and mouse. Two players: side by side or above and below.
+- The game can only show one hero, so each further player has a window without a frame beside the first: the same installation once more, with its own
+  folder (`spd-coop-p2` to `p4`). They join over the usual connection, so the lobby, Ready, Kick and chat treat them like anybody else, in a game hosted here or elsewhere.
+- The first window reads all controllers and tells the others what theirs does (`LocalPads`, `PadLine`). They end when its pipe closes. When one leaves, the rest share the room.
+- Music comes from the first window; another one only makes sounds while its player is on another floor.
+- A keyboard for controllers (`PadKeyboard`) opens for every text box: names, address, port, password, chat, item names.
+- Moving a window inside a click brings new input into the list being read, which crashed the game. `SplitWindow` waits for the end of the frame.
+- The lobby starts a controller on Ready or Start Game (`MainButton`), and goes back to it once it can be pressed.
+- Developer keys: F9 goes on to the next of four pretended controllers; `SPDCOOP_SPLIT_SCREEN="x y width height"` is used as the screen.
+- Checks: `split`, `SplitTest`, `KeyGridTest`; in windows two, three and four players, hosting, joining another host, playing, leaving and closing.
+
+Not checked: real controllers, vibration and sound with several windows, a real screen with the taskbar, slower computers with four windows.
+With a controller, chat can only be written in the lobby.
+
 ### To try with a real controller
 
 Items 5 and 9 are for the Modern preset. With Classic, R3 switches Auto / Manual at once and Menu only pauses.

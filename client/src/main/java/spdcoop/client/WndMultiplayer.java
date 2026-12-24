@@ -19,6 +19,8 @@ import spdcoop.api.Difficulty;
 import spdcoop.base.ui.Choice;
 import spdcoop.base.ui.Heading;
 import spdcoop.base.ui.Rows;
+import spdcoop.client.split.Splitscreen;
+import spdcoop.client.split.WndSplitscreen;
 import spdcoop.net.Protocol;
 import spdcoop.realtime.Settings;
 import spdcoop.server.RunSave;
@@ -36,7 +38,7 @@ public final class WndMultiplayer extends WndTabbed {
 	/** Room between the last row and the tabs. */
 	private static final int END = 6;
 	private static final int GREY = 0xB0B0A4, PALE = 0xE0C8C0;
-	static final String NAME = "spdcoop_name", CLASS = "spdcoop_class", ADDRESS = "spdcoop_address",
+	public static final String NAME = "spdcoop_name", CLASS = "spdcoop_class", ADDRESS = "spdcoop_address",
 			PORT = "spdcoop_port", OPEN = "spdcoop_open", LISTED = "spdcoop_listed";
 	/** Kept while the game runs, never written to disk. */
 	private static String password = "";
@@ -71,6 +73,17 @@ public final class WndMultiplayer extends WndTabbed {
 		HeroBox hero = new HeroBox();
 		add(hero);
 		top = pair(top, ROW, nameBox, hero) + 1;
+		int here = Splitscreen.players();
+		RedButton split = new RedButton("Splitscreen: " + (here < 2 ? "Off" : here + " Players"), 6) {
+			@Override protected void onClick() {
+				fields.stop();
+				hide();
+				ShatteredPixelDungeon.scene().addToFront(new WndSplitscreen());
+			}
+		};
+		split.setRect(0, top, wide, ROW);
+		add(split);
+		top = split.bottom() + 1;
 
 		add(joinPage);
 		add(hostPage);
@@ -329,10 +342,14 @@ public final class WndMultiplayer extends WndTabbed {
 	}
 
 	private static void connecting(String message, String host, int port, String name) {
+		Splitscreen.begin(host, port, password, name());
 		ShatteredPixelDungeon.scene().addToFront(new WndConnecting(message,
 				new Arrival(() -> WsConnection.connect(host, port, 10_000), name(), password, heroClass(), List.of()),
 				() -> askPassword(host, port, name),
-				() -> RememberedGames.played(name, host, port)));
+				() -> {
+					RememberedGames.played(name, host, port);
+					Splitscreen.join();
+				}));
 	}
 
 	private static void askPassword(String host, int port, String name) {
@@ -380,10 +397,11 @@ public final class WndMultiplayer extends WndTabbed {
 			greetings.add("Hosting for this computer only, port " + port + ".");
 		}
 		hide();
+		Splitscreen.begin("127.0.0.1", port, pass, name());
 		ShatteredPixelDungeon.scene().addToFront(new WndConnecting("Starting the game...",
 				new Arrival(() -> WsConnection.connect("127.0.0.1", HostProcess.start(port, pass, open, room, fresh), 10_000),
 						name(), pass, heroClass(), greetings),
-				null, null));
+				null, Splitscreen::join));
 	}
 
 	@Override
@@ -398,7 +416,7 @@ public final class WndMultiplayer extends WndTabbed {
 		super.destroy();
 	}
 
-	private static String name() { return GameSettings.getString(NAME, "Player"); }
+	public static String name() { return GameSettings.getString(NAME, "Player"); }
 	private static int port() { return GameSettings.getInt(PORT, ServerMain.DEFAULT_PORT); }
 	private static boolean open() { return GameSettings.getBoolean(OPEN, false); }
 	/** Whether a game that others can reach also tells them that it is there. */
@@ -411,7 +429,7 @@ public final class WndMultiplayer extends WndTabbed {
 		return colon > 0 && a.indexOf(':') == colon ? a.substring(0, colon) : a;
 	}
 
-	static HeroClass heroClass() {
+	public static HeroClass heroClass() {
 		String saved = GameSettings.getString(CLASS, HeroClass.WARRIOR.name());
 		for (HeroClass c : HeroClass.values()) if (c.name().equals(saved)) return c;
 		return HeroClass.WARRIOR;

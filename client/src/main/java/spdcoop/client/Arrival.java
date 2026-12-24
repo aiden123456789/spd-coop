@@ -8,6 +8,7 @@ import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.List;
+import spdcoop.client.split.Splitscreen;
 import spdcoop.net.Codec;
 import spdcoop.net.Message;
 import spdcoop.net.Messages;
@@ -40,7 +41,16 @@ final class Arrival {
 	private volatile String failed;
 	private volatile boolean done;
 
+	/** The one under way, for its window to find again after the screen was made anew. */
+	private static Arrival open;
+
+	static Arrival open() {
+		if (open == null || open.done) throw new IllegalStateException("nobody is on the way");
+		return open;
+	}
+
 	Arrival(Connector how, String name, String password, HeroClass cls, List<String> greetings) {
+		open = this;
 		this.cls = cls;
 		this.name = name;
 		this.greetings = greetings;
@@ -166,5 +176,6 @@ final class Arrival {
 		worker.interrupt();
 		if (conn != null) conn.close(1000, "cancelled");
 		HostProcess.stop();
+		Splitscreen.stop();
 	}
 }
