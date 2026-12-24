@@ -38,7 +38,7 @@ import spdcoop.controller.sdl.PadDevice;
 public final class WndPadLayout extends Window {
 	private static final String TEXTURE = "spdcoop-pad-layout";
 	private static final int TAB = 13, TABS_Y = 12;
-	private static final int PRESET = 38;
+	private static final int PRESET = 46, PRESET_HEIGHT = 13;
 	/** Seconds that Back or Select has to be held. */
 	private static final float HELD = 0.6f;
 
@@ -77,24 +77,16 @@ public final class WndPadLayout extends Window {
 		PadMap map = Pads.map(profile, known);
 		labels = PadSheet.labels(family, page, map, known, new PadWords.Rules(PadSettings.modern(), PadSettings.dpadOnly(), PadSettings.wheel()));
 
-		int roomX = (int) PixelScene.uiCamera.width - 14, roomY = (int) PixelScene.uiCamera.height - 14, foot = 10;
+		int roomX = (int) PixelScene.uiCamera.width - 14, roomY = (int) PixelScene.uiCamera.height - 14, foot = 11;
 		wide = roomX >= PadSheet.WIDE && roomY >= PadSheet.TALL + foot;
 		across = wide ? PadSheet.WIDE : Math.min(200, roomX);
-		picture = wide || across >= PadSheet.NARROW && PadSheet.narrow(family, labels, lit, tilt, across, true).height + foot <= roomY;
+		picture = wide || across >= PadSheet.NARROW && PadSheet.narrow(family, labels, lit, tilt, across, true).height + foot + PRESET_HEIGHT + 1 <= roomY;
 
 		RenderedTextBlock title = PixelScene.renderTextBlock(d == null ? "Controller" : d.name(), 6);
 		title.hardlight(TITLE_COLOR);
 		title.setPos(0, 1);
 		PixelScene.align(title);
 		add(title);
-		for (boolean modern : new boolean[] {false, true}) {
-			RedButton b = new RedButton(modern ? "Modern" : "Classic", 6) {
-				@Override protected void onClick() { preset(modern); }
-			};
-			if (modern == PadSettings.modern()) b.textColor(TITLE_COLOR);
-			b.setRect(across - (modern ? 1 : 2) * PRESET + 0.5f, -1, PRESET - 1, 12);
-			add(b);
-		}
 
 		PadWords.Page[] pages = PadWords.Page.values();
 		float tab = Math.min(62, across / (float) pages.length);
@@ -118,12 +110,22 @@ public final class WndPadLayout extends Window {
 		add(new Image(texture));
 		for (PadSheet.Text t : s.texts) word(t);
 
-		String close = "Hold " + PadNames.of(map.input(PadAction.BACK, 0), family, known) + " to close, " + PadNames.of(map.input(PadAction.SELECT, 0), family, known) + " for " + (PadSettings.modern() ? "Classic" : "Modern") + ".";
+		int presets = wide ? s.height - PRESET_HEIGHT : s.height + 1; // there is room below the wide picture
+		for (boolean modern : new boolean[] {false, true}) {
+			RedButton b = new RedButton(modern ? "Modern" : "Classic", 6) {
+				@Override protected void onClick() { preset(modern); }
+			};
+			if (modern == PadSettings.modern()) b.textColor(TITLE_COLOR);
+			b.setRect(across / 2f - (modern ? 0 : PRESET) + 0.5f, presets, PRESET - 1, PRESET_HEIGHT);
+			add(b);
+		}
+
+		String close = "Hold " + PadNames.of(map.input(PadAction.SELECT, 0), family, known) + " to swap, hold " + PadNames.of(map.input(PadAction.BACK, 0), family, known) + " to close.";
 		RenderedTextBlock text = PixelScene.renderTextBlock(note != null ? note : its == null ? "This controller doesn't say what it is, so this is a guess. " + close
 				: wide ? close + " Click a label to change its button." : close, 6);
 		text.maxWidth(across);
 		text.hardlight(0xC8C8C0);
-		text.setPos((across - text.width()) / 2, s.height + 1);
+		text.setPos((across - text.width()) / 2, presets + PRESET_HEIGHT + 2);
 		PixelScene.align(text);
 		add(text);
 		resize(across, (int) Math.ceil(text.bottom()));

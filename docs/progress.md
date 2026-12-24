@@ -1018,6 +1018,7 @@ Not checked: two computers, the firewall prompt.
 - New Game and Menu on the game over screen can be reached with the direction pad or stick and pressed with the select button (`GameOver`).
   With the Modern preset New Game is marked by itself, a second after it appears.
 - The Gameplay tab is the first one in the settings, and the one they open with. Language is the last.
+- The controller picture has Classic and Modern at the bottom in the middle, above "Hold A to swap".
 - The attack mode is Auto or Manual. Off is gone; a saved Off, or one from a player with an older version, counts as Manual.
 - Every game and the tutorial start with the full-size inventory closed (`InventoryClosedMixin`). Once open, it stays open from floor to floor.
 - Quickslots 11 and 12 have the keys - and =. The game's zoom moves to [ and ], and to - and + on the number pad.

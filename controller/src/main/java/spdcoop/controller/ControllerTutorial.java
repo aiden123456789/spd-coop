@@ -109,7 +109,7 @@ public final class ControllerTutorial implements TutorialPart {
 		private boolean open;
 		Picture() { super(10, "controller-picture", "Your Controller", PadAction.SELECT); }
 
-		@Override public String text() { return "Press any button to see what it does. Hold " + press(PadAction.SELECT) + " to switch between _Classic_ and _Modern_, and " + press(PadAction.BACK) + " to go on."; }
+		@Override public String text() { return "Press any button to see what it does. Hold " + press(PadAction.SELECT) + " to swap between _Classic_ and _Modern_, and " + press(PadAction.BACK) + " to go on."; }
 
 		@Override
 		public void begin(Room room) {
