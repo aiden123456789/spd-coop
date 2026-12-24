@@ -744,7 +744,7 @@ Not checked: two computers, the firewall prompt.
 - `SoundCue`: names the game does not know, played by the rules right before a sound that needs explaining (dewdrop, key, sneak attack,
   pickaxe, smite, landing after a fall). A host passes them on like `DropSound`.
 - Falling: silent on the way down, then the landing. No piano for that floor, and nothing for whoever falls like a feather.
-- `Steps`: one wet footstep for each cell of water somebody in sight steps onto. The cups of ice are gone.
+- `Steps`: one wet footstep for each cell of water somebody in sight steps onto. Its peak, as played, is that of the game's own step (-7.1 dB). The cups of ice are gone.
 - `Drips` runs twice, the second with the cave dripping, each with its own pauses of 5 to 30 s.
 - Dewdrops, keys and dropped seeds have their own sounds. Equipping sounds like picking up an item.
 - Checks: `ItemSoundsTest`, `StepsTest`, `ScoreTest`, and a one-off hosted game with two players that listed the sounds each was sent. Not heard in the game yet.
