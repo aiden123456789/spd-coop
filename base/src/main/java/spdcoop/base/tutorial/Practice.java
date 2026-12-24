@@ -22,6 +22,7 @@ import java.util.List;
 import spdcoop.api.tutorial.Lesson;
 import spdcoop.api.tutorial.Room;
 import spdcoop.api.tutorial.TutorialPart;
+import spdcoop.base.mixin.InventoryOpenAccess;
 
 /**
  * The practice room: a game that never happened. While it is open nothing is written to the player's files
@@ -38,6 +39,7 @@ public final class Practice implements Room {
 	private final Course course;
 	private final HeroClass classBefore = GamesInProgress.selectedClass;
 	private final int slotBefore = GamesInProgress.curSlot;
+	private final boolean inventoryBefore = InventoryOpenAccess.spdcoop$open();
 	private boolean begun, read, finished;
 	private float praise = -1;
 
@@ -70,6 +72,7 @@ public final class Practice implements Room {
 		ActionIndicator.clearAction();
 		GamesInProgress.selectedClass = HeroClass.WARRIOR;
 		GamesInProgress.curSlot = SLOT;
+		InventoryOpenAccess.spdcoop$open(false); // more room, and one of the lessons is to open it
 	}
 
 	/** Called by whatever screen comes after it. */
@@ -85,6 +88,7 @@ public final class Practice implements Room {
 		GamesInProgress.setUnknown(SLOT);
 		GamesInProgress.selectedClass = p.classBefore;
 		GamesInProgress.curSlot = p.slotBefore;
+		InventoryOpenAccess.spdcoop$open(p.inventoryBefore);
 		Badges.unload();
 		Journal.unload();
 		open = null; // from here on files are written again

@@ -38,8 +38,6 @@
     "StatusPaneAccess",
     "GameSceneAccess",
     "AimedMixin",
-    "CursorAccess",
-    "PointerSetMixin",
     "MouseMovedMixin",
     "QuitButtonMixin",
     "QuitBackMixin"

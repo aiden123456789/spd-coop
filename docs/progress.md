@@ -836,7 +836,7 @@ Not checked: two computers, the firewall prompt.
 ### Expanded Quick Slots, a mod of its own
 
 - New module `quickslots`: twelve slots in two rows, 1 to 6 on top and 7 to 12 below. Keys 7, 8, 9 and 0;
-  11 and 12 have none, as the game zooms with - and =, and can be given one in Key Bindings. The host needs
+  11 and 12 had none at first, as the game zooms with - and = (they have those keys now). The host needs
   the mod too: it drops slots past its own count.
 - `QuickSlot.SIZE` is raised in the mod's entry point, before anything makes arrays of that size. The default
   keys go into the game's private map by reflection, as `SPDAction.getDefaults()` hands out a copy.
@@ -1004,8 +1004,10 @@ Not checked: two computers, the firewall prompt.
 - With Modern the cursor is only there for aiming and in the inventory. Elsewhere the stick has to be pushed for a second, so that pressing R3 does
   not bring it up, and it goes away after two seconds without moving.
 - With Modern every menu screen shows at once which button is marked, and so does the title after the tutorial with either preset.
-- With either preset the mouse's pointer is only there for whoever uses the mouse (`MousePointer`). Any button or stick of the controller hides it,
-  and moving or clicking the mouse brings it back. A bump of the desk does not (`MouseMoves`).
+- With either preset the mouse's pointer is only there for whoever uses mouse or keyboard (`MousePointer`). Any button or stick of the controller
+  hides it, and moving or clicking the mouse or pressing a key brings it back at once. The window hides it: a see-through picture is a black square on Windows.
+- The tutorial starts with the inventory closed, and leaves it as it was afterwards.
+- Quickslots 11 and 12 have the keys - and =. The game's zoom moves to [ and ], and to - and + on the number pad.
 - The menus can be used with a controller again after a dungeon. The game's loading screen forgets every key listener, and `MenuNav` only registered once.
 - Back on the title asks before it closes the game when a controller is in use (`Quit`). Mouse and keyboard close it at once, as before.
 - Vibration: a light tick when another enemy is locked on, two short ones for nothing to throw, an empty wand or no clear shot (`Feel`).

@@ -40,7 +40,7 @@ abstract class ControllerHandlerMixin {
 		ci.cancel();
 	}
 
-	@Inject(method = "setControllerPointer", at = @At("HEAD"))
+	@Inject(method = "setControllerPointer", at = @At(value = "INVOKE", target = "Lcom/badlogic/gdx/Input;setCursorCatched(Z)V", shift = At.Shift.AFTER))
 	private static void spdcoop$swapped(boolean active, CallbackInfo ci) { MousePointer.swapped(); }
 
 	@Inject(method = "buttonDown", at = @At("HEAD"), cancellable = true)

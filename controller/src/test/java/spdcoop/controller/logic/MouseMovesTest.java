@@ -12,19 +12,31 @@ class MouseMovesTest {
 		m.pad();
 		m.frame(1);
 		assertFalse(m.meant(700, 300)); // where it lies is no movement
-		assertFalse(m.meant(705, 300));
-		assertTrue(m.meant(705, 310));
+		assertTrue(m.meant(702, 300));
 	}
 
 	@Test
-	void aBumpDoesNot() {
+	void tremblingDoesNot() {
 		MouseMoves m = new MouseMoves();
 		m.pad();
 		m.frame(1);
 		for (int i = 0; i < 20; i++) {
-			assertFalse(m.meant(100 + i % 2 * 5, 100));
-			m.frame(0.3f);
+			assertFalse(m.meant(100 + i % 2, 100));
+			m.frame(0.6f);
 		}
+	}
+
+	/** As when its own cursor goes away and the mouse takes that place. */
+	@Test
+	void neitherDoesAJumpTheGameMakes() {
+		MouseMoves m = new MouseMoves();
+		m.frame(1);
+		assertFalse(m.meant(700, 300));
+		m.jumped();
+		assertFalse(m.meant(100, 100));
+		m.frame(0.2f);
+		assertFalse(m.meant(400, 100));
+		assertTrue(m.meant(403, 100));
 	}
 
 	/** Some controllers also move the mouse. */
