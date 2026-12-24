@@ -114,17 +114,17 @@ public final class PadTips {
 				if (place != Place.WALKING) out.add(new Tip("Back", PadAction.BACK));
 				if (foe) out.add(new Tip("Attack", PadAction.ATTACK));
 				String mode = auto == null ? null : auto ? "Set manual" : "Set auto";
-				if (modern && ability) out.add(new Tip(mode == null ? "Ability" : "Ability, hold: " + mode, PadAction.MODE));
+				if (modern && ability) out.add(new Tip("Ability", PadAction.MODE));
 				if (foe) out.add(new Tip("Enemy", PadAction.TARGET_LEFT, PadAction.TARGET_RIGHT));
 				out.add(new Tip("Ranged, hold: Choose", PadAction.RANGED));
 				out.add(new Tip("Heal, hold: Choose", PadAction.HEAL));
 				out.add(new Tip("Quickslots", PadAction.SLOT_LEFT, PadAction.SLOT_RIGHT));
 				out.add(new Tip("Inventory, hold: Quick menu", PadAction.INVENTORY));
 				out.add(new Tip("Search", PadAction.SEARCH));
-				if (mode != null && !(modern && ability)) out.add(new Tip(modern ? "Hold: " + mode : mode, PadAction.MODE));
+				if (mode != null && !modern) out.add(new Tip(mode, PadAction.MODE));
 				out.add(new Tip("Quick menu", PadAction.QUICK));
-				out.add(new Tip("Hero", PadAction.HERO));
-				out.add(new Tip(modern ? "Menu, hold: Journal" : "Menu", PadAction.PAUSE));
+				out.add(new Tip(modern ? "Hero, hold: Journal" : "Hero", PadAction.HERO));
+				out.add(new Tip(modern && mode != null ? "Menu, hold: " + mode : "Menu", PadAction.PAUSE));
 			}
 		}
 		return out;

@@ -115,8 +115,8 @@ final class PadDriver {
 	private boolean stickSpent;
 	/** Inventory opens the inventory or the wheel, Heal heals or opens its own, and Ranged takes the item in hand or opens a third. */
 	private final TapHold inventory = new TapHold(), heal = new TapHold(), ranged = new TapHold();
-	/** The class ability or the attack mode, and the pause menu or the journal. */
-	private final TapHold mode = new TapHold(), pause = new TapHold();
+	/** The hero's window or the journal, and the pause menu or the attack mode. */
+	private final TapHold hero = new TapHold(), pause = new TapHold();
 	/** Where the left stick pointed last, and how long ago in seconds. */
 	private float wayX, wayY, sinceWay = WAY;
 	/** The left stick was still held from walking when aiming began, and does nothing until it is let go. */
@@ -150,7 +150,7 @@ final class PadDriver {
 			putting = null;
 			paneAfter = null;
 			places.clear();
-			for (TapHold b : new TapHold[] {inventory, heal, ranged, mode, pause}) b.forget();
+			for (TapHold b : new TapHold[] {inventory, heal, ranged, hero, pause}) b.forget();
 			sinceWay = WAY;
 			searchFor = aimFor = 0;
 			onRow = aimed = fireSoon = burst = again = false;
@@ -178,7 +178,7 @@ final class PadDriver {
 		if (window != null || inPane) {
 			heal.forget();
 			ranged.forget();
-			mode.forget();
+			hero.forget();
 		}
 		LockOn.byHand = dungeon && ControllerHandler.controllerActive && PadCursor.shown() && ToolRow.under() == null;
 		if (window instanceof RadialMenu wheel) {
@@ -408,10 +408,11 @@ final class PadDriver {
 		if (!Controls.modern && pad.pressed(PadAction.PAUSE)) GameScene.show(new WndGame());
 		else if (pad.pressed(PadAction.BACK)) back();
 		else if (pad.pressed(PadAction.SELECT)) select();
-		if (Controls.modern) pauseButton(pad);
+		HeroControl control = HeroControls.get();
+		if (Controls.modern) pauseButton(pad, control);
 		if (inPane) return;
 		if (pad.pressed(PadAction.QUICK)) openWheel(PadAction.QUICK);
-		if (pad.pressed(PadAction.HERO)) hero();
+		heroButton(pad);
 		search(pad.pressed(PadAction.SEARCH));
 
 		int foe = pressed(pad, PadAction.TARGET_LEFT, PadAction.TARGET_RIGHT);
@@ -422,7 +423,6 @@ final class PadDriver {
 		}
 		for (PadAction a : new PadAction[] {PadAction.ATTACK, PadAction.ABILITY, PadAction.JOURNAL, PadAction.ZOOM_IN, PadAction.ZOOM_OUT})
 			if (pad.pressed(a)) hold(a);
-		HeroControl control = HeroControls.get();
 		if (control != null) {
 			healButton(pad, control);
 			rangedButton(pad, control);
@@ -430,31 +430,42 @@ final class PadDriver {
 		modeButton(pad, control);
 	}
 
-	private void pauseButton(PadReader pad) {
-		if (pad.pressed(PadAction.PAUSE)) pause.press();
-		switch (pause.frame(pad.held(PadAction.PAUSE), Game.elapsed)) {
-			case TAP -> GameScene.show(new WndGame());
+	private void heroButton(PadReader pad) {
+		if (!Controls.modern) {
+			if (pad.pressed(PadAction.HERO)) hero();
+			return;
+		}
+		if (pad.pressed(PadAction.HERO)) hero.press();
+		switch (hero.frame(pad.held(PadAction.HERO), Game.elapsed)) {
+			case TAP -> hero();
 			case HOLD -> GameKeys.tap(SPDAction.JOURNAL); // opens at the page that flashes, if one does
 			default -> {}
 		}
 	}
 
-	private void modeButton(PadReader pad, HeroControl control) {
-		boolean modes = control != null && control.realTime();
-		if (!Controls.modern) {
-			if (pad.pressed(PadAction.MODE) && modes) switchMode(control);
-			return;
-		}
-		if (pad.pressed(PadAction.MODE)) mode.press();
-		switch (mode.frame(pad.held(PadAction.MODE), Game.elapsed)) {
-			case TAP -> {
-				if (ActionIndicator.action != null) GameKeys.tap(SPDAction.TAG_ACTION);
-				else GLog.i(modes ? "No ability is ready. Hold the button to switch Auto / Manual." : "No ability is ready.");
-			}
+	private void pauseButton(PadReader pad, HeroControl control) {
+		if (pad.pressed(PadAction.PAUSE)) pause.press();
+		switch (pause.frame(pad.held(PadAction.PAUSE), Game.elapsed)) {
+			case TAP -> GameScene.show(new WndGame());
 			case HOLD -> {
-				if (modes) switchMode(control);
+				if (modes(control) && Dungeon.hero.isAlive()) switchMode(control);
+				else GameScene.show(new WndGame());
 			}
 			default -> {}
+		}
+	}
+
+	private static boolean modes(HeroControl control) { return control != null && control.realTime(); }
+
+	/** The class ability with modern controls, and the attack mode with classic ones. */
+	private void modeButton(PadReader pad, HeroControl control) {
+		if (!pad.pressed(PadAction.MODE)) return;
+		if (!Controls.modern) {
+			if (modes(control)) switchMode(control);
+		} else if (ActionIndicator.action != null) {
+			GameKeys.tap(SPDAction.TAG_ACTION);
+		} else {
+			GLog.i("No ability is ready.");
 		}
 	}
 

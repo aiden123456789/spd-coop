@@ -206,7 +206,7 @@ public final class Pads {
 				: action == SPDAction.LEFT_CLICK || action == SPDAction.TAG_LOOT ? PadAction.SELECT
 				: action == SPDAction.BACK ? Game.scene() instanceof GameScene && !GameScene.showingWindow() ? PadAction.PAUSE : PadAction.BACK
 				: null;
-		boolean held = Controls.modern && a == PadAction.JOURNAL && !input(PadAction.PAUSE).isEmpty();
+		boolean held = Controls.modern && a == PadAction.JOURNAL && !input(PadAction.HERO).isEmpty();
 		return a == null || input(a).isEmpty() && !held ? 0 : NAMED + a.ordinal();
 	}
 
@@ -217,7 +217,7 @@ public final class Pads {
 		PadDevice d = device();
 		PadAction a = PadAction.values()[n];
 		boolean held = Controls.modern && a == PadAction.JOURNAL && input(a).isEmpty();
-		return (held ? "hold " : "") + PadNames.of(input(held ? PadAction.PAUSE : a), family(d), d == null || d.known());
+		return (held ? "hold " : "") + PadNames.of(input(held ? PadAction.HERO : a), family(d), d == null || d.known());
 	}
 
 	// ---- input from elsewhere

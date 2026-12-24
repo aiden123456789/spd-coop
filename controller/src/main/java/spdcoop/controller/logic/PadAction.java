@@ -19,7 +19,7 @@ public enum PadAction {
 
 	SELECT("Select", Page.BUTTONS, "b0", "b0"),
 	BACK("Back", Page.BUTTONS, "b1", "b1"),
-	PAUSE("Pause", "Pause, journal", Page.BUTTONS, "b6", "b9"),
+	PAUSE("Pause", "Pause, auto/manual", Page.BUTTONS, "b6", "b9"),
 	SLOT_LEFT("Quickslot / bag left", Page.BUTTONS, "b9", "b4"),
 	SLOT_RIGHT("Quickslot / bag right", Page.BUTTONS, "b10", "b5"),
 	INVENTORY("Inventory", Page.BUTTONS, "b3", "b3"),
@@ -27,7 +27,7 @@ public enum PadAction {
 	BAG_RIGHT("Next section", Page.BUTTONS, "a5+", "b7"),
 	QUICK("Quick menu", Page.BUTTONS, "", ""),
 	QUICKSWAP("Quick slot on/off", Page.BUTTONS, "b2", "b2"),
-	HERO("Hero & talents", Page.BUTTONS, "b4,b19", "b8"),
+	HERO("Hero & talents", "Hero, journal", Page.BUTTONS, "b4,b19", "b8"),
 	SEARCH("Search", Page.BUTTONS, "b7,b16", "b10"),
 
 	ATTACK("Attack", Page.MORE, "b2", "b2"),
@@ -35,7 +35,7 @@ public enum PadAction {
 	RANGED("Ranged", Page.MORE, "a5+", "b7"),
 	TARGET_LEFT("Previous enemy", Page.MORE, "", ""),
 	TARGET_RIGHT("Next enemy", Page.MORE, "b18", ""),
-	MODE("Auto / manual, wait", "Ability / auto", Page.MORE, "b8", "b11"),
+	MODE("Auto / manual, wait", "Ability, wait", Page.MORE, "b8", "b11"),
 	ABILITY("Class ability", Page.MORE, "", ""),
 	JOURNAL("Journal", Page.MORE, "", ""),
 	ZOOM_IN("Zoom in", Page.MORE, "", ""),

@@ -57,9 +57,10 @@ class PadSheetTest {
 	void modernButtonsSayWhatHoldingDoesAndClassicOnesDoNot() {
 		PadMap m = new PadMap(true);
 		assertEquals(List.of("Cursor", "press: Auto / Manual"), words(Page.DUNGEON, PadArt.RIGHT, m, true, CLASSIC));
-		assertEquals(List.of("Cursor", "press: Ability", "hold: Auto / Manual"), words(Page.DUNGEON, PadArt.RIGHT, m, true, MODERN));
+		assertEquals(List.of("Cursor", "press: Ability"), words(Page.DUNGEON, PadArt.RIGHT, m, true, MODERN));
 		assertEquals(List.of("Pause"), words(Page.DUNGEON, "b6", m, true, CLASSIC));
-		assertEquals(List.of("Pause", "hold: Journal"), words(Page.DUNGEON, "b6", m, true, MODERN));
+		assertEquals(List.of("Pause", "hold: Auto / Manual"), words(Page.DUNGEON, "b6", m, true, MODERN));
+		assertEquals(List.of("Hero and talents", "hold: Journal"), words(Page.DUNGEON, "b4", m, true, MODERN));
 	}
 
 	@Test

@@ -993,8 +993,8 @@ Not checked: two computers, the firewall prompt.
   pause menu, cursor and view (`Controls.modern`, "Preset" in Control Settings). Each preset keeps its own button layout; Modern begins as a copy
   of Classic's.
 - With Modern the quick menu leaves the cursor on the slot only for what is aimed, so that Select does not use a second potion or scroll by accident.
-- R3 in the dungeon: a tap uses the class ability, holding it switches Auto / Manual. Menu: a tap pauses, holding it opens the journal, at the page
-  that flashes if one does. Both belong to the actions that had those buttons, so saved layouts need no change. `TapHold` is the one
+- R3 in the dungeon uses the class ability. Menu (Start): a tap pauses, holding it switches Auto / Manual. View (Select): a tap opens the hero's window,
+  holding it the journal, at the page that flashes if one does. All of it belongs to the actions that had those buttons, so saved layouts need no change. `TapHold` is the one
   place that tells a tap from holding; Heal, Ranged and Inventory use it too.
 - An ability pressed while the hero is busy, on the keyboard as well, is kept and used when they are free (`QuickKeys.ABILITY`). A guest's goes to the
   host, which waits by itself.
@@ -1025,8 +1025,8 @@ Items 5 and 9 are for the Modern preset. With Classic, R3 switches Auto / Manual
 2. X on a bag item: into the first free slot; on an item in a slot: out. With all of them full: pick one to replace.
 3. The same with "Item Wheel Only": the wheel opens to pick a part, all can be reached with the stick.
 4. L1 and R1 go through the quickslots only, the top row and then the lower one.
-5. Hold Y: quick menu. L4: nothing, unless it was given something. R3 in the dungeon: tap for the class ability, hold for Auto / Manual.
+5. Hold Y: quick menu. L4: nothing, unless it was given something. R3 in the dungeon: the class ability.
 6. L3 in the inventory: examine, again to search. R3 there: Wait, and in a network game AFK and back.
 7. Next to an enemy in a network game the "Wait" hint is faded.
 8. R2: tap to lock on, left stick from enemy to enemy, R2 or A to throw, B to cancel. Hold R2 for the wheel. How fast a held stick steps.
-9. Hold Menu for the journal. Whether holding R3 is easy, how strong the ticks feel, the sticky cursor, and Step Speed.
+9. Hold View for the journal, hold Menu for Auto / Manual. How strong the ticks feel, the sticky cursor, and Step Speed.

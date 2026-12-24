@@ -36,13 +36,14 @@ class PadTipsTest {
 	@Test
 	void theModeIsOnlyThereInRealTime() {
 		assertEquals(null, label(PadTips.list(Place.WALKING, false, false, null, false, false, PadTips.Pane.NONE), PadAction.MODE));
-		assertEquals("Hold: Set manual", label(PadTips.list(Place.WALKING, false, false, true, false, true, PadTips.Pane.NONE), PadAction.MODE));
-		assertEquals("Hold: Set auto", label(PadTips.list(Place.WALKING, false, false, false, false, true, PadTips.Pane.NONE), PadAction.MODE));
+		assertEquals("Menu, hold: Set manual", label(PadTips.list(Place.WALKING, false, false, true, false, true, PadTips.Pane.NONE), PadAction.PAUSE));
+		assertEquals("Menu, hold: Set auto", label(PadTips.list(Place.WALKING, false, false, false, false, true, PadTips.Pane.NONE), PadAction.PAUSE));
+		assertEquals("Menu", label(PadTips.list(Place.WALKING, false, false, null, false, true, PadTips.Pane.NONE), PadAction.PAUSE));
 	}
 
 	@Test
 	void anAbilityThatIsReadyIsNamedFirst() {
-		assertEquals("Ability, hold: Set manual", label(PadTips.list(Place.WALKING, false, false, true, true, true, PadTips.Pane.NONE), PadAction.MODE));
+		assertEquals("Ability", label(PadTips.list(Place.WALKING, false, false, true, true, true, PadTips.Pane.NONE), PadAction.MODE));
 		assertEquals("Ability", label(PadTips.list(Place.WALKING, false, false, null, true, true, PadTips.Pane.NONE), PadAction.MODE));
 	}
 
