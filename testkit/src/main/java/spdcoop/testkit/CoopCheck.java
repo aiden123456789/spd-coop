@@ -159,7 +159,7 @@ final class CoopCheck {
 		check.check("the player falls, and a bot helps them up", down && up && me.lines.stream().anyMatch(l -> l.contains("You are back on your feet")), said.toString());
 
 		director.scene(Director.AWAY);
-		int[] least = {mira.HP};
+		int[] least = {Integer.MAX_VALUE}; // from when they are away: the scene heals them first
 		boolean away = until(40, () -> {
 			if (((RtHero) mira).spdcoop$afk()) least[0] = Math.min(least[0], mira.HP);
 			return at(Director.AWAY, 2);
