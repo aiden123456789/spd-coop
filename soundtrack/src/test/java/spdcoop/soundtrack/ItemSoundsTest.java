@@ -2,6 +2,7 @@ package spdcoop.soundtrack;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -65,5 +66,28 @@ class ItemSoundsTest {
 		worn.look(hero, List.of(axe, sword), axe, null);
 		assertFalse(worn.look(hero, List.of("new armor", sword), "new armor", null), "transformed");
 		assertFalse(worn.look(new Object(), List.of(sword), sword, null), "another hero");
+	}
+
+	@Test void whatIsPutDownIsHeardAsItLands() {
+		Drops drops = new Drops(heard::add);
+		assertFalse(drops.lands(), "thrown, or left by an enemy");
+		drops.dropped("scroll");
+		for (int i = 0; i < 20; i++) drops.tick(0.02f);
+		assertEquals(List.of(), heard, "still falling");
+		assertTrue(drops.lands());
+		assertEquals(List.of("scroll"), heard);
+		assertFalse(drops.lands(), "the next one was thrown");
+		drops.dropped("thud"); // onto other items, in a network game: nothing falls
+		for (int i = 0; i < 24; i++) drops.tick(0.02f);
+		assertEquals(List.of("scroll", "thud"), heard);
+		assertTrue(drops.lands(), "a little late, and not heard twice");
+		assertEquals(2, heard.size());
+		drops.dropped("metal");
+		drops.dropped("potion");
+		assertEquals(List.of("scroll", "thud", "metal"), heard);
+		drops.clear();
+		for (int i = 0; i < 50; i++) drops.tick(0.02f);
+		assertEquals(3, heard.size());
+		for (String file : List.of("drop_scroll.ogg", "drop_potion.ogg", "drop_metal.ogg", "drop_thud.ogg")) assertNotNull(Drops.class.getResource("/spdcoop/soundtrack/" + file), file);
 	}
 }
