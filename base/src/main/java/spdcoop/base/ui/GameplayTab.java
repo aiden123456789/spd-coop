@@ -19,12 +19,12 @@ import spdcoop.api.TurnView;
 import spdcoop.base.tutorial.Tutorials;
 
 /**
- * The last tab of the settings: how the game is played and how a fight shows. Rules that this player
+ * The first tab of the settings: how the game is played and how a fight shows. Rules that this player
  * cannot change in the game on the screen are not there.
  */
 public final class GameplayTab extends Component {
 	/** The tab was open when the settings were last used. The game only remembers its own tabs. */
-	public static boolean last;
+	public static boolean last = true;
 
 	/** Whether the title screen looks for mod updates by itself. */
 	private static final String CHECK = "spdcoop_check_mod_updates";
