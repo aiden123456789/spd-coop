@@ -135,10 +135,26 @@ class PadReaderTest {
 		assertEquals(PadNames.Family.GAMECUBE, PadNames.detect(11, 11, 0x057E, 0x0337, "GameCube", 1));
 	}
 
+	/** They count Y, B, A, X. Its A has to select, not its Y. */
+	@Test void anUnknownSwitchControllerIsReadByItsLetters() {
+		assertTrue(PadNames.switchOrder(0x20D6, "Wired Controller", 14, 4, 1));
+		assertTrue(PadNames.switchOrder(0x1234, "Lic Pro Controller", 16, 4, 0));
+		assertFalse(PadNames.switchOrder(0x1234, "USB Gamepad", 12, 4, 1));
+		assertFalse(PadNames.switchOrder(0x045E, "Xbox Pro Controller", 14, 4, 1));
+		String[] printed = {"Y", "B", "A", "X"};
+		PadMap map = new PadMap(false);
+		Map<String, PadAction> does = Map.of("A", PadAction.SELECT, "B", PadAction.BACK, "Y", PadAction.ATTACK, "X", PadAction.INVENTORY);
+		for (int raw = 0; raw < 4; raw++) {
+			String in = "b" + PadNames.fromSwitch(raw);
+			assertEquals(printed[raw], PadNames.of(in, PadNames.Family.NINTENDO, false));
+			assertEquals(in, map.input(does.get(printed[raw]), 0));
+		}
+	}
+
 	@Test void anUnknownControllerHasLettersOnceThePlayerSaysWhatItLooksLike() {
 		assertEquals("Button 1", PadNames.of("b0", null, false));
 		assertEquals("A", PadNames.of("b0", PadNames.Family.XBOX, false));
-		assertEquals("B", PadNames.of("b0", PadNames.Family.NINTENDO, false));
+		assertEquals("A", PadNames.of("b0", PadNames.Family.NINTENDO, false));
 		assertEquals("Button 31", PadNames.of("b30", PadNames.Family.XBOX, false));
 		// Each action's first button is called the same as on a controller that is known.
 		PadMap known = new PadMap(true), other = new PadMap(false);

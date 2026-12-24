@@ -52,7 +52,11 @@ public final class PadSheet {
 	/** What every button of this kind of controller does. */
 	public static Map<String, List<Line>> labels(Family family, PadWords.Page page, PadMap map, boolean known, PadWords.Rules rules) {
 		Map<String, List<Line>> out = new HashMap<>();
-		for (String key : new PadArt(family).spots().keySet()) out.put(key, PadWords.label(page, key, map, known, rules));
+		for (String key : new PadArt(family).spots().keySet()) {
+			// On an unknown one from Nintendo A and B are the other way round; see PadNames.
+			String at = known || family != Family.NINTENDO ? key : key.equals("b0") ? "b1" : key.equals("b1") ? "b0" : key;
+			out.put(key, PadWords.label(page, at, map, known, rules));
+		}
 		return out;
 	}
 

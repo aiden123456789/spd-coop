@@ -112,7 +112,7 @@ public final class PadWords {
 			String first = whole || inputs.size() == 1 ? how : WAYS[inputs.indexOf(input)] + ": ";
 			for (int place = 0; place < PadAction.INPUTS; place++) {
 				String its = map.input(a, place);
-				if (its.isEmpty() || !input.equals(plain(its, known)) || !said.add(first + words.get(0))) continue;
+				if (its.isEmpty() || !input.equals(plain(its, known, null)) || !said.add(first + words.get(0))) continue;
 				boolean changed = !a.defaults(known).contains(its);
 				for (int i = 0; i < words.size(); i++) out.add(new Line(i == 0 ? first + words.get(i) : words.get(i), i > 0 || !how.isEmpty(), a, place, changed));
 			}
@@ -120,8 +120,8 @@ public final class PadWords {
 	}
 
 	/** An input as it is called on a controller that SDL knows. For any other it is a guess, or "". */
-	public static String plain(String input, boolean known) {
-		String g = known ? input : PadNames.guess(input);
+	public static String plain(String input, boolean known, PadNames.Family family) {
+		String g = known ? input : PadNames.guess(input, family);
 		return g == null ? "" : g;
 	}
 }

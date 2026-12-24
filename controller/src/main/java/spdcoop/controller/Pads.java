@@ -183,7 +183,7 @@ public final class Pads {
 	 */
 	static PadNames.Family family(PadDevice d) {
 		PadNames.Family chosen = look();
-		return chosen != null ? chosen : d == null ? PadNames.Family.XBOX : d.known() ? d.family() : null;
+		return chosen != null ? chosen : d == null ? PadNames.Family.XBOX : d.known() || d.family() == PadNames.Family.NINTENDO ? d.family() : null;
 	}
 
 	/** The player's own choice, or null to go by the controller. */

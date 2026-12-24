@@ -30,6 +30,8 @@ public final class SdlPads {
 		String name, profile;
 		PadNames.Family family = PadNames.Family.XBOX_360;
 		int axes, buttons, hats;
+		/** SDL doesn't know it, and it numbers its buttons the way controllers made for the Switch do. */
+		boolean nintendo;
 		/** Where each axis of an unknown joystick rests. Not every one rests in the middle. */
 		float[] rest;
 	}
@@ -144,7 +146,10 @@ public final class SdlPads {
 			o.name = sdl.SDL_GetGamepadName(o.handle);
 			o.family = PadNames.detect(sdl.SDL_GetGamepadType(o.handle), sdl.SDL_GetRealGamepadType(o.handle),
 					sdl.SDL_GetGamepadVendor(o.handle) & 0xFFFF, sdl.SDL_GetGamepadProduct(o.handle) & 0xFFFF, o.name, sdl.SDL_GetGamepadButtonLabel(o.handle, 0));
-			System.out.println("Controller: " + o.name + ", shown as " + o.family.title);
+			Pointer mapping = sdl.SDL_GetGamepadMapping(o.handle);
+			System.out.printf("Controller: %s (%04x:%04x), shown as %s, read as %s%n", o.name, sdl.SDL_GetGamepadVendor(o.handle) & 0xFFFF,
+					sdl.SDL_GetGamepadProduct(o.handle) & 0xFFFF, o.family.title, mapping == null ? "?" : mapping.getString(0, "UTF-8"));
+			if (mapping != null) sdl.SDL_free(mapping);
 			o.profile = PadDevice.GAMEPAD;
 		} else {
 			o.handle = sdl.SDL_OpenJoystick(id);
@@ -158,6 +163,13 @@ public final class SdlPads {
 				close(o);
 				return null;
 			}
+			int vendor = sdl.SDL_GetJoystickVendorForID(id) & 0xFFFF;
+			o.nintendo = PadNames.switchOrder(vendor, o.name, o.buttons, o.axes, o.hats);
+			if (o.nintendo) {
+				o.family = PadNames.Family.NINTENDO;
+				o.profile += "_n"; // buttons chosen before this was known were numbered differently
+			}
+			System.out.printf("Controller: %s (%s), not known to SDL, %d buttons, %d axes, %d hats%s%n", o.name, o.profile, o.buttons, o.axes, o.hats, o.nintendo ? ", made for a Switch" : "");
 			o.rest = new float[o.axes];
 			for (int a = 0; a < o.axes; a++) {
 				float v = part(sdl.SDL_GetJoystickAxis(o.handle, a));
@@ -180,7 +192,7 @@ public final class SdlPads {
 			for (int a = 0; a < Sdl3.AXES; a++) axis(m, a, part(sdl.SDL_GetGamepadAxis(o.handle, a)));
 			return m;
 		}
-		for (int b = 0; b < o.buttons; b++) if (sdl.SDL_GetJoystickButton(o.handle, b) != 0) m.put("b" + b, 1f);
+		for (int b = 0; b < o.buttons; b++) if (sdl.SDL_GetJoystickButton(o.handle, b) != 0) m.put("b" + (o.nintendo ? PadNames.fromSwitch(b) : b), 1f);
 		for (int a = 0; a < o.axes; a++) {
 			float v = part(sdl.SDL_GetJoystickAxis(o.handle, a));
 			axis(m, a, o.rest[a] == 0 ? v : (v - o.rest[a]) / 2);

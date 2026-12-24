@@ -72,3 +72,5 @@ Write a mixin in a mod module and list it in that module's `*.mixins.json`. Pref
 injections over `@Overwrite`. Never copy a game class into this repo; `verify` fails if you do.
 
 Licence: GPL-3.0-or-later, like the game. This is an unofficial mod.
+
+The controller mod carries SDL 3 (zlib licence) and, on Windows, [libusb](https://github.com/libusb/libusb) (LGPL 2.1, unchanged; its licence is beside it in the jar).

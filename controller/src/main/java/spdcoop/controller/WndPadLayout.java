@@ -212,7 +212,7 @@ public final class WndPadLayout extends Window {
 		float[] pushed = new float[4];
 		boolean left = false, right = false;
 		for (Map.Entry<String, Float> e : inputs.entrySet()) {
-			String in = PadWords.plain(e.getKey(), known);
+			String in = PadWords.plain(e.getKey(), known, family);
 			if (in.matches("a[0-3][+-]")) { // a quarter at a time is enough to see it move
 				pushed[in.charAt(1) - '0'] += Math.round(e.getValue() * 3) / 3f * (in.endsWith("+") ? 1 : -1);
 				if (e.getValue() >= PadReader.UP) now.add(in.charAt(1) < '2' ? PadArt.LEFT : PadArt.RIGHT);
