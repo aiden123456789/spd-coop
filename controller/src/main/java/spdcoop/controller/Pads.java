@@ -11,6 +11,7 @@ import com.watabou.utils.GameSettings;
 import java.util.HashMap;
 import java.util.Map;
 import org.lwjgl.glfw.GLFW;
+import spdcoop.api.Buttons;
 import spdcoop.api.Controls;
 import spdcoop.api.Feel;
 import spdcoop.controller.logic.PadAction;
@@ -49,6 +50,7 @@ public final class Pads {
 		if (Gdx.graphics == null) return false; // a server, or a check: nobody plays here
 		tried = true;
 		Feel.refused = Pads::refuse;
+		Buttons.pad = ControllerTutorial::name;
 		try {
 			sdl = new SdlPads();
 			System.out.println("Controllers: SDL 3");

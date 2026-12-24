@@ -1017,6 +1017,21 @@ Not checked: two computers, the firewall prompt.
   `PadSheet` the places.
 - Checks: `PadSheetTest` for every controller, page and preset, and that the tips at the bottom of the screen name nothing that is missing here; in windows for the rest.
 
+### The tutorial
+
+- Every mod teaches its own part: a class named under `spdcoop-tutorial` in its `fabric.mod.json`, which implements `TutorialPart` (`api/tutorial`). It has
+  lessons, pages, tips, and perhaps a question to ask first. No mod knows another's, and one that is not installed is not mentioned.
+- The title screen asks "Play The Tutorial?" if a mod that `asks()` has something new: real time, controller and co-op do. "Later" asks again the next time the
+  game starts. Connecting a controller for the first time asks once more. Later on it is "Play Tutorial" in the Gameplay Settings, outside a game.
+- With a controller connected, the first question is Classic or Modern. Lessons and texts go by the answer, by the player's own buttons, and by what was
+  touched last, controller or keyboard (`Buttons`).
+- The practice room (`Practice`, `PracticeLevel`) is a game that never happened: `NoTraceMixin` stops all writing of files but the key bindings, and badges and
+  journal are read again afterwards. Nobody dies there. The box at the top says what to do; "Skip" is also in the pause menu.
+- The journal's Guide has the pages of every mod below those of the game. They are not in the game's `Document`, which decides what lies in the dungeon.
+- "Tips During Play": one line in the log the first time something is useful, once ever and at most one a minute. Whoever has done the lesson gets no tip.
+- Checks: `CourseTest`; `tutorial` for every mod's part, and that all files are the same after practice; in windows both presets, the keyboard, and an
+  installation with only some of the mods. Not yet with a real controller.
+
 ### To try with a real controller
 
 Items 5 and 9 are for the Modern preset. With Classic, R3 switches Auto / Manual at once and Menu only pauses.
