@@ -1,17 +1,13 @@
 package spdcoop.soundtrack;
 
-/** Water and grass that somebody in sight walks through. However many they are, each is heard once. */
+/** Water and grass that somebody in sight walks through. Every step into water is one splash; the grass is heard once, however many they are. */
 final class Steps {
 	/** The grass falls silent when a turn went by without another step into some. */
 	static final float TURN = 0.8f;
 	private static final float IN = 0.08f, OUT = 0.35f;
 
-	/** How long the two wet footsteps are. */
-	static final float SPLASH = 0.56f;
-
 	private final Deck deck;
 	private final Runnable splash;
-	private float wet;
 	private boolean grass, held;
 	private float grassLeft, grassLevel;
 
@@ -26,16 +22,8 @@ final class Steps {
 	 */
 	void tick(float dt, boolean splashed, boolean rustled) {
 		grassLeft = rustled ? TURN : grassLeft - dt;
-		water(dt, splashed);
+		if (splashed) splash.run();
 		grass(dt);
-	}
-
-	/** Two footsteps for each step into water, but no more than one after the other when they come fast. */
-	private void water(float dt, boolean splashed) {
-		wet -= dt;
-		if (!splashed || wet > 0) return;
-		splash.run();
-		wet = SPLASH;
 	}
 
 	/** Goes on where it stopped, so that a single tuft doesn't always sound the same. */
@@ -65,7 +53,6 @@ final class Steps {
 	void clear() {
 		if (grass) deck.stop(Clip.GRASS);
 		grass = held = false;
-		wet = 0;
 		grassLeft = 0;
 	}
 }

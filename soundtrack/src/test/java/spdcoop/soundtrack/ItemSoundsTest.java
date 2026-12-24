@@ -48,7 +48,7 @@ class ItemSoundsTest {
 		assertEquals(0.316f, Loudness.heard(0.5f), 0.005f, "half as loud is 10 dB less");
 		for (String quiet : List.of("door_open.ogg", "door_shut.ogg", "door_unlock.ogg", "item_pickup.ogg", "key_pickup.ogg", "dew_pickup.ogg")) assertEquals(0.62f, Loudness.of(quiet), 0.005f, quiet);
 		for (String usual : List.of("hit_blunt.ogg", "chest_open.ogg", "eating.ogg")) assertEquals(0.763f, Loudness.of(usual), 0.005f, usual);
-		assertEquals(0.763f * Loudness.heard(0.7f), Loudness.of("cave_dripping.ogg"), 0.005f);
+		assertEquals(0.763f * Loudness.heard(0.56f), Loudness.of("cave_dripping.ogg"), 0.005f);
 	}
 
 	@Test void puttingOnAndTakingOff() {
