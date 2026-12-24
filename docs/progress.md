@@ -1061,6 +1061,18 @@ Not checked: two computers, the firewall prompt.
 - Checks: `CourseTest`; `tutorial` for every mod's part, and that all files are the same after practice; in windows both presets, the keyboard, and an
   installation with only some of the mods. Not yet with a real controller.
 
+### The co-op part of the tutorial, with bots
+
+- Two bots, Mira and Tobin, show what playing together is like, and then the player does it: the lobby, watching a friend, shared experience, loot, helping
+  up, being helped up, AFK and the chat. "Play Tutorial" asks for everything or only co-op, and the Multiplayer window has a Tutorial button.
+- It is a real game: the window starts its own server with `spdcoop.practice`, for this computer only, with a random password, on any free port and without a
+  saved game. The bots (`server/practice/Bot`) join over the network and can do nothing that a player could not. No change to the protocol.
+- `Director` runs the scenes between two beats: what is asked of the bots, and the rats and things put on the floor. The window writes `SCENE name` to the
+  server and is told `SCENE STEP name n` and `SCENE DONE name`; `CoopLessons` has the words. Everything the bots do has a time limit (`Script`).
+- If the server does not start, the two pages to read take their place. Its output is in `logs/practice.log`.
+- Checks: `ScriptTest`; `coop` plays every scene, and skips each at four different moments; `tutorial` for the files. In windows so far: the choice, the
+  lobby, watching the room, loot. Still to be seen there: the other scenes, a controller, the small interface, the pages instead of bots.
+
 ### Fixes from playing together, 2026-12-24
 
 - An item, throw or ability asked for in a network game waits for the hero in a place of its own (`Player.order`). A held stick asks for steps many times
