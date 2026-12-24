@@ -37,6 +37,7 @@
     "LeapMixin",
     "BlinkMixin",
     "PickedUpCueMixin",
+    "BloomCueMixin",
     "SneakCueMixin",
     "SharpCueMixin",
     "SmiteCueMixin"

@@ -124,13 +124,13 @@ class StepsTest {
 		b.put("RIFF".getBytes()).putInt(36 + 2 * n).put("WAVEfmt ".getBytes()).putInt(16).putShort((short) 1).putShort((short) 1);
 		b.putInt(rate).putInt(2 * rate).putShort((short) 2).putShort((short) 16).put("data".getBytes()).putInt(2 * n);
 		for (int i = 0; i < n; i++) b.putShort((short) i);
-		ByteBuffer cut = ByteBuffer.wrap(Wave.cut(b.array(), 0.5f, 5, 0.1f)).order(ByteOrder.LITTLE_ENDIAN);
+		ByteBuffer cut = ByteBuffer.wrap(Wave.cut(b.array(), 0.5f, 5, 0.1f, 1)).order(ByteOrder.LITTLE_ENDIAN);
 		assertEquals(44 + 10_000, cut.capacity());
 		assertEquals(10_000, cut.getInt(40));
 		assertEquals(0, (int) cut.getShort(44));
 		assertEquals(2500 + 2000, (int) cut.getShort(44 + 2 * 2000));
 		assertEquals(0, (int) cut.getShort(44 + 2 * 4999));
-		assertEquals(5000 + 2500, (int) ByteBuffer.wrap(Wave.cut(b.array(), 1, 5, 0.1f)).order(ByteOrder.LITTLE_ENDIAN).getShort(44 + 2 * 2500));
-		assertThrows(IllegalArgumentException.class, () -> Wave.cut(new byte[100], 0, 1, 0));
+		assertEquals(5000 + 2500, (int) ByteBuffer.wrap(Wave.cut(b.array(), 1, 5, 0.1f, 1)).order(ByteOrder.LITTLE_ENDIAN).getShort(44 + 2 * 2500));
+		assertThrows(IllegalArgumentException.class, () -> Wave.cut(new byte[100], 0, 1, 0, 1));
 	}
 }
