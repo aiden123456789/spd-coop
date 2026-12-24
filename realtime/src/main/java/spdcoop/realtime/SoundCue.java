@@ -1,5 +1,6 @@
 package spdcoop.realtime;
 
+import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.watabou.noosa.audio.Sample;
 
 /**
@@ -14,7 +15,13 @@ public final class SoundCue {
 	/** A hero hits the ground after a fall. */
 	public static final String FELL = "spdcoop_cue_fell";
 
+	/** Somebody strikes, followed by their id: what sounds next is their blow. */
+	public static final String STRIKES = "spdcoop_cue_by_";
+
 	private SoundCue() {}
+
+	/** Only where the turns of a fight begin together. With the game's own turns the blows are apart anyway. */
+	public static void strikes(Char who) { if (RealTime.active()) play(STRIKES + who.id()); }
 
 	public static void play(String cue) { Sample.INSTANCE.play(cue); }
 }

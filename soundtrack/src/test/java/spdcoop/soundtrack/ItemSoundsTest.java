@@ -133,4 +133,59 @@ class ItemSoundsTest {
 		blows.hit(false, false);
 		assertFalse(blows.strong(() -> { }), "smite");
 	}
+
+	private static final float FRAME = 1 / 60f;
+	private final Exchange fight = new Exchange();
+	private float clock;
+
+	private void pass(float seconds) {
+		for (float t = 0; t < seconds; t += FRAME) {
+			clock += FRAME;
+			fight.tick(FRAME);
+		}
+	}
+
+	private void blow(String who) {
+		fight.swings(who.equals("me"));
+		fight.sound(() -> heard.add(who + " " + Math.round(clock * 10) / 10f));
+	}
+
+	@Test void onesOwnBlowComesFirstThenTheOthers() {
+		blow("rat");
+		blow("me");
+		blow("crab");
+		assertEquals(List.of("me 0.0"), heard, "whoever was first");
+		pass(0.75f);
+		assertEquals(List.of("me 0.0", "rat 0.2", "crab 0.3"), heard);
+	}
+
+	@Test void aLateBlowOfOnesOwnStillComesFirst() {
+		blow("me");
+		pass(0.75f);
+		heard.clear();
+		blow("rat");
+		pass(0.17f); // the last moment for striking in the same turn
+		assertEquals(List.of(), heard);
+		blow("me");
+		pass(0.5f);
+		assertEquals(2, heard.size());
+		assertTrue(heard.get(0).startsWith("me") && heard.get(1).startsWith("rat"), heard.toString());
+	}
+
+	@Test void whoeverDoesNotHitBackHearsItAtOnce() {
+		pass(5);
+		blow("rat");
+		pass(0.05f);
+		assertEquals(1, heard.size());
+		fight.clear();
+		fight.sound(() -> heard.add("trap"));
+		assertEquals(2, heard.size(), "nobody's swing");
+	}
+
+	@Test void aCrowdIsHeardWithinTheTurn() {
+		blow("me");
+		for (int i = 0; i < 8; i++) blow("rat");
+		pass(0.75f);
+		assertTrue(heard.size() >= 8, heard.toString());
+	}
 }
