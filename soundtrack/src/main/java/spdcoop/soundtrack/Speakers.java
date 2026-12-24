@@ -144,7 +144,11 @@ final class Speakers implements Deck {
 	}
 
 	/** Whatever drips, stops. */
-	void quiet() { endDrip(); }
+	void quiet() {
+		endDrip();
+		Sound cave = effects.get("cave_dripping.ogg");
+		if (cave != null) cave.stop();
+	}
 
 	void close() {
 		for (Voice v : voices.values()) v.music.dispose();

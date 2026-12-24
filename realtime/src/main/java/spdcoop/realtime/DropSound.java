@@ -5,6 +5,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.Scroll;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.Wand;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.Weapon;
+import com.shatteredpixel.shatteredpixeldungeon.plants.Plant;
 import com.watabou.noosa.audio.Sample;
 
 /**
@@ -20,6 +21,7 @@ public final class DropSound {
 	public static String of(Item item) {
 		if (item instanceof Scroll) return PREFIX + "scroll";
 		if (item instanceof Potion) return PREFIX + "potion";
+		if (item instanceof Plant.Seed) return PREFIX + "seed";
 		if (item instanceof Weapon || item instanceof Wand) return PREFIX + "metal";
 		return PREFIX + "thud";
 	}

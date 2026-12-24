@@ -34,8 +34,6 @@ enum Clip {
 	BOSS_PIECE_6("boss_piece_six", 6f),
 	BUILD_UP("boss_build_up", 31.75f),
 	BOSS("boss_music", 103.33f),
-	CUP_OF_ICE("cup_of_ice", 8.56f),
-	CUP_OF_ICE_2("cup_of_ice_two", 12.61f),
 	GRASS("grass", 10.45f);
 
 	/** What comes and goes over the silent ambience in the dungeon. */
@@ -62,5 +60,5 @@ enum Clip {
 	String file(int take) { return name + TAKES[take] + ".ogg"; }
 
 	/** What is heard underfoot goes by the volume of the game's sounds, everything else by that of its music. */
-	boolean underfoot() { return this == CUP_OF_ICE || this == CUP_OF_ICE_2 || this == GRASS; }
+	boolean underfoot() { return this == GRASS; }
 }

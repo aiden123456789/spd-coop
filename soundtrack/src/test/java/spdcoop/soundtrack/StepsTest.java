@@ -30,40 +30,34 @@ class StepsTest {
 	}
 
 	private final Tape tape = new Tape();
-	private final Steps steps = new Steps(tape);
+	private int splashes;
+	private final Steps steps = new Steps(tape, () -> splashes++);
 	private final Waders waders = new Waders();
 	private final Object floor = new Object();
 
-	private void run(float seconds, boolean wading) { for (float t = 0; t < seconds; t += DT) steps.tick(DT, wading, false); }
+	private void run(float seconds, boolean splashing) { for (float t = 0; t < seconds; t += DT) steps.tick(DT, splashing, false); }
 
-	private boolean wade(float seconds, int pos, boolean inWater, boolean mine) {
-		boolean heard = false;
-		for (float t = 0; t < seconds; t += DT) heard = waders.tick(DT, floor, List.of(new Waders.Walker("someone", pos, inWater, mine)));
-		return heard;
+	private boolean at(int pos, boolean inWater) { return waders.look(floor, List.of(new Waders.Walker("someone", pos, inWater))); }
+
+	@Test void wetFootstepsFollowEachOther() {
+		steps.tick(DT, true, false);
+		assertEquals(1, splashes, "at once");
+		run(5, false);
+		assertEquals(1, splashes, "standing in it");
+		run(3, true); // running through a lake
+		assertEquals(1 + 5, splashes);
 	}
 
-	@Test void theCupsTakeTurns() {
-		run(30, true);
-		assertEquals(List.of(Clip.CUP_OF_ICE, Clip.CUP_OF_ICE_2, Clip.CUP_OF_ICE), tape.started.subList(0, 3));
-		int before = tape.started.size();
-		run(0.5f, false);
-		assertEquals(Set.of(), tape.heard);
-		Clip last = tape.started.get(before - 1);
-		run(0.1f, true);
-		assertTrue(tape.started.get(before) != last, "the next puddle has the other one");
-	}
-
-	@Test void onesOwnHeroIsHeardUntilOutOfTheWaterAndOthersWhileTheyWalk() {
-		assertFalse(wade(3, 10, true, true), "arrived in it, but has not waded yet");
-		assertTrue(wade(30, 11, true, true));
-		assertFalse(wade(DT, 12, false, true));
-		waders.tick(DT, null, List.of());
-		wade(DT, 20, true, false);
-		assertTrue(wade(0.5f, 21, true, false));
-		assertTrue(wade(0.5f, 22, true, false));
-		assertFalse(wade(1, 22, true, false), "stands in it");
-		assertTrue(wade(DT, 23, true, false));
-		assertFalse(waders.tick(DT, floor, List.of()), "out of sight");
+	@Test void onlyAStepIntoWaterSplashes() {
+		assertFalse(at(10, true), "arrived in it");
+		assertTrue(at(11, true));
+		assertFalse(at(11, true), "stands in it");
+		assertTrue(at(12, true), "the next cell of it");
+		assertFalse(at(13, false));
+		assertTrue(at(14, true));
+		waders.look(floor, List.of());
+		assertFalse(at(15, true), "came into sight");
+		assertFalse(waders.look(new Object(), List.of(new Waders.Walker("someone", 16, true))), "another floor");
 	}
 
 	@Test void grassStopsWhenATurnGoesByWithoutIt() {
@@ -109,7 +103,8 @@ class StepsTest {
 	}
 
 	@Test void itDripsNowAndThen() {
-		Drips drips = new Drips(tape, new Random(3));
+		Random random = new Random(3);
+		Drips drips = new Drips(() -> tape.drip(random.nextFloat()), Drips.SECONDS, random);
 		float last = 0, least = 99, most = 0;
 		int n = 0;
 		for (float t = 0; t < 7200; t += DT) {

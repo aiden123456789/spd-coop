@@ -7,7 +7,7 @@ final class Loudness {
 
 	private Loudness() {}
 
-	static float of(String file) { return file.startsWith("door_") || file.equals("item_pickup.ogg") ? OFTEN : USUAL; }
+	static float of(String file) { return file.startsWith("door_") || file.endsWith("_pickup.ogg") ? OFTEN : USUAL; }
 
 	/** The volume that sounds this many times as loud. To the ear, half as loud is 10 dB less, not half the volume. */
 	static float heard(float share) {

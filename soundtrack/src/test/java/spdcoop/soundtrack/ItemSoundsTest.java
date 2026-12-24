@@ -46,8 +46,8 @@ class ItemSoundsTest {
 
 	@Test void doorsAndPickingUpAreTheQuietest() {
 		assertEquals(0.316f, Loudness.heard(0.5f), 0.005f, "half as loud is 10 dB less");
-		for (String quiet : List.of("door_open.ogg", "door_shut.ogg", "door_unlock.ogg", "item_pickup.ogg")) assertEquals(0.62f, Loudness.of(quiet), 0.005f, quiet);
-		for (String usual : List.of("equipping.ogg", "chest_open.ogg", "eating.ogg")) assertEquals(0.763f, Loudness.of(usual), 0.005f, usual);
+		for (String quiet : List.of("door_open.ogg", "door_shut.ogg", "door_unlock.ogg", "item_pickup.ogg", "key_pickup.ogg", "dew_pickup.ogg")) assertEquals(0.62f, Loudness.of(quiet), 0.005f, quiet);
+		for (String usual : List.of("hit_blunt.ogg", "chest_open.ogg", "eating.ogg")) assertEquals(0.763f, Loudness.of(usual), 0.005f, usual);
 	}
 
 	@Test void puttingOnAndTakingOff() {
@@ -88,6 +88,48 @@ class ItemSoundsTest {
 		drops.clear();
 		for (int i = 0; i < 50; i++) drops.tick(0.02f);
 		assertEquals(3, heard.size());
-		for (String file : List.of("drop_scroll.ogg", "drop_potion.ogg", "drop_metal.ogg", "drop_thud.ogg")) assertNotNull(Drops.class.getResource("/spdcoop/soundtrack/" + file), file);
+		for (String file : List.of("drop_scroll.ogg", "drop_potion.ogg", "drop_metal.ogg", "drop_thud.ogg", "drop_seed.ogg", Blows.BLUNT, Blows.PUNCTURE, Blows.SNEAK,
+				"item_pickup.ogg", "key_pickup.ogg", "dew_pickup.ogg", "fall_damage.ogg", "wet_footsteps.ogg", "cave_dripping.ogg")) assertNotNull(Drops.class.getResource("/spdcoop/soundtrack/" + file), file);
+	}
+
+	@Test void hitsSoundSharpOrBluntAndOnlyOnce() {
+		Blows blows = new Blows(heard::add);
+		Runnable strong = () -> heard.add("strong");
+		assertTrue(blows.hit(false, false));
+		blows.tick(1);
+		assertTrue(blows.hit(true, false));
+		blows.tick(1);
+		assertTrue(blows.strong(strong)); // a sneak attack: first the strong sound, then the hit
+		assertTrue(blows.hit(false, false));
+		blows.tick(1);
+		assertTrue(blows.hit(true, false)); // an arrow: the other way round
+		blows.tick(0.125f);
+		assertTrue(blows.strong(strong));
+		blows.tick(1);
+		blows.sneak();
+		assertTrue(blows.strong(strong));
+		assertTrue(blows.hit(true, true));
+		blows.tick(1);
+		assertTrue(blows.hit(true, true), "the next stab is no sneak attack");
+		blows.tick(1);
+		blows.sharp();
+		assertTrue(blows.hit(false, false));
+		blows.tick(1);
+		assertEquals(List.of(Blows.BLUNT, Blows.PUNCTURE, Blows.BLUNT, Blows.PUNCTURE, Blows.SNEAK, Blows.PUNCTURE, Blows.PUNCTURE), heard);
+	}
+
+	@Test void magicKeepsItsSounds() {
+		Blows blows = new Blows(heard::add);
+		blows.magic();
+		assertFalse(blows.hit(true, true), "the holy lance");
+		blows.tick(1);
+		assertTrue(blows.strong(() -> heard.add("strong")));
+		assertEquals(List.of(), heard);
+		blows.tick(0.3f);
+		assertEquals(List.of("strong"), heard, "nothing was hit with it");
+		blows.spell();
+		blows.tick(0.4f);
+		blows.hit(false, false);
+		assertFalse(blows.strong(() -> { }), "smite");
 	}
 }

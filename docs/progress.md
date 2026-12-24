@@ -736,6 +736,19 @@ Not checked: two computers, the firewall prompt.
 - Later the same day: the metal is an octave lower, played at half speed and so twice as long, and the potion 25 % louder twice over (6.4 dB in all, in the file, which is as loud as a file can be).
 - Checks: `ItemSoundsTest`. Not heard in the game yet.
 
+## Sounds for hits, falls, wet feet and pickups. Built 2026-12-24
+
+- All of it with the better soundtrack only. `Blows`: a hit sounds sharp (the game's slash, stab and arrow, and the pickaxe) or blunt
+  (the rest, fists and enemies too), and a sneak attack with a dagger, dirk or assassin's blade has its own sound. The game's extra sound for
+  a strong hit is left out when a hit comes with it. Spells, wands, blocks and misses sound as before.
+- `SoundCue`: names the game does not know, played by the rules right before a sound that needs explaining (dewdrop, key, sneak attack,
+  pickaxe, smite, landing after a fall). A host passes them on like `DropSound`.
+- Falling: silent on the way down, then the landing. No piano for that floor, and nothing for whoever falls like a feather.
+- `Steps`: two wet footsteps for each cell of water somebody in sight steps onto, never over each other. The cups of ice are gone.
+- `Drips` runs twice, the second with the cave dripping, each with its own pauses of 5 to 30 s.
+- Dewdrops, keys and dropped seeds have their own sounds. Equipping sounds like picking up an item.
+- Checks: `ItemSoundsTest`, `StepsTest`, `ScoreTest`, and a one-off hosted game with two players that listed the sounds each was sent. Not heard in the game yet.
+
 ## What is left
 
 - Phase 5: playable monsters, and five people playing a run to its end. Everything else in the phase is built.
