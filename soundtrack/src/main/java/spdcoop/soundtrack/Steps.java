@@ -7,7 +7,7 @@ final class Steps {
 	private static final float IN = 0.08f, OUT = 0.35f;
 
 	/** How long the two wet footsteps are. */
-	static final float SPLASH = 0.93f;
+	static final float SPLASH = 0.56f;
 
 	private final Deck deck;
 	private final Runnable splash;
