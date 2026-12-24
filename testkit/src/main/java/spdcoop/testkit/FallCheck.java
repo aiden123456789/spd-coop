@@ -90,7 +90,20 @@ final class FallCheck {
 		}
 	}
 
-	private boolean until(int beats, BooleanSupplier done) throws IOException, InterruptedException {
+	void check(String what, boolean ok, String detail) { check.check(what, ok, detail); }
+
+	/** Orders that a broken rule has cost so far. */
+	int failures() { return server.failures(); }
+
+	/** The host program ends and starts again. Everybody has to join anew. */
+	void restart() throws Exception {
+		for (NetCheck.Client c : clients) c.conn.close(1000, "");
+		clients.clear();
+		server.close();
+		server = open(true);
+	}
+
+	boolean until(int beats, BooleanSupplier done) throws IOException, InterruptedException {
 		for (int i = 0; i < beats; i++) {
 			if (i % 80 == 79) for (NetCheck.Client c : clients) if (!c.conn.closed()) c.send(new Messages.Ping(now));
 			server.beat(now += 25);
@@ -101,7 +114,7 @@ final class FallCheck {
 		return false;
 	}
 
-	private NetCheck.Client join(String name, String cls) throws IOException, InterruptedException {
+	NetCheck.Client join(String name, String cls) throws IOException, InterruptedException {
 		NetCheck.Client c = new NetCheck.Client(server.port(), name, "", Protocol.VERSION, cls);
 		c.watchFloor = true;
 		clients.add(c);
@@ -117,12 +130,12 @@ final class FallCheck {
 		until(400, () -> server.lobby().playerCount() == n - 1);
 	}
 
-	private Room room(int id) {
+	Room room(int id) {
 		for (Lobby.Slot s : server.lobby().slots()) for (Hero h : s.heroes()) if (h.id() == id) return s.room();
 		return null;
 	}
 
-	private Hero hero(NetCheck.Client c) {
+	Hero hero(NetCheck.Client c) {
 		for (Lobby.Slot s : server.lobby().slots()) for (Hero h : s.heroes()) if (h.id() == c.welcome.heroId()) return h;
 		return null;
 	}
@@ -654,7 +667,7 @@ final class FallCheck {
 		return c.refused;
 	}
 
-	private static void send(Room from, Hero h, int depth) {
+	static void send(Room from, Hero h, int depth) {
 		from.withHero(h, () -> {
 			InterlevelScene.mode = InterlevelScene.Mode.RETURN;
 			InterlevelScene.returnDepth = depth;
@@ -715,7 +728,7 @@ final class FallCheck {
 	}
 
 	/** What any window has wrong, or null. */
-	private String differs() throws InterruptedException {
+	String differs() throws InterruptedException {
 		String d = null;
 		for (int i = 0; i < 100; i++) {
 			d = null;

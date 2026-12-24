@@ -11,14 +11,17 @@
     "GameSceneMixin",
     "GameStageMixin",
     "HeroFallsMixin",
+    "KingDoorMixin",
     "LandedMixin",
     "MagicMissileMixin",
     "MoreEmbersMixin",
+    "MusicMixin",
     "PartyLootMixin",
     "SampleMixin",
     "ScrollReadMixin",
     "SharedXpMixin",
     "TenguDoorMixin",
+    "TenguFightMixin",
     "WandmakerRewardMixin"
   ],
   "injectors": {

@@ -1079,6 +1079,10 @@ Not checked: two computers, the firewall prompt.
   They do not work over Bluetooth. Not tried with a real one.
 - A well of awareness broke the floor for everyone on it, as its effect was added to nothing on a host without a window. And what landed on a hosted floor
   pressed nothing: wells ignored it, traps stayed set and doors shut (`LandedMixin`). Both are as in the original now.
+- The Tengu's fight stopped for good when he was half beaten: `PrisonBossLevel` clears the enemy marker of the screen, which a host has none of, so he was
+  gone and the floor stayed shut. A saved run that is stuck there goes on in the hallway (`TenguFightMixin`). Whenever he rebuilds the floor, heroes who would be
+  inside the rock join the one who set it off. The Dwarf King's door waits for everybody too (`KingDoorMixin`).
+- `boss`, `bosses`: two heroes play all five boss fights to the end.
 - The rot lashers of floor 7 heal, notice and strike as often as turn by turn: the original's own, meant to be gone round or burned.
 - Checks: `net`, `fall`, `choices`, `solo` (`lasher`), `PadReaderTest`; in windows striking, falling, watching, a resize and a minimised window.
 

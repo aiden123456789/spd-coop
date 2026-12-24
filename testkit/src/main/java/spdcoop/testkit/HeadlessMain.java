@@ -73,6 +73,8 @@ public final class HeadlessMain {
 		part("stairs", () -> StairsCheck.run(HeadlessMain::check));
 		part("quest", () -> QuestCheck.run(HeadlessMain::check));
 		part("fall", () -> FallCheck.run(HeadlessMain::check, FallCheck::play));
+		part("boss", () -> FallCheck.run(HeadlessMain::check, BossCheck::doors));
+		part("bosses", () -> FallCheck.run(HeadlessMain::check, BossCheck::others));
 		part("gear", () -> FallCheck.run(HeadlessMain::check, FallCheck::mage));
 		part("solo", () -> {
 			DropCheck.run(HeadlessMain::check, () -> room(77, 2, 1, 1000).get(0));

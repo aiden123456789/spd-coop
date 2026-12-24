@@ -33,6 +33,7 @@ import spdcoop.realtime.RealTime;
 import spdcoop.realtime.RtActor;
 import spdcoop.realtime.RtHero;
 import spdcoop.server.headless.Stage;
+import spdcoop.server.headless.StoredItems;
 
 /**
  * One floor of one run, running the real game rules with no window and on a clock of its own.
@@ -335,6 +336,7 @@ public final class Room {
 	/** Whether this hero's backpack lies on this floor. */
 	boolean holdsPack(Hero h) {
 		for (Heap heap : level.heaps.valueList()) for (Item i : heap.items) if (i instanceof Backpack b && b.of(h)) return true;
+		if (level instanceof StoredItems s) for (Item i : s.spdcoop$stored()) if (i instanceof Backpack b && b.of(h)) return true;
 		return false;
 	}
 
@@ -498,6 +500,7 @@ public final class Room {
 		Stage.sink = sink;
 		Stage.turn = this::turn;
 		Stage.party = this::heroes;
+		Stage.gather = this::gather;
 		try {
 			if (!heroes.isEmpty()) about(heroes.get(0));
 			what.run();
@@ -506,6 +509,7 @@ public final class Room {
 			Stage.sink = null;
 			Stage.turn = null;
 			Stage.party = null;
+			Stage.gather = null;
 			RealTime.use(before);
 			globals.harvest();
 		}
@@ -526,6 +530,22 @@ public final class Room {
 
 	/** Whether the rules can be about this hero: up, and at the keyboard. */
 	private static boolean present(Hero h) { return h.isAlive() && !((RtHero) h).spdcoop$afk(); }
+
+	/** A boss has rebuilt the floor. Heroes, standing or fallen, who cannot walk to {@code at} from where they are get a place near it. */
+	private void gather(int at) {
+		PathFinder.buildDistanceMap(at, level.passable);
+		List<Hero> lost = new ArrayList<>();
+		for (Hero h : heroes) if (PathFinder.distance[h.pos] == Integer.MAX_VALUE) lost.add(h);
+		for (Hero h : lost) {
+			h.pos = -1;
+			h.pos = freeCell(at);
+			if (h.sprite != null) h.sprite.place(h.pos);
+			if (!h.isAlive()) continue;
+			h.interrupt();
+			((RtHero) h).spdcoop$tapped(-1);
+			turn(h, Dungeon::observe);
+		}
+	}
 
 	/** A hero who is back may find somebody else standing where they stood. */
 	void back(Hero h) {
