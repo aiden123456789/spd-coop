@@ -32,13 +32,17 @@ final class SplitCheck {
 			int two = Splitscreen.players();
 			press(w, 3, "b0");
 			int three = Splitscreen.players();
-			press(w, 3, "b0"); // is there already
-			press(w, 3, "b14");
+			press(w, 3, "b14"); // another hero
+			boolean stays = w.parent != null;
+			press(w, 3, "b0"); // is there already, and goes on
+			boolean goes = w.parent == null;
 			int same = Splitscreen.players();
+			w = new WndSplitscreen();
+			new Group().add(w);
 			press(w, 1, "b1");
 			int left = Splitscreen.players();
-			check.check("controllers join and leave the splitscreen by themselves", taken && alone == 1 && two == 2 && three == 3 && same == 3 && left == 2,
-					Arrays.toString(new int[] {alone, two, three, same, left}) + ", reads them " + taken);
+			check.check("controllers join and leave the splitscreen by themselves", taken && alone == 1 && two == 2 && three == 3 && same == 3 && left == 2 && stays && goes,
+					Arrays.toString(new int[] {alone, two, three, same, left}) + ", reads them " + taken + ", stays open " + stays + ", goes on " + goes);
 			press(w, 3, "b1");
 		} catch (Throwable t) {
 			t.printStackTrace();
