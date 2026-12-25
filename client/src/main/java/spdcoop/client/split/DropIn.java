@@ -45,7 +45,7 @@ final class DropIn {
 			if (!no.isEmpty()) Prompt.show(no);
 			return;
 		}
-		if (button.equals(JOIN) && (without == null || before)) {
+		if (button.equals(JOIN) && before) {
 			asked = LocalPads.NONE;
 			Splitscreen.add(p);
 			return;
@@ -61,10 +61,10 @@ final class DropIn {
 			return;
 		}
 		if (no != null && without == null) return;
-		String join = no != null ? null : "press " + LocalPads.named.apply(p, JOIN) + " to join as player " + Splitscreen.next();
+		String join = no != null ? null : "press " + LocalPads.named.apply(p, JOIN) + " to join game";
 		String take = without == null ? null : "press " + LocalPads.named.apply(p, TAKE) + " to play as " + Messages.capitalize(without.name) + " with this controller";
 		String both = take == null ? join : join == null ? take : take + ", or " + join;
-		Prompt.show(both.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + both.substring(1) + ".");
+		Prompt.show(both.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + both.substring(1));
 		asked = p.id();
 		wait = 6;
 	}

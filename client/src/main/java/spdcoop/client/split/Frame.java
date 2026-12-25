@@ -14,7 +14,7 @@ import org.lwjgl.system.windows.WINDOWPLACEMENT;
  */
 final class Frame {
 	private static final int LEAST_WIDE = 720, LEAST_HIGH = 400;
-	private static final int MOVED = 3, SIZED = 5, HAS_KEYBOARD = 7, CLOSE = 0x10, ERASE = 0x14, LIMITS = 0x24, COMMAND = 0x112, OTHER_SCREEN = 0x2E0;
+	private static final int MOVED = 3, SIZED = 5, HAS_KEYBOARD = 7, CLOSE = 0x10, LIMITS = 0x24, COMMAND = 0x112, OTHER_SCREEN = 0x2E0;
 	private static final int MENU_KEY = 0xF100, HIDE = 0, MAXIMIZE = 3, SHOW = 5, SHOW_BEHIND = 8;
 
 	private static Frame only;
@@ -23,6 +23,8 @@ final class Frame {
 	private Consumer<Panes.Pane> resized;
 	/** Where it is while it neither fills the screen nor is maximised. */
 	private Panes.Pane usual;
+	/** Where the first player's own window was, and is again if nobody moves this one. */
+	private Panes.Pane was, grown;
 	private boolean full;
 	/** How it was before it filled the screen. */
 	private final WINDOWPLACEMENT before = WINDOWPLACEMENT.create();
@@ -40,8 +42,7 @@ final class Frame {
 			Win32.least(l, LEAST_WIDE, LEAST_HIGH);
 			return 0;
 		}
-		// Everything in it is covered by the players' windows. Alt alone would open a menu that there is none of.
-		if (what == ERASE) return 1;
+		// Alt alone would open a menu that there is none of.
 		if (what == COMMAND && (w & 0xFFF0) == MENU_KEY) return 0;
 		if (resized != null) switch (what) {
 			case CLOSE -> {
@@ -78,8 +79,10 @@ final class Frame {
 		Frame f = only;
 		boolean front = Win32.front() == first;
 		f.full = false;
-		Win32.placeInside(f.id, at);
-		f.usual = at;
+		f.was = at;
+		f.usual = Panes.roomy(at, SplitWindow.screenAt(at));
+		Win32.placeInside(f.id, f.usual);
+		f.grown = f.usual = Win32.placeOf(f.id);
 		f.resized = resized;
 		User32.ShowWindow(f.id, maximized ? MAXIMIZE : front ? SHOW : SHOW_BEHIND);
 		f.look();
@@ -125,7 +128,7 @@ final class Frame {
 	boolean maximized() { return User32.IsZoomed(id); }
 
 	/** Where the first player's own window belongs afterwards. */
-	Panes.Pane usual() { return usual; }
+	Panes.Pane usual() { return usual.equals(grown) ? was : usual; }
 
 	/** The first player's window is in it now, and must not stay the active one: see {@link Guest#messages}. */
 	void taken() {

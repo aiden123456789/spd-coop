@@ -22,13 +22,25 @@ class SplitTest {
 			for (boolean stacked : new boolean[] {false, true}) {
 				List<Pane> all = Panes.share(screen, n, stacked);
 				assertEquals(n, all.size());
-				assertEquals(1921L * 1079, all.stream().mapToLong(p -> (long) p.width() * p.height()).sum());
+				if (n != 3) assertEquals(1921L * 1079, all.stream().mapToLong(p -> (long) p.width() * p.height()).sum());
 			}
 		}
 		assertEquals(new Pane(0, 0, 960, 1080), Panes.share(new Pane(0, 0, 1920, 1080), 2, false).get(0));
 		assertEquals(new Pane(0, 540, 1920, 540), Panes.share(new Pane(0, 0, 1920, 1080), 2, true).get(1));
-		assertEquals(new Pane(0, 540, 1920, 540), Panes.share(new Pane(0, 0, 1920, 1080), 3, false).get(2));
+		for (boolean stacked : new boolean[] {false, true}) assertEquals(new Pane(0, 540, 960, 540), Panes.share(new Pane(0, 0, 1920, 1080), 3, stacked).get(2));
 		assertEquals(screen, Pane.read(screen.write()));
+	}
+
+	@Test void aSmallWindowGetsRoomForTwo() {
+		Pane screen = new Pane(1920, 0, 1920, 1080), large = new Pane(1920, 0, 1920, 1000);
+		assertEquals(large, Panes.roomy(large, screen));
+		assertEquals(new Pane(2265, 90, 1230, 820), Panes.roomy(new Pane(2480, 200, 800, 600), screen));
+		for (Pane at : new Pane[] {new Pane(1900, -40, 800, 600), new Pane(3500, 700, 720, 400)}) {
+			Pane p = Panes.roomy(at, screen);
+			assertTrue(p.x() >= 1920 && p.x() + p.width() <= 3840 && p.y() > 0 && p.y() + p.height() < 1080, p.toString());
+		}
+		Pane low = Panes.roomy(new Pane(100, 50, 800, 600), new Pane(0, 0, 1366, 768));
+		assertTrue(low.height() == 652 && low.y() + low.height() < 768 && low.x() + low.width() <= 1366, low.toString());
 	}
 
 	@Test void aControllerSurvivesTheWay() {

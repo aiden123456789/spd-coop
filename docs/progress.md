@@ -1140,7 +1140,7 @@ Not checked: two computers, the firewall prompt.
 ## Splitscreen. Done 2026-12-24, on branch `splitscreen`
 
 - Multiplayer, Splitscreen: up to four players on one computer. Pressing A on a controller sits its player down; each has a name, a hero and a controller of
-  their own. The first may use keyboard and mouse. Two players: side by side or above and below.
+  their own. The first may use keyboard and mouse. Two players: above and below, or side by side.
 - The game can only show one hero, so each further player is the same installation once more, with its own
   folder (`spd-coop-p2` to `p4`). They join over the usual connection, so the lobby, Ready, Kick and chat treat them like anybody else, in a game hosted here or elsewhere.
 - The first window reads all controllers and tells the others what theirs does (`LocalPads`, `PadLine`). They end when its pipe closes. When one leaves, the rest share the room.
@@ -1161,6 +1161,17 @@ Not checked: two computers, the firewall prompt.
 - Developer keys: F9 goes on to the next of four pretended controllers; `SPDCOOP_SPLIT_SCREEN="x y width height"` is used as the screen.
 - Checks: `split`, `alone`, `SplitTest`, `EarsTest`, `KnockTest`, `PeopleTest`, `KeyGridTest`; in windows two, three and four players, hosting, joining another host, playing, leaving, closing,
   joining later, coming back as another number, from a run alone and back to it, and fullscreen. In a hidden test window the first player's part stays white; on the screen it does not.
+
+### Like Minecraft's console edition, 2026-12-24
+
+- Two players have the upper and the lower half. "2 Player Split-Screen Vertical" in the first player's Display Settings puts them side by side, also during a game.
+- Three have a quarter each, and the last quarter is black. Whoever joins takes the lowest free number, and the parts go by the numbers.
+- The Splitscreen window has four fields where the parts of the window will be: A joins, A again goes on.
+- Any button on a free controller shows "Press Start to join game" in a small panel, and Start then joins. So Start alone takes two presses.
+- Everybody's name is at the upper right of their part. Players 2 to 4 have "Exit Game" in their pause menu, which closes their part.
+- A small window grows for two players (`Panes.roomy`), and is as before afterwards, unless it was moved.
+- Not known of the console edition, so left as it was: what it says when a controller is unplugged. Its two presses of Start are from one guide only.
+- Checks: `SplitTest`; in hidden windows the four fields, two and three players, leaving, and the switch during a game. The growing window only by its test.
 
 ### Together with main and the tutorial, 2026-12-24
 

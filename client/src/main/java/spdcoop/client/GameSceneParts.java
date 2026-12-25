@@ -8,6 +8,7 @@ import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
 import com.shatteredpixel.shatteredpixeldungeon.ui.StatusPane;
 import com.watabou.noosa.Group;
+import spdcoop.client.split.NameTag;
 import spdcoop.realtime.ui.TurnList;
 
 /** The dungeon screen's creature and gas layers, handed over by a mixin while the screen exists. */
@@ -29,6 +30,9 @@ public final class GameSceneParts {
 		p.camera = PixelScene.uiCamera;
 		p.setPos(status.left() + 6, SPDSettings.interfaceSize() > 0 ? 6 : status.top() + 42);
 		scene.add(p);
+		NameTag name = new NameTag();
+		name.camera = PixelScene.uiCamera;
+		scene.add(name);
 		TurnList.names = NetGame::nameOf;
 		TurnList.below = () -> p.bottom() + 4;
 	}

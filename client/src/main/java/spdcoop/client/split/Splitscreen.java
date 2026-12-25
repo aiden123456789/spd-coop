@@ -25,6 +25,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -120,8 +121,19 @@ public final class Splitscreen {
 	/** How many play on this computer. */
 	public static int players() { return Math.max(1, seats.all.size()); }
 
-	static boolean stacked() { return GameSettings.getBoolean(STACKED, false); }
+	static boolean stacked() { return GameSettings.getBoolean(STACKED, true); }
 	static void stacked(boolean on) { GameSettings.put(STACKED, on); }
+
+	/** Two players have the left and the right half. Otherwise, as from the start, the upper and the lower one. */
+	public static boolean vertical() { return !stacked(); }
+
+	public static void vertical(boolean on) {
+		stacked(!on);
+		Gdx.app.postRunnable(Splitscreen::shareOut);
+	}
+
+	/** Whether others have a part of the window now. */
+	static boolean several() { return screen != null && others.stream().anyMatch(o -> o.shown); }
 
 	/** The next player to sit down, with the name and hero that this one had the last time. */
 	static Seats.Seat sit(int n) {
@@ -458,10 +470,10 @@ public final class Splitscreen {
 		}
 	}
 
-	/** Whoever is left gets the room of those who have gone. */
+	/** By their numbers. Whoever is left gets the room of those who have gone. */
 	private static void shareOut() {
 		if (screen == null) return;
-		List<Other> there = others.stream().filter(o -> o.shown).toList();
+		List<Other> there = others.stream().filter(o -> o.shown).sorted(Comparator.comparingInt(o -> o.number)).toList();
 		List<Panes.Pane> panes = Panes.share(screen, there.size() + 1, stacked());
 		SplitWindow.place(panes.get(0));
 		for (int i = 0; i < there.size(); i++) there.get(i).tell(PANE + SplitWindow.in() + " " + panes.get(i + 1).write());

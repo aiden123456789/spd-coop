@@ -27,6 +27,7 @@
     "SplitDisplayTabMixin",
     "SplitFrameMixin",
     "SplitLauncherMixin",
+    "SplitLeaveMixin",
     "SplitPlaceMixin",
     "SplitPollMixin",
     "SplitSizeMixin",

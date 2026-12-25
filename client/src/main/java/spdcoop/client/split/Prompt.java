@@ -1,12 +1,15 @@
 package spdcoop.client.split;
 
+import com.shatteredpixel.shatteredpixeldungeon.Chrome;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
+import com.shatteredpixel.shatteredpixeldungeon.ui.Icons;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
-import com.watabou.noosa.ColorBlock;
 import com.watabou.noosa.Game;
+import com.watabou.noosa.Image;
+import com.watabou.noosa.NinePatch;
 import com.watabou.noosa.ui.Component;
 
-/** A line at the top of the first player's view, for whoever picks up another controller. */
+/** A small panel with a controller on it, over the first player's view, for whoever picks up another one. */
 final class Prompt extends Component {
 	private static final float SECONDS = 6;
 	private static Prompt shown;
@@ -18,13 +21,19 @@ final class Prompt extends Component {
 		RenderedTextBlock t = PixelScene.renderTextBlock(7);
 		t.setHightlighting(false);
 		t.align(RenderedTextBlock.CENTER_ALIGN);
-		t.text(what, Math.min(220, camera.width - 20));
-		ColorBlock back = new ColorBlock(t.width() + 10, t.height() + 8, 0xDD000000);
-		back.x = (camera.width - back.width()) / 2;
-		back.y = camera.height * 0.2f;
+		t.text(what, Math.min(200, camera.width - 45));
+		Image pad = Icons.CONTROLLER.get();
+		NinePatch back = Chrome.get(Chrome.Type.GREY_BUTTON);
+		back.size(pad.width() + t.width() + 16, Math.max(pad.height(), t.height()) + 10);
+		back.x = PixelScene.align((camera.width - back.width()) / 2);
+		back.y = PixelScene.align(camera.height * 0.2f);
 		add(back);
+		pad.x = back.x + 5;
+		pad.y = back.y + (back.height() - pad.height()) / 2;
+		PixelScene.align(pad);
+		add(pad);
 		add(t);
-		t.setPos(back.x + 5, back.y + 4);
+		t.setPos(pad.x + pad.width() + 6, back.y + (back.height() - t.height()) / 2);
 		PixelScene.align(t);
 	}
 

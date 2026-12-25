@@ -4,6 +4,7 @@ import java.util.function.LongSupplier;
 import org.lwjgl.system.JNI;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
+import org.lwjgl.system.windows.GDI32;
 import org.lwjgl.system.windows.MSG;
 import org.lwjgl.system.windows.POINT;
 import org.lwjgl.system.windows.RECT;
@@ -21,7 +22,7 @@ final class Win32 {
 	static final long FRAMED = 0x00CF0000L;
 	private static final long MAXIMIZED = 0x01000000L, MINIMIZED = 0x20000000L;
 	static final int NO_SIZE = 1, NO_MOVE = 2, NO_ORDER = 4, NO_FOCUS = 0x10, FRAME_CHANGED = 0x20, SHOW = 0x40, HIDE = 0x80;
-	private static final int GET_ICON = 0x7F, SET_ICON = 0x80, ARROW = 32512, OWN_DC = 0x20;
+	private static final int GET_ICON = 0x7F, SET_ICON = 0x80, ARROW = 32512, OWN_DC = 0x20, BLACK = 4;
 
 	private static final long SET_PARENT = address("SetParent"), FOREGROUND = address("GetForegroundWindow"), SET_FOCUS = address("SetFocus"), ACTIVE = address("SetActiveWindow"),
 			TO_FRONT = address("SetForegroundWindow"), INSIDE = address("GetClientRect"), SEND = address("SendMessageW");
@@ -103,7 +104,7 @@ final class Win32 {
 			String name = "spdcoop-players";
 			WNDCLASSEX c = WNDCLASSEX.calloc(stack);
 			c.cbSize(WNDCLASSEX.SIZEOF).style(OWN_DC).lpfnWndProc(WindowProc.create(what)).hInstance(WindowsLibrary.HINSTANCE)
-					.hCursor(User32.nLoadCursor(0, ARROW)).lpszClassName(stack.UTF16(name));
+					.hCursor(User32.nLoadCursor(0, ARROW)).hbrBackground(JNI.callP(BLACK, GDI32.getLibrary().getFunctionAddress("GetStockObject"))).lpszClassName(stack.UTF16(name));
 			User32.RegisterClassEx(c);
 			return User32.CreateWindowEx(0, name, title, (int) (FRAMED | CLIP_CHILDREN), 0, 0, 800, 600, 0, 0, WindowsLibrary.HINSTANCE, 0);
 		}

@@ -28,8 +28,7 @@ import spdcoop.net.Protocol;
  * it changes that player's hero and name. The mouse can do the same.
  */
 public final class WndSplitscreen extends Window {
-	private static final int ROW = 17, GREY = 0xB0B0A4, PALE = 0x77776E;
-	private static final float REMOVE = 16;
+	private static final int ROW = 15, HEAD = 12, CARD = HEAD + 3 * (ROW + 1), GREY = 0xB0B0A4, PALE = 0x77776E;
 
 	private final int wide = Rows.window();
 	private final Component rows = new Component();
@@ -67,19 +66,23 @@ public final class WndSplitscreen extends Window {
 		fields.stop();
 		fields = new FieldBox.Fields();
 		rows.clear();
-		float y = top;
-		boolean across = Rows.wide(wide);
+		float each = (wide - 1) / 2f, y = top;
 		for (int i = 0; i < Seats.MOST; i++) {
+			// Everybody is where their part of the window will be.
+			float x = i % 2 * (each + 1), up = top + i / 2 * (CARD + 1);
+			ColorBlock back = new ColorBlock(each, CARD, 0xFF24261F);
+			back.x = x;
+			back.y = up;
+			rows.add(back);
 			if (i >= seats().all.size()) {
-				ColorBlock back = new ColorBlock(wide, ROW, 0xFF24261F);
-				back.y = y;
-				rows.add(back);
-				text(i == seats().all.size() ? "Player " + (i + 1) + ": press A on a controller to join" : "Player " + (i + 1), 6, y, i == seats().all.size() ? GREY : PALE);
-				y += ROW + 1;
+				boolean next = i == seats().all.size();
+				text("Player " + (i + 1), x + each / 2, up + CARD / 2f - 7, next ? GREY : PALE);
+				if (next) text("Press A To Join", x + each / 2, up + CARD / 2f + 4, TITLE_COLOR);
 				continue;
 			}
 			Seats.Seat s = seats().all.get(i);
 			boolean first = i == 0;
+			text("Player " + (i + 1), x + each / 2, up + HEAD / 2f, 0xFFFFFF);
 			FieldBox name = new FieldBox(fields, "Name", () -> s.name, Protocol.NAME_MAX, v -> name(s, v), false, false);
 			RedButton hero = new RedButton(Messages.titleCase(cls(s).title()), 6) {
 				@Override protected void onClick() { turn(s, 1); }
@@ -99,35 +102,24 @@ public final class WndSplitscreen extends Window {
 			rows.add(name);
 			rows.add(hero);
 			rows.add(pad);
-			float end = wide;
-			if (!first) {
-				RedButton gone = new RedButton("X", 6) {
-					@Override protected void onClick() { stand(s); }
-				};
-				gone.setRect(wide - REMOVE, y, REMOVE, ROW);
-				rows.add(gone);
-				end -= REMOVE + 1;
-			}
-			if (across) {
-				float each = (wide - REMOVE - 3) / 10f;
-				name.setRect(0, y, 3.4f * each, ROW);
-				hero.setRect(name.right() + 1, y, 2.6f * each, ROW);
-				pad.setRect(hero.right() + 1, y, end - hero.right() - 1, ROW);
-			} else {
-				name.setRect(0, y, end, ROW);
-				y += ROW + 1;
-				hero.setRect(0, y, wide * 0.42f, ROW);
-				pad.setRect(hero.right() + 1, y, wide - hero.right() - 1, ROW);
-			}
-			y += ROW + 1;
+			name.setRect(x + 1, up + HEAD, each - 2, ROW);
+			hero.setRect(x + 1, name.bottom() + 1, each - 2, ROW);
+			pad.setRect(x + 1, hero.bottom() + 1, each - 2, ROW);
+			if (first) continue;
+			RedButton gone = new RedButton("X", 6) {
+				@Override protected void onClick() { stand(s); }
+			};
+			gone.setRect(x + each - HEAD, up + 1, HEAD - 1, HEAD - 2);
+			rows.add(gone);
 		}
-		Choice how = new Choice(6, "Two Players", () -> Splitscreen.stacked() ? 1 : 0, i -> Splitscreen.stacked(i == 1), "Side By Side", "Above And Below");
+		y += 2 * (CARD + 1);
+		Choice how = new Choice(6, "Two Players", () -> Splitscreen.stacked() ? 0 : 1, i -> Splitscreen.stacked(i == 0), "Horizontal", "Vertical");
 		rows.add(how);
 		how.setRect(0, y + 1, wide, how.wanted(16));
 		y = how.bottom() + 3;
 		RenderedTextBlock help = PixelScene.renderTextBlock(6);
 		help.hardlight(GREY);
-		help.text("On each controller: A joins, left and right change the hero, Y writes the name, LB and RB pick somebody who has played here before, up and down turn the screens, B leaves, Menu goes on. On a Nintendo one A is B and Y is X.", wide - 4);
+		help.text("A joins, and A again goes on. Left and right: hero. Y: name. LB and RB: who played here before. B leaves. On a Nintendo controller A is B, and Y is X.", wide - 4);
 		help.setPos(2, y);
 		PixelScene.align(help);
 		rows.add(help);
@@ -139,10 +131,11 @@ public final class WndSplitscreen extends Window {
 		resize(wide, (int) Math.ceil(done.bottom()));
 	}
 
+	/** With its middle there. */
 	private void text(String what, float x, float y, int colour) {
 		RenderedTextBlock t = PixelScene.renderTextBlock(what, 6);
 		t.hardlight(colour);
-		t.setPos(x, y + (ROW - t.height()) / 2);
+		t.setPos(x - t.width() / 2, y - t.height() / 2);
 		PixelScene.align(t);
 		rows.add(t);
 	}
@@ -206,7 +199,7 @@ public final class WndSplitscreen extends Window {
 			Seats.Seat s = seats().of(p.id());
 			if (down.contains("b0")) seats().ask(p);
 			if (s == null) continue;
-			if (down.contains("b6") || down.contains("b1") && s == seats().all.get(0)) {
+			if (down.contains("b6") || down.contains("b0") && waiting == null || down.contains("b1") && s == seats().all.get(0)) {
 				onBackPressed();
 				return;
 			}
@@ -217,10 +210,6 @@ public final class WndSplitscreen extends Window {
 			if (down.contains("b3")) {
 				write(s, p);
 				return;
-			}
-			if (down.contains("b11") || down.contains("b12") || down.contains("a1-") || down.contains("a1+")) {
-				Splitscreen.stacked(!Splitscreen.stacked());
-				changed = true;
 			}
 			if (down.contains("b9")) known(s, -1);
 			else if (down.contains("b10")) known(s, 1);
