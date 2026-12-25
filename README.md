@@ -16,9 +16,10 @@ do. The game's files are only read.
 | `net/` | Messages between players and host. Must stay browser-safe |
 | `server/` | Runs floors with no window and sends them to the players |
 | `client/` | The Multiplayer window, lobby and chat, hosting and joining |
+| `splitscreen/` | Up to four players on one computer, in one window |
 | `quickslots/` | Up to six more quickslots, stacked or in one long row |
 | `shopkeeper/` | Shopkeepers throw monsters out of the shop, and can be fought; beat one and his stock is free |
-| `soundtrack/` | "Better soundtrack" in the settings Audio tab: a second soundtrack, recorded by a player |
+| `soundtrack/` | The Enhanced Audio mod: "Better SFX", "Better Ambience" and "Better Music" in the settings Audio tab, recorded by a player |
 | `testkit/` | Plays the real rules with no window. Not shipped to players |
 | `tools/` | Repo checker, Windows launch test, local-model scripts |
 | `data/` | `balance.json`, taken from the online version |
@@ -43,8 +44,11 @@ goes down when they like. Up to five players share one run, from the first floor
 connection is not encrypted, so use a network you trust.
 
 On one computer up to four can play, in one window. Press the menu button (Start) on another controller twice at any time, also in a
-run you play alone, and pick a character. Or choose **Splitscreen** under Multiplayer first. This needs the controller mod;
-without it there is no splitscreen.
+run you play alone, and pick a character. Or choose **Splitscreen** under Multiplayer first. Splitscreen is a mod of
+its own, and needs the co-op mod and the controller mod.
+
+A mod can be left out by taking its file out of the `mods` folder. The co-op mod needs `realtime`, `dropamount`, `server` and `net`; all of ours
+need `api` and `base`. A mod whose requirements are missing stays off: the game says so when it starts, and the list of mods names what it needs.
 
 To run games on a computer nobody plays on, build the server download with `./gradlew distWindowsServer`
 and read the `README.txt` in it.

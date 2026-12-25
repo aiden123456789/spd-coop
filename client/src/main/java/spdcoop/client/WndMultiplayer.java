@@ -20,8 +20,6 @@ import spdcoop.base.tutorial.Tutorials;
 import spdcoop.base.ui.Choice;
 import spdcoop.base.ui.Heading;
 import spdcoop.base.ui.Rows;
-import spdcoop.client.split.Splitscreen;
-import spdcoop.client.split.WndSplitscreen;
 import spdcoop.net.Protocol;
 import spdcoop.realtime.Settings;
 import spdcoop.server.RunSave;
@@ -82,7 +80,15 @@ public final class WndMultiplayer extends WndTabbed {
 		HeroBox hero = new HeroBox();
 		add(hero);
 		top = pair(top, ROW, nameBox, hero) + 1;
-		if (Splitscreen.possible()) top = splitscreen(top);
+		RedButton here = LocalPlayers.mod.button(() -> {
+			fields.stop();
+			hide();
+		});
+		if (here != null) {
+			here.setRect(0, top, wide, ROW);
+			add(here);
+			top = here.bottom() + 1;
+		}
 
 		add(joinPage);
 		add(hostPage);
@@ -341,13 +347,13 @@ public final class WndMultiplayer extends WndTabbed {
 	}
 
 	private static void connecting(String message, String host, int port, String name) {
-		Splitscreen.begin(host, port, password, name());
+		LocalPlayers.mod.begin(host, port, password, name());
 		ShatteredPixelDungeon.scene().addToFront(new WndConnecting(message,
 				new Arrival(() -> WsConnection.connect(host, port, 10_000), name(), password, heroClass(), List.of()),
 				() -> askPassword(host, port, name),
 				() -> {
 					RememberedGames.played(name, host, port);
-					Splitscreen.join();
+					LocalPlayers.mod.joined();
 				}));
 	}
 
@@ -396,32 +402,17 @@ public final class WndMultiplayer extends WndTabbed {
 			greetings.add("Hosting for this computer only, port " + port + ".");
 		}
 		hide();
-		Splitscreen.begin("127.0.0.1", port, pass, name());
+		LocalPlayers.mod.begin("127.0.0.1", port, pass, name());
 		ShatteredPixelDungeon.scene().addToFront(new WndConnecting("Starting the game...",
 				new Arrival(() -> WsConnection.connect("127.0.0.1", HostProcess.start(port, pass, open, room, fresh), 10_000),
 						name(), pass, heroClass(), greetings),
-				null, Splitscreen::join));
+				null, LocalPlayers.mod::joined));
 	}
 
 	@Override
 	public void hide() {
 		fields.stop();
 		super.hide();
-	}
-
-	/** The way to {@link WndSplitscreen}. Returns where the next row begins. */
-	private float splitscreen(float top) {
-		int here = Splitscreen.players();
-		RedButton split = new RedButton("Splitscreen: " + (here < 2 ? "Off" : here + " Players"), 6) {
-			@Override protected void onClick() {
-				fields.stop();
-				hide();
-				ShatteredPixelDungeon.scene().addToFront(new WndSplitscreen());
-			}
-		};
-		split.setRect(0, top, wide, ROW);
-		add(split);
-		return split.bottom() + 1;
 	}
 
 	@Override

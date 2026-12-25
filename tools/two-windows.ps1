@@ -7,6 +7,7 @@
 # Pictures go to run/two/, each window's output to run/two/<window>/logs/latest.log.
 param([Parameter(Mandatory)][string]$Game, [Parameter(Mandatory)][string]$Steps)
 $ErrorActionPreference = 'Stop'
+$env:ALSOFT_DRIVERS = 'null' # nothing is heard, whatever the settings say
 $Game = (Resolve-Path $Game).Path
 $root = Split-Path $PSScriptRoot
 $out = "$root\run\two"

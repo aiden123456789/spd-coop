@@ -1171,7 +1171,7 @@ Not checked: two computers, the firewall prompt.
 - Everybody's name is at the upper right of their part. Players 2 to 4 have "Exit Game" in their pause menu, which closes their part.
 - A small window grows for two players (`Panes.roomy`), and is as before afterwards, unless it was moved.
 - Not known of the console edition, so left as it was: what it says when a controller is unplugged. Its two presses of Start are from one guide only.
-- Splitscreen needs the controller mod (`Splitscreen.possible`). Without it the button, the setting and joining later are not there.
+- Splitscreen needs the controller mod. Without it the button, the setting and joining later are not there.
 - Checks: `SplitTest`; in hidden windows the four fields, two and three players, leaving, and the switch during a game. The growing window only by its test.
 
 ### Together with main and the tutorial, 2026-12-24
@@ -1183,6 +1183,20 @@ Not checked: two computers, the firewall prompt.
 
 Not checked: real controllers, vibration, sound by ear, slower computers with four players.
 With a controller, chat can only be written in the lobby.
+
+### Mods that need others, and Enhanced Audio, 2026-12-24
+
+- Splitscreen is a mod of its own (`splitscreen/`). It needs the co-op mod and the controller mod. The co-op mod knows only `LocalPlayers`, which does nothing without it.
+- `Requirements` in the loader reads every mod before Fabric does, and leaves out those that need one that is not there, also by way of another. The co-op mod needs real-time combat.
+  The game says so once when it starts (`WndNeeds`), the list of mods has "Off. Needs ...", and the title screen counts them. A server prints it.
+- Without `api` or `base` nothing of ours could say so in the game, so the loader does, and ends. A wrong version is still Fabric's to report.
+- The names of the mods are in their `fabric.mod.json`. The loader has them too, for those that are not there; a test compares them.
+- The better soundtrack is the Enhanced Audio mod, with "Better SFX", "Better Ambience" and "Better Music". Whoever had it on has all three on. The folder and the id are as before,
+  the file is `enhanced-audio`. The hints about sounds (`SoundCue`, `DropSound`) stay in `realtime/`, because a host sends them.
+- The dungeon's quiet and the drips are ambience; the menu, the pieces that come and go, the boss and the piano on the way down are music.
+- "Ambient Volume" works, and is only there with that mod. It begins where the music's volume was, and Mute Music does not mute it.
+- Test windows play to no sound device (`ALSOFT_DRIVERS=null`), whatever their settings say.
+- Checks: `RequirementsTest`, `ModsTest`, all headless parts; in hidden windows without real time, controller, co-op and enhanced audio, three players, joining a run alone, and each switch. Not by ear.
 
 ### To try with a real controller
 

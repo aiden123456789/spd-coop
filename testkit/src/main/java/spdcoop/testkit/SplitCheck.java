@@ -8,8 +8,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import spdcoop.api.LocalPads;
-import spdcoop.client.split.Splitscreen;
-import spdcoop.client.split.WndSplitscreen;
+import spdcoop.splitscreen.Splitscreen;
+import spdcoop.splitscreen.WndSplitscreen;
 
 /** Players sit down with their controllers in the window for splitscreen, without a screen. */
 final class SplitCheck {

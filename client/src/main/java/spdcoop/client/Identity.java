@@ -7,8 +7,6 @@ import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.util.HexFormat;
 import java.util.Locale;
-import spdcoop.client.split.Guest;
-import spdcoop.client.split.Splitscreen;
 
 /**
  * Tells a host that this is the same player as last time, so that nobody else gets their hero. Made
@@ -31,8 +29,11 @@ public final class Identity {
 	}
 
 	/** A further player on this computer has one for each name, so that a hero is theirs again whatever their number is this time. */
+	public static String of(String shared, String name) { return digest(shared + " " + name.strip().toLowerCase(Locale.ROOT)); }
+
 	static String token() {
-		if (Splitscreen.guest()) return digest(Guest.shared() + " " + Guest.name().strip().toLowerCase(Locale.ROOT));
+		String further = LocalPlayers.mod.token();
+		if (further != null) return further;
 		String t = GameSettings.getString(TOKEN, "");
 		if (!t.isEmpty()) return t;
 		byte[] b = new byte[16];

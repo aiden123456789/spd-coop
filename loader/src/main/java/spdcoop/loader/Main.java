@@ -31,6 +31,12 @@ public final class Main {
 			if (!headless) GameLocator.showError(e.getMessage());
 			System.exit(2);
 		}
+		List<Requirements.Off> off = Requirements.apply(dir.resolve("mods"));
+		if (Requirements.baseless(off)) {
+			System.err.println(Requirements.explain(off));
+			if (!headless) GameLocator.showError(Requirements.explain(off));
+			System.exit(2);
+		}
 		// "Host game" starts a second process on the same jar.
 		System.setProperty("spdcoop.game", SpdGameProvider.game.jar().toAbsolutePath().toString());
 		// There is no separate "server" build of this game, so everything runs as the client side.

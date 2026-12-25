@@ -16,7 +16,6 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.Stream;
 import spdcoop.base.tutorial.Practice;
-import spdcoop.client.split.Splitscreen;
 import spdcoop.realtime.Settings;
 import spdcoop.server.ws.WsConnection;
 
@@ -45,11 +44,10 @@ public final class TogetherScene extends PixelScene {
 		backup(folder);
 		Settings.chooseDifficulty(Settings.difficulty());
 		asked = false;
-		Splitscreen.alone();
 		String name = WndMultiplayer.name();
 		arrival = new Arrival(() -> {
 			int port = HostProcess.start(folder, folder.resolveSibling("coop-" + folder.getFileName() + ".dat"), name);
-			Splitscreen.port(port);
+			LocalPlayers.mod.hosting(port);
 			return WsConnection.connect("127.0.0.1", port, 10_000);
 		}, name, "", Dungeon.hero.heroClass, List.of());
 		Game.switchScene(TogetherScene.class);
@@ -75,7 +73,7 @@ public final class TogetherScene extends PixelScene {
 	public void create() {
 		super.create();
 		int w = Camera.main.width, h = Camera.main.height;
-		RenderedTextBlock text = renderTextBlock("Player " + Splitscreen.newest() + " is joining...", 9);
+		RenderedTextBlock text = renderTextBlock("Player " + LocalPlayers.mod.newest() + " is joining...", 9);
 		text.setPos((w - text.width()) / 2, h / 2f - text.height() - 6);
 		align(text);
 		add(text);
@@ -98,7 +96,7 @@ public final class TogetherScene extends PixelScene {
 			if (arrival.problem() != null) back(arrival.problem());
 		} else if (arrival.party() != null && !asked) {
 			asked = true;
-			Splitscreen.join();
+			LocalPlayers.mod.joined();
 			arrival.start();
 		}
 	}
@@ -108,7 +106,7 @@ public final class TogetherScene extends PixelScene {
 		GamesInProgress.curSlot = slot;
 		InterlevelScene.mode = InterlevelScene.Mode.CONTINUE;
 		Game.switchScene(InterlevelScene.class);
-		if (why != null) Splitscreen.say(why);
+		if (why != null) LocalPlayers.mod.say(why);
 	}
 
 	@Override

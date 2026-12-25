@@ -55,8 +55,6 @@ import spdcoop.api.HeroControl;
 import spdcoop.api.HeroControls;
 import spdcoop.api.Thrown;
 import spdcoop.base.tutorial.Practice;
-import spdcoop.client.split.Guest;
-import spdcoop.client.split.Splitscreen;
 import spdcoop.dropamount.DropAmount;
 import spdcoop.net.Codec;
 import spdcoop.net.Deltas;
@@ -150,12 +148,14 @@ public final class NetGame {
 	/** Whether this window is showing a network game. */
 	public static boolean active() { return current != null; }
 
+	/** Where the first player's game is, once they are in its lobby. May block. */
+	public interface FirstPlayer {
+		int port() throws IOException;
+	}
+
 	/** The window of a further player on this computer goes into the first one's game. */
-	public static com.shatteredpixel.shatteredpixeldungeon.ui.Window guest() {
-		return new WndConnecting("Waiting for player 1...", new Arrival(() -> {
-			Guest.awaitFirst();
-			return WsConnection.connect(Guest.host(), Guest.port(), 10_000);
-		}, Guest.name(), Guest.password(), Guest.hero(), List.of()), null, null);
+	public static Window guest(String host, FirstPlayer first, String name, String password, HeroClass hero) {
+		return new WndConnecting("Waiting for player 1...", new Arrival(() -> WsConnection.connect(host, first.port(), 10_000), name, password, hero, List.of()), null, null);
 	}
 
 	/** Everybody who is in the game or in its lobby. */
@@ -312,7 +312,7 @@ public final class NetGame {
 		Journal.loadGlobal();
 		g.conn.close(1000, "left");
 		HostProcess.stop();
-		Splitscreen.stop();
+		LocalPlayers.mod.stop();
 		HostProcess.settle();
 		GamesInProgress.setUnknown(g.slot);
 	}

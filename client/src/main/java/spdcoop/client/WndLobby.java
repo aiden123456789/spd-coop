@@ -13,7 +13,6 @@ import java.util.Locale;
 import spdcoop.api.MainButton;
 import spdcoop.base.ui.Heading;
 import spdcoop.base.ui.Rows;
-import spdcoop.client.split.Guest;
 import spdcoop.net.Messages;
 import spdcoop.server.Lobby;
 
@@ -158,7 +157,7 @@ public final class WndLobby extends Window {
 		if (arrival.update()) WndConnecting.failed(this, arrival);
 		else if (arrival.party() != shown) show(arrival.party());
 		// Whoever has just picked up a controller wants to play, not to wait.
-		if (Guest.chooses() && !shown.waiting()) arrival.enter();
+		if (LocalPlayers.mod.hurries() && !shown.waiting()) arrival.enter();
 	}
 
 	@Override

@@ -8,7 +8,6 @@ import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
 import java.util.List;
 import spdcoop.base.tutorial.Practice;
-import spdcoop.client.split.Splitscreen;
 import spdcoop.net.Codec;
 import spdcoop.net.Message;
 import spdcoop.net.Messages;
@@ -184,6 +183,6 @@ final class Arrival {
 		worker.interrupt();
 		if (conn != null) conn.close(1000, "cancelled");
 		HostProcess.stop();
-		Splitscreen.stop();
+		LocalPlayers.mod.stop();
 	}
 }
