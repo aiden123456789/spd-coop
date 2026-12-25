@@ -23,6 +23,7 @@ abstract class SplitDisplayTabMixin extends Component {
 			chkFullscreen.enable(false);
 			return;
 		}
+		if (!Splitscreen.possible()) return;
 		spdcoop$vertical = new CheckBox("2 Player Split-Screen Vertical") {
 			@Override
 			protected void onClick() {

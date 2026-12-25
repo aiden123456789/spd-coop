@@ -82,17 +82,7 @@ public final class WndMultiplayer extends WndTabbed {
 		HeroBox hero = new HeroBox();
 		add(hero);
 		top = pair(top, ROW, nameBox, hero) + 1;
-		int here = Splitscreen.players();
-		RedButton split = new RedButton("Splitscreen: " + (here < 2 ? "Off" : here + " Players"), 6) {
-			@Override protected void onClick() {
-				fields.stop();
-				hide();
-				ShatteredPixelDungeon.scene().addToFront(new WndSplitscreen());
-			}
-		};
-		split.setRect(0, top, wide, ROW);
-		add(split);
-		top = split.bottom() + 1;
+		if (Splitscreen.possible()) top = splitscreen(top);
 
 		add(joinPage);
 		add(hostPage);
@@ -417,6 +407,21 @@ public final class WndMultiplayer extends WndTabbed {
 	public void hide() {
 		fields.stop();
 		super.hide();
+	}
+
+	/** The way to {@link WndSplitscreen}. Returns where the next row begins. */
+	private float splitscreen(float top) {
+		int here = Splitscreen.players();
+		RedButton split = new RedButton("Splitscreen: " + (here < 2 ? "Off" : here + " Players"), 6) {
+			@Override protected void onClick() {
+				fields.stop();
+				hide();
+				ShatteredPixelDungeon.scene().addToFront(new WndSplitscreen());
+			}
+		};
+		split.setRect(0, top, wide, ROW);
+		add(split);
+		return split.bottom() + 1;
 	}
 
 	@Override

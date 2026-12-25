@@ -1171,6 +1171,7 @@ Not checked: two computers, the firewall prompt.
 - Everybody's name is at the upper right of their part. Players 2 to 4 have "Exit Game" in their pause menu, which closes their part.
 - A small window grows for two players (`Panes.roomy`), and is as before afterwards, unless it was moved.
 - Not known of the console edition, so left as it was: what it says when a controller is unplugged. Its two presses of Start are from one guide only.
+- Splitscreen needs the controller mod (`Splitscreen.possible`). Without it the button, the setting and joining later are not there.
 - Checks: `SplitTest`; in hidden windows the four fields, two and three players, leaving, and the switch during a game. The growing window only by its test.
 
 ### Together with main and the tutorial, 2026-12-24

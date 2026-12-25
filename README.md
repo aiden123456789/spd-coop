@@ -43,7 +43,8 @@ goes down when they like. Up to five players share one run, from the first floor
 connection is not encrypted, so use a network you trust.
 
 On one computer up to four can play, in one window. Press the menu button (Start) on another controller twice at any time, also in a
-run you play alone, and pick a character. Or choose **Splitscreen** under Multiplayer first.
+run you play alone, and pick a character. Or choose **Splitscreen** under Multiplayer first. This needs the controller mod;
+without it there is no splitscreen.
 
 To run games on a computer nobody plays on, build the server download with `./gradlew distWindowsServer`
 and read the `README.txt` in it.

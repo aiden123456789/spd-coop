@@ -33,6 +33,7 @@ import java.util.Properties;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import net.fabricmc.loader.api.FabricLoader;
 import spdcoop.api.Elsewhere;
 import spdcoop.api.LocalPads;
 import spdcoop.base.tutorial.Practice;
@@ -118,6 +119,11 @@ public final class Splitscreen {
 	/** This is the window of a second, third or fourth player. */
 	public static boolean guest() { return System.getProperty(PROPERTY) != null; }
 
+	private static final boolean POSSIBLE = FabricLoader.getInstance().isModLoaded("spdcoop-controller");
+
+	/** Only the controller mod can tell the players' controllers apart. Without it nothing here shows or happens. */
+	public static boolean possible() { return POSSIBLE; }
+
 	/** How many play on this computer. */
 	public static int players() { return Math.max(1, seats.all.size()); }
 
@@ -152,7 +158,7 @@ public final class Splitscreen {
 
 	/** Shares out the window and opens a view for each of the others, if more than one play here. They wait for {@link #join}. */
 	public static void begin(String host, int port, String password, String first) {
-		if (guest()) return;
+		if (guest() || !possible()) return;
 		stop();
 		Splitscreen.host = host;
 		Splitscreen.port = port;
@@ -423,6 +429,7 @@ public final class Splitscreen {
 
 	/** Called on every frame of the first player's window. */
 	public static void frame() {
+		if (!possible()) return;
 		boolean play = playing();
 		if (play && !locked) lock();
 		else if (!play && locked) unlock();
