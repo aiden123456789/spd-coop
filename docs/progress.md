@@ -774,8 +774,8 @@ Not checked: two computers, the firewall prompt.
   what `Loudness.USUAL` takes away, so none plays quieter than it was recorded.
 - Checks: `ScoreTest`. Not heard in the game yet.
 
-- 2026-12-25: pipe organ, flute and Bowser's castle are gone, 28 overlays are left. The others are as loud as the loud ones now (4.6 dB more,
-  same note 3.5 dB), but for weird percussion, which is as it was.
+- 2026-12-25: pipe organ, flute, Bowser's castle and weird percussion are gone, 27 overlays are left. The others are as loud as the loud ones now (4.6 dB more,
+  same note 3.5 dB).
 
 ## What is left
 
