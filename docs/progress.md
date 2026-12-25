@@ -768,7 +768,8 @@ Not checked: two computers, the firewall prompt.
 ## Nine more ambience recordings. Built 2026-12-24
 
 - Overlays with the better soundtrack, 31 now: piano, dark bells, pipe organ, flute, same note, weird percussion, Bowser's castle, can't play
-  piano, playing with my foot. Whole, not limited or cleaned; each has three corrupted takes from `corrupt.py` (seeds 501 to 527).
+  piano, playing with my foot. Whole, not limited or cleaned. They are only ever heard as one of three corrupted takes from
+  `corrupt.py` (seeds 501 to 527), so the clean ones are not in the mod (`Clip.neverClean`).
 - They were recorded quietly, so all were raised to one loudness, 5 dB below the loud ones and 7 above the quiet ones. That includes
   what `Loudness.USUAL` takes away, so none plays quieter than it was recorded.
 - Checks: `ScoreTest`. Not heard in the game yet.

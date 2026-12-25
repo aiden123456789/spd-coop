@@ -1,6 +1,8 @@
 package spdcoop.soundtrack;
 
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * The recordings. Their files are already levelled, so no volume needs to be corrected in the code: the
@@ -52,6 +54,10 @@ enum Clip {
 			SCRATCHY, NAPKINS, PIANO, DARK_BELLS, PIPE_ORGAN, FLUTE, SAME_NOTE, WEIRD_PERCUSSION, BOWSERS_CASTLE, CANT_PLAY_PIANO,
 			PLAYING_WITH_MY_FOOT, BOSS_PIECE_1, BOSS_PIECE_2, BOSS_PIECE_3, BOSS_PIECE_4, BOSS_PIECE_5, BOSS_PIECE_6);
 
+	/** These are only ever heard damaged, so there is no file of their clean take. */
+	private static final Set<Clip> NEVER_CLEAN = EnumSet.of(PIANO, DARK_BELLS, PIPE_ORGAN, FLUTE, SAME_NOTE, WEIRD_PERCUSSION,
+			BOWSERS_CASTLE, CANT_PLAY_PIANO, PLAYING_WITH_MY_FOOT);
+
 	private static final String[] TAKES = {"", "_corrupt_one", "_corrupt_two", "_corrupt_three"};
 
 	private final String name;
@@ -66,6 +72,8 @@ enum Clip {
 		this.seconds = seconds;
 		this.corrupted = corrupted;
 	}
+
+	boolean neverClean() { return NEVER_CLEAN.contains(this); }
 
 	/** Take 0 is the clean one. */
 	String file(int take) { return name + TAKES[take] + ".ogg"; }
