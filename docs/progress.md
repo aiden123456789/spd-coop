@@ -786,6 +786,13 @@ Not checked: two computers, the firewall prompt.
   asks which to keep, instead of adding both up.
 - Checks: `ChoiceCheck` +2, played in a hosted game with two heroes. Not played in a real window yet.
 
+## Branch `merging-branches`. Made 2026-12-25
+
+- main, `multiplayer-fixes`, `splitscreen` (which has `tutorial-controls`), `boss-rewards` and `remove-weird-percussion` in one. Not in it: `brandon`, and
+  the old `revive` mod, whose place `server/.../Reviving` has taken.
+- The one conflict was the list of mixins in `spdcoop-server.mixins.json`; both sides are kept.
+- Checks: the unit tests that run without Gradle, and the boss rewards in a hosted game with two heroes. Not built with Gradle or started in a window yet.
+
 ## What is left
 
 - Phase 5: playable monsters, and five people playing a run to its end. Everything else in the phase is built.
