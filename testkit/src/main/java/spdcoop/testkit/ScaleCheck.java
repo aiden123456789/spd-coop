@@ -4,19 +4,14 @@ import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
-import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroSubClass;
-import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DwarfKing;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Goo;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
-import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Tengu;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Ghost;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Imp;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Wandmaker;
 import com.shatteredpixel.shatteredpixeldungeon.items.Gold;
 import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
-import com.shatteredpixel.shatteredpixeldungeon.items.KingsCrown;
-import com.shatteredpixel.shatteredpixeldungeon.items.TengusMask;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.LeatherArmor;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.PlateArmor;
 import com.shatteredpixel.shatteredpixeldungeon.items.quest.CorpseDust;
@@ -234,51 +229,12 @@ final class ScaleCheck {
 		return n;
 	}
 
-	private void fall(Mob boss, int cell) {
-		room.withHero(ha, () -> {
-			boss.pos = cell;
-			GameScene.add(boss);
-			boss.HP = 1;
-			boss.die(ha);
-		});
-	}
-
 	private void bosses() throws Exception {
-		go(7);
-		StairsCheck.calm(room);
-		int cell = ha.pos;
-		Rules.use(Rules.USUAL);
-		fall(new Tengu(), cell);
-		int one = lying(TengusMask.class);
-		ha.subClass = HeroSubClass.BERSERKER;
-		fall(new Tengu(), cell);
-		int needed = lying(TengusMask.class) - one;
-		hb.subClass = HeroSubClass.WARLOCK;
-		fall(new Tengu(), cell);
-		int none = lying(TengusMask.class) - one - needed;
-		ha.subClass = hb.subClass = HeroSubClass.NONE;
-		Rules.use(Rules.parse("masks=each"));
-		int had = lying(TengusMask.class);
-		fall(new Tengu(), cell);
-		int two = lying(TengusMask.class) - had;
-		check("the Tengu leaves one mask while somebody needs it, or with the rule for it one for each hero", one == 1 && needed == 1 && none == 0 && two == 2,
-				one + ", then " + needed + " for the friend, then " + none + ", with the rule " + two);
-
-		go(20);
-		int crowns = lying(KingsCrown.class);
-		int throne = ha.pos;
-		Rules.use(Rules.USUAL);
-		fall(new DwarfKing(), throne);
-		int usual = lying(KingsCrown.class) - crowns;
-		Rules.use(Rules.parse("masks=each"));
-		fall(new DwarfKing(), throne);
-		int each = lying(KingsCrown.class) - crowns - usual;
-		check("and the Dwarf King as many crowns", usual == 1 && each == 2, usual + ", with the rule " + each);
-
 		go(5);
 		Goo goo = new Goo();
 		Rat rat = new Rat();
 		room.withHero(ha, () -> { goo.pos = rat.pos = room.level().randomRespawnCell(goo); GameScene.add(goo); GameScene.add(rat); });
+		Rules.use(Rules.USUAL);
 		int plain = lost(goo), servant = 0;
 		Rules.use(Rules.parse("bosses=party"));
 		int party = lost(goo);

@@ -65,7 +65,7 @@ health, experience and a compass, and can be watched. A hero belongs to the play
 What one player can ask of the server is limited, and joining goes through a lobby with a chat. A kill's
 experience is shared with the heroes on the floor, and potions, scrolls and food grow in number with the party.
 
-Enemies come back within seconds once two play. The host or `server.txt` can have quest rewards, masks and crowns for each
+Enemies come back within seconds once two play. Bosses leave their rewards for every hero. The host or `server.txt` can have quest rewards for each
 hero, bosses that grow with the party, and a public dungeon where items, chests and bosses come back. A run won together is in
 everybody's rankings. `docs/07-multiplayer-scaling.md` has every rule and number.
 

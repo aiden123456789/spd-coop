@@ -774,6 +774,17 @@ Not checked: two computers, the firewall prompt.
   what `Loudness.USUAL` takes away, so none plays quieter than it was recorded.
 - Checks: `ScoreTest`. Not heard in the game yet.
 
+- 2026-12-25: pipe organ, flute and Bowser's castle are gone, 28 overlays are left. The others are as loud as the loud ones now (4.6 dB more,
+  same note 3.5 dB), but for weird percussion, which is as it was.
+
+## Boss rewards for every player. Built 2026-12-25
+
+- In a hosted run a boss leaves its rewards once for each hero of the run, fallen and AFK ones too: the Goo's blobs and the DM-300's shards
+  (`MoreBossLootMixin`: the game rolls once, then times the party), the Tengu's masks (`MoreMasksMixin`, while anybody has no subclass) and the
+  Dwarf King's crowns (`MoreCrownsMixin`). The key to the stairs stays one. Solo play is untouched.
+- 2026-12-26: these replaced the version of branch `brandon`, and its rule `masks` is gone (brandoncamp16). A `server.txt` that still has it works.
+- Checks: `ChoiceCheck` +2, played in a hosted game with two heroes. Not played in a real window yet.
+
 ## What is left
 
 - Phase 5: five people playing a run to its end. Playable monsters become a mod of their own, later.

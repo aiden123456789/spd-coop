@@ -27,14 +27,14 @@ import com.shatteredpixel.shatteredpixeldungeon.windows.WndWandmaker;
 import com.watabou.utils.Reflection;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Predicate;
 
 /**
  * Who gets what at the end of a quest and of a boss. Solo play keeps the game's own way.
  *
  * <p>The wandmaker has two wands, and gives them to the first two heroes who bring an offering. The ghost
- * rewards one hero, and so do the Tengu and the Dwarf King. The imp lets everybody who is in his vault take one
- * thing out. With {@link Rules#rewards} and {@link Rules#masks} each of these has something for every hero, once.
+ * rewards one hero. The imp lets everybody who is in his vault take one
+ * thing out. With {@link Rules#rewards} each of these has something for every hero, once. A boss always leaves
+ * something for each.
  */
 public class QuestRewards {
 	private static final String GHOST = "ghost", WANDMAKER = "wandmaker", IMP = "imp";
@@ -61,15 +61,8 @@ public class QuestRewards {
 	/** Whether nobody here is still to be rewarded. */
 	private boolean all(String quest) { return heroes().stream().allMatch(h -> had(h, quest)); }
 
-	private int without(Predicate<Hero> what) { return (int) heroes().stream().filter(what).count(); }
-
-	/** How many masks the Tengu leaves. Even where it is one, it is there if anybody can use it. */
-	public int masks() { return most(without(h -> h.subClass == HeroSubClass.NONE)); }
-
-	/** How many crowns the Dwarf King leaves: always one, as in the game. */
-	public int crowns() { return Math.max(1, most(without(h -> h.armorAbility == null))); }
-
-	private static int most(int n) { return Rules.now().masks() ? n : Math.min(1, n); }
+	/** Whether anybody in the run has no subclass yet. */
+	public boolean maskNeeded() { return heroes().stream().anyMatch(h -> h.subClass == HeroSubClass.NONE); }
 
 	private static void give(Hero h, Item reward, int cell) {
 		reward.identify(false);

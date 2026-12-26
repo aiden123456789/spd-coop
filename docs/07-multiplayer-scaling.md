@@ -15,7 +15,7 @@ A run holds up to five players, on any number of floors at once.
 | Turns until the next enemy on floor 2 / 12 / 24 | 50 | 2.8 / 4.3 / 6.1 | the same | the same | the same |
 | Embers from the Wandmaker's elemental | 1 | 2 | 3 | 4 | 5 |
 | Boss toughness, only with `bosses = party` | 1x | 1.5x | 2x | 2.5x | 3x |
-| Masks and crowns, only with `masks = each` | 1 | up to 2 | up to 3 | up to 4 | up to 5 |
+| Masks, crowns, Goo's blobs and DM-300's shards | 1x | 2x | 3x | 4x | 5x |
 
 For each hero, that is:
 
@@ -36,7 +36,7 @@ rings, artifacts and wands; Potions of Strength and Scrolls of Upgrade; a shop's
 | Experience | On that floor | At the kill |
 | How soon enemies come back | The whole run | All the time |
 | Boss toughness | On that floor | At each blow |
-| Embers, masks, crowns, quest rewards | The whole run, fallen and AFK too | When they are handed out |
+| Embers, what bosses leave, quest rewards | The whole run, fallen and AFK too | When they are handed out |
 
 - **Fallen** and **AFK** heroes count for nothing in the first five rows. An AFK hero gets no experience, and enemies ignore them.
 - **Players who left** are not in the dungeon and never count. Their hero is kept for them.
@@ -106,7 +106,7 @@ Code: `server/Respawns`.
 
 ## Bosses
 
-Code: `server/BossHealth`, `MoreMasksMixin`, `MoreCrownsMixin`, `TenguDoorMixin`, `KingDoorMixin`.
+Code: `server/BossHealth`, `MoreBossLootMixin`, `MoreMasksMixin`, `MoreCrownsMixin`, `TenguDoorMixin`, `KingDoorMixin`.
 
 - **Usually bosses are as tough as alone.**
 - With `bosses = party` a blow takes less: its damage is divided by 1 + 0.5 for each hero past the first. A part left over is a chance of one more point.
@@ -120,8 +120,8 @@ Code: `server/BossHealth`, `MoreMasksMixin`, `MoreCrownsMixin`, `TenguDoorMixin`
 - It follows the heroes: when one falls, the next blow takes more again.
 - What a boss does to heroes never grows.
 - The doors to Tengu and the Dwarf King close once every hero on the floor who is up is inside.
-- Tengu leaves one mask if anybody still needs one, and the Dwarf King one crown. With `masks = each` it is a mask for each hero without a subclass,
-  and a crown for each without an armor ability, but at least one.
+- Bosses leave their rewards for every hero of the run. The Tengu leaves a mask for each while anybody has no subclass, and none after that. The Dwarf King
+  leaves a crown for each. The Goo's blobs and the DM-300's shards are rolled once, as alone, and then times the number of heroes. The key stays one.
 
 ## Quests
 
@@ -164,14 +164,13 @@ Easy or Normal does not depend on the number of heroes, and comes on top of ever
 
 ## Rules a host can change
 
-On the Host page: "Rules". On a server: `server.txt`, for all of its games or, as in `2.masks = each`, for one. They hold from the start of the server.
+On the Host page: "Rules". On a server: `server.txt`, for all of its games or, as in `2.rewards = each`, for one. They hold from the start of the server.
 What is not as usual is said in the chat to everybody who joins, and `/rules` says it again.
 
 | `server.txt` | Usual | Other |
 |---|---|---|
 | `respawns` | `fast` | `normal`: 50 turns, whatever the party |
 | `rewards` | `one` | `each` |
-| `masks` | `one` | `each` |
 | `bosses` | `normal` | `party` |
 | `public` | `no` | `yes` |
 
@@ -213,7 +212,8 @@ for winning. All other badges, and the journal, belong to solo play.
 | Helping a friend up | Broken | Works |
 | Easy | Loses more than Normal | Keeps everything |
 | Bosses with the party | Never | A rule, off at first; the factor is ours |
-| Rewards, masks and crowns for each hero | Never | Rules, off at first |
+| Quest rewards for each hero | Never | A rule, off at first |
+| Boss rewards for each hero | Never | Always |
 | Bosses of a public dungeon | Come back while heroes are there | Only once the floor is empty, as the floor is made anew |
 | Enemies on floor 1 of a public dungeon | None come back | Up to 8 |
 | A player who leaves | Their hero can die after 60 s | Their hero is kept |

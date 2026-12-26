@@ -16,6 +16,7 @@
     "LandedMixin",
     "LootedMixin",
     "MagicMissileMixin",
+    "MoreBossLootMixin",
     "MoreCrownsMixin",
     "MoreEmbersMixin",
     "MoreMasksMixin",

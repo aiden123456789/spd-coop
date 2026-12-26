@@ -11,13 +11,13 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import spdcoop.server.headless.Stage;
 
-/** The game leaves one mask, if whoever struck last has no subclass yet. This adds those that the others need. */
+/** The game leaves one mask, if whoever struck last has no subclass yet. In a run there is one for every hero, as long as anybody needs one. */
 @Mixin(Tengu.class)
 abstract class MoreMasksMixin {
 	@Inject(method = "die", at = @At("HEAD"))
 	private void spdcoop$masks(Object cause, CallbackInfo ci) {
-		if (Stage.rewards == null) return;
+		if (Stage.rewards == null || !Stage.rewards.maskNeeded()) return;
 		int own = Dungeon.hero.subClass == HeroSubClass.NONE ? 1 : 0;
-		for (int i = Stage.rewards.masks() - own; i > 0; i--) Dungeon.level.drop(new TengusMask(), ((Char) (Object) this).pos).sprite.drop();
+		for (int i = Stage.rewards.party() - own; i > 0; i--) Dungeon.level.drop(new TengusMask(), ((Char) (Object) this).pos).sprite.drop();
 	}
 }

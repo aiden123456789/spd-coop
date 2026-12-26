@@ -11,7 +11,7 @@ record ServerConfig(String game, boolean open, List<Room> rooms) {
 	record Room(String name, String password, int port, boolean easy, int players, String rules) {}
 
 	/** The rules of playing together: what each is called, and what it can be. The first is the usual. */
-	private static final String[][] RULES = {{"respawns", "fast", "normal"}, {"rewards", "one", "each"}, {"masks", "one", "each"}, {"bosses", "normal", "party"}, {"public", "no", "yes"}};
+	private static final String[][] RULES = {{"respawns", "fast", "normal"}, {"rewards", "one", "each"}, {"bosses", "normal", "party"}, {"public", "no", "yes"}};
 
 	private static final int MOST_ROOMS = 8, MOST_PLAYERS = 5;
 
@@ -45,8 +45,6 @@ record ServerConfig(String game, boolean open, List<Room> rooms) {
 			respawns = fast
 			# What the Ghost, the Wandmaker and the Imp give: one (as alone; the Wandmaker has two wands), or each hero gets something.
 			rewards = one
-			# The mask of the Tengu and the crown of the Dwarf King: one, or one for each hero.
-			masks = one
 			# How tough bosses are: normal (as alone), or party (half as much again for each hero past the first).
 			bosses = normal
 			# "yes" makes it a public dungeon: items, chests and bosses come back, and who is lost for good starts anew.
@@ -63,7 +61,9 @@ record ServerConfig(String game, boolean open, List<Room> rooms) {
 			if (line.isEmpty() || line.startsWith("#")) continue;
 			int is = line.indexOf('=');
 			String key = is < 0 ? "" : line.substring(0, is).strip().toLowerCase(java.util.Locale.ROOT);
-			if (!key.matches("game|open|rooms|port|([1-9]\\.)?(name|password|difficulty|players|respawns|rewards|masks|bosses|public)")) throw new IllegalArgumentException("Line " + n + " is not a setting: " + line);
+			// A rule until 2026-12-26. Files that still have it are fine.
+			if (key.matches("([1-9]\\.)?masks")) continue;
+			if (!key.matches("game|open|rooms|port|([1-9]\\.)?(name|password|difficulty|players|respawns|rewards|bosses|public)")) throw new IllegalArgumentException("Line " + n + " is not a setting: " + line);
 			all.put(key, line.substring(is + 1).strip());
 		}
 		int rooms = number(all, "rooms", 1, 1, MOST_ROOMS), port = number(all, "port", 25570, 1024, 65535 - MOST_ROOMS);
