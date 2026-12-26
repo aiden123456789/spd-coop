@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiFunction;
 import java.util.function.Function;
+import spdcoop.api.MainButton;
 import spdcoop.controller.logic.HighlightNav;
 import spdcoop.controller.mixin.SliderAccess;
 
@@ -33,6 +34,8 @@ final class Focus {
 	private final BiFunction<List<Spot>, Spot, List<Spot>> near;
 	private Spot current;
 	private HighlightNav.Box last;
+	/** The main button, while it cannot be pressed for now. The frame goes back to it unless the player has moved on. */
+	private Spot away;
 	private boolean holding, moved;
 	/** Left and right also go to what is in another row, when there is nothing in this one. */
 	private final boolean anyRow;
@@ -60,6 +63,7 @@ final class Focus {
 		letGo();
 		current = null;
 		last = null;
+		away = null;
 	}
 
 	/** Puts the frame where it belongs now. {@code start} is the spot to begin on, or -1. */
@@ -70,6 +74,14 @@ final class Focus {
 			holding = false;
 			frame.hide();
 			return;
+		}
+		if (away != null && all.contains(away)) {
+			current = away;
+			away = null;
+		}
+		if (current != null && current.item() instanceof MainButton m && !m.second() && !all.contains(current)) {
+			away = current;
+			last = null;
 		}
 		if (current == null || !all.contains(current)) {
 			holding = false;
@@ -130,6 +142,7 @@ final class Focus {
 
 	/** One step in a direction. */
 	void move(int dx, int dy) {
+		away = null;
 		List<Spot> all = spots();
 		if (all.isEmpty()) {
 			if (dy != 0) scrollText(all, dy);
@@ -167,6 +180,7 @@ final class Focus {
 
 	/** Puts the frame on this spot. */
 	void go(Spot s) {
+		away = null;
 		current = s;
 		s.show();
 		draw();
@@ -174,6 +188,7 @@ final class Focus {
 
 	/** What Select does. The first press on a screen without a frame only shows it. */
 	void press() {
+		away = null;
 		if (current == null || !spots().contains(current)) {
 			refresh(-1);
 			return;

@@ -1111,6 +1111,19 @@ Not checked: two computers, the firewall prompt.
 - Checks: `CourseTest`; `tutorial` for every mod's part, and that all files are the same after practice; in windows both presets, the keyboard, and an
   installation with only some of the mods. Not yet with a real controller.
 
+### The co-op part of the tutorial, with bots
+
+- Two bots, Mira and Tobin, show what playing together is like, and then the player does it: the lobby, watching a friend, shared experience, loot, helping
+  up, being helped up, AFK and the chat. "Play Tutorial" asks for everything or only co-op, and the Multiplayer window has a Tutorial button.
+- It is a real game: the window starts its own server with `spdcoop.practice`, for this computer only, with a random password, on any free port and without a
+  saved game. The bots (`server/practice/Bot`) join over the network and can do nothing that a player could not. No change to the protocol.
+- `Director` runs the scenes between two beats: what is asked of the bots, and the rats and things put on the floor. The window writes `SCENE name` to the
+  server and is told `SCENE STEP name n` and `SCENE DONE name`; `CoopLessons` has the words. Everything the bots do has a time limit (`Script`).
+- If the server does not start, the two pages to read take their place. Its output is in `logs/practice.log`.
+- Checks: `ScriptTest`; `coop` plays every scene, and skips each at four different moments; `tutorial` for the files. In windows: the
+  lobby and every scene, with keyboard and mouse at both interface sizes and with a controller; the pages when the server is stopped as it starts;
+  closing the window in the middle, which ends the server too; a run played alone afterwards.
+
 ### Fixes from playing together, 2026-12-24
 
 - An item, throw or ability asked for in a network game waits for the hero in a place of its own (`Player.order`). A held stick asks for steps many times
@@ -1135,6 +1148,67 @@ Not checked: two computers, the firewall prompt.
 - `boss`, `bosses`: two heroes play all five boss fights to the end.
 - The rot lashers of floor 7 heal, notice and strike as often as turn by turn: the original's own, meant to be gone round or burned.
 - Checks: `net`, `fall`, `choices`, `solo` (`lasher`), `PadReaderTest`; in windows striking, falling, watching, a resize and a minimised window.
+
+## Splitscreen. Done 2026-12-24, on branch `splitscreen`
+
+- Multiplayer, Splitscreen: up to four players on one computer. Pressing A on a controller sits its player down; each has a name, a hero and a controller of
+  their own. The first may use keyboard and mouse. Two players: above and below, or side by side.
+- The game can only show one hero, so each further player is the same installation once more, with its own
+  folder (`spd-coop-p2` to `p4`). They join over the usual connection, so the lobby, Ready, Kick and chat treat them like anybody else, in a game hosted here or elsewhere.
+- The first window reads all controllers and tells the others what theirs does (`LocalPads`, `PadLine`). They end when its pipe closes. When one leaves, the rest share the room.
+- On Windows all are parts of one window (`Frame`, `Win32`): dragged, resized, minimised, switched to and closed as one. Elsewhere, or with `SPDCOOP_SPLIT_APART=1`,
+  each has a window without a frame beside the others. Fullscreen and sound can only be set by player 1.
+- GLFW in another process crashes on player 1's window, so the others read their messages by themselves (`SplitPollMixin`).
+- Only the first player has music and makes sounds. The others send theirs there, and what several of them hear is played once (`Ears`).
+- A keyboard for controllers (`PadKeyboard`) opens for every text box: names, address, port, password, chat, item names.
+- Moving a window inside a click brings new input into the list being read, which crashed the game. `SplitWindow` waits for the end of the frame.
+- The lobby starts a controller on Ready or Start Game (`MainButton`), and goes back to it once it can be pressed.
+- Joining later: in a hosted or joined game, its lobby, or a run played alone, the menu button on another controller joins; any other button says so.
+  `WndJoin` then offers the characters last played here, those of this run first, or a new one.
+- In the menus any controller will do. From the start of a game each belongs to its player, until they leave or are back at the menus. Only a player without
+  one, or whose controller is gone, can be given another: A on it, after the hint. What a pretend Xbox copy repeats does not count (`Knock`).
+- A character belongs to its name, not to the player's number (`People`, `Identity`): player 2 of last time can be player 4 now.
+- A run played alone (`TogetherScene`, `SoloRun`): it is saved, copied to `before-coop`, and goes on in a server of its own. That keeps the slot up to date, so its player can
+  go on alone afterwards; the others' heroes wait in `coop-gameN.dat`. Not for daily runs and challenges. If player 1 lies fallen when they leave, the slot is as it was before that.
+- Developer keys: F9 goes on to the next of four pretended controllers; `SPDCOOP_SPLIT_SCREEN="x y width height"` is used as the screen.
+- Checks: `split`, `alone`, `SplitTest`, `EarsTest`, `KnockTest`, `PeopleTest`, `KeyGridTest`; in windows two, three and four players, hosting, joining another host, playing, leaving, closing,
+  joining later, coming back as another number, from a run alone and back to it, and fullscreen. In a hidden test window the first player's part stays white; on the screen it does not.
+
+### Like Minecraft's console edition, 2026-12-24
+
+- Two players have the upper and the lower half. "2 Player Split-Screen Vertical" in the first player's Display Settings puts them side by side, also during a game.
+- Three have a quarter each, and the last quarter is black. Whoever joins takes the lowest free number, and the parts go by the numbers.
+- The Splitscreen window has four fields where the parts of the window will be: A joins, A again goes on.
+- Any button on a free controller shows "Press Start to join game" in a small panel, and Start then joins. So Start alone takes two presses.
+- Everybody's name is at the upper right of their part. Players 2 to 4 have "Exit Game" in their pause menu, which closes their part.
+- A small window grows for two players (`Panes.roomy`), and is as before afterwards, unless it was moved.
+- Not known of the console edition, so left as it was: what it says when a controller is unplugged. Its two presses of Start are from one guide only.
+- Splitscreen needs the controller mod. Without it the button, the setting and joining later are not there.
+- Checks: `SplitTest`; in hidden windows the four fields, two and three players, leaving, and the switch during a game. The growing window only by its test.
+
+### Together with main and the tutorial, 2026-12-24
+
+- The branch has main's new sounds and the tutorial with its bots. The hints for the better soundtrack (`SoundCue`, `DropSound`) reach player 1's window from
+  the others like any sound. From another floor the game's own sounds are kept, and the hints are left out.
+- Nobody can join with another controller while the tutorial is on.
+- On a narrow screen the boxes for healing and throwing lay over the upper row of quickslots. They end before it now.
+
+Not checked: real controllers, vibration, sound by ear, slower computers with four players.
+With a controller, chat can only be written in the lobby.
+
+### Mods that need others, and Enhanced Audio, 2026-12-24
+
+- Splitscreen is a mod of its own (`splitscreen/`). It needs the co-op mod and the controller mod. The co-op mod knows only `LocalPlayers`, which does nothing without it.
+- `Requirements` in the loader reads every mod before Fabric does, and leaves out those that need one that is not there, also by way of another. The co-op mod needs real-time combat.
+  The game says so once when it starts (`WndNeeds`), the list of mods has "Off. Needs ...", and the title screen counts them. A server prints it.
+- Without `api` or `base` nothing of ours could say so in the game, so the loader does, and ends. A wrong version is still Fabric's to report.
+- The names of the mods are in their `fabric.mod.json`. The loader has them too, for those that are not there; a test compares them.
+- The better soundtrack is the Enhanced Audio mod, with "Better SFX", "Better Ambience" and "Better Music". Whoever had it on has all three on. The folder and the id are as before,
+  the file is `enhanced-audio`. The hints about sounds (`SoundCue`, `DropSound`) stay in `realtime/`, because a host sends them.
+- The dungeon's quiet and the drips are ambience; the menu, the pieces that come and go, the boss and the piano on the way down are music.
+- "Ambient Volume" works, and is only there with that mod. It begins where the music's volume was, and Mute Music does not mute it.
+- Test windows play to no sound device (`ALSOFT_DRIVERS=null`), whatever their settings say.
+- Checks: `RequirementsTest`, `ModsTest`, all headless parts; in hidden windows without real time, controller, co-op and enhanced audio, three players, joining a run alone, and each switch. Not by ear.
 
 ### To try with a real controller
 

@@ -358,6 +358,29 @@ public final class Room {
 		return out[0];
 	}
 
+	/** The floor as it is saved in a run that is played alone: there every clock starts at zero. */
+	byte[] alone() {
+		byte[][] out = {null};
+		withGlobals(() -> {
+			float now = Actor.now();
+			List<RtActor> parts = new ArrayList<>();
+			for (Mob m : level.mobs) {
+				parts.add((RtActor) m);
+				for (Buff x : m.buffs()) parts.add((RtActor) x);
+			}
+			for (Actor a : level.blobs.values()) parts.add((RtActor) a);
+			for (RtActor a : parts) a.spdcoop$rtTime(a.spdcoop$rtTime() - now);
+			try {
+				Bundle b = new Bundle();
+				b.put(FLOOR, level);
+				out[0] = Saves.bytes(b);
+			} finally {
+				for (RtActor a : parts) a.spdcoop$rtTime(a.spdcoop$rtTime() + now);
+			}
+		});
+		return out[0];
+	}
+
 	/** This floor's clock, which its creatures' times count from. */
 	float now() {
 		float[] out = {0};

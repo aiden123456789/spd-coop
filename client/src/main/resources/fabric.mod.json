@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "spdcoop-client",
   "version": "${version}",
-  "name": "spd-coop multiplayer",
+  "name": "Co-op Multiplayer",
   "description": "Host or join a cooperative game from the title screen.",
   "license": "GPL-3.0-or-later",
   "mixins": [

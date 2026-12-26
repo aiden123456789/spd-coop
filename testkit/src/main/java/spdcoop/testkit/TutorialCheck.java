@@ -36,6 +36,29 @@ final class TutorialCheck {
 	static void run(Report r) {
 		parts(r);
 		noTrace(r);
+		coop(r);
+	}
+
+	/** The co-op part by itself, and begun again and left without the bots. */
+	private static void coop(Report r) {
+		try {
+			FileUtils.bundleToFile("multiplayer.dat", new com.watabou.utils.Bundle());
+			Map<String, Integer> before = files();
+			TutorialPart coop = Tutorials.parts().stream().filter(p -> "Co-op".equals(p.alone())).findFirst().orElseThrow();
+			int offered = 0;
+			for (int i = 0; i < 2; i++) {
+				Practice.prepare(coop);
+				List<Lesson> lessons = coop.lessons().stream().filter(Lesson::offered).toList();
+				offered += lessons.size();
+				for (Lesson l : lessons) if (l.text().isBlank() || l.reads()) offered = -100;
+				Practice.stop();
+			}
+			r.check("the co-op part has eight lessons to do, each time", offered == 16, String.valueOf(offered));
+			r.check("it leaves the saved co-op game as it was", before.containsKey("multiplayer.dat") && before.equals(files()), files().keySet().toString());
+			FileUtils.deleteFile("multiplayer.dat");
+		} catch (IOException e) {
+			r.check("it leaves the saved co-op game as it was", false, e.toString());
+		}
 	}
 
 	private static void parts(Report r) {
@@ -72,7 +95,7 @@ final class TutorialCheck {
 			boolean unknown = !Catalog.isSeen(PotionOfExperience.class);
 			Map<String, Integer> before = files();
 
-			Practice.prepare();
+			Practice.prepare(null);
 			Dungeon.init();
 			boolean room = Dungeon.newLevel() instanceof PracticeLevel;
 			Dungeon.hero.HP = 0;

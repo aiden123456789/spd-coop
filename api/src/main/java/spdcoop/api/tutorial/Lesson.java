@@ -29,6 +29,9 @@ public abstract class Lesson {
 
 	public abstract boolean done(Room room);
 
+	/** What is on the screen is not the practice room but a place of the lesson's own, where nothing is to be cleared away. */
+	public boolean elsewhere() { return false; }
+
 	/** Done or skipped. */
 	public void end() {}
 

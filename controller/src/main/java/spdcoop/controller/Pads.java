@@ -8,16 +8,24 @@ import com.watabou.input.ControllerHandler;
 import com.watabou.input.GameAction;
 import com.watabou.noosa.Game;
 import com.watabou.utils.GameSettings;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.lwjgl.glfw.GLFW;
 import spdcoop.api.Buttons;
 import spdcoop.api.Controls;
 import spdcoop.api.Feel;
+import spdcoop.api.LocalPads;
+import spdcoop.api.Typing;
 import spdcoop.controller.logic.PadAction;
 import spdcoop.controller.logic.PadMap;
 import spdcoop.controller.logic.PadNames;
 import spdcoop.controller.logic.PadReader;
+import spdcoop.controller.logic.PadWords;
 import spdcoop.controller.logic.StickFilter;
 import spdcoop.controller.sdl.PadDevice;
 import spdcoop.controller.sdl.SdlPads;
@@ -46,11 +54,18 @@ public final class Pads {
 
 	/** Starts SDL. Returns false if this computer has to do without. */
 	public static boolean start() {
-		if (tried) return sdl != null;
+		if (tried) return sdl != null || LocalPads.handed != null;
 		if (Gdx.graphics == null) return false; // a server, or a check: nobody plays here
 		tried = true;
 		Feel.refused = Pads::refuse;
 		Buttons.pad = ControllerTutorial::name;
+		Typing.ask = PadKeyboard::ask;
+		Typing.open = PadKeyboard::isOpen;
+		LocalPads.all = Pads::all;
+		LocalPads.current = Pads::number;
+		LocalPads.rumble = Pads::shake;
+		LocalPads.named = (p, button) -> PadNames.of(button, PadNames.Family.valueOf(p.family()), true);
+		if (LocalPads.handed != null) return true; // the first player's window reads them all
 		try {
 			sdl = new SdlPads();
 			System.out.println("Controllers: SDL 3");
@@ -60,10 +75,61 @@ public final class Pads {
 		return sdl != null;
 	}
 
-	public static boolean usesSdl() { return sdl != null; }
+	public static boolean usesSdl() { return sdl != null || LocalPads.handed != null; }
+
+	// ---- several players on one computer
+
+	/** Numbers for the controllers that the developer keys stand in for. SDL counts from 1. */
+	private static final int PRETEND = 100_000;
+	/** What the developer keys push on each of them, and which they push at the moment. */
+	private static final List<Map<String, Float>> pretend = List.of(given, new HashMap<>(), new HashMap<>(), new HashMap<>());
+	private static int pretending;
+
+	/** The developer keys belong to the next of the controllers they stand in for. */
+	public static void pretendNext() {
+		pretend.get(pretending).clear();
+		pretending = (pretending + 1) % pretend.size();
+		give("b20", 0);
+	}
+
+	private static PadDevice pretended(int id) {
+		int n = id - PRETEND;
+		return n < 0 || n >= pretend.size() ? null : new PadDevice("Keys " + (n + 1), PadDevice.GAMEPAD, PadNames.Family.XBOX_360, true, pretend.get(n));
+	}
+
+	private static List<LocalPads.Pad> all() {
+		Map<Integer, PadDevice> there = new LinkedHashMap<>();
+		if (sdl != null) there.putAll(sdl.all());
+		if (DEVELOPER) for (int i = 0; i < pretend.size(); i++) there.put(PRETEND + i, pretended(PRETEND + i));
+		List<LocalPads.Pad> out = new ArrayList<>();
+		there.forEach((id, d) -> out.add(pad(id, d)));
+		return out;
+	}
+
+	private static LocalPads.Pad pad(int id, PadDevice d) {
+		Set<String> plain = new HashSet<>();
+		d.inputs().forEach((in, v) -> { if (v >= PadReader.DOWN) plain.add(PadWords.plain(in, d.known(), family(d))); });
+		return new LocalPads.Pad(id, d.name(), d.profile(), d.family().name(), d.known(), Map.copyOf(d.inputs()), plain);
+	}
+
+	private static int number() {
+		if (DEVELOPER && LocalPads.mine >= PRETEND) return LocalPads.mine;
+		if (DEVELOPER && givenDevice != null && ControllerHandler.controllerActive) return PRETEND;
+		return sdl == null ? LocalPads.NONE : sdl.number();
+	}
+
+	private static void shake(int id, float strength, int milliseconds) { if (sdl != null) sdl.rumble(id, strength, milliseconds); }
+
+	private static PadDevice handed() {
+		LocalPads.Pad p = LocalPads.handed.get();
+		return p == null ? null : new PadDevice(p.name(), p.profile(), PadNames.Family.valueOf(p.family()), p.known(), p.inputs());
+	}
 
 	/** The controller in use, or null. */
 	public static PadDevice device() {
+		if (LocalPads.handed != null) return handed();
+		if (DEVELOPER && LocalPads.mine >= PRETEND) return pretended(LocalPads.mine);
+		if (LocalPads.mine == LocalPads.NONE) return null;
 		PadDevice d = sdl == null ? null : sdl.device();
 		return d != null && !(givenDevice != null && !given.isEmpty()) ? d : givenDevice != null ? givenDevice : d;
 	}
@@ -73,7 +139,7 @@ public final class Pads {
 		Controls.modern = PadSettings.modern();
 		if (sdl != null) {
 			try {
-				sdl.update(Game.elapsed);
+				sdl.update(Game.elapsed, LocalPads.mine);
 			} catch (Throwable t) {
 				sdl = null;
 				Game.reportException(new IllegalStateException("Controllers stopped working", t));
@@ -81,7 +147,7 @@ public final class Pads {
 		}
 		PadDevice d = device();
 		// Another window is in front: the controller is not for us.
-		Map<String, Float> inputs = d == null || !focused() && !(DEVELOPER && d == givenDevice) ? Map.of() : settled(d.inputs());
+		Map<String, Float> inputs = d == null || !focused() && !(DEVELOPER && (d == givenDevice || LocalPads.mine >= PRETEND)) ? Map.of() : settled(d.inputs());
 		if (second >= 0 && (second -= Game.elapsed) < 0) light(0.6f, 50);
 		reader.speed(Controls.modern ? PadSettings.stepSpeed() : 3);
 		reader.update(inputs, d == null ? map(PadDevice.GAMEPAD, true) : map(d.profile(), d.known()), Game.elapsed);
@@ -91,6 +157,14 @@ public final class Pads {
 			MousePointer.MOVES.pad();
 		}
 		MousePointer.frame();
+		if (PadKeyboard.capture(inputs, reader)) {
+			driver.rest();
+			return;
+		}
+		if (LocalPads.taken.getAsBoolean()) {
+			driver.rest();
+			return;
+		}
 		if (WndPadButtons.capture(inputs)) {
 			driver.rest();
 			return;
@@ -119,6 +193,7 @@ public final class Pads {
 	}
 
 	private static boolean focused() {
+		if (LocalPads.front != null) return LocalPads.front.getAsBoolean();
 		try {
 			return GLFW.glfwGetWindowAttrib(GLFW.glfwGetCurrentContext(), GLFW.GLFW_FOCUSED) == GLFW.GLFW_TRUE;
 		} catch (Throwable t) {
@@ -127,14 +202,17 @@ public final class Pads {
 	}
 
 	public static void rumble(int milliseconds) {
-		if (sdl != null) sdl.rumble(1, milliseconds);
+		if (LocalPads.handed != null) LocalPads.shake.shake(0, 1, milliseconds);
+		else if (sdl != null) sdl.rumble(1, milliseconds);
 	}
 
 	/** Seconds until the second half of {@link #refuse}, or -1. */
 	private static float second = -1;
 
 	private static void light(float strength, int milliseconds) {
-		if (sdl != null && Controls.modern && ControllerHandler.controllerActive && PadSettings.vibration()) sdl.rumble(strength, milliseconds);
+		if (!Controls.modern || !ControllerHandler.controllerActive || !PadSettings.vibration()) return;
+		if (LocalPads.handed != null) LocalPads.shake.shake(0, strength, milliseconds);
+		else if (sdl != null) sdl.rumble(strength, milliseconds);
 	}
 
 	/** Barely more than a click: another enemy is locked on. */
@@ -232,6 +310,7 @@ public final class Pads {
 	/** An input of the game's own library or of the developer keys, by its name in the button map. */
 	public static void give(String input, float value) {
 		if (givenDevice == null) givenDevice = new PadDevice("Controller", PadDevice.GAMEPAD, PadNames.Family.XBOX_360, true, given);
+		Map<String, Float> given = pretend.get(pretending);
 		if (value > 0.02f) given.put(input, value);
 		else given.remove(input);
 	}

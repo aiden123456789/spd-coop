@@ -11,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import spdcoop.api.LocalPads;
 import spdcoop.controller.logic.PadNames;
 
 /**
@@ -55,8 +56,8 @@ public final class SdlPads {
 		if (sdl.SDL_Init(Sdl3.INIT_JOYSTICK | Sdl3.INIT_GAMEPAD) == 0) throw new IOException("SDL did not start: " + sdl.SDL_GetError());
 	}
 
-	/** Reads everything. Call once a frame. */
-	public void update(float seconds) {
+	/** Reads everything. Call once a frame. {@code mine} is the only controller that counts, or see {@link LocalPads}. */
+	public void update(float seconds, int mine) {
 		sdl.SDL_UpdateGamepads();
 		if ((look -= seconds) <= 0) {
 			look = LOOK;
@@ -69,6 +70,11 @@ public final class SdlPads {
 			close(o);
 			i.remove();
 			if (o == current) current = null;
+		}
+		if (mine != LocalPads.ANY) {
+			current = open.get(mine);
+			inputs = current == null ? Map.of() : read(current);
+			return;
 		}
 		if (current == null && !open.isEmpty()) current = open.values().iterator().next();
 		inputs = current == null ? Map.of() : read(current);
@@ -109,8 +115,22 @@ public final class SdlPads {
 		return current == null ? null : new PadDevice(current.name, current.profile, current.family, current.known, inputs);
 	}
 
+	/** All that are plugged in, by their number. */
+	public Map<Integer, PadDevice> all() {
+		Map<Integer, PadDevice> out = new LinkedHashMap<>();
+		open.forEach((id, o) -> out.put(id, new PadDevice(o.name, o.profile, o.family, o.known, o == current ? inputs : read(o))));
+		return out;
+	}
+
+	/** The number of the one in use, or {@link LocalPads#NONE}. */
+	public int number() { return current == null ? LocalPads.NONE : current.id; }
+
 	/** {@code strength} from 0 to 1. */
-	public void rumble(float strength, int milliseconds) {
+	public void rumble(float strength, int milliseconds) { shake(current, strength, milliseconds); }
+
+	public void rumble(int id, float strength, int milliseconds) { shake(open.get(id), strength, milliseconds); }
+
+	private void shake(Open current, float strength, int milliseconds) {
 		if (current == null) return;
 		short s = (short) Math.round(Math.max(0, Math.min(1, strength)) * 0xFFFF);
 		if (current.known) sdl.SDL_RumbleGamepad(current.handle, s, s, milliseconds);

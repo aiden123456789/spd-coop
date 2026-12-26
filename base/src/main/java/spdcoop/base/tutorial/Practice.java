@@ -39,21 +39,23 @@ public final class Practice implements Room {
 	private final HeroClass classBefore = GamesInProgress.selectedClass;
 	private final int slotBefore = GamesInProgress.curSlot;
 	private boolean begun, read, finished;
+	/** The last lesson was not in this room, and the player may still be where it was. */
+	private boolean elsewhere;
 	private float praise = -1;
 
 	private Practice(List<Lesson> lessons) { course = new Course(lessons); }
 
 	public static boolean on() { return open != null; }
 
-	/** Opens the room. Called from outside a game. */
-	public static void start() {
-		prepare();
+	/** Opens the room, for the lessons of all mods or of this one only. Called from outside a game. */
+	static void start(TutorialPart only) {
+		prepare(only);
 		InterlevelScene.mode = InterlevelScene.Mode.DESCEND;
 		Game.switchScene(InterlevelScene.class);
 	}
 
 	/** Everything but the screen. */
-	public static void prepare() {
+	public static void prepare(TutorialPart only) {
 		if (open != null) stop();
 		// What is known now is written down, to be read again afterwards.
 		Badges.loadGlobal();
@@ -61,7 +63,7 @@ public final class Practice implements Room {
 		Badges.saveGlobal(true);
 		Journal.saveGlobal(true);
 		List<Lesson> lessons = new ArrayList<>();
-		for (TutorialPart p : Tutorials.parts()) lessons.addAll(p.lessons());
+		for (TutorialPart p : only == null ? Tutorials.parts() : List.of(only)) lessons.addAll(p.lessons());
 		open = new Practice(lessons);
 		for (TutorialPart p : Tutorials.parts()) p.begins();
 		Dungeon.hero = null;
@@ -112,11 +114,12 @@ public final class Practice implements Room {
 		}
 		if (!begun) {
 			// A lesson may change the room only while nobody is in the middle of something.
-			if (!Dungeon.hero.ready || GameScene.showingWindow()) return;
+			if (!Dungeon.hero.ready && !elsewhere || GameScene.showingWindow()) return;
 			if (course.now() == null && course.next() == null) {
 				finish();
 				return;
 			}
+			elsewhere = course.now().elsewhere();
 			clear();
 			begun = true;
 			read = false;
@@ -134,7 +137,10 @@ public final class Practice implements Room {
 	}
 
 	private void next() {
-		if (begun) course.now().end();
+		if (begun) {
+			course.now().end();
+			elsewhere = course.now().elsewhere();
+		}
 		begun = false;
 		praise = -1;
 		course.next();
@@ -170,7 +176,8 @@ public final class Practice implements Room {
 
 	// ---- the room
 
-	private static void clear() {
+	private void clear() {
+		if (elsewhere) return;
 		Level l = Dungeon.level;
 		for (Mob m : new ArrayList<>(l.mobs)) {
 			m.HP = 0;

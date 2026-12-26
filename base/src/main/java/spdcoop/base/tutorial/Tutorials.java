@@ -68,10 +68,27 @@ public final class Tutorials {
 		});
 	}
 
-	/** Opens the practice room. */
+	/** Asks what to learn, if there is a choice, and opens the practice room. */
 	public static void begin() {
-		learnt();
-		Practice.start();
+		List<TutorialPart> alone = parts().stream().filter(p -> p.alone() != null).toList();
+		if (alone.isEmpty() || parts().size() == 1) {
+			begin((TutorialPart) null);
+			return;
+		}
+		List<String> choices = new ArrayList<>(List.of("Everything"));
+		for (TutorialPart p : alone) choices.add(p.alone() + " Only");
+		ShatteredPixelDungeon.scene().addToFront(new WndOptions("What Do You Want To Learn?", "You can skip every lesson, and leave at any time.", choices.toArray(new String[0])) {
+			@Override protected void onSelect(int index) { begin(index == 0 ? null : alone.get(index - 1)); }
+		});
+	}
+
+	/** Only the lessons of the mod that has this part. */
+	public static void begin(Class<? extends TutorialPart> only) { parts().stream().filter(only::isInstance).findFirst().ifPresent(Tutorials::begin); }
+
+	private static void begin(TutorialPart only) {
+		if (only == null) learnt();
+		else remember(KNOWN, only.topics().stream());
+		Practice.start(only);
 	}
 
 	/** Nobody is asked twice about the same things. */
