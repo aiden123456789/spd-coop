@@ -62,6 +62,7 @@ import spdcoop.net.Message;
 import spdcoop.net.Messages;
 import spdcoop.net.Messages.Delta;
 import spdcoop.net.ProtocolException;
+import spdcoop.realtime.ClassButton;
 import spdcoop.realtime.Combat;
 import spdcoop.realtime.Heal;
 import spdcoop.realtime.HealWheel;
@@ -293,6 +294,18 @@ public final class NetGame {
 		if (current.lookedAway()) return;
 		current.send(new Messages.Act(cell % w, cell / w));
 		current.steps.asked(RealTime.replicaTime);
+	}
+
+	/**
+	 * A click on this cell of the dungeon. With attacks by hand it strikes a friend who stands there within reach.
+	 * True if it did; every other click is an ordinary one.
+	 */
+	public static boolean strike(int cell) {
+		Hero h = Dungeon.hero;
+		if (current == null || current.watched >= 0 || h == null || !h.isAlive() || Settings.attackMode() != AttackMode.MANUAL) return false;
+		if (!(Actor.findChar(cell) instanceof Hero friend) || friend == h || !friend.isAlive() || ((RtHero) friend).spdcoop$afk() || !h.canAttack(friend)) return false;
+		current.send(new Messages.Target(friend.id()));
+		return true;
 	}
 
 	/** Whether the hero's last step is still going on, so that a held key must not ask for another yet. */
@@ -985,9 +998,12 @@ public final class NetGame {
 		@Override public void rangedWheel() { RangedWheel.open(); }
 		@Override public boolean rangedAims() { return Ranged.aims(); }
 		@Override public boolean locksOn() { return Ranged.locksOn(); }
+		@Override public boolean classItem() { return ClassButton.press(); }
 		@Override public void attackMode(AttackMode mode) { Settings.attackMode(mode); }
 		@Override public AttackMode attackMode() { return Settings.attackMode(); }
 		@Override public boolean realTime() { return true; }
 		@Override public boolean canWait() { return NetGame.canWait(); }
+		@Override public boolean watching() { return NetGame.watching(); }
+		@Override public void watchNext(int dir) { NetGame.watchNext(dir); }
 	}
 }

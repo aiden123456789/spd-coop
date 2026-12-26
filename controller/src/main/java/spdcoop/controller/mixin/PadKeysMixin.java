@@ -8,6 +8,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import spdcoop.controller.MousePointer;
 import spdcoop.controller.Pads;
 
 /**
@@ -16,6 +17,7 @@ import spdcoop.controller.Pads;
  * D-pad, U/O/7/8 the bottom, right, left and top button, 9/0 the bumpers, 5/6 the triggers, P Start,
  * [ Back, ] and C a click of the left and right stick, N, M and B
  * the upper left, lower left and upper right paddle. Off for players unless they set the variable.
+ * Any other key means that the player has gone back to the keyboard.
  */
 @Mixin(InputHandler.class)
 abstract class PadKeysMixin {
@@ -37,7 +39,10 @@ abstract class PadKeysMixin {
 	@Unique
 	private static void spdcoop$send(int keyCode, boolean pressed, CallbackInfoReturnable<Boolean> cir) {
 		String input = Pads.DEVELOPER ? KEYS.get(keyCode) : null;
-		if (input == null) return;
+		if (input == null) {
+			if (pressed) MousePointer.typed();
+			return;
+		}
 		Pads.give(input, pressed ? 1 : 0);
 		cir.setReturnValue(true);
 	}

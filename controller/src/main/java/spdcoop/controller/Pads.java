@@ -11,6 +11,9 @@ import com.watabou.utils.GameSettings;
 import java.util.HashMap;
 import java.util.Map;
 import org.lwjgl.glfw.GLFW;
+import spdcoop.api.Buttons;
+import spdcoop.api.Controls;
+import spdcoop.api.Feel;
 import spdcoop.controller.logic.PadAction;
 import spdcoop.controller.logic.PadMap;
 import spdcoop.controller.logic.PadNames;
@@ -24,7 +27,7 @@ import spdcoop.controller.sdl.SdlPads;
  * the game's own controller library is used instead, with the same button map.
  */
 public final class Pads {
-	private static final String SAVED = "spdcoop_pad_map_";
+	private static final String SAVED = "spdcoop_pad_map_", SAVED_MODERN = "spdcoop_pad_modern_map_";
 
 	private static SdlPads sdl;
 	private static boolean tried;
@@ -46,6 +49,8 @@ public final class Pads {
 		if (tried) return sdl != null;
 		if (Gdx.graphics == null) return false; // a server, or a check: nobody plays here
 		tried = true;
+		Feel.refused = Pads::refuse;
+		Buttons.pad = ControllerTutorial::name;
 		try {
 			sdl = new SdlPads();
 			System.out.println("Controllers: SDL 3");
@@ -65,6 +70,7 @@ public final class Pads {
 
 	/** Called every frame, before the game looks at its input. */
 	public static void frame() {
+		Controls.modern = PadSettings.modern();
 		if (sdl != null) {
 			try {
 				sdl.update(Game.elapsed);
@@ -76,9 +82,20 @@ public final class Pads {
 		PadDevice d = device();
 		// Another window is in front: the controller is not for us.
 		Map<String, Float> inputs = d == null || !focused() && !(DEVELOPER && d == givenDevice) ? Map.of() : settled(d.inputs());
+		if (second >= 0 && (second -= Game.elapsed) < 0) light(0.6f, 50);
+		reader.speed(Controls.modern ? PadSettings.stepSpeed() : 3);
 		reader.update(inputs, d == null ? map(PadDevice.GAMEPAD, true) : map(d.profile(), d.known()), Game.elapsed);
-		if (inputs.values().stream().anyMatch(v -> v >= PadReader.DOWN)) ControllerHandler.controllerActive = true;
+		MousePointer.MOVES.frame(Game.elapsed);
+		if (inputs.values().stream().anyMatch(v -> v >= PadReader.DOWN)) {
+			ControllerHandler.controllerActive = true;
+			MousePointer.MOVES.pad();
+		}
+		MousePointer.frame();
 		if (WndPadButtons.capture(inputs)) {
+			driver.rest();
+			return;
+		}
+		if (WndPadLayout.capture(inputs, reader)) {
 			driver.rest();
 			return;
 		}
@@ -113,15 +130,36 @@ public final class Pads {
 		if (sdl != null) sdl.rumble(1, milliseconds);
 	}
 
-	// ---- button maps, kept with the game's settings
+	/** Seconds until the second half of {@link #refuse}, or -1. */
+	private static float second = -1;
 
-	/** The button map for this kind of controller, as saved. */
-	public static PadMap map(String profile, boolean known) {
-		return maps.computeIfAbsent(profile, p -> PadMap.read(GameSettings.getString(SAVED + p, "", 4000), known));
+	private static void light(float strength, int milliseconds) {
+		if (sdl != null && Controls.modern && ControllerHandler.controllerActive && PadSettings.vibration()) sdl.rumble(strength, milliseconds);
 	}
 
+	/** Barely more than a click: another enemy is locked on. */
+	static void tick() { light(0.35f, 30); }
+
+	/** Twice in a row: that does not work. */
+	static void refuse() {
+		light(0.6f, 50);
+		second = 0.12f;
+	}
+
+	// ---- button maps, kept with the game's settings
+
+	/** The button map for this kind of controller, as saved. Each preset has its own; Modern starts out as a copy of Classic. */
+	public static PadMap map(String profile, boolean known) {
+		return maps.computeIfAbsent(saved(profile), key -> {
+			String text = GameSettings.getString(key, "", 4000);
+			return PadMap.read(text.isEmpty() ? GameSettings.getString(SAVED + profile, "", 4000) : text, known);
+		});
+	}
+
+	private static String saved(String profile) { return (PadSettings.modern() ? SAVED_MODERN : SAVED) + profile; }
+
 	/** Keeps it for the next time the game starts. */
-	public static void save(String profile, PadMap map) { GameSettings.put(SAVED + profile, map.write()); }
+	public static void save(String profile, PadMap map) { GameSettings.put(saved(profile), map.write()); }
 
 	/** The controller has the inventory at the bottom of the screen. */
 	static PadDriver driver() { return driver; }
@@ -145,7 +183,7 @@ public final class Pads {
 	 */
 	static PadNames.Family family(PadDevice d) {
 		PadNames.Family chosen = look();
-		return chosen != null ? chosen : d == null ? PadNames.Family.XBOX : d.known() ? d.family() : null;
+		return chosen != null ? chosen : d == null ? PadNames.Family.XBOX : d.known() || d.family() == PadNames.Family.NINTENDO ? d.family() : null;
 	}
 
 	/** The player's own choice, or null to go by the controller. */
@@ -168,14 +206,15 @@ public final class Pads {
 				: action == SPDAction.QUICKSLOT_SELECTOR ? PadAction.QUICK
 				: action == SPDAction.HERO_INFO ? PadAction.HERO
 				: action == SPDAction.TAG_ATTACK || action == SPDAction.RIGHT_CLICK ? PadAction.ATTACK
-				: action == SPDAction.TAG_ACTION ? PadAction.ABILITY
+				: action == SPDAction.TAG_ACTION ? Controls.modern && input(PadAction.ABILITY).isEmpty() ? PadAction.MODE : PadAction.ABILITY
 				: action == SPDAction.JOURNAL ? PadAction.JOURNAL
 				: action == SPDAction.ZOOM_IN ? PadAction.ZOOM_IN
 				: action == SPDAction.ZOOM_OUT ? PadAction.ZOOM_OUT
 				: action == SPDAction.LEFT_CLICK || action == SPDAction.TAG_LOOT ? PadAction.SELECT
 				: action == SPDAction.BACK ? Game.scene() instanceof GameScene && !GameScene.showingWindow() ? PadAction.PAUSE : PadAction.BACK
 				: null;
-		return a == null || input(a).isEmpty() ? 0 : NAMED + a.ordinal();
+		boolean held = Controls.modern && a == PadAction.JOURNAL && !input(PadAction.HERO).isEmpty();
+		return a == null || input(a).isEmpty() && !held ? 0 : NAMED + a.ordinal();
 	}
 
 	/** What is printed on that button, or null if the code is none of ours. */
@@ -183,7 +222,9 @@ public final class Pads {
 		int n = code - NAMED;
 		if (n < 0 || n >= PadAction.values().length) return null;
 		PadDevice d = device();
-		return PadNames.of(input(PadAction.values()[n]), family(d), d == null || d.known());
+		PadAction a = PadAction.values()[n];
+		boolean held = Controls.modern && a == PadAction.JOURNAL && input(a).isEmpty();
+		return (held ? "hold " : "") + PadNames.of(input(held ? PadAction.HERO : a), family(d), d == null || d.known());
 	}
 
 	// ---- input from elsewhere

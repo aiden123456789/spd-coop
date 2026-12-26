@@ -16,5 +16,6 @@
     "spdcoop-net": "*",
     "spdcoop-realtime": "*",
     "spdcoop-server": "*"
-  }
+  },
+  "entrypoints": { "spdcoop-tutorial": ["spdcoop.client.CoopTutorial"] }
 }

@@ -3,8 +3,12 @@ package spdcoop.controller;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.ui.OptionSlider;
 import com.shatteredpixel.shatteredpixeldungeon.ui.ScrollPane;
+import com.watabou.input.PointerEvent;
+import com.watabou.noosa.Camera;
 import com.watabou.noosa.Group;
+import com.watabou.noosa.PointerArea;
 import com.watabou.noosa.audio.Sample;
+import com.watabou.utils.PointF;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiFunction;
@@ -74,6 +78,28 @@ final class Focus {
 		draw();
 	}
 
+	/** The mouse is what is used: the frame goes where that is, or away. False if it is on nothing a controller can go to. */
+	boolean hover() {
+		letGo();
+		PointF mouse = PointerEvent.currentHoverPos();
+		Spot on = null;
+		for (Spot s : Spot.in(root)) if (s.under(mouse)) on = s; // the last one is on top
+		if (on != null) {
+			current = on;
+			draw();
+			return true;
+		}
+		for (PointerArea a : Spot.areas(root)) {
+			Camera c = a.camera();
+			PointF p = c.screenToCamera((int) mouse.x, (int) mouse.y);
+			if (!c.hitTest(mouse.x, mouse.y) || p.x < a.x || p.x >= a.x + a.width || p.y < a.y || p.y >= a.y + a.height) continue;
+			frame.show(new HighlightNav.Box(a.x, a.y, a.width, a.height), c, false);
+			return false;
+		}
+		frame.hide();
+		return false;
+	}
+
 	private Spot begin(List<Spot> all) {
 		List<Spot> from = first.apply(all);
 		if (from.isEmpty()) from = all;
@@ -98,7 +124,7 @@ final class Focus {
 
 	private void draw() {
 		last = current.box();
-		if (current.inView()) frame.show(last, holding);
+		if (current.inView()) frame.show(last, current.camera(), holding);
 		else frame.hide();
 	}
 

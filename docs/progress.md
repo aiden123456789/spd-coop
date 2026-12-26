@@ -886,7 +886,7 @@ Not checked: two computers, the firewall prompt.
 ### Expanded Quick Slots, a mod of its own
 
 - New module `quickslots`: twelve slots in two rows, 1 to 6 on top and 7 to 12 below. Keys 7, 8, 9 and 0;
-  11 and 12 have none, as the game zooms with - and =, and can be given one in Key Bindings. The host needs
+  11 and 12 had none at first, as the game zooms with - and = (they have those keys now). The host needs
   the mod too: it drops slots past its own count.
 - `QuickSlot.SIZE` is raised in the mod's entry point, before anything makes arrays of that size. The default
   keys go into the game's private map by reflection, as `SPDAction.getDefaults()` hands out a copy.
@@ -1037,13 +1037,115 @@ Not checked: two computers, the firewall prompt.
 - Checks: `TargetStepTest`, `PadMapTest`; `solo` for what is offered and what comes next; in windows on both interface sizes, alone and with
   two players, for the rest. Not yet with a real controller.
 
+### Smoother controls
+
+- All of this is the **Modern** preset. **Classic** is what everybody starts with, and there everything works as it did before: the same buttons, tips,
+  pause menu, cursor and view (`Controls.modern`, "Preset" in Control Settings). Each preset keeps its own button layout; Modern begins as a copy
+  of Classic's.
+- With Modern the quick menu leaves the cursor on the slot only for what is aimed, so that Select does not use a second potion or scroll by accident.
+- R3 in the dungeon uses the class ability. Menu (Start): a tap pauses, holding it switches Auto / Manual. View (Select): a tap opens the hero's window,
+  holding it the journal, at the page that flashes if one does. All of it belongs to the actions that had those buttons, so saved layouts need no change. `TapHold` is the one
+  place that tells a tap from holding; Heal, Ranged and Inventory use it too.
+- An ability pressed while the hero is busy, on the keyboard as well, is kept and used when they are free (`QuickKeys.ABILITY`). A guest's goes to the
+  host, which waits by itself.
+- The view slides just far enough to show the enemy that is locked on when it is off the screen or behind the interface, and goes back a second after
+  aiming ends (`Reveal`, `TargetView`). Not with the mouse, and not once the player has dragged the view.
+- "Sticky Aiming Cursor": aiming by hand, the cursor goes at 45% of its speed over an enemy. It is never pulled anywhere. On by default.
+- With Modern the cursor is only there for aiming and in the inventory. Elsewhere the stick has to be pushed for a second, so that pressing R3 does
+  not bring it up, and it goes away after two seconds without moving.
+- With Modern every menu screen shows at once which button is marked, and so does the title after the tutorial with either preset.
+- With either preset the mouse's pointer is only there for whoever uses mouse or keyboard (`MousePointer`). Any button or stick of the controller
+  hides it, and moving or clicking the mouse or pressing a key brings it back at once. The window hides it: a see-through picture is a black square on Windows.
+- What the controller is on in menus and windows has white corners, as in the inventory (`Corners`), and no longer a yellow frame. The mouse has them too,
+  on everything that can be clicked: menus, windows, links, and what lies over the dungeon (`Focus.hover`).
+- The picture of the controller has both presets at the top: a click, or holding Select, switches and shows the other one at once. The tutorial begins
+  with that picture, and no longer asks before it. The settings have it too, beside the preset button they already had.
+- The items in the boxes for the quick heal and the ranged button are never faded, just like in the quickslots. With the full interface and enough
+  room the first is right of the portrait's bars and the second left of the quickslots, like L2 and R2.
+- While no ability is ready, the ability button of the Modern preset uses the item of the class (`ClassItem`): cloak, holy tome, staff or bow. A busy
+  hero uses it as soon as they are free. Warriors and duelists have no such item.
+- The tutorial and the guide say that things are picked up by walking over them in real time, and with the select button otherwise.
+- New Game and Menu on the game over screen can be reached with the direction pad or stick and pressed with the select button (`GameOver`).
+  With the Modern preset New Game is marked by itself, a second after it appears.
+- The Gameplay tab is the first one in the settings, and the one they open with. Language is the last.
+- The controller picture has Classic and Modern at the bottom in the middle, above "Hold A to swap".
+- The attack mode is Auto or Manual. Off is gone; a saved Off, or one from a player with an older version, counts as Manual.
+- Every game and the tutorial start with the full-size inventory closed (`InventoryClosedMixin`). Once open, it stays open from floor to floor.
+- Quickslots 11 and 12 have the keys - and =. The game's zoom moves to [ and ], and to - and + on the number pad.
+- The menus can be used with a controller again after a dungeon. The game's loading screen forgets every key listener, and `MenuNav` only registered once.
+- Back on the title asks before it closes the game when a controller is in use (`Quit`). Mouse and keyboard close it at once, as before.
+- Vibration: a light tick when another enemy is locked on, two short ones for nothing to throw, an empty wand or no clear shot (`Feel`).
+- "Step Speed": how fast a held stick or D-pad goes from one thing to the next. The middle is how it was.
+- Checks: `TapHoldTest`, `RevealTest`, `PadReaderTest`, `PadTipsTest`; `engine` for the ability; in windows for the rest. Not yet with a real controller.
+
+### The controller, with what each button does
+
+- "Show Controller" in Control Settings: the player's own kind of controller, one of eight, with a line from
+  every button to what it does. Pages for the dungeon, aiming, the inventory and the wheels. For both presets, and always the player's own layout: what
+  they have changed is green, what does nothing is faded.
+- Whatever is pressed lights up, so it also shows whether a button works. L1 and R1 change the page (the D-pad on a GameCube controller),
+  holding Back closes it, and clicking a label changes its button.
+- Smaller screens get the words in two columns below the controller, or alone.
+- Drawn in code (`PadShapes`, `PadArt`), without the desktop classes of Java, which the game's own Java may not have. `PadWords` has the words,
+  `PadSheet` the places.
+- Checks: `PadSheetTest` for every controller, page and preset, and that the tips at the bottom of the screen name nothing that is missing here; in windows for the rest.
+
+### Extra quickslots to begin with
+
+- Whoever has never chosen gets one long row with as many extra slots as fit on their screen then, up to six (`SlotRoom`, `SlotBar.begin`). The number is
+  kept, so that no item is lost from sight when the window gets smaller. A choice made before stays.
+- Known, and older than this: `quest` fails about once in 25 runs, when the question at the ladder to the mine does not come.
+
+### The tutorial
+
+- Every mod teaches its own part: a class named under `spdcoop-tutorial` in its `fabric.mod.json`, which implements `TutorialPart` (`api/tutorial`). It has
+  lessons, pages, tips, and perhaps a question to ask first. No mod knows another's, and one that is not installed is not mentioned.
+- The title screen asks "Play The Tutorial?" if a mod that `asks()` has something new: real time, controller and co-op do. "Later" asks again the next time the
+  game starts. Connecting a controller for the first time asks once more. Later on it is "Play Tutorial" in the Gameplay Settings, outside a game.
+- With a controller connected, the first question is Classic or Modern. Lessons and texts go by the answer, by the player's own buttons, and by what was
+  touched last, controller or keyboard (`Buttons`).
+- The practice room (`Practice`, `PracticeLevel`) is a game that never happened: `NoTraceMixin` stops all writing of files but the key bindings, and badges and
+  journal are read again afterwards. Nobody dies there. The box at the top says what to do; "Skip" is also in the pause menu.
+- The journal's Guide has the pages of every mod below those of the game. They are not in the game's `Document`, which decides what lies in the dungeon.
+- "Tips During Play": one line in the log the first time something is useful, once ever and at most one a minute. Whoever has done the lesson gets no tip.
+- Checks: `CourseTest`; `tutorial` for every mod's part, and that all files are the same after practice; in windows both presets, the keyboard, and an
+  installation with only some of the mods. Not yet with a real controller.
+
+### Fixes from playing together, 2026-12-24
+
+- An item, throw or ability asked for in a network game waits for the hero in a place of its own (`Player.order`). A held stick asks for steps many times
+  a second and used to take its place, so that a heal was lost. Walking now waits behind it.
+- A hero who falls again before they have their backpack back leaves no second one, and the first stays where it lies. It used to move. Nothing goes into a
+  bag until the backpack is found, so there is never anything more to lose.
+- With attacks by hand, a click or the cursor on a friend within reach strikes them (`NetGame.strike`, sent as the target; an older host ignores it).
+  Walking into them, a held attack and Auto never do. Throws and wands already hit a friend they are aimed right at.
+- The game's own end screen came up whenever the dungeon screen was made anew with a fallen hero in it, as after a resize. Not in a network game any more.
+- A fallen player goes from friend to friend with L1/R1, L2/R2, the D-pad or the left stick. The tips show L2 and R2.
+- What a hero threw is not picked up from the cell beside if it lies in a door, which it may be holding open.
+- Modern: the cursor shows after 0.1 s of its stick. The pause menu is the game's own again.
+- A minimised window has no pixels, and the game made its texts in size 0: "No cap character found in font", and empty names later (`PixelScaleMixin`).
+- A controller SDL doesn't know that was made for the first Switch counts Y, B, A, X, so A and Y were swapped (`PadNames.switchOrder`).
+- Switch 2 controllers on a cable: SDL needs libusb for them, which the build takes from the pyOCD project's package, by its checksum (LGPL 2.1, unchanged).
+  They do not work over Bluetooth. Not tried with a real one.
+- A well of awareness broke the floor for everyone on it, as its effect was added to nothing on a host without a window. And what landed on a hosted floor
+  pressed nothing: wells ignored it, traps stayed set and doors shut (`LandedMixin`). Both are as in the original now.
+- The Tengu's fight stopped for good when he was half beaten: `PrisonBossLevel` clears the enemy marker of the screen, which a host has none of, so he was
+  gone and the floor stayed shut. A saved run that is stuck there goes on in the hallway (`TenguFightMixin`). Whenever he rebuilds the floor, heroes who would be
+  inside the rock join the one who set it off. The Dwarf King's door waits for everybody too (`KingDoorMixin`).
+- `boss`, `bosses`: two heroes play all five boss fights to the end.
+- The rot lashers of floor 7 heal, notice and strike as often as turn by turn: the original's own, meant to be gone round or burned.
+- Checks: `net`, `fall`, `choices`, `solo` (`lasher`), `PadReaderTest`; in windows striking, falling, watching, a resize and a minimised window.
+
 ### To try with a real controller
+
+Items 5 and 9 are for the Modern preset. With Classic, R3 switches Auto / Manual at once and Menu only pauses.
 
 1. Inventory: L2 and R2 go between quick items, worn and bag; L1 and R1 change the bag.
 2. X on a bag item: into the first free slot; on an item in a slot: out. With all of them full: pick one to replace.
 3. The same with "Item Wheel Only": the wheel opens to pick a part, all can be reached with the stick.
 4. L1 and R1 go through the quickslots only, the top row and then the lower one.
-5. Hold Y: quick menu. L4: nothing, unless it was given something. R3: Auto / Manual in the dungeon.
+5. Hold Y: quick menu. L4: nothing, unless it was given something. R3 in the dungeon: the class ability.
 6. L3 in the inventory: examine, again to search. R3 there: Wait, and in a network game AFK and back.
 7. Next to an enemy in a network game the "Wait" hint is faded.
 8. R2: tap to lock on, left stick from enemy to enemy, R2 or A to throw, B to cancel. Hold R2 for the wheel. How fast a held stick steps.
+9. Hold View for the journal, hold Menu for Auto / Manual. How strong the ticks feel, the sticky cursor, and Step Speed.
