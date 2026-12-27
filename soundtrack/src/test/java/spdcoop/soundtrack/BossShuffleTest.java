@@ -33,9 +33,10 @@ class BossShuffleTest {
 	}
 
 	@Test void whatIsNewComesFirst() {
-		written = "5|GONE,BOSS";
+		written = "5|GONE,BOSS,BOSS_3";
 		assertEquals(Clip.BOSS_2, next("10"));
 		assertEquals(Clip.BOSS, next("15"));
+		assertEquals(Clip.BOSS_3, next("20"));
 		written = "nonsense";
 		assertTrue(Clip.BOSSES.contains(next("5")));
 	}
