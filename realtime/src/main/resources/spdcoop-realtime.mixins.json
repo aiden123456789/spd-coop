@@ -44,7 +44,21 @@
     "BloomCueMixin",
     "SneakCueMixin",
     "SharpCueMixin",
-    "SmiteCueMixin"
+    "SmiteCueMixin",
+    "HolyBuffMixin",
+    "HolySpellMixin",
+    "IlluminatedMixin",
+    "LitEnemyMixin",
+    "LitStrikeMixin",
+    "LitWandMixin",
+    "LitArtifactMixin",
+    "HolyWeaponMixin",
+    "HolyArmorMixin",
+    "HolyMeleeMixin",
+    "HolyBareMixin",
+    "HolyImageMixin",
+    "HolyBonesMixin",
+    "HolyPrickMixin"
   ],
   "client": [
     "HeroSelectMixin",

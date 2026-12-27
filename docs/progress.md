@@ -877,6 +877,13 @@ Not checked: two computers, the firewall prompt.
 - Whoever puts an item there still reaches the class ability by its symbol on the screen, or by a button for "Class ability" in the control settings.
 - Checked without a window in `TurnCheck`. The picking itself and the held stick have not been tried with a controller.
 
+## A cleric's spells for the whole party (2026-12-27)
+
+- Guiding light: whoever makes the next physical attack on an enemy that a cleric has lit is sure to hit, unless their weapon is too heavy. It was so for the cleric only, and a friend's blow put the light out for nothing. The enemy remembers who lit it and how good they were then (`IlluminatedMixin`), so the talent Searing Light (+3 / +5) counts for a friend's blow, and a priest's flare (level + 5) goes off for a friend's blow, wand or artifact.
+- Holy weapon and holy ward: `HolyShare.frame` puts the same effect on every hero within 5 tiles of a cleric who has it, on every beat, and takes it off when they leave or it ends. It has the cleric's time left and strength: 2 damage and 1 block, or a paladin's 6 and 3. A paladin's other spells make it longer for all.
+- What is lent never turns off a friend's own enchantment or glyph, which the spell does to a cleric who is no paladin.
+- Checked without a window in `HolyCheck`. Not played with two people.
+
 ## What is left
 
 - Phase 5: playable monsters, and five people playing a run to its end. Everything else in the phase is built.

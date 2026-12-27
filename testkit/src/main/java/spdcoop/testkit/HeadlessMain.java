@@ -63,6 +63,7 @@ public final class HeadlessMain {
 			quietStart();
 			ownEyes();
 			LootCheck.run(HeadlessMain::check);
+			HolyCheck.run(HeadlessMain::check);
 		});
 		part("net", () -> NetCheck.run(HeadlessMain::check));
 		part("floor", () -> FloorCheck.run(HeadlessMain::check));
