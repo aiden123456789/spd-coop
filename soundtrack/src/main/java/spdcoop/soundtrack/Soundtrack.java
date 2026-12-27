@@ -68,7 +68,9 @@ public final class Soundtrack {
 	}
 
 	private static final Speakers SPEAKERS = new Speakers();
-	private static final Score SCORE = new Score(SPEAKERS, new Random());
+	private static final String BOSS_ORDER = "spdcoop_boss_music";
+	private static final BossShuffle BOSS_MUSIC = new BossShuffle(() -> GameSettings.getString(BOSS_ORDER, "", 4000), s -> GameSettings.put(BOSS_ORDER, s), new Random());
+	private static final Score SCORE = new Score(SPEAKERS, new Random(), depth -> BOSS_MUSIC.next(Dungeon.seed + " " + depth));
 	private static final Steps STEPS = new Steps(SPEAKERS, () -> SPEAKERS.effect("wet_footsteps.ogg", Soundtrack.soundVolume));
 	private static final Random RANDOM = new Random();
 	private static final Drips DRIPS = new Drips(() -> SPEAKERS.drip(RANDOM.nextFloat()), Drips.SECONDS, RANDOM);

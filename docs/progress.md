@@ -884,6 +884,14 @@ Not checked: two computers, the firewall prompt.
 - What is lent never turns off a friend's own enchantment or glyph, which the spell does to a cleric who is no paladin.
 - Checked without a window in `HolyCheck`. Not played with two people.
 
+## More boss music (2026-12-27)
+
+- A new boss gets the next piece of a shuffled list, looped until it is dead (`BossShuffle`, `Clip.BOSSES`). When all have been heard the same order begins again. The order is in the settings, so it goes on after a restart; the same boss of the same run keeps its music.
+- `boss_music_two`: the recording was one piece of 49.33 s twice over, with a short bump where they met. The loop is one of them, cut on the beat. Peak -11.6 dB and -18.3 LUFS; the first has -11.5 and -18.7. New pieces go to the same peak.
+- Six pieces of it, made with `corrupt.py piece`, are overlays in the dungeon like the six of the first: `boss_two_piece_one` to `_six`, peaks of -12.3 dB.
+- In a network game every window has its own order, so two players may hear different music for one boss.
+- Checks: `BossShuffleTest`, `ScoreTest`. Not heard in the game.
+
 ## What is left
 
 - Phase 5: playable monsters, and five people playing a run to its end. Everything else in the phase is built.

@@ -7,6 +7,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.function.IntFunction;
 
 /**
  * Decides what plays when. In the dungeon the silent ambience never stops; it is alone for a while,
@@ -29,6 +30,10 @@ final class Score {
 
 	private final Deck deck;
 	private final Random random;
+	/** The music for the boss of this floor. */
+	private final IntFunction<Clip> bossMusic;
+	/** What plays for the boss there is now. */
+	private Clip boss = Clip.BOSS;
 	private final Map<Clip, Line> lines = new EnumMap<>(Clip.class);
 	private final List<Clip> bag = new ArrayList<>();
 	private Mood mood = Mood.WANDER;
@@ -44,7 +49,8 @@ final class Score {
 	private float noPiano;
 	private static final float FALL = 2;
 
-	Score(Deck deck, Random random) {
+	Score(Deck deck, Random random, IntFunction<Clip> bossMusic) {
+		this.bossMusic = bossMusic;
 		this.deck = deck;
 		this.random = random;
 	}
@@ -133,7 +139,7 @@ final class Score {
 			}
 			case FIGHT -> {
 				if (boss == BossWatch.Boss.SEEN) break;
-				drop(Clip.BOSS, BOSS_FADE);
+				drop(this.boss, BOSS_FADE);
 				fade = BOSS_FADE;
 				mood = Mood.FIGHT_ENDS;
 			}
@@ -158,7 +164,8 @@ final class Score {
 	}
 
 	private void fight() {
-		play(Clip.BOSS, true, 1, 0);
+		boss = bossMusic.apply(depth);
+		play(boss, true, 1, 0);
 		mood = Mood.FIGHT;
 	}
 

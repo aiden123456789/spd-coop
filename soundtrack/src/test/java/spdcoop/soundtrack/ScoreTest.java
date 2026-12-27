@@ -42,7 +42,7 @@ class ScoreTest {
 	}
 
 	private final Tape tape = new Tape();
-	private final Score score = new Score(tape, new Random(7));
+	private final Score score = new Score(tape, new Random(7), depth -> depth == 10 ? Clip.BOSS_2 : Clip.BOSS);
 
 	private void run(float seconds, Where where, int depth, Boss boss) {
 		for (float t = 0; t < seconds; t += DT) score.tick(DT, where, depth, boss);
@@ -145,6 +145,16 @@ class ScoreTest {
 		assertEquals(Set.of(Clip.SILENT), now());
 		run(21, Where.DUNGEON, 5, Boss.NONE);
 		assertEquals(2, now().size());
+	}
+
+	@Test void theNextBossHasOtherMusic() {
+		run(10, Where.DUNGEON, 5, Boss.SEEN);
+		assertEquals(Set.of(Clip.SILENT, Clip.BOSS), now());
+		run(5, Where.DUNGEON, 5, Boss.NONE);
+		run(200, Where.DUNGEON, 10, Boss.SEEN);
+		assertEquals(Set.of(Clip.SILENT, Clip.BOSS_2), now());
+		run(5, Where.DUNGEON, 10, Boss.NONE);
+		assertFalse(now().contains(Clip.BOSS_2));
 	}
 
 	@Test void aBossKilledDuringTheFadeGetsNoMusic() {
