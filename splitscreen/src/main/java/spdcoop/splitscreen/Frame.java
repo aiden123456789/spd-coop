@@ -49,7 +49,7 @@ final class Frame {
 				Gdx.app.exit();
 				return 0;
 			}
-			// Only the first player has a keyboard. Before their window is in here this would make it the active one, on which GLFW in another process crashes.
+			// The first player's window reads the keyboard for all, see Keyboard. Before their window is in here this would make it the active one, on which GLFW in another process crashes.
 			case HAS_KEYBOARD -> {
 				if (Win32.inside(first)) Win32.keyboard(first);
 				return 0;

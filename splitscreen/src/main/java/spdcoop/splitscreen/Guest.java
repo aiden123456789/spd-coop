@@ -1,6 +1,7 @@
 package spdcoop.splitscreen;
 
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.TitleScene;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
@@ -14,7 +15,10 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
+import java.util.function.BooleanSupplier;
 import org.lwjgl.openal.AL10;
 import spdcoop.api.LocalPads;
 import spdcoop.client.NetGame;
@@ -26,6 +30,9 @@ public final class Guest {
 	private static volatile int port;
 	private static volatile LocalPads.Pad pad;
 	private static volatile boolean front = true;
+	/** What was typed on the keyboard, if it is this player who has it. See {@link Keyboard}. */
+	private static final Queue<String> keys = new ConcurrentLinkedQueue<>();
+	private static boolean escape;
 	private static volatile Panes.Pane pane;
 	/** The number of the window that this one is to be a part of. Written before {@link #pane}. */
 	private static volatile long inside;
@@ -76,6 +83,8 @@ public final class Guest {
 		listening = true;
 		LocalPads.handed = () -> pad;
 		LocalPads.front = () -> front;
+		BooleanSupplier own = LocalPads.escape;
+		LocalPads.escape = () -> escape || own.getAsBoolean();
 		LocalPads.shake = (id, strength, ms) -> tell(Splitscreen.SHAKE + strength + " " + ms);
 		Thread t = new Thread(Guest::listen, "split-input");
 		t.setDaemon(true);
@@ -89,6 +98,7 @@ public final class Guest {
 					port = Integer.parseInt(line.substring(Splitscreen.JOIN.length()));
 					JOIN.countDown();
 				}
+				else if (line.startsWith(Splitscreen.KEY)) keys.add(line.substring(Splitscreen.KEY.length()));
 				else if (line.startsWith(Splitscreen.PAD)) pad = PadLine.read(line.substring(Splitscreen.PAD.length()));
 				else if (line.startsWith(Splitscreen.PANE)) {
 					String[] p = line.substring(Splitscreen.PANE.length()).split(" ", 2);
@@ -138,8 +148,17 @@ public final class Guest {
 		return true;
 	}
 
+	private static void type() {
+		escape = false;
+		for (String line; (line = keys.poll()) != null; ) {
+			escape |= Keyboard.presses(line, Input.Keys.ESCAPE);
+			Keyboard.press(line, Gdx.input.getInputProcessor());
+		}
+	}
+
 	/** Called on every frame. */
 	public static void frame() {
+		type();
 		if (!here) tell(Splitscreen.HERE);
 		here = true;
 		if (pane != placed) {
@@ -150,7 +169,7 @@ public final class Guest {
 		if (placed != null && drawn < AGAIN && (++drawn == 3 || drawn == AGAIN)) SplitWindow.again();
 		SplitWindow.front(front);
 		if (SplitWindow.focused() != focused) tell(Splitscreen.FOCUS + ((focused = !focused) ? 1 : 0));
-		// The player has nothing but the controller, so its buttons and frames show from the beginning.
+		// Whoever has a controller here has nothing else, so its buttons and frames show from the beginning.
 		LocalPads.Pad now = pad;
 		if (now != null && seen == null) ControllerHandler.controllerActive = true;
 		seen = now;
