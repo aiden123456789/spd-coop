@@ -847,7 +847,8 @@ Not checked: two computers, the firewall prompt.
 - `Sips` refuses a known potion whose effect the hero still has, and says so. What runs out by itself (invisibility, purity, haste,
   levitation, mind vision and so on) can be drunk again when half of it is over; healing and shielding when less than a tenth of the
   hero's health is left of the last one. Healing and shields from anything else than a bottle do not count.
-- At full health there is no shielding, and no healing either unless it cures something.
+- At full health there is no healing unless it cures something. Shielding is allowed then, since the shield goes on top; only the
+  healing button never takes it for a hero who is not hurt.
 - One hook in `Potion.execute`, so it holds for the bag, the quickslots and the healing button. In a network game the host decides.
 - Checks: `QolCheck.sips`.
 

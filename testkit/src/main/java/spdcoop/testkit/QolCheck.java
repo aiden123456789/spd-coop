@@ -587,18 +587,24 @@ final class QolCheck {
 			two(shield);
 			hero.buff(Barrier.class).detach();
 			hero.HP = hero.HT;
+			shield.quantity(2);
+			boolean button = Heal.use(hero) == null && shield.quantity() == 2;
 			sip(shield);
-			boolean full = shield.quantity() == 1 && said.contains(GLog.WARNING + "You are at full health.");
+			boolean full = shield.quantity() == 1 && hero.buff(Barrier.class) != null && hero.HP == hero.HT;
+			sip(shield);
+			boolean once = shield.quantity() == 1 && said.stream().anyMatch(t -> t.contains("You just used a") && t.contains(shield.name()));
+			r.check("a shield can be put up at full health, but not twice, and not by the healing button", full && once && button, full + " " + once + " " + button + " " + said);
+			said.clear();
 			PotionOfHealing heal = new PotionOfHealing();
 			two(heal);
 			hero.buff(Healing.class).detach();
 			hero.HP = hero.HT;
 			sip(heal);
-			boolean fullToo = heal.quantity() == 1;
+			boolean fullToo = heal.quantity() == 1 && said.contains(GLog.WARNING + "You are at full health.");
 			Buff.affect(hero, Poison.class).set(5);
 			sip(heal);
 			boolean cures = hero.buff(Poison.class) == null;
-			r.check("nobody drinks shielding or healing at full health, but for a cure", full && fullToo && cures, full + " " + fullToo + " " + cures + " " + said);
+			r.check("nobody drinks healing at full health, but for a cure", fullToo && cures, "" + fullToo + " " + cures + " " + said);
 
 			PotionOfInvisibility unknown = new PotionOfInvisibility();
 			two(unknown);

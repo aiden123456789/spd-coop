@@ -51,7 +51,8 @@ import java.util.WeakHashMap;
 
 /**
  * Keeps a player who clicks twice from drinking twice. What lasts for a time can be drunk again when half of it is over.
- * Healing and shielding wait until next to nothing of the last one is left, and are not drunk at full health.
+ * Healing and shielding wait until next to nothing of the last one is left. Healing is not drunk at full health, but a shield
+ * goes on top of that, and is best put up before a fight.
  */
 public final class Sips {
 	/** Healing or a shield of less than this part of the hero's health no longer stands in the way of the next. */
@@ -113,7 +114,7 @@ public final class Sips {
 			return why + " You can use another in " + wait + (wait == 1 ? " turn." : " turns.");
 		}
 		if (h.HP < h.HT) return null;
-		if (p instanceof PotionOfShielding || p instanceof PotionOfHealing && CURED.stream().allMatch(c -> h.buff(c) == null)) return "You are at full health.";
+		if (p instanceof PotionOfHealing && CURED.stream().allMatch(c -> h.buff(c) == null)) return "You are at full health.";
 		return null;
 	}
 
