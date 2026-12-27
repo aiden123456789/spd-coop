@@ -128,8 +128,10 @@ final class HeadlessSprites extends GamePatch {
 				String d = r.getDescriptor();
 				if (d.equals("Lcom/watabou/utils/PointF;") || d.equals("Lcom/watabou/noosa/particles/Emitter;")) {
 					// Callers use these straight away (effect positions, particle bursts).
+					code.add(new VarInsnNode(Opcodes.ALOAD, 0));
 					code.add(new LdcInsnNode(d.contains("PointF") ? "point" : "emitter"));
-					code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, HOOK_OWNER, "spriteObject", "(Ljava/lang/String;)Ljava/lang/Object;", false));
+					code.add(new LdcInsnNode(m.name));
+					code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, HOOK_OWNER, "spriteObject", "(Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/Object;", false));
 					code.add(new org.objectweb.asm.tree.TypeInsnNode(Opcodes.CHECKCAST, r.getInternalName()));
 				} else {
 					code.add(new InsnNode(Opcodes.ACONST_NULL));
@@ -157,6 +159,13 @@ final class HeadlessSprites extends GamePatch {
 			code.add(new VarInsnNode(Opcodes.ALOAD, icon ? 4 : 3));
 			code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, HOOK_OWNER, "status", "(Ljava/lang/Object;ILjava/lang/String;I[Ljava/lang/Object;)V", false));
 			return 5;
+		}
+		if (m.name.equals("bloodBurstA") && args.length == 2) {
+			code.add(new VarInsnNode(Opcodes.ALOAD, 0));
+			code.add(new VarInsnNode(Opcodes.ALOAD, 1));
+			code.add(new VarInsnNode(Opcodes.ILOAD, 2));
+			code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, HOOK_OWNER, "blood", "(Ljava/lang/Object;Lcom/watabou/utils/PointF;I)V", false));
+			return 3;
 		}
 		if (m.name.equals("reset") && args.length == 4 && args[2].getInternalName().endsWith("/items/Item")) {
 			for (int i = 0; i < 3; i++) {

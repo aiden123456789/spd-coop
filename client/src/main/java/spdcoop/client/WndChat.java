@@ -1,9 +1,8 @@
 package spdcoop.client;
 
-import com.badlogic.gdx.Gdx;
-import com.badlogic.gdx.Input;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
 import com.watabou.input.PointerEvent;
+import spdcoop.api.LocalPads;
 
 /** The chat while playing. The dungeon goes on behind it. */
 final class WndChat extends Window {
@@ -21,6 +20,6 @@ final class WndChat extends Window {
 	@Override
 	public synchronized void update() {
 		super.update();
-		if (parent != null && Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) hide();
+		if (parent != null && LocalPads.escape.getAsBoolean()) hide();
 	}
 }

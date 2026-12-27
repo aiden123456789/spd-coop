@@ -774,8 +774,8 @@ Not checked: two computers, the firewall prompt.
   what `Loudness.USUAL` takes away, so none plays quieter than it was recorded.
 - Checks: `ScoreTest`. Not heard in the game yet.
 
-- 2026-12-25: pipe organ, flute and Bowser's castle are gone, 28 overlays are left. The others are as loud as the loud ones now (4.6 dB more,
-  same note 3.5 dB), but for weird percussion, which is as it was.
+- 2026-12-25: pipe organ, flute, Bowser's castle and weird percussion are gone, 27 overlays are left. The others are as loud as the loud ones now (4.6 dB more,
+  same note 3.5 dB).
 
 ## Boss rewards for every player. Built 2026-12-25
 
@@ -784,6 +784,78 @@ Not checked: two computers, the firewall prompt.
   Dwarf King's crowns (`MoreCrownsMixin`). The key to the stairs stays one. Solo play is untouched.
 - 2026-12-26: these replaced the version of branch `brandon`, and its rule `masks` is gone (brandoncamp16). A `server.txt` that still has it works.
 - Checks: `ChoiceCheck` +2, played in a hosted game with two heroes. Not played in a real window yet.
+
+## Branch `merging-branches`. Made 2026-12-25
+
+- main, `multiplayer-fixes`, `splitscreen` (which has `tutorial-controls`), `boss-rewards` and `remove-weird-percussion` in one. Not in it: `brandon`, and
+  the old `revive` mod, whose place `server/.../Reviving` has taken.
+- The one conflict was the list of mixins in `spdcoop-server.mixins.json`; both sides are kept.
+- Checks: the unit tests that run without Gradle, and the boss rewards in a hosted game with two heroes. Not built with Gradle or started in a window yet.
+
+## Splitscreen keyboard, black spots, a bar that stayed. Built 2026-12-26
+
+- Any one player can have keyboard and mouse in splitscreen: whoever has no controller, or the first if all have one. Windows still gives the
+  keyboard to the first window; `Keyboard` stands before its input and passes keys on to the other window (`KEY` lines), which feeds them to its own
+  input. The mouse works in whichever part it is over, as before. Clicking a controller in the Splitscreen window swaps it for keyboard and mouse.
+- Whoever has the keyboard also gets player 1's key bindings when their window opens. `LocalPads.escape` replaces asking the keyboard directly.
+- Black areas: a window never worked out anew which cells can be seen (`Level.discoverable`) when walls went. `FloorNews` does it now whenever
+  terrain changes, for the Tengu's floors, mining, the DM-300 and the gnoll geomancer.
+- The geomancer counts as alive in a window even at 0 HP (`inFinalBracket` is not saved), so the bar over the targeted enemy stayed where he
+  died. `NetGame.remove` takes the target off it.
+- Checks: `SplitTest` +2; `FloorCheck.compare` looks at what can be seen, `BossCheck` opens rock. The Tengu's whole fight with two heroes failed
+  this before and passes now. Not tried in real windows: the keyboard, and the bar.
+
+## Size of buttons and text, stronger shopkeepers. Built 2026-12-26
+
+- The game shows its Interface Scale only in a window with room for 3X, so it was missing in half a screen. `UiScale` puts one of ours in its place,
+  "UI Scale", always there. The large interface may be scaled as long as 360 x 160 fit (the game asks for 360 x 200), so half of
+  1920 x 1080 has 2X and 3X. With room for one size only a line says so. Whole steps only, as everything is pixel art.
+- What is taken without a choice is as before (`UiRoomMixin` only lets larger choices through). Changing it leaves the dungeon's zoom alone.
+- A shopkeeper who fights does 5 more damage with everything, fists and spells (`AngryShopkeeper.EXTRA`). Fire, frost and blindness did none before
+  and do 5 now; for those the damage comes first, or it would thaw whoever was frozen.
+- Checks: `UiScaleTest`, `ShopkeeperCheck` +4 and all of it passed. The setting has not been seen in a window yet.
+
+## Effects in multiplayer, and the cursed wand that holds its user. Built 2026-12-27
+
+- The host only told of bolts, thrown items, sprites, text and sounds. Whatever else the rules draw was lost: beams (disintegration),
+  lightning, chains, flares, particles, splashes, blood, knockbacks, screen flashes and shakes, level-up stars, "boss slain". Now `Stage`
+  and the `Fx...Mixin` classes tell of them, as a `Pose` whose name starts with `fx:`, and `FxPlayer` makes them in the window with the
+  game's own classes. `Fx` has the list. Particles go by the name of the constant that holds them. What follows a shot waits for it to land.
+- Particles that never end are left out: they belong to an effect or a gas, which every window has itself.
+- DM-300's sparks fly to the coil that is on, which the game remembered until its rules forgot it. A window runs no rules, so
+  they went on flying to the first coil. `CoilSparks` makes it look again.
+- A cursed wand can take its user out of time for 100 turns, which took up to 75 s here, with no icon. Now it is 20 turns at the quick
+  pace (up to 5 s), with an icon and the turns left, also for the hourglass. Bosses then come back to that hero.
+- Checks: `FxCheck` (`-Ponly=effects`). A one-off run sent all 38 kinds to a window's code and compared what it made. Not seen in a window yet.
+
+## A potion of shielding heals too. Built 2026-12-27
+
+- The healing button, its box and its wheel know the potion of shielding, once it is identified. The button takes it only when nothing
+  but water is left besides; against water it is weighed like a healing potion. It waits while a shield still holds or a potion still heals.
+- Check: "a potion of shielding comes after everything that heals" in `QolCheck`.
+
+## Charmed heroes stop swinging. Fixed 2026-12-27
+
+- A hero charmed by a succubus went on trying to hit her, and the game refused every time, with a message, 40 times a second. Now the
+  automatic attack passes over whoever charmed the hero and goes on by itself when the charm ends. A click or press on her says why not,
+  at most once a second.
+- Check: "a charmed hero" in `QolCheck`.
+
+## No second potion by accident. Built 2026-12-27
+
+- `Sips` refuses a known potion whose effect the hero still has, and says so. What runs out by itself (invisibility, purity, haste,
+  levitation, mind vision and so on) can be drunk again when half of it is over; healing and shielding when less than a tenth of the
+  hero's health is left of the last one. Healing and shields from anything else than a bottle do not count.
+- At full health there is no healing unless it cures something. Shielding is allowed then, since the shield goes on top; only the
+  healing button never takes it for a hero who is not hurt.
+- One hook in `Potion.execute`, so it holds for the bag, the quickslots and the healing button. In a network game the host decides.
+- Checks: `QolCheck.sips`.
+
+## `main` into `brandon`, 2026-12-27
+
+- Both had an own `GameScene.bossSlain` for the host: it brings bosses of a public dungeon back, and tells the windows to show the banner. One does both now.
+- `Heal.best` keeps the cheaper loop and has the rule for potions of shielding.
+- Checks: all headless parts; in hidden windows the title, UI Scale in the settings, and a second player joining in splitscreen.
 
 ## What is left
 

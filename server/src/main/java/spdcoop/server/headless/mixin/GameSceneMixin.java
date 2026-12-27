@@ -3,6 +3,7 @@ package spdcoop.server.headless.mixin;
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.effects.CheckedCell;
+import com.shatteredpixel.shatteredpixeldungeon.effects.Ripple;
 import com.shatteredpixel.shatteredpixeldungeon.effects.TargetedCell;
 import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.CellSelector;
@@ -12,6 +13,7 @@ import com.shatteredpixel.shatteredpixeldungeon.windows.WndBag;
 import com.watabou.noosa.particles.Emitter;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
+import spdcoop.server.Fx;
 import spdcoop.server.headless.Stage;
 
 /** Rule code adds creatures, items and gases through the scene, so these still have to work. */
@@ -46,10 +48,26 @@ abstract class GameSceneMixin {
 		Stage.checked(pos, source);
 		return null;
 	}
-	/** @author spd-coop @reason the banner is for a window */
-	@Overwrite public static void bossSlain() { if (Stage.slain != null) Stage.slain.run(); }
 	/** @author spd-coop @reason no window */
 	@Overwrite public static Emitter emitter() { return Stage.emitter(); }
 	/** @author spd-coop @reason no window */
-	@Overwrite public static Emitter floorEmitter() { return Stage.emitter(); }
+	@Overwrite public static Emitter floorEmitter() { return Stage.floorEmitter(); }
+	/** @author spd-coop @reason the players' windows show it */
+	@Overwrite public static void flash(int color, boolean lightmode) { Stage.fx(Fx.FLASH, color, lightmode ? 1 : 0, Stage.forAll()); }
+	/** @author spd-coop @reason the players' windows show it */
+	@Overwrite public static void flash(int color) { flash(color, true); }
+	/** @author spd-coop @reason the players' windows show it */
+	@Overwrite public static Ripple ripple(int pos) {
+		Stage.fx(Fx.RIPPLE, pos);
+		return null;
+	}
+	/** @author spd-coop @reason the players' windows show it */
+	@Overwrite public static void discoverTile(int pos, int oldValue) { Stage.fx(Fx.DISCOVER, pos, oldValue); }
+	/** @author spd-coop @reason the players' windows show it, and a public dungeon brings the boss back */
+	@Overwrite public static void bossSlain() {
+		if (Stage.slain != null) Stage.slain.run();
+		Stage.fx(Fx.SLAIN);
+	}
+	/** @author spd-coop @reason the player's window shows it */
+	@Overwrite public static void showlevelUpStars() { Stage.fx(Fx.STARS); }
 }

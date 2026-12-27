@@ -439,6 +439,7 @@ final class FloorCheck {
 		out.put("passable", bits(l.passable));
 		out.put("blocks sight", bits(l.losBlocking));
 		out.put("burnable", bits(l.flamable));
+		out.put("can be seen", bits(l.discoverable));
 		out.put("mapped", bits(l.mapped));
 		out.put("locked", l.locked);
 		Map<Integer, String> traps = new TreeMap<>(), plants = new TreeMap<>(), heaps = new TreeMap<>();

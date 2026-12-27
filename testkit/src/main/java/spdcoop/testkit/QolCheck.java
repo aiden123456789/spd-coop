@@ -4,9 +4,14 @@ import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Barrier;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Charm;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Healing;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Hunger;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Invisibility;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.LostInventory;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Poison;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
@@ -21,7 +26,24 @@ import com.shatteredpixel.shatteredpixeldungeon.items.bombs.Bomb;
 import com.shatteredpixel.shatteredpixeldungeon.items.food.Food;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfFrost;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHaste;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHealing;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfInvisibility;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfLevitation;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfMindVision;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfPurity;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.elixirs.ElixirOfAquaticRejuvenation;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.elixirs.ElixirOfArcaneArmor;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.elixirs.ElixirOfDragonsBlood;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.elixirs.ElixirOfFeatherFall;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.elixirs.ElixirOfHoneyedHealing;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.elixirs.ElixirOfIcyTouch;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.elixirs.ElixirOfToxicEssence;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.PotionOfCleansing;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.PotionOfEarthenArmor;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.PotionOfMagicalSight;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.PotionOfShielding;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.PotionOfStamina;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.Wand;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfMagicMissile;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.SpiritBow;
@@ -34,8 +56,11 @@ import com.shatteredpixel.shatteredpixeldungeon.levels.RegularLevel;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.shatteredpixel.shatteredpixeldungeon.levels.features.LevelTransition;
 import com.shatteredpixel.shatteredpixeldungeon.levels.rooms.Room;
+import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
+import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.watabou.utils.PathFinder;
 import com.watabou.utils.Point;
+import com.watabou.utils.Signal;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
@@ -43,12 +68,14 @@ import java.util.Set;
 import java.util.function.BiPredicate;
 import spdcoop.api.AttackMode;
 import spdcoop.api.Junk;
+import spdcoop.realtime.Combat;
 import spdcoop.realtime.Heal;
 import spdcoop.realtime.Marks;
 import spdcoop.realtime.QuickKeys;
 import spdcoop.realtime.Ranged;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.Settings;
+import spdcoop.realtime.Sips;
 import spdcoop.realtime.Stairs;
 import spdcoop.realtime.mixin.WaterskinAccess;
 import spdcoop.server.Carried;
@@ -82,6 +109,9 @@ final class QolCheck {
 		c.searching();
 		c.healing();
 		c.quickHeal();
+		c.shielding();
+		c.charmed();
+		c.sips();
 		c.ranged();
 		c.order();
 		c.dressed();
@@ -395,6 +425,201 @@ final class QolCheck {
 		Settings.quickHeal(before);
 		r.check("the healing button takes what the player has chosen", usual && picked && kept && used, usual + " " + picked + " " + kept + " " + used);
 		r.check("and something else when that has run out", falls && taken, falls + " " + taken);
+	}
+
+	/** A potion of shielding is the last choice but for water, which is weighed as ever. */
+	private void shielding() {
+		open(2);
+		hero.HT = hero.HP = 100;
+		String before = Settings.quickHeal();
+		Heal.choose(null);
+		Waterskin water = hero.belongings.getItem(Waterskin.class);
+		if (water == null) (water = new Waterskin()).collect(hero.belongings.backpack);
+		((WaterskinAccess) water).spdcoop$volume(0);
+		PotionOfShielding shield = new PotionOfShielding();
+		PotionOfHealing potion = new PotionOfHealing();
+		shield.collect(hero.belongings.backpack);
+		potion.collect(hero.belongings.backpack);
+		forget(potion); // the game knows both or neither: one is the exotic kind of the other
+		boolean secret = !Heal.known(hero).contains(shield);
+		potion.identify();
+		boolean offered = Heal.known(hero).contains(shield);
+		boolean first = true;
+		for (int hp : new int[] {100, 95, 60, 50, 20, 1}) {
+			hero.HP = hp;
+			first &= Heal.next(hero) == potion;
+		}
+		((WaterskinAccess) water).spdcoop$volume(4);
+		hero.HP = 85;
+		boolean sip = Heal.next(hero) == water;
+		hero.HP = 20;
+		boolean drunk = Heal.use(hero) == potion;
+		run(3);
+		((WaterskinAccess) water).spdcoop$volume(0);
+		hero.HP = 20;
+		boolean waits = Heal.use(hero) == null && has(PotionOfShielding.class);
+		hero.buff(Healing.class).detach();
+		((WaterskinAccess) water).spdcoop$volume(4);
+		hero.HP = 85;
+		boolean stillSip = Heal.next(hero) == water;
+		hero.HP = 90;
+		((WaterskinAccess) water).spdcoop$volume(0);
+		boolean kept = Heal.use(hero) == null && has(PotionOfShielding.class);
+		hero.HP = 20;
+		boolean last = Heal.next(hero) == shield && Heal.use(hero) == shield;
+		run(3);
+		Barrier b = hero.buff(Barrier.class);
+		boolean works = b != null && b.shielding() > 50 && !has(PotionOfShielding.class);
+		new PotionOfShielding().collect(hero.belongings.backpack);
+		boolean once = Heal.use(hero) == null && has(PotionOfShielding.class);
+		Settings.quickHeal(before);
+		r.check("a potion of shielding is offered once it is known, and comes after everything that heals", secret && offered && first && drunk && last && works,
+				secret + " " + offered + " " + first + " " + drunk + " " + last + " " + works);
+		r.check("water is taken as before, and no shield is wasted", sip && stillSip && waits && kept && once, sip + " " + stillSip + " " + waits + " " + kept + " " + once);
+	}
+
+	/** A hero who is charmed waits it out, and is told so once and not 40 times a second. */
+	private void charmed() {
+		open(2);
+		hero.HT = hero.HP = 5000;
+		AttackMode before = Settings.attackMode();
+		int[] told = {0};
+		String line = Messages.get(Charm.class, "cant_attack");
+		Signal.Listener<String> ear = text -> {
+			if (text.contains(line)) told[0]++;
+			return false;
+		};
+		GLog.update.add(ear);
+		try {
+			List<Integer> free = new java.util.ArrayList<>();
+			for (int n : PathFinder.NEIGHBOURS8) if (level.passable[hero.pos + n] && Actor.findChar(hero.pos + n) == null) free.add(hero.pos + n);
+			Rat charmer = rat(free.get(0)), other = rat(free.get(1));
+			charmer.state = charmer.PASSIVE;
+			other.state = other.PASSIVE;
+			Settings.attackMode(AttackMode.AUTO);
+			run(1); // to look around
+			click(charmer.pos);
+			run(6);
+			boolean fights = charmer.HP < charmer.HT;
+			Buff.affect(hero, Charm.class, 8f).object = charmer.id();
+			int hp = charmer.HP;
+			run(4);
+			boolean waits = charmer.HP == hp && told[0] == 0 && hero.buff(Charm.class) != null;
+			for (int i = 0; i < 20; i++) {
+				click(charmer.pos);
+				RealTime.tick(); // which is when the hero acts on it
+			}
+			boolean once = told[0] == 1 && charmer.HP == hp;
+			run(12);
+			boolean goesOn = hero.buff(Charm.class) == null && charmer.HP < hp && told[0] == 1;
+			r.check("a charmed hero waits in silence, says why when asked, and fights on afterwards", fights && waits && once && goesOn,
+					fights + " " + waits + " " + once + " " + goesOn + ", told " + told[0]);
+			Settings.attackMode(AttackMode.MANUAL);
+			told[0] = 0;
+			other.state = other.HUNTING; // the key passes over who is not in the fight
+			Buff.affect(hero, Charm.class, 500f).object = charmer.id(); // every bite takes 5 turns off
+			hp = charmer.HP;
+			int its = other.HP;
+			Combat.held = true;
+			run(6);
+			Combat.held = false;
+			r.check("with the attack key held, a charmed hero hits somebody else", charmer.HP == hp && other.HP < its && told[0] == 0, charmer.HP - hp + " " + (other.HP - its) + ", told " + told[0]);
+		} finally {
+			Combat.held = false;
+			GLog.update.remove(ear);
+			Settings.attackMode(before);
+		}
+	}
+
+	private List<String> said;
+
+	/** Two bottles of a kind, and the first one drunk. */
+	private void two(Potion p) {
+		open(2);
+		hero.HT = 200;
+		hero.HP = 60;
+		hero.belongings.backpack.items.clear();
+		p.identify().quantity(2).collect(hero.belongings.backpack);
+		said.clear();
+		sip(p);
+	}
+
+	private void sip(Potion p) {
+		for (int i = 0; i < 80 && !hero.ready; i++) RealTime.tick();
+		p.execute(hero, Potion.AC_DRINK);
+	}
+
+	/** Clicking a potion twice does not drink two. */
+	private void sips() {
+		said = new java.util.ArrayList<>();
+		Signal.Listener<String> ear = text -> {
+			said.add(text);
+			return false;
+		};
+		GLog.update.add(ear);
+		StringBuilder twice = new StringBuilder(), later = new StringBuilder();
+		try {
+			for (Potion p : new Potion[] {new PotionOfInvisibility(), new PotionOfPurity(), new PotionOfHaste(), new PotionOfLevitation(), new PotionOfMindVision(),
+					new PotionOfMagicalSight(), new PotionOfStamina(), new PotionOfCleansing(), new ElixirOfDragonsBlood(), new ElixirOfIcyTouch(), new ElixirOfToxicEssence(),
+					new ElixirOfFeatherFall(), new ElixirOfArcaneArmor(), new ElixirOfAquaticRejuvenation(), new PotionOfEarthenArmor(), new PotionOfHealing(),
+					new ElixirOfHoneyedHealing(), new PotionOfShielding()}) {
+				two(p);
+				String name = p.getClass().getSimpleName();
+				boolean first = p.quantity() == 1;
+				sip(p);
+				boolean told = said.stream().anyMatch(t -> t.contains("You just used a") && t.contains(p.name()));
+				if (!first || p.quantity() != 1 || !told) twice.append(name).append(' ').append(p.quantity()).append(said).append("; ");
+				if (p instanceof ElixirOfArcaneArmor || p instanceof ElixirOfAquaticRejuvenation || p instanceof PotionOfEarthenArmor) continue; // these take minutes
+				float start = RealTime.world();
+				while (Sips.refusal(hero, p) != null && RealTime.world() - start < 120) {
+					hero.HP = Math.min(hero.HP, 60);
+					RealTime.tick();
+				}
+				float took = RealTime.world() - start;
+				sip(p);
+				if (hero.belongings.backpack.contains(p) || took > 115) later.append(name).append(' ').append(took).append("; ");
+				if (p instanceof PotionOfInvisibility) r.check("invisibility can be drunk again when half of it is over", took > 7 && took < 12, took + " s");
+			}
+			r.check("a second click drinks no second potion, and says why", twice.length() == 0, twice.toString());
+			r.check("and later there is another", later.length() == 0, later.toString());
+
+			PotionOfShielding shield = new PotionOfShielding();
+			two(shield);
+			hero.buff(Barrier.class).detach();
+			hero.HP = hero.HT;
+			shield.quantity(2);
+			boolean button = Heal.use(hero) == null && shield.quantity() == 2;
+			sip(shield);
+			boolean full = shield.quantity() == 1 && hero.buff(Barrier.class) != null && hero.HP == hero.HT;
+			sip(shield);
+			boolean once = shield.quantity() == 1 && said.stream().anyMatch(t -> t.contains("You just used a") && t.contains(shield.name()));
+			r.check("a shield can be put up at full health, but not twice, and not by the healing button", full && once && button, full + " " + once + " " + button + " " + said);
+			said.clear();
+			PotionOfHealing heal = new PotionOfHealing();
+			two(heal);
+			hero.buff(Healing.class).detach();
+			hero.HP = hero.HT;
+			sip(heal);
+			boolean fullToo = heal.quantity() == 1 && said.contains(GLog.WARNING + "You are at full health.");
+			Buff.affect(hero, Poison.class).set(5);
+			sip(heal);
+			boolean cures = hero.buff(Poison.class) == null;
+			r.check("nobody drinks healing at full health, but for a cure", fullToo && cures, "" + fullToo + " " + cures + " " + said);
+
+			PotionOfInvisibility unknown = new PotionOfInvisibility();
+			two(unknown);
+			forget(unknown);
+			boolean secret = Sips.refusal(hero, unknown) == null;
+			unknown.identify();
+			PotionOfShielding small = new PotionOfShielding();
+			two(small);
+			hero.buff(Barrier.class).detach();
+			Buff.affect(hero, Barrier.class).setShield(50); // from something else
+			boolean other = Sips.refusal(hero, small) == null;
+			r.check("an unknown potion is not given away, and other shields do not count", secret && other, secret + " " + other);
+		} finally {
+			GLog.update.remove(ear);
+		}
 	}
 
 	/** What the ranged button offers and takes, quickslot or not, and what comes next when that has run out. */

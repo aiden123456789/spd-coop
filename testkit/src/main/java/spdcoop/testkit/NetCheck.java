@@ -47,6 +47,7 @@ import spdcoop.net.Messages.Delta;
 import spdcoop.net.Protocol;
 import spdcoop.server.Carried;
 import spdcoop.server.FloorNews;
+import spdcoop.server.Fx;
 import spdcoop.server.GameServer;
 import spdcoop.server.Globals;
 import spdcoop.server.Listing;
@@ -84,6 +85,8 @@ final class NetCheck {
 		/** Everyone's name and floor. */
 		String where = "";
 		final List<String> sounds = new ArrayList<>();
+		/** The effects that belong to no sprite, by name, with their numbers. */
+		final List<Messages.Pose> effects = new ArrayList<>();
 		/** This player's own hero as their window would show it, kept up to date by Bag and Self. */
 		Hero own;
 		final QuickSlot slots = new QuickSlot();
@@ -139,6 +142,7 @@ final class NetCheck {
 				else if (m instanceof Messages.Snapshot x) snapshot(x);
 				else if (m instanceof Messages.Event x && x.event() instanceof Messages.Swing) swings++;
 				else if (m instanceof Messages.Event x && x.event() instanceof Messages.Pose p && p.name().equals(Messages.Pose.CHECKED)) searched = p.args();
+				else if (m instanceof Messages.Event x && x.event() instanceof Messages.Pose p && p.name().startsWith(Fx.PREFIX)) effects.add(p);
 				else if (m instanceof Messages.Event x && x.event() instanceof Messages.Sound s) sounds.add(s.name());
 				else if (m instanceof Messages.Event x && x.event() instanceof Messages.Text t) lines.add(t.text());
 				else if (m instanceof Messages.ChatMessage x) chat.add(x.text());

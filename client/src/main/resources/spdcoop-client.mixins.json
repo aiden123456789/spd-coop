@@ -11,6 +11,7 @@
     "ChatHistoryMixin",
     "ChatKeyMixin",
     "ChatKeyNameMixin",
+    "CoilSparks",
     "DropAmountMixin",
     "DungeonMixin",
     "GameSceneMixin",

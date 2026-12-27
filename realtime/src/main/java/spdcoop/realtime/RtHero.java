@@ -56,6 +56,9 @@ public interface RtHero {
 	void spdcoop$turns(float t);
 	/** A new floor or a restarted clock: forget timers measured on the old clock. */
 	void spdcoop$resetClocks();
+	/** Until when the player is not told again that the hero is charmed. */
+	float spdcoop$charmToldUntil();
+	void spdcoop$charmToldUntil(float world);
 	/** Runs the original attack code on a target already known to be in reach. */
 	boolean spdcoop$swing(HeroAction.Attack action);
 }

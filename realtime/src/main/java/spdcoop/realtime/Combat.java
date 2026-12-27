@@ -3,6 +3,7 @@ package spdcoop.realtime;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Charm;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Chill;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Regeneration;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Slow;
@@ -12,10 +13,12 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroAction;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.effects.FloatingText;
+import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
 import com.shatteredpixel.shatteredpixeldungeon.ui.AttackIndicator;
 import com.shatteredpixel.shatteredpixeldungeon.ui.BuffIndicator;
 import com.shatteredpixel.shatteredpixeldungeon.ui.QuickSlotButton;
+import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.watabou.utils.Callback;
 import java.util.ArrayList;
 import java.util.List;
@@ -105,10 +108,32 @@ public final class Combat {
 		// Auto keeps hitting the enemy the player struck, and no other: starting a fight is the player's choice.
 		if (mode == AttackMode.AUTO && !pressed) tapped = x.spdcoop$current();
 		if (mode == AttackMode.AUTO && !pressed && tapped < 0) return;
+		if (pressed && Actor.findById(tapped) instanceof Mob m && h.isCharmedBy(m) && h.canAttack(m)) {
+			x.spdcoop$presses().take(world);
+			charmed(h);
+			return;
+		}
 		Mob target = choose(h, mode, tapped, x.spdcoop$current(), true);
-		if (target == null) return;
+		if (target == null) {
+			if (!pressed) return; // a charm that keeps the hero from going on is waited out in silence
+			for (Mob m : Dungeon.level.mobs) {
+				if (!m.isAlive() || !h.isCharmedBy(m) || !h.canAttack(m)) continue;
+				x.spdcoop$presses().take(world);
+				charmed(h);
+				return;
+			}
+			return;
+		}
 		if (pressed) x.spdcoop$presses().take(world);
 		swing(h, target);
+	}
+
+	/** Tells the player why the hero does not strike, but not again and again. */
+	public static void charmed(Hero h) {
+		RtHero x = (RtHero) h;
+		if (RealTime.world() < x.spdcoop$charmToldUntil()) return;
+		x.spdcoop$charmToldUntil(RealTime.world() + 1f);
+		GLog.w(Messages.get(Charm.class, "cant_attack"));
 	}
 
 	/** Runs the original attack on a target in reach. Keeps the hero idle afterwards so aiming is not cancelled. */
@@ -135,7 +160,7 @@ public final class Combat {
 		List<TargetPicker.Foe> foes = new ArrayList<>();
 		List<Mob> mobs = new ArrayList<>(Dungeon.level.mobs);
 		for (Mob m : mobs) {
-			if (!m.isAlive() || mode == AttackMode.AUTO && tapped >= 0 && m.id() != tapped) continue;
+			if (!m.isAlive() || h.isCharmedBy(m) || mode == AttackMode.AUTO && tapped >= 0 && m.id() != tapped) continue;
 			boolean visible = m.pos >= 0 && m.pos < h.fieldOfView.length && h.fieldOfView[m.pos] && m.invisible <= 0;
 			foes.add(new TargetPicker.Foe(m.id(), visible && h.canAttack(m) ? 1 : 99, m.HP,
 					m.alignment == Char.Alignment.ENEMY, m.state == m.HUNTING || m.state == m.FLEEING,

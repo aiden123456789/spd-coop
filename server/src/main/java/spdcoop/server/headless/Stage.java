@@ -46,6 +46,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.Map;
 import java.util.WeakHashMap;
+import spdcoop.server.Fx;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.HeroSprite;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.RatSprite;
 
@@ -176,13 +177,112 @@ public final class Stage {
 		mob.spendToWhole();
 	}
 
-	public static Emitter emitter() {
-		return new Silent();
+	public static Emitter emitter() { return new Silent(null, Fx.OVER); }
+
+	/** For what lies under everything that stands on the floor. */
+	public static Emitter floorEmitter() { return new Silent(null, Fx.FLOOR); }
+
+	/** Draws nothing itself, and tells the windows what it was asked for. */
+	private static final class Silent extends Emitter {
+		private final Char of;
+		private final int how;
+		private PointF at = new PointF();
+
+		Silent(Char of, int how) {
+			this.of = of;
+			this.how = how;
+		}
+
+		@Override public void pos(PointF p) {
+			super.pos(p);
+			at = p;
+		}
+
+		@Override public void pos(float x, float y, float w, float h) {
+			super.pos(x, y, w, h);
+			at = new PointF(x, y);
+		}
+
+		@Override public void pos(com.watabou.noosa.Visual v) {
+			super.pos(v);
+			if (v instanceof CharSprite s && s.ch != null) at = middle(s.ch);
+		}
+
+		/** The rules' own dice are not to be thrown for the delay. */
+		@Override public void startDelayed(Factory f, float interval, int quantity, float delay) { start(f, interval, quantity); }
+
+		/** One that never ends belongs to an effect or a gas, and every window has those itself. */
+		@Override public void start(Factory f, float interval, int quantity) {
+			if (sink == null || quantity <= 0 || f == null) return;
+			String name = Fx.name(f);
+			if (name == null) return;
+			PointF p = of == null ? at : middle(of);
+			// Spread over a creature that did not make it: the same as if it had.
+			boolean body = how == Fx.OVER && target instanceof CharSprite s && s.ch != null;
+			int[] out = new int[Fx.PLACE + 5];
+			out[0] = body ? Fx.BODY : how;
+			int i = Fx.place(out, 1, p);
+			out[i++] = Math.round(width);
+			out[i++] = Math.round(height);
+			out[i++] = Math.round(interval * 1000);
+			out[i] = quantity;
+			fx(Fx.EMIT + name, out);
+		}
 	}
 
-	private static final class Silent extends Emitter {
-		@Override public void start(Factory f, float interval, int quantity) {}
-		@Override public void pos(float x, float y, float w, float h) {}
+	private static PointF middle(Char c) { return new Fx.Middle(c, Dungeon.level); }
+
+	/** Where the middle of this is, if it is a creature's sprite: those are nowhere here. */
+	public static PointF center(Object visual, PointF real) {
+		return visual instanceof CharSprite s && s.ch != null && Dungeon.level != null ? middle(s.ch) : real;
+	}
+
+	/** An effect for the windows to make. See {@link Fx}. */
+	public static void fx(String name, int... args) {
+		if (sink != null) sink.fx(name, args);
+	}
+
+	/** The same between two places. */
+	public static void between(String name, int kind, PointF from, PointF to) {
+		int[] out = new int[1 + 2 * Fx.PLACE];
+		out[0] = kind;
+		Fx.place(out, Fx.place(out, 1, from), to);
+		fx(name, out);
+	}
+
+	public static void splash(PointF p, float w, float h, float dir, float cone, int color, int n, float interval) {
+		if (n <= 0) return;
+		int[] out = new int[Fx.PLACE + 7];
+		int i = Fx.place(out, 0, p);
+		out[i++] = Math.round(w);
+		out[i++] = Math.round(h);
+		out[i++] = Float.floatToIntBits(dir);
+		out[i++] = Float.floatToIntBits(cone);
+		out[i++] = color;
+		out[i++] = n;
+		out[i] = Math.round(interval * 1000);
+		fx(Fx.SPLASH, out);
+	}
+
+	/** A blow drew blood. */
+	public static void blood(Object sprite, PointF from, int damage) {
+		if (!(sprite instanceof CharSprite s) || s.ch == null) return;
+		int[] out = new int[Fx.PLACE + 2];
+		out[0] = s.ch.id();
+		out[Fx.place(out, 1, from)] = damage;
+		fx(Fx.BLOOD, out);
+	}
+
+	/** Whether what the rules do now is to be seen by more than the hero it is about. A flash from a scroll is not. */
+	public static int forAll() { return spdcoop.realtime.RealTime.acting() instanceof Hero ? 0 : 1; }
+
+	/** Set between firing a bolt and its first look at where it goes. */
+	private static boolean told;
+
+	/** A magic missile that no creature's bolt has told about. */
+	public static void missile(int type, PointF from, PointF to) {
+		if (!told) between(Fx.MISSILE, type, from, to);
+		told = false;
 	}
 
 	private static final class Dropped extends ItemSprite {
@@ -286,7 +386,8 @@ public final class Stage {
 
 	/** A bolt of the game's own {@code type} leaves this sprite for a cell. */
 	public static void bolt(int type, Object from, int to) {
-		if (sink != null && from instanceof CharSprite s && s.ch != null) sink.bolt(type, s.ch, to);
+		told = from instanceof CharSprite s && s.ch != null;
+		if (sink != null && told) sink.bolt(type, ((CharSprite) from).ch, to);
 	}
 
 	/** An item flies from one place to another; each is a cell, a creature's sprite, or something not worth telling. */
@@ -354,8 +455,12 @@ public final class Stage {
 	}
 
 	/** Patched sprite methods that return a point or an emitter get one of these. */
-	public static Object spriteObject(String kind) {
-		return kind.equals("point") ? new PointF() : emitter();
+	public static Object spriteObject(Object sprite, String kind, String method) {
+		Char c = sprite instanceof CharSprite s ? s.ch : null;
+		boolean known = c != null && Dungeon.level != null;
+		if (kind.equals("point")) return known && !method.equals("worldToCamera") ? middle(c) : new PointF();
+		if (!known) return emitter();
+		return new Silent(c, method.equals("centerEmitter") ? Fx.OVER : method.equals("bottomEmitter") ? Fx.BOTTOM : Fx.BODY);
 	}
 
 	/** Each original sprite calls its own creature's method when the bolt lands. */

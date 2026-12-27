@@ -184,7 +184,9 @@ the game's hero class, as in `Hello`. Everyone hears of everyone, on every floor
 
 `Status` floats up from a creature: damage, healing, "dodged". `Pose` names a method of the creature's
 sprite in the game, such as `showAlert`, Goo's `pumpUp` or a hero's `read`; a client plays the ones it knows. A float
-argument travels as the bits of a 32-bit float, a boolean as `0` or `1`. `Warning` marks a cell that
+argument travels as the bits of a 32-bit float, a boolean as `0` or `1`.
+A `Pose` whose name starts with `fx:` is no animation but an effect that belongs to no sprite, such as a beam,
+lightning or particles; `Fx` lists them with their arguments, and a client leaves out the ones it does not know. `Warning` marks a cell that
 is about to be hit. A `Sound` goes to the player whose hero it is about and to those who can see
 that hero; the other events go to everyone on the floor, and a client leaves out what its hero cannot see.
 

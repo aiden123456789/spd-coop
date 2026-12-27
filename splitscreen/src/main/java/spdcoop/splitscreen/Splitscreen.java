@@ -50,7 +50,7 @@ import spdcoop.server.Lobby;
  */
 public final class Splitscreen {
 	/** What the other windows are told, each at the start of a line. */
-	static final String JOIN = "JOIN ", PAD = "PAD ", PANE = "PANE ", FRONT = "FRONT ", WHO = "WHO ", NEXT = "\u001f";
+	static final String JOIN = "JOIN ", PAD = "PAD ", PANE = "PANE ", FRONT = "FRONT ", WHO = "WHO ", KEY = "KEY ", NEXT = "\u001f";
 	/** What they tell. Everything else they print goes to their log. */
 	static final String TOLD = "SPLIT ", FOCUS = "FOCUS ", SHAKE = "SHAKE ", SOUND = "SOUND ", HERE = "HERE", ME = "ME ";
 	static final String PROPERTY = "spdcoop.split", CHOOSE = "SPDCOOP_SPLIT_CHOOSE", SECRET = "SPDCOOP_SPLIT_SECRET", NAME = "SPDCOOP_SPLIT_NAME", HERO = "SPDCOOP_SPLIT_HERO", HOST = "SPDCOOP_SPLIT_HOST", PASSWORD = "SPDCOOP_SPLIT_PASSWORD";
@@ -350,6 +350,12 @@ public final class Splitscreen {
 			};
 			p.setProperty(same, is);
 		}
+		// Their keys are what this player has set for the same keyboard.
+		Path keys = FileUtils.getFileHandle("keybinds.dat").file().toPath().toAbsolutePath();
+		if (seats.keyboard() == seat && Files.isRegularFile(keys)) {
+			Files.createDirectories(theirs.getParent());
+			Files.copy(keys, theirs.resolveSibling("keybinds.dat"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+		}
 		p.setProperty("music", "false");
 		for (String better : new String[] {"soundtrack", "sfx", "ambience", "music"}) p.setProperty("spdcoop_better_" + better, "false");
 		p.setProperty("fullscreen", "false");
@@ -417,11 +423,30 @@ public final class Splitscreen {
 		}
 	}
 
+	private static Keyboard keyboard;
+	/** Who else has the keyboard now, or null while it is this player's. */
+	private static Other typist;
+
+	/** Sees to it that the keyboard is with whoever plays with it, from when their part of the window is there. */
+	private static void keys() {
+		Other to = null;
+		if (locked) for (Other o : others) if (o.shown && o.seat == seats.keyboard()) to = o;
+		if (to == typist) return;
+		if (keyboard == null) {
+			Gdx.input.setInputProcessor(keyboard = new Keyboard(Gdx.input.getInputProcessor()));
+			java.util.function.BooleanSupplier own = LocalPads.escape;
+			LocalPads.escape = () -> typist == null && own.getAsBoolean();
+		}
+		Other o = typist = to;
+		keyboard.give(o == null ? null : line -> o.tell(KEY + line));
+	}
+
 	/** Called on every frame of the first player's window. */
 	public static void frame() {
 		boolean play = playing();
 		if (play && !locked) lock();
 		else if (!play && locked) unlock();
+		keys();
 		if (!locked) return;
 		if (Game.scene() instanceof GameScene) entered = true;
 		boolean changed = false;

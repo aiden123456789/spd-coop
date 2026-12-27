@@ -31,6 +31,7 @@ final class BossCheck {
 	static void doors(FallCheck f) throws Exception {
 		BossCheck c = new BossCheck(f);
 		c.enter();
+		c.rock();
 		c.tengu();
 		c.king();
 	}
@@ -130,6 +131,20 @@ final class BossCheck {
 	}
 
 	private PrisonBossLevel.State state() { return ((PrisonBossLevel) room.level()).state(); }
+
+	/** Deep in the rock, where nothing was to be seen before. Miners and the gnoll geomancer open it. */
+	private void rock() throws Exception {
+		int[] deep = {-1};
+		room.withHero(ha, () -> {
+			Level l = room.level();
+			for (int c = 0; c < l.length(); c++) if (!l.discoverable[c] && l.insideMap(c) && !l.discoverable[c - 1] && !l.discoverable[c + 1]) deep[0] = c;
+			if (deep[0] < 0) return;
+			Level.set(deep[0], Terrain.EMPTY_DECO);
+			l.cleanWalls();
+		});
+		f.until(20, () -> false);
+		f.check("rock that is opened is seen by everybody", deep[0] >= 0 && f.differs() == null, "cell " + deep[0] + ", " + f.differs());
+	}
 
 	private void tengu() throws Exception {
 		go(10);

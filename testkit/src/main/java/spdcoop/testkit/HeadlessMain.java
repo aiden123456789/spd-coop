@@ -77,6 +77,7 @@ public final class HeadlessMain {
 		part("bosses", () -> FallCheck.run(HeadlessMain::check, BossCheck::others));
 		part("scaling", () -> FallCheck.run(HeadlessMain::check, ScaleCheck::play));
 		part("public", () -> FallCheck.run(HeadlessMain::check, PublicCheck::play));
+		part("effects", () -> FallCheck.run(HeadlessMain::check, FxCheck::play));
 		part("split", () -> SplitCheck.run(HeadlessMain::check));
 		part("alone", () -> AloneCheck.run(HeadlessMain::check));
 		part("gear", () -> FallCheck.run(HeadlessMain::check, FallCheck::mage));

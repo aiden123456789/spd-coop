@@ -167,6 +167,7 @@ public final class FloorNews {
 				edge(cells[i], l);
 			}
 			c.cells.addAll(c.terrainBefore.keySet());
+			opened(l, c.cells);
 		}
 		if (b.contains(MAPPED)) {
 			for (int i : b.getIntArray(MAPPED)) {
@@ -204,6 +205,13 @@ public final class FloorNews {
 		if (b.contains(TILES)) decoration(b.getCollection(TILES), l.customTiles, c.newTiles, c.gone);
 		if (b.contains(WALLS)) decoration(b.getCollection(WALLS), l.customWalls, c.newWalls, c.gone);
 		return c;
+	}
+
+	/** Rock with nothing but rock around it is black, whoever looks. Where walls have come or gone, that is to be found out anew. */
+	private static void opened(Level l, Set<Integer> cells) {
+		boolean[] was = l.discoverable == null ? new boolean[l.length()] : l.discoverable.clone();
+		l.cleanWalls();
+		for (int i = 0; i < was.length; i++) if (was[i] != l.discoverable[i]) cells.add(i);
 	}
 
 	/** A boss may rebuild a floor up to its very edge, where nobody can go or look whatever is drawn there. */
