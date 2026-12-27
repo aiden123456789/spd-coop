@@ -38,6 +38,9 @@ import java.util.List;
 public final class AngryShopkeeper extends Mob {
 	private static final String FLOOR = "floor", IMP = "imp", STOCK = "stock", CAST_NEXT = "cast_next", MINION = "minion";
 
+	/** Everything he hits with, fists and spells, does this much more than whoever he has it from. */
+	public static final int EXTRA = 5;
+
 	/** Things the player sold him and has not bought back. */
 	public final ArrayList<Item> stock = new ArrayList<>();
 
@@ -83,7 +86,7 @@ public final class AngryShopkeeper extends Mob {
 
 	// ---- stats ----
 
-	@Override public int damageRoll() { return region.strongest.damageRoll(); }
+	@Override public int damageRoll() { return region.strongest.damageRoll() + EXTRA; }
 	@Override public int attackSkill(Char target) { return region.accuracy; }
 	@Override public int drRoll() { return super.drRoll() + region.toughest.drRoll(); }
 	/** He does not use up one of the floor's monster places. */
@@ -100,7 +103,7 @@ public final class AngryShopkeeper extends Mob {
 
 	@Override
 	public String description() {
-		return "The shopkeeper has closed for the day and is coming for you. He hits as hard, takes as much, dodges as well and knows as much magic as anything in this part of the dungeon.";
+		return "The shopkeeper has closed for the day and is coming for you. He hits harder than anything in this part of the dungeon, takes as much, dodges as well and knows as much magic.";
 	}
 
 	private Class<? extends Shopkeeper> keeperClass() { return imp ? ImpShopkeeper.class : Shopkeeper.class; }
@@ -161,11 +164,12 @@ public final class AngryShopkeeper extends Mob {
 			foe.sprite.showStatus(CharSprite.NEUTRAL, foe.defenseVerb());
 			return;
 		}
-		spell.afflict(foe);
-		if (spell.max > 0) {
-			int damage = Math.round(Random.NormalIntRange(spell.min, spell.max) * AscensionChallenge.statModifier(this));
-			foe.damage(damage, spell.source());
-		}
+		boolean harms = spell.max > 0;
+		if (harms) spell.afflict(foe);
+		int damage = harms ? Math.round(Random.NormalIntRange(spell.min, spell.max) * AscensionChallenge.statModifier(this)) : 0;
+		foe.damage(damage + EXTRA, spell.source());
+		// A blow would thaw whoever has just been frozen.
+		if (!harms && foe.isAlive()) spell.afflict(foe);
 		if (foe == Dungeon.hero && !foe.isAlive()) {
 			Badges.validateDeathFromEnemyMagic();
 			Dungeon.fail(this);

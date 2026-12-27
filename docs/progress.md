@@ -806,6 +806,16 @@ Not checked: two computers, the firewall prompt.
 - Checks: `SplitTest` +2; `FloorCheck.compare` looks at what can be seen, `BossCheck` opens rock. The Tengu's whole fight with two heroes failed
   this before and passes now. Not tried in real windows: the keyboard, and the bar.
 
+## Size of buttons and text, stronger shopkeepers. Built 2026-12-26
+
+- The game shows its Interface Scale only in a window with room for 3X, so it was missing in half a screen. `UiScale` puts one of ours in its place,
+  "Size Of Buttons And Text", always there. The large interface may be scaled as long as 360 x 160 fit (the game asks for 360 x 200), so half of
+  1920 x 1080 has 2X and 3X. With room for one size only a line says so. Whole steps only, as everything is pixel art.
+- What is taken without a choice is as before (`UiRoomMixin` only lets larger choices through). Changing it leaves the dungeon's zoom alone.
+- A shopkeeper who fights does 5 more damage with everything, fists and spells (`AngryShopkeeper.EXTRA`). Fire, frost and blindness did none before
+  and do 5 now; for those the damage comes first, or it would thaw whoever was frozen.
+- Checks: `UiScaleTest`, `ShopkeeperCheck` +4 and all of it passed. The setting has not been seen in a window yet.
+
 ## What is left
 
 - Phase 5: playable monsters, and five people playing a run to its end. Everything else in the phase is built.

@@ -66,6 +66,16 @@ final class ShopkeeperCheck {
 						&& g.firstFloor == (depth == 20 ? 16 : depth) && !g.spells.isEmpty(),
 				"HP " + k.HT + ", accuracy " + acc + ", dodge " + dodge + ", speed " + speed + ", hits like " + g.strongest.getClass().getSimpleName()
 						+ ", armor like " + g.toughest.getClass().getSimpleName() + ", casts " + g.spells + "; from " + names);
+		int[] his = {999, 0}, theirs = {999, 0};
+		for (int i = 0; i < 20_000; i++) {
+			int x = k.damageRoll(), y = g.strongest.damageRoll();
+			his[0] = Math.min(his[0], x);
+			his[1] = Math.max(his[1], x);
+			theirs[0] = Math.min(theirs[0], y);
+			theirs[1] = Math.max(theirs[1], y);
+		}
+		r.check("floor " + depth + " shopkeeper hits for 5 more", his[0] == theirs[0] + 5 && his[1] == theirs[1] + 5,
+				his[0] + " to " + his[1] + ", " + g.strongest.getClass().getSimpleName() + " " + theirs[0] + " to " + theirs[1]);
 	}
 
 	/** Harm once: a warning. Harm again: a fight, with the goods still on the shelves. */
