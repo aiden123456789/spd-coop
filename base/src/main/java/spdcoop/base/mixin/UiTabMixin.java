@@ -36,7 +36,7 @@ abstract class UiTabMixin extends Component {
 			optUIScale.destroy();
 			optUIScale = null;
 		}
-		add(spdcoop$scale = UiScale.control(Rows.words(Messages.get(this, "scale"), "Size Of Buttons And Text")));
+		add(spdcoop$scale = UiScale.control(Rows.words(Messages.get(this, "scale"), "UI Scale")));
 		sep2.visible = false;
 		if (DeviceCompat.isDesktop()) chkVibrate.visible = chkVibrate.active = false;
 	}
