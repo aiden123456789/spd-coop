@@ -1,5 +1,7 @@
 package spdcoop.api;
 
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
@@ -44,6 +46,8 @@ public final class LocalPads {
 	public static Supplier<Pad> handed;
 	/** In such a window: tells the first one to shake it. */
 	public static Rumble shake = (id, strength, ms) -> { };
+	/** Whether this window's player has just pushed Escape. Theirs may be a keyboard that another window reads. */
+	public static BooleanSupplier escape = () -> Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE);
 	/** Whether the players look at these windows, whichever of them is in front. Null while there is only one. */
 	public static BooleanSupplier front;
 }

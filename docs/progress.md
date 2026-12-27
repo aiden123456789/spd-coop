@@ -793,6 +793,29 @@ Not checked: two computers, the firewall prompt.
 - The one conflict was the list of mixins in `spdcoop-server.mixins.json`; both sides are kept.
 - Checks: the unit tests that run without Gradle, and the boss rewards in a hosted game with two heroes. Not built with Gradle or started in a window yet.
 
+## Splitscreen keyboard, black spots, a bar that stayed. Built 2026-12-26
+
+- Any one player can have keyboard and mouse in splitscreen: whoever has no controller, or the first if all have one. Windows still gives the
+  keyboard to the first window; `Keyboard` stands before its input and passes keys on to the other window (`KEY` lines), which feeds them to its own
+  input. The mouse works in whichever part it is over, as before. Clicking a controller in the Splitscreen window swaps it for keyboard and mouse.
+- Whoever has the keyboard also gets player 1's key bindings when their window opens. `LocalPads.escape` replaces asking the keyboard directly.
+- Black areas: a window never worked out anew which cells can be seen (`Level.discoverable`) when walls went. `FloorNews` does it now whenever
+  terrain changes, for the Tengu's floors, mining, the DM-300 and the gnoll geomancer.
+- The geomancer counts as alive in a window even at 0 HP (`inFinalBracket` is not saved), so the bar over the targeted enemy stayed where he
+  died. `NetGame.remove` takes the target off it.
+- Checks: `SplitTest` +2; `FloorCheck.compare` looks at what can be seen, `BossCheck` opens rock. The Tengu's whole fight with two heroes failed
+  this before and passes now. Not tried in real windows: the keyboard, and the bar.
+
+## Size of buttons and text, stronger shopkeepers. Built 2026-12-26
+
+- The game shows its Interface Scale only in a window with room for 3X, so it was missing in half a screen. `UiScale` puts one of ours in its place,
+  "UI Scale", always there. The large interface may be scaled as long as 360 x 160 fit (the game asks for 360 x 200), so half of
+  1920 x 1080 has 2X and 3X. With room for one size only a line says so. Whole steps only, as everything is pixel art.
+- What is taken without a choice is as before (`UiRoomMixin` only lets larger choices through). Changing it leaves the dungeon's zoom alone.
+- A shopkeeper who fights does 5 more damage with everything, fists and spells (`AngryShopkeeper.EXTRA`). Fire, frost and blindness did none before
+  and do 5 now; for those the damage comes first, or it would thaw whoever was frozen.
+- Checks: `UiScaleTest`, `ShopkeeperCheck` +4 and all of it passed. The setting has not been seen in a window yet.
+
 ## What is left
 
 - Phase 5: playable monsters, and five people playing a run to its end. Everything else in the phase is built.

@@ -31,6 +31,7 @@ import com.shatteredpixel.shatteredpixeldungeon.ui.AttackIndicator;
 import com.shatteredpixel.shatteredpixeldungeon.ui.BuffIndicator;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
 import com.shatteredpixel.shatteredpixeldungeon.ui.StatusPane;
+import com.shatteredpixel.shatteredpixeldungeon.ui.TargetHealthIndicator;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndBag;
@@ -1003,6 +1004,9 @@ public final class NetGame {
 			m.HP = 0; // the host has no more to say about it, and its health bar would stay with the body
 		}
 		Actor.remove(c);
+		// Some bosses count as alive here even so, and the bar over whoever was aimed at would stay where they died.
+		TargetHealthIndicator bar = TargetHealthIndicator.instance;
+		if (bar != null && bar.target() == c) bar.target(null);
 		if (s == null) return;
 		if (c instanceof Mob) s.die();
 		else {

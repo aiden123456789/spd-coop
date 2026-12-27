@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.Set;
 import spdcoop.api.LocalPads;
 
-/** Who plays on this computer, and with which controller. The first of them also has keyboard and mouse. */
+/** Who plays on this computer, and with which controller. Whoever has none has keyboard and mouse; if all have one, that is the first of them. */
 final class Seats {
 	static final int MOST = 4;
 	/** Controllers that push a button within this time, in seconds, may be one that the computer sees twice. */
@@ -36,6 +36,24 @@ final class Seats {
 	Seat of(int pad) {
 		for (Seat s : all) if (pad != LocalPads.NONE && s.pad == pad) return s;
 		return null;
+	}
+
+	/** Whose keyboard and mouse are, or null while nobody is there. */
+	Seat keyboard() {
+		for (Seat s : all) if (s.called.isEmpty()) return s;
+		return all.isEmpty() ? null : all.get(0);
+	}
+
+	/** This player is to have keyboard and mouse. Who had them so far gets the controller for it. */
+	void toKeyboard(Seat s) {
+		for (Seat o : all) {
+			if (o == s || !o.called.isEmpty()) continue;
+			o.pad = s.pad;
+			o.called = s.called;
+			break;
+		}
+		s.pad = LocalPads.NONE;
+		s.called = "";
 	}
 
 	static void give(Seat s, LocalPads.Pad p) {

@@ -88,12 +88,12 @@ public final class WndSplitscreen extends Window {
 				@Override protected void onClick() { turn(s, 1); }
 			};
 			hero.icon(HeroSprite.avatar(cls(s), 1));
-			RedButton pad = new RedButton(waiting == s ? "Press A On It" : s.called.isEmpty() ? "Keyboard And Mouse" : s.called, 6) {
+			RedButton pad = new RedButton(waiting == s ? "Press A On It" : !s.called.isEmpty() ? s.called : seats().keyboard() == s ? "Keyboard And Mouse" : "No Controller", 6) {
 				@Override protected void onClick() {
-					if (first && !s.called.isEmpty()) {
-						s.pad = LocalPads.NONE;
-						s.called = "";
-					} else waiting = waiting == s ? null : s;
+					boolean asked = waiting == s;
+					waiting = null;
+					if (!s.called.isEmpty() && !asked) seats().toKeyboard(s);
+					else if (!asked) waiting = s;
 					build();
 				}
 			};
@@ -119,7 +119,7 @@ public final class WndSplitscreen extends Window {
 		y = how.bottom() + 3;
 		RenderedTextBlock help = PixelScene.renderTextBlock(6);
 		help.hardlight(GREY);
-		help.text("A joins, and A again goes on. Left and right: hero. Y: name. LB and RB: who played here before. B leaves. On a Nintendo controller A is B, and Y is X.", wide - 4);
+		help.text("A joins, and A again goes on. Left and right: hero. Y: name. LB and RB: who played here before. B leaves. Click a controller to have keyboard and mouse instead. On a Nintendo controller A is B, and Y is X.", wide - 4);
 		help.setPos(2, y);
 		PixelScene.align(help);
 		rows.add(help);

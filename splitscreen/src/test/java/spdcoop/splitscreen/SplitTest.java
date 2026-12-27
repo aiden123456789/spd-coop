@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.badlogic.gdx.InputProcessor;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -99,5 +101,45 @@ class SplitTest {
 		s.all.add(new Seats.Seat("Ann", "MAGE"));
 		assertEquals("ann 2", s.free("ann", null));
 		assertEquals("Ann", s.free("Ann", s.all.get(0)));
+	}
+
+	@Test void anyPlayerCanHaveTheKeyboard() {
+		Seats s = new Seats();
+		assertNull(s.keyboard());
+		Seats.Seat one = new Seats.Seat("Ann", "MAGE"), two = new Seats.Seat("Bob", "ROGUE");
+		s.all.addAll(List.of(one, two));
+		Seats.give(two, pad(5, "XBOX"));
+		assertEquals(one, s.keyboard());
+		s.toKeyboard(two);
+		assertEquals(two, s.keyboard());
+		assertEquals(5, one.pad, "the controller goes to who had the keyboard");
+		Seats.give(two, pad(6, "XBOX"));
+		assertEquals(one, s.keyboard(), "with a controller for everybody it is the first player's");
+		s.toKeyboard(two);
+		assertTrue(one.pad == 5 && two.pad == LocalPads.NONE);
+	}
+
+	/** Writes down what it is told. */
+	private static InputProcessor game(List<String> heard, String who) {
+		return (InputProcessor) java.lang.reflect.Proxy.newProxyInstance(SplitTest.class.getClassLoader(), new Class<?>[] {InputProcessor.class}, (proxy, m, a) -> {
+			heard.add(who + " " + m.getName() + " " + a[0]);
+			return true;
+		});
+	}
+
+	@Test void theKeyboardGoesToWhoPlaysWithIt() {
+		List<String> heard = new ArrayList<>();
+		InputProcessor there = game(heard, "two");
+		Keyboard k = new Keyboard(game(heard, "one"));
+		k.keyDown(51);
+		k.give(line -> Keyboard.press(line, there));
+		k.keyUp(51); // is up already
+		k.keyDown(29);
+		k.keyTyped('\u00e9');
+		k.mouseMoved(3, 4);
+		k.give(null);
+		k.keyDown(32);
+		k.keyUp(32);
+		assertEquals(List.of("one keyDown 51", "one keyUp 51", "two keyDown 29", "two keyTyped \u00e9", "one mouseMoved 3", "two keyUp 29", "one keyDown 32", "one keyUp 32"), heard);
 	}
 }
