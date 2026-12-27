@@ -28,13 +28,13 @@ import spdcoop.controller.logic.PadAction;
 import spdcoop.controller.logic.PadNames;
 import spdcoop.controller.sdl.PadDevice;
 
-/** Teaches the controller, beginning with a picture of it, where the player also picks a preset. All of it is only for whoever has one connected. */
+/** Teaches the controller, beginning with a picture of it. All of it is only for whoever has one connected. */
 public final class ControllerTutorial implements TutorialPart {
 	@Override public String name() { return "Controller Support"; }
 
 	@Override
 	public String news() {
-		return there() ? "Everything can be done with your controller, in one of two presets." : "Everything can be done with a controller. Connect one, and you will be asked again.";
+		return there() ? "Everything can be done with your controller." : "Everything can be done with a controller. Connect one, and you will be asked again.";
 	}
 
 	@Override public int order() { return 20; }
@@ -62,7 +62,6 @@ public final class ControllerTutorial implements TutorialPart {
 	/** For the texts of the other mods, see {@link spdcoop.api.Buttons#pad}. */
 	static String name(What what) {
 		if (!there() || !ControllerHandler.controllerActive) return null;
-		boolean modern = PadSettings.modern();
 		return switch (what) {
 			case MOVE -> stick(PadAction.MOVE_LEFT);
 			case CURSOR -> stick(PadAction.CURSOR_LEFT);
@@ -73,9 +72,9 @@ public final class ControllerTutorial implements TutorialPart {
 			case RANGED -> button(PadAction.RANGED, "");
 			case INVENTORY -> button(PadAction.INVENTORY, "");
 			case PAUSE -> button(PadAction.PAUSE, "");
-			case MODE -> modern ? button(PadAction.PAUSE, "hold ") : button(PadAction.MODE, "");
-			case ABILITY -> has(PadAction.ABILITY) || !modern ? button(PadAction.ABILITY, "") : button(PadAction.MODE, "");
-			case JOURNAL -> has(PadAction.JOURNAL) || !modern ? button(PadAction.JOURNAL, "") : button(PadAction.HERO, "hold ");
+			case MODE -> button(PadAction.PAUSE, "hold ");
+			case ABILITY -> has(PadAction.ABILITY) ? button(PadAction.ABILITY, "") : button(PadAction.MODE, "");
+			case JOURNAL -> has(PadAction.JOURNAL) ? button(PadAction.JOURNAL, "") : button(PadAction.HERO, "hold ");
 			case WAIT -> button(PadAction.MODE, "");
 			case QUICK_MENU -> has(PadAction.QUICK) ? button(PadAction.QUICK, "") : button(PadAction.INVENTORY, "hold ");
 			case QUICKSLOT -> has(PadAction.SLOT_LEFT) && has(PadAction.SLOT_RIGHT) ? called(PadAction.SLOT_LEFT) + " and " + called(PadAction.SLOT_RIGHT) : "";
@@ -110,7 +109,7 @@ public final class ControllerTutorial implements TutorialPart {
 		private boolean open;
 		Picture() { super(10, "controller-picture", "Your Controller", PadAction.SELECT); }
 
-		@Override public String text() { return "Press any button to see what it does. Hold " + press(PadAction.SELECT) + " to swap between _Classic_ and _Modern_, and " + press(PadAction.BACK) + " to go on."; }
+		@Override public String text() { return "Press any button to see what it does. Hold " + press(PadAction.BACK) + " to go on."; }
 
 		@Override
 		public void begin(Room room) {
@@ -124,7 +123,7 @@ public final class ControllerTutorial implements TutorialPart {
 	private static final class PickUp extends PadLesson {
 		PickUp() { super(25, "controller-pickup", "Picking Things Up", PadAction.SELECT); }
 
-		/** In real time the hero takes things while walking, whatever the preset. */
+		/** In real time the hero takes things while walking. */
 		@Override public String text() {
 			String walk = "Walk onto the food with the _" + stick(PadAction.MOVE_LEFT) + "_";
 			return real() ? walk + " to pick it up. " + press(PadAction.SELECT) + " is for chests, things for sale and people to talk to."
@@ -155,7 +154,6 @@ public final class ControllerTutorial implements TutorialPart {
 		private Char rat;
 		Ability() { super(50, "controller-ability", "Your Class Ability", PadAction.MODE); }
 
-		@Override public boolean offered() { return super.offered() && PadSettings.modern(); }
 
 		@Override
 		public String text() {
@@ -238,7 +236,6 @@ public final class ControllerTutorial implements TutorialPart {
 		private boolean seen;
 		Journal() { super(97, "controller-journal", "The Journal", PadAction.HERO); }
 
-		@Override public boolean offered() { return super.offered() && PadSettings.modern(); }
 		@Override public String text() { return "Hold " + press(PadAction.HERO) + " to open the journal. Its _Guide_ has pages about all of this, below the game's own. A tap shows your hero and talents."; }
 		@Override public void begin(Room room) { seen = false; }
 		@Override public void frame(Room room) { seen |= PadDriver.topWindow(Game.scene()) instanceof WndJournal; }
@@ -250,12 +247,10 @@ public final class ControllerTutorial implements TutorialPart {
 	@Override
 	public List<GuidePage> pages() {
 		return List.of(
-				new GuidePage("Your Controller", ItemSpriteSheet.KIT, () -> "_Show Controller_ in the _Control Settings_ shows your controller with what each button does, and lights up what you press. Click on a label there to change its button.\n\n"
-						+ "You use the _" + (PadSettings.modern() ? "Modern" : "Classic") + "_ preset. The other one is in the _Control Settings_ too."),
+				new GuidePage("Your Controller", ItemSpriteSheet.KIT, () -> "_Show Controller_ in the _Control Settings_ shows your controller with what each button does, and lights up what you press. Click on a label there to change its button."),
 				new GuidePage("Moving And Selecting", ItemSpriteSheet.ARTIFACT_BOOTS, () -> "Walk with the _" + stick(PadAction.MOVE_LEFT) + "_. " + press(PadAction.SELECT) + (real() ? " opens and attacks what is beside you. Things on the floor are picked up as you walk over them. " : " picks up, opens and attacks what is beside you. ")
 						+ press(PadAction.BACK) + " goes back. The _" + stick(PadAction.CURSOR_LEFT) + "_ moves a cursor for everything further away.\n\n"
-						+ (PadSettings.modern() ? "Hold " + press(PadAction.HERO) + " for the journal" + (real() ? " and " + press(PadAction.PAUSE) + " for Auto / Manual" : "") + ". " + press(PadAction.MODE) + " uses your class ability. While you have none, it uses the item of your class: the cloak, the holy tome, the staff or the bow."
-								: real() ? press(PadAction.MODE) + " switches between Auto and Manual." : "")),
+						+ "Hold " + press(PadAction.HERO) + " for the journal" + (real() ? " and " + press(PadAction.PAUSE) + " for Auto / Manual" : "") + ". " + press(PadAction.MODE) + " uses your class ability. While you have none, it uses the item of your class: the cloak, the holy tome, the staff or the bow."),
 				new GuidePage("Aiming", ItemSpriteSheet.THROWING_KNIFE, () -> "While something is aimed, the _" + stick(PadAction.MOVE_LEFT) + "_ goes from enemy to enemy and " + press(PadAction.SELECT) + " throws. "
 						+ "To aim at any other place, move the cursor with the _" + stick(PadAction.CURSOR_LEFT) + "_. " + press(PadAction.BACK) + " cancels."),
 				new GuidePage("Inventory And Quick Menu", ItemSpriteSheet.BACKPACK, () -> "Tap " + press(PadAction.INVENTORY) + " for the inventory, and hold it for the quick menu. In the inventory "
@@ -266,9 +261,9 @@ public final class ControllerTutorial implements TutorialPart {
 	@Override
 	public List<Tip> tips() {
 		return List.of(
-				new Tip("controller-ability", () -> playing() && PadSettings.modern() && ActionIndicator.action != null && has(PadAction.MODE), () -> "Your ability is ready. Press " + press(PadAction.MODE) + " to use it."),
+				new Tip("controller-ability", () -> playing() && ActionIndicator.action != null && has(PadAction.MODE), () -> "Your ability is ready. Press " + press(PadAction.MODE) + " to use it."),
 				new Tip("controller-wheel", () -> playing() && Dungeon.hero.lvl >= 2 && has(PadAction.INVENTORY), () -> "Hold " + press(PadAction.INVENTORY) + " for a wheel with your quickslots."),
-				new Tip("controller-journal", () -> playing() && PadSettings.modern() && Dungeon.hero.lvl >= 3 && has(PadAction.HERO), () -> "Hold " + press(PadAction.HERO) + " for the journal."));
+				new Tip("controller-journal", () -> playing() && Dungeon.hero.lvl >= 3 && has(PadAction.HERO), () -> "Hold " + press(PadAction.HERO) + " for the journal."));
 	}
 
 	private static boolean playing() { return there() && ControllerHandler.controllerActive; }

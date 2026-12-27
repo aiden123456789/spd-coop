@@ -22,7 +22,6 @@ import java.util.ArrayList;
 import java.util.List;
 import spdcoop.api.AttackMode;
 import spdcoop.api.ClassItem;
-import spdcoop.api.Controls;
 import spdcoop.api.HeroControl;
 import spdcoop.api.HeroControls;
 import spdcoop.api.RangedMenu;
@@ -130,7 +129,7 @@ public final class GlyphStrip extends Group {
 		Char foe = Foes.best();
 		HeroControl control = HeroControls.get();
 		Boolean auto = control != null && control.realTime() ? control.attackMode() == AttackMode.AUTO : null;
-		List<PadTips.Tip> tips = PadTips.list(place(), foe != null, foe != null && Dungeon.hero.canAttack(foe), auto, ActionIndicator.action != null || ClassItem.of(Dungeon.hero) != null, Controls.modern, Pads.driver().paneState());
+		List<PadTips.Tip> tips = PadTips.list(place(), foe != null, foe != null && Dungeon.hero.canAttack(foe), auto, ActionIndicator.action != null || ClassItem.of(Dungeon.hero) != null, Pads.driver().paneState());
 		boolean others = control != null && control.watching();
 		// With the wheel only there is no row of slots to go along.
 		return tips.stream().filter(t -> (others || !t.label().equals(PadTips.OTHERS)) && !(PadSettings.wheel() && t.label().equals("Quickslots"))).toList();
