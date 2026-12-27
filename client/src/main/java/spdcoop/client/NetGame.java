@@ -57,6 +57,7 @@ import spdcoop.api.HeroControls;
 import spdcoop.api.Thrown;
 import spdcoop.base.tutorial.Practice;
 import spdcoop.dropamount.DropAmount;
+import spdcoop.client.mixin.CoilSparks;
 import spdcoop.net.Codec;
 import spdcoop.net.Deltas;
 import spdcoop.net.Message;
@@ -80,6 +81,7 @@ import spdcoop.realtime.ui.TurnList;
 import spdcoop.realtime.ui.TurnTrack;
 import spdcoop.server.Carried;
 import spdcoop.server.FloorNews;
+import spdcoop.server.Fx;
 import spdcoop.server.Saves;
 import spdcoop.server.ws.WsConnection;
 
@@ -102,6 +104,7 @@ public final class NetGame {
 
 	private final WsConnection conn;
 	private final Map<Integer, Char> creatures = new HashMap<>();
+	private final FxPlayer fx = new FxPlayer(creatures::get, NetGame::sees);
 	private final HeroControl solo = HeroControls.get();
 	private final int slot;
 	/** Lines to print once the dungeon screen, and with it the log, exists. */
@@ -249,6 +252,7 @@ public final class NetGame {
 		Hero h = Dungeon.hero;
 		creatures.clear();
 		walking.clear();
+		fx.clear();
 		watched = -1;
 		ownView = null;
 		creatures.put(h.id(), h);
@@ -494,6 +498,7 @@ public final class NetGame {
 		conn.drain(in);
 		inbox.addAll(in);
 		boolean changed = false;
+		fx.frame(RealTime.replicaTime);
 		try {
 			// What comes after a new floor is about that floor, and waits until it is there.
 			while (next == null && !inbox.isEmpty()) {
@@ -532,6 +537,7 @@ public final class NetGame {
 			h.checkVisibleMobs();
 			AttackIndicator.updateState();
 		}
+		if (changed) CoilSparks.spdcoop$source(null); // a coil may have broken, and the sparks go to the one that is left
 		if (changed) for (Char c : creatures.values()) if (c != h && c.sprite != null) c.sprite.visible = Dungeon.level.heroFOV[c.pos];
 		// A friend who is away is in nobody's way here either.
 		for (Messages.Party.Member m : members) if (creatures.get(m.heroId()) instanceof RtHero r && r != h) r.spdcoop$afk(m.afk());
@@ -772,12 +778,14 @@ public final class NetGame {
 		if (b.look() >= 0) {
 			MagicMissile m = (MagicMissile) Game.scene().recycle(MagicMissile.class);
 			m.reset(b.look(), from, to, null);
+			fx.flies(Fx.CELL * Dungeon.level.trueDistance(from, to));
 		} else {
 			// A thrown item: the host sent its image, so this sprite has something to draw.
 			Item it = new Item();
 			it.image = -1 - b.look();
 			MissileSprite m = (MissileSprite) Game.scene().recycle(MissileSprite.class);
 			m.reset(from, to, it, null);
+			fx.flies(Fx.CELL * Dungeon.level.trueDistance(from, to));
 		}
 	}
 
@@ -796,6 +804,11 @@ public final class NetGame {
 			List<Integer> cells = p.args();
 			// What others search shows only as far as this hero sees.
 			for (int i = 1; i < cells.size(); i++) if (inside(cells.get(i)) && (mine || sees(cells.get(i)))) GameScene.checkedCell(cells.get(i), cells.get(0));
+			return;
+		}
+		if (p.name().startsWith(Fx.PREFIX)) {
+			Char about = creatures.get(p.actorId());
+			fx.show(p.name(), p.args(), about == Dungeon.hero, about != null && sees(about.pos));
 			return;
 		}
 		Char c = creatures.get(p.actorId());
@@ -978,7 +991,7 @@ public final class NetGame {
 			Balance b = Balance.get();
 			steps.stepped(RealTime.replicaTime, (RealTime.replicaFighting ? b.heroAttack() * b.combatTurn() : b.heroStep()) / c.speed());
 		}
-		if (c.sprite == null) return;
+		if (c.sprite == null || fx.flying(c, to)) return;
 		c.sprite.interruptMotion();
 		if (step) c.sprite.move(from, to);
 		else c.sprite.place(to);

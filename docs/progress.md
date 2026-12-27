@@ -816,6 +816,19 @@ Not checked: two computers, the firewall prompt.
   and do 5 now; for those the damage comes first, or it would thaw whoever was frozen.
 - Checks: `UiScaleTest`, `ShopkeeperCheck` +4 and all of it passed. The setting has not been seen in a window yet.
 
+## Effects in multiplayer, and the cursed wand that holds its user. Built 2026-12-27
+
+- The host only told of bolts, thrown items, sprites, text and sounds. Whatever else the rules draw was lost: beams (disintegration),
+  lightning, chains, flares, particles, splashes, blood, knockbacks, screen flashes and shakes, level-up stars, "boss slain". Now `Stage`
+  and the `Fx...Mixin` classes tell of them, as a `Pose` whose name starts with `fx:`, and `FxPlayer` makes them in the window with the
+  game's own classes. `Fx` has the list. Particles go by the name of the constant that holds them. What follows a shot waits for it to land.
+- Particles that never end are left out: they belong to an effect or a gas, which every window has itself.
+- DM-300's sparks fly to the coil that is on, which the game remembered until its rules forgot it. A window runs no rules, so
+  they went on flying to the first coil. `CoilSparks` makes it look again.
+- A cursed wand can take its user out of time for 100 turns, which took up to 75 s here, with no icon. Now it is 20 turns at the quick
+  pace (up to 5 s), with an icon and the turns left, also for the hourglass. Bosses then come back to that hero.
+- Checks: `FxCheck` (`-Ponly=effects`). A one-off run sent all 38 kinds to a window's code and compared what it made. Not seen in a window yet.
+
 ## What is left
 
 - Phase 5: playable monsters, and five people playing a run to its end. Everything else in the phase is built.

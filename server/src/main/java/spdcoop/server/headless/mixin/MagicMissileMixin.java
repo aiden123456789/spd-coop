@@ -23,6 +23,7 @@ abstract class MagicMissileMixin {
 	/** @author spd-coop @reason every other form ends up here */
 	@Overwrite
 	public void reset(int type, PointF from, PointF to, Callback callback) {
+		Stage.missile(type, from, to);
 		if (callback != null) callback.call();
 	}
 }
