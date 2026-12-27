@@ -19,6 +19,7 @@ import com.watabou.input.GameAction;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import spdcoop.api.ClassItem;
 import spdcoop.api.Feel;
 import spdcoop.realtime.mixin.StaffAccess;
 
@@ -192,8 +193,8 @@ public final class Ranged {
 	/** What is being aimed, or null. */
 	static Item inHand() { return aims() ? using : null; }
 
-	/** Healing darts and wards are not for enemies. */
-	public static boolean locksOn() { return !aims() || using.usesTargeting || using instanceof Potion; }
+	/** Whether it goes for enemies. */
+	public static boolean locksOn() { return !aims() || ClassItem.atEnemies(using); }
 
 	/** Called every frame. */
 	public static void frame(float elapsed) {

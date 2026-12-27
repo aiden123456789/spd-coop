@@ -869,6 +869,14 @@ Not checked: two computers, the firewall prompt.
 - The "Press A To Join" box can be clicked. Whoever was added that way gets the next controller that joins (`Seats.bare`), or keyboard and mouse if nobody has those.
 - Checked without a window: `PadMeantTest`, `SplitTest`, `SplitCheck`. Not seen or heard in a real one.
 
+## The ability button on a controller (2026-12-27)
+
+- A duelist's button (right stick pressed in, `PadAction.MODE`) uses the ability of the weapon she holds. It did nothing, as she has no class item. It cannot be changed; holding it uses the ability of her subclass (monk, champion) if there is one.
+- Everybody else can hold it to pick an item from the bag, which a press then uses as a quickslot would. Picking the same item again undoes that (`AbilityChoice`). It is kept for each hero of each run in the settings; a new run begins with the usual.
+- What has to be aimed is aimed at the first press and fired at the second, or with Select.
+- Whoever puts an item there still reaches the class ability by its symbol on the screen, or by a button for "Class ability" in the control settings.
+- Checked without a window in `TurnCheck`. The picking itself and the held stick have not been tried with a controller.
+
 ## What is left
 
 - Phase 5: playable monsters, and five people playing a run to its end. Everything else in the phase is built.

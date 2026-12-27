@@ -40,10 +40,10 @@ public final class PadTips {
 	 * @param foe an enemy is in sight
 	 * @param near and within reach
 	 * @param auto whether the hero attacks by itself, or null in turn-based play
-	 * @param ability the class ability can be used
+	 * @param ability what the ability button does, or null
 	 * @param pane for the inventory
 	 */
-	public static List<Tip> list(Place place, boolean foe, boolean near, Boolean auto, boolean ability, Pane pane) {
+	public static List<Tip> list(Place place, boolean foe, boolean near, Boolean auto, String ability, Pane pane) {
 		List<Tip> out = new ArrayList<>();
 		switch (place) {
 			case WINDOW, TABS -> {
@@ -117,7 +117,7 @@ public final class PadTips {
 				if (place != Place.WALKING) out.add(new Tip("Back", PadAction.BACK));
 				if (foe) out.add(new Tip("Attack", PadAction.ATTACK));
 				String mode = auto == null ? null : auto ? "Set manual" : "Set auto";
-				if (ability) out.add(new Tip("Ability", PadAction.MODE));
+				if (ability != null) out.add(new Tip(ability, PadAction.MODE));
 				if (foe) out.add(new Tip("Enemy", PadAction.TARGET_LEFT, PadAction.TARGET_RIGHT));
 				out.add(new Tip("Ranged, hold: Choose", PadAction.RANGED));
 				out.add(new Tip("Heal, hold: Choose", PadAction.HEAL));
