@@ -829,6 +829,12 @@ Not checked: two computers, the firewall prompt.
   pace (up to 5 s), with an icon and the turns left, also for the hourglass. Bosses then come back to that hero.
 - Checks: `FxCheck` (`-Ponly=effects`). A one-off run sent all 38 kinds to a window's code and compared what it made. Not seen in a window yet.
 
+## A potion of shielding heals too. Built 2026-12-27
+
+- The healing button, its box and its wheel know the potion of shielding, once it is identified. The button takes it only when nothing
+  but water is left besides; against water it is weighed like a healing potion. It waits while a shield still holds or a potion still heals.
+- Check: "a potion of shielding comes after everything that heals" in `QolCheck`.
+
 ## What is left
 
 - Phase 5: playable monsters, and five people playing a run to its end. Everything else in the phase is built.
