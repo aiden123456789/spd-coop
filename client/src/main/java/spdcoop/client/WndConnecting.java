@@ -79,5 +79,6 @@ public final class WndConnecting extends Window {
 	public void onBackPressed() {
 		arrival.giveUp();
 		super.onBackPressed();
+		WndMultiplayer.back();
 	}
 }

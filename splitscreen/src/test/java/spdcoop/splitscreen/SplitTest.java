@@ -56,6 +56,20 @@ class SplitTest {
 		assertNull(PadLine.read(PadLine.write(null)));
 	}
 
+	@Test void whoIsAddedWithTheMouseGetsTheNextController() {
+		Seats s = new Seats();
+		Seats.Seat one = new Seats.Seat("A", "MAGE"), two = new Seats.Seat("B", "MAGE");
+		s.all.add(one);
+		assertNull(s.bare()); // has the mouse
+		s.all.add(two);
+		assertEquals(two, s.bare());
+		Seats.give(two, pad(1, "XBOX"));
+		assertNull(s.bare());
+		s.toKeyboard(two); // and the other one gets the controller for it
+		assertNull(s.bare());
+		assertEquals(two, s.keyboard());
+	}
+
 	@Test void whatIsHeldAtFirstDoesNotCount() {
 		Seats s = new Seats();
 		assertTrue(s.pressed(List.of(pad(1, "XBOX", "b0"))).isEmpty());

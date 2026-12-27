@@ -34,7 +34,7 @@ final class DropIn {
 		if ((wait -= Game.elapsed) <= 0) asked = LocalPads.NONE;
 		List<Knock.Push> all = knock.feed(Splitscreen.seats.pressed(pads), id -> Splitscreen.seats.of(id) != null, Game.elapsed);
 		if (!looking || Typing.open.getAsBoolean() || LocalPads.taken.getAsBoolean()) return;
-		for (Knock.Push p : all) if (Splitscreen.seats.of(p.pad().id()) == null) push(p.pad(), p.button(), pads);
+		for (Knock.Push p : all) if (Splitscreen.seats.of(p.pad().id()) == null) push(p.pad(), LocalPads.meant.apply(p.pad(), p.button()), pads);
 	}
 
 	private static void push(LocalPads.Pad p, String button, List<LocalPads.Pad> pads) {

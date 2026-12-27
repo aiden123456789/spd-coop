@@ -7,7 +7,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import spdcoop.controller.Quit;
 
-/** The button in the corner of the title, which Back also presses. */
+/** The button in the corner of the title. */
 @Mixin(ExitButton.class)
 abstract class QuitButtonMixin {
 	@Redirect(method = "onClick", at = @At(value = "INVOKE", target = "Lcom/watabou/noosa/Game;finish()V"))

@@ -22,6 +22,7 @@ import spdcoop.api.LocalPads;
 import spdcoop.api.Typing;
 import spdcoop.controller.logic.PadAction;
 import spdcoop.controller.logic.PadMap;
+import spdcoop.controller.logic.PadMeant;
 import spdcoop.controller.logic.PadNames;
 import spdcoop.controller.logic.PadReader;
 import spdcoop.controller.logic.PadWords;
@@ -63,7 +64,8 @@ public final class Pads {
 		LocalPads.all = Pads::all;
 		LocalPads.current = Pads::number;
 		LocalPads.rumble = Pads::shake;
-		LocalPads.named = (p, button) -> PadNames.of(button, PadNames.Family.valueOf(p.family()), true);
+		LocalPads.named = (p, button) -> PadNames.of(PadMeant.button(map(p.profile(), p.known()), p.known(), PadNames.Family.valueOf(p.family()), button), PadNames.Family.valueOf(p.family()), true);
+		LocalPads.meant = (p, button) -> PadMeant.of(map(p.profile(), p.known()), p.known(), PadNames.Family.valueOf(p.family()), button);
 		if (LocalPads.handed != null) return true; // the first player's window reads them all
 		try {
 			sdl = new SdlPads();
