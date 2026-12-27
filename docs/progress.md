@@ -814,6 +814,7 @@ Not checked: two computers, the firewall prompt.
 - What is taken without a choice is as before (`UiRoomMixin` only lets larger choices through). Changing it leaves the dungeon's zoom alone.
 - A shopkeeper who fights does 5 more damage with everything, fists and spells (`AngryShopkeeper.EXTRA`). Fire, frost and blindness did none before
   and do 5 now; for those the damage comes first, or it would thaw whoever was frozen.
+- Since 2026-12-27 his spells do 10 more (`EXTRA_SPELL`), so fire, frost and blindness do 10. His fists still do 5 more.
 - Checks: `UiScaleTest`, `ShopkeeperCheck` +4 and all of it passed. The setting has not been seen in a window yet.
 
 ## Effects in multiplayer, and the cursed wand that holds its user. Built 2026-12-27
