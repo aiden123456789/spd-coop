@@ -4,6 +4,7 @@ import com.badlogic.gdx.Input;
 import com.shatteredpixel.shatteredpixeldungeon.Challenges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.SPDAction;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Barrier;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Healing;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
@@ -12,6 +13,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.food.PhantomMeat;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHealing;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.elixirs.ElixirOfAquaticRejuvenation;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.elixirs.ElixirOfHoneyedHealing;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.PotionOfShielding;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.watabou.input.GameAction;
 import java.util.ArrayList;
@@ -22,7 +24,7 @@ import spdcoop.realtime.mixin.WaterskinAccess;
 
 /**
  * One button that uses what the player has chosen to heal with, or whatever heals the hero best. It only knows what the player knows: a potion that
- * has not been identified is left alone.
+ * has not been identified is left alone. A potion of shielding counts as one that heals, but anything else of the kind goes first.
  */
 public final class Heal {
 	/** In the game's own list of keys, V to begin with. */
@@ -114,7 +116,7 @@ public final class Heal {
 		}
 		items = sensible(h, items);
 		if (items.isEmpty()) {
-			GLog.i(scratch(h) ? "You are not hurt enough to use anything up." : "You are healing already.");
+			GLog.i(scratch(h) ? "You are not hurt enough to use anything up." : h.buff(Healing.class) != null ? "You are healing already." : "Your shield still holds.");
 			return null;
 		}
 		Item best = best(h, items, missing);
@@ -128,21 +130,31 @@ public final class Heal {
 	private static List<Item> sensible(Hero h, List<Item> items) {
 		boolean healing = h.buff(Healing.class) != null, scratch = scratch(h);
 		List<Item> out = new ArrayList<>(items);
-		out.removeIf(i -> !(i instanceof Waterskin) && (scratch || healing && !(i instanceof PhantomMeat)));
+		out.removeIf(i -> !(i instanceof Waterskin) && (scratch || healing && !(i instanceof PhantomMeat) || i instanceof PotionOfShielding && shielded(h)));
 		return out;
 	}
 
-	private static Item best(Hero h, List<Item> items, int missing) {
+	/** A second barrier does not add to the first. */
+	private static boolean shielded(Hero h) {
+		Barrier b = h.buff(Barrier.class);
+		return b != null && b.shielding() > 0;
+	}
+
+	private static Item best(Hero h, List<Item> all, int missing) {
+		// Water is weighed against the shield as it is against a healing potion.
+		boolean heals = all.stream().anyMatch(i -> !(i instanceof PotionOfShielding || i instanceof Waterskin));
+		List<Item> items = heals ? all.stream().filter(i -> !(i instanceof PotionOfShielding)).toList() : all;
 		return items.get(HealChoice.pick(items.stream().mapToInt(i -> heals(h, i)).toArray(), missing));
 	}
 
-	/** How much health using this gives back, 0 if none or if the player cannot know. */
+	/** How much health using this gives back or keeps, 0 if none or if the player cannot know. */
 	private static int heals(Hero h, Item i) {
 		if (h.belongings.lostInventory() && !i.keptThroughLostInventory()) return 0;
 		if (i instanceof Waterskin w) return Math.round(((WaterskinAccess) w).spdcoop$volume() * h.HT * 0.05f);
 		if (i instanceof PhantomMeat) return h.HT / 4;
 		if (Dungeon.isChallenged(Challenges.NO_HEALING)) return 0; // these would poison
 		if (i instanceof PotionOfHealing p) return p.isKnown() ? potion(h) : 0;
+		if (i instanceof PotionOfShielding p) return p.isKnown() ? (int) (0.6f * h.HT + 10) : 0; // as large as its shield
 		if (i instanceof ElixirOfHoneyedHealing) return potion(h);
 		if (i instanceof ElixirOfAquaticRejuvenation) return Dungeon.level.water[h.pos] ? h.HT * 3 / 2 : 0; // only works in water
 		return 0;

@@ -288,6 +288,11 @@ public final class GameServer implements AutoCloseable {
 				int w = Dungeon.level.width();
 				show(new Messages.Warning(cell % w, cell / w, (int) (delay * RealTime.turnSeconds() * 1000)));
 			}
+			@Override public void fx(String name, int[] args) {
+				List<Integer> boxed = new ArrayList<>();
+				for (int x : args) boxed.add(x);
+				show(new Messages.Pose(Dungeon.hero == null ? 0 : Dungeon.hero.id(), name, boxed));
+			}
 		};
 		lobby = new Lobby(server, sink);
 		if (solo != null || resume && file != null && Files.exists(file)) {

@@ -34,6 +34,8 @@ public final class Stands {
 		default void checked(int cell, int source) {}
 		/** Something hits {@code cell} in {@code delay} turns. */
 		default void warning(int cell, float delay) {}
+		/** An effect that belongs to no sprite. See {@link Fx}. */
+		default void fx(String name, int[] args) {}
 	}
 
 	/** A {@link Sink} that collects event names in order. */

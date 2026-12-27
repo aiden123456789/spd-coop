@@ -5,8 +5,10 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Frost;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Paralysis;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.TimeStasis;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.TimekeepersHourglass;
 import java.util.List;
 import spdcoop.api.Balance;
 import spdcoop.api.Difficulty;
@@ -42,8 +44,14 @@ public final class Pace {
 	/** Seconds a turn lasts while nobody on the floor can do anything with it. */
 	static final float WAITING = 0.25f;
 
+	/** What holds a hero who can do nothing, and ends by itself. */
+	private static final List<Class<? extends Buff>> HOLDS = List.of(Paralysis.class, Frost.class, TimeStasis.class, TimekeepersHourglass.timeStasis.class);
+
 	/** Whether this hero is paralysed, frozen or asleep with no enemy near, and so only waits for it to end. */
-	static boolean waits(Hero h) { return h.paralysed > 0 && !threatened(h); }
+	static boolean waits(Hero h) { return h.paralysed > 0 && (outOfTime(h) || !threatened(h)); }
+
+	/** Whether this hero is out of time altogether: they can do nothing, and nothing can be done to them, whoever is near. */
+	static boolean outOfTime(Hero h) { return h.buff(TimeStasis.class) != null || h.buff(TimekeepersHourglass.timeStasis.class) != null; }
 
 	/**
 	 * With friends about who can still act, the floor's clock has to keep its pace. Then only what
@@ -51,7 +59,7 @@ public final class Pace {
 	 * down one by one, as fast as they do for a hero who waits alone.
 	 */
 	static void hurry(Hero h) {
-		for (Class<? extends Buff> k : List.of(Paralysis.class, Frost.class)) {
+		for (Class<? extends Buff> k : HOLDS) {
 			Buff b = h.buff(k);
 			if (b != null) ((RtActor) b).spdcoop$rtTime(((RtActor) b).spdcoop$rtTime() - (1 - WAITING));
 		}

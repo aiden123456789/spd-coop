@@ -98,6 +98,9 @@ public abstract class HeroMixin implements RtHero {
 	@Override public void spdcoop$refreshAt(float w) { spdcoop$refreshAt = w; }
 	@Override public float spdcoop$turns() { return spdcoop$turns; }
 	@Override public void spdcoop$turns(float t) { spdcoop$turns = t; }
+	@Unique private float spdcoop$charmToldUntil;
+	@Override public float spdcoop$charmToldUntil() { return spdcoop$charmToldUntil; }
+	@Override public void spdcoop$charmToldUntil(float w) { spdcoop$charmToldUntil = w; }
 	@Override public boolean spdcoop$swing(HeroAction.Attack action) { return actAttack(action); }
 
 	@Override
@@ -108,6 +111,7 @@ public abstract class HeroMixin implements RtHero {
 		spdcoop$bodyUntil = 0;
 		spdcoop$waitsFor = 0;
 		spdcoop$freeAt = 0;
+		spdcoop$charmToldUntil = 0;
 		spdcoop$turn = new TurnMeter();
 		spdcoop$heldUntil = 0;
 		spdcoop$refreshAt = 0;
@@ -227,6 +231,12 @@ public abstract class HeroMixin implements RtHero {
 		Hero self = (Hero) (Object) this;
 		Char target = action.target;
 		spdcoop$tapped = target.id();
+		if (self.isCharmedBy(target)) {
+			Combat.charmed(self);
+			ready();
+			cir.setReturnValue(false);
+			return;
+		}
 		if (!(target.isAlive() && self.canAttack(target) && target.invisible == 0)) return; // walk up to it
 		spdcoop$current = target.id();
 		float now = RealTime.world();
