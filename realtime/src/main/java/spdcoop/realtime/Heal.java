@@ -4,7 +4,6 @@ import com.badlogic.gdx.Input;
 import com.shatteredpixel.shatteredpixeldungeon.Challenges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.SPDAction;
-import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Barrier;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Healing;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
@@ -130,14 +129,8 @@ public final class Heal {
 	private static List<Item> sensible(Hero h, List<Item> items) {
 		boolean healing = h.buff(Healing.class) != null, scratch = scratch(h);
 		List<Item> out = new ArrayList<>(items);
-		out.removeIf(i -> !(i instanceof Waterskin) && (scratch || healing && !(i instanceof PhantomMeat) || i instanceof PotionOfShielding && shielded(h)));
+		out.removeIf(i -> !(i instanceof Waterskin) && (scratch || healing && !(i instanceof PhantomMeat) || Sips.refusal(h, i) != null));
 		return out;
-	}
-
-	/** A second barrier does not add to the first. */
-	private static boolean shielded(Hero h) {
-		Barrier b = h.buff(Barrier.class);
-		return b != null && b.shielding() > 0;
 	}
 
 	private static Item best(Hero h, List<Item> all, int missing) {

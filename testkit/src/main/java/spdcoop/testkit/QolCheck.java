@@ -9,7 +9,9 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Charm;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Healing;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Hunger;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Invisibility;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.LostInventory;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Poison;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
@@ -24,8 +26,24 @@ import com.shatteredpixel.shatteredpixeldungeon.items.bombs.Bomb;
 import com.shatteredpixel.shatteredpixeldungeon.items.food.Food;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfFrost;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHaste;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHealing;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfInvisibility;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfLevitation;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfMindVision;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfPurity;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.elixirs.ElixirOfAquaticRejuvenation;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.elixirs.ElixirOfArcaneArmor;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.elixirs.ElixirOfDragonsBlood;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.elixirs.ElixirOfFeatherFall;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.elixirs.ElixirOfHoneyedHealing;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.elixirs.ElixirOfIcyTouch;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.elixirs.ElixirOfToxicEssence;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.PotionOfCleansing;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.PotionOfEarthenArmor;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.PotionOfMagicalSight;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.PotionOfShielding;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.PotionOfStamina;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.Wand;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfMagicMissile;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.SpiritBow;
@@ -57,6 +75,7 @@ import spdcoop.realtime.QuickKeys;
 import spdcoop.realtime.Ranged;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.Settings;
+import spdcoop.realtime.Sips;
 import spdcoop.realtime.Stairs;
 import spdcoop.realtime.mixin.WaterskinAccess;
 import spdcoop.server.Carried;
@@ -92,6 +111,7 @@ final class QolCheck {
 		c.quickHeal();
 		c.shielding();
 		c.charmed();
+		c.sips();
 		c.ranged();
 		c.order();
 		c.dressed();
@@ -508,6 +528,91 @@ final class QolCheck {
 			Combat.held = false;
 			GLog.update.remove(ear);
 			Settings.attackMode(before);
+		}
+	}
+
+	private List<String> said;
+
+	/** Two bottles of a kind, and the first one drunk. */
+	private void two(Potion p) {
+		open(2);
+		hero.HT = 200;
+		hero.HP = 60;
+		hero.belongings.backpack.items.clear();
+		p.identify().quantity(2).collect(hero.belongings.backpack);
+		said.clear();
+		sip(p);
+	}
+
+	private void sip(Potion p) {
+		for (int i = 0; i < 80 && !hero.ready; i++) RealTime.tick();
+		p.execute(hero, Potion.AC_DRINK);
+	}
+
+	/** Clicking a potion twice does not drink two. */
+	private void sips() {
+		said = new java.util.ArrayList<>();
+		Signal.Listener<String> ear = text -> {
+			said.add(text);
+			return false;
+		};
+		GLog.update.add(ear);
+		StringBuilder twice = new StringBuilder(), later = new StringBuilder();
+		try {
+			for (Potion p : new Potion[] {new PotionOfInvisibility(), new PotionOfPurity(), new PotionOfHaste(), new PotionOfLevitation(), new PotionOfMindVision(),
+					new PotionOfMagicalSight(), new PotionOfStamina(), new PotionOfCleansing(), new ElixirOfDragonsBlood(), new ElixirOfIcyTouch(), new ElixirOfToxicEssence(),
+					new ElixirOfFeatherFall(), new ElixirOfArcaneArmor(), new ElixirOfAquaticRejuvenation(), new PotionOfEarthenArmor(), new PotionOfHealing(),
+					new ElixirOfHoneyedHealing(), new PotionOfShielding()}) {
+				two(p);
+				String name = p.getClass().getSimpleName();
+				boolean first = p.quantity() == 1;
+				sip(p);
+				boolean told = said.stream().anyMatch(t -> t.contains("You just used a") && t.contains(p.name()));
+				if (!first || p.quantity() != 1 || !told) twice.append(name).append(' ').append(p.quantity()).append(said).append("; ");
+				if (p instanceof ElixirOfArcaneArmor || p instanceof ElixirOfAquaticRejuvenation || p instanceof PotionOfEarthenArmor) continue; // these take minutes
+				float start = RealTime.world();
+				while (Sips.refusal(hero, p) != null && RealTime.world() - start < 120) {
+					hero.HP = Math.min(hero.HP, 60);
+					RealTime.tick();
+				}
+				float took = RealTime.world() - start;
+				sip(p);
+				if (hero.belongings.backpack.contains(p) || took > 115) later.append(name).append(' ').append(took).append("; ");
+				if (p instanceof PotionOfInvisibility) r.check("invisibility can be drunk again when half of it is over", took > 7 && took < 12, took + " s");
+			}
+			r.check("a second click drinks no second potion, and says why", twice.length() == 0, twice.toString());
+			r.check("and later there is another", later.length() == 0, later.toString());
+
+			PotionOfShielding shield = new PotionOfShielding();
+			two(shield);
+			hero.buff(Barrier.class).detach();
+			hero.HP = hero.HT;
+			sip(shield);
+			boolean full = shield.quantity() == 1 && said.contains(GLog.WARNING + "You are at full health.");
+			PotionOfHealing heal = new PotionOfHealing();
+			two(heal);
+			hero.buff(Healing.class).detach();
+			hero.HP = hero.HT;
+			sip(heal);
+			boolean fullToo = heal.quantity() == 1;
+			Buff.affect(hero, Poison.class).set(5);
+			sip(heal);
+			boolean cures = hero.buff(Poison.class) == null;
+			r.check("nobody drinks shielding or healing at full health, but for a cure", full && fullToo && cures, full + " " + fullToo + " " + cures + " " + said);
+
+			PotionOfInvisibility unknown = new PotionOfInvisibility();
+			two(unknown);
+			forget(unknown);
+			boolean secret = Sips.refusal(hero, unknown) == null;
+			unknown.identify();
+			PotionOfShielding small = new PotionOfShielding();
+			two(small);
+			hero.buff(Barrier.class).detach();
+			Buff.affect(hero, Barrier.class).setShield(50); // from something else
+			boolean other = Sips.refusal(hero, small) == null;
+			r.check("an unknown potion is not given away, and other shields do not count", secret && other, secret + " " + other);
+		} finally {
+			GLog.update.remove(ear);
 		}
 	}
 
