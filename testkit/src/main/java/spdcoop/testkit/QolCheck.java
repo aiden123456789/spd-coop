@@ -5,6 +5,8 @@ import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Barrier;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Charm;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Healing;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Hunger;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.LostInventory;
@@ -36,8 +38,11 @@ import com.shatteredpixel.shatteredpixeldungeon.levels.RegularLevel;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.shatteredpixel.shatteredpixeldungeon.levels.features.LevelTransition;
 import com.shatteredpixel.shatteredpixeldungeon.levels.rooms.Room;
+import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
+import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.watabou.utils.PathFinder;
 import com.watabou.utils.Point;
+import com.watabou.utils.Signal;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
@@ -45,6 +50,7 @@ import java.util.Set;
 import java.util.function.BiPredicate;
 import spdcoop.api.AttackMode;
 import spdcoop.api.Junk;
+import spdcoop.realtime.Combat;
 import spdcoop.realtime.Heal;
 import spdcoop.realtime.Marks;
 import spdcoop.realtime.QuickKeys;
@@ -85,6 +91,7 @@ final class QolCheck {
 		c.healing();
 		c.quickHeal();
 		c.shielding();
+		c.charmed();
 		c.ranged();
 		c.order();
 		c.dressed();
@@ -449,6 +456,59 @@ final class QolCheck {
 		r.check("a potion of shielding is offered once it is known, and comes after everything that heals", secret && offered && first && drunk && last && works,
 				secret + " " + offered + " " + first + " " + drunk + " " + last + " " + works);
 		r.check("water is taken as before, and no shield is wasted", sip && stillSip && waits && kept && once, sip + " " + stillSip + " " + waits + " " + kept + " " + once);
+	}
+
+	/** A hero who is charmed waits it out, and is told so once and not 40 times a second. */
+	private void charmed() {
+		open(2);
+		hero.HT = hero.HP = 5000;
+		AttackMode before = Settings.attackMode();
+		int[] told = {0};
+		String line = Messages.get(Charm.class, "cant_attack");
+		Signal.Listener<String> ear = text -> {
+			if (text.contains(line)) told[0]++;
+			return false;
+		};
+		GLog.update.add(ear);
+		try {
+			List<Integer> free = new java.util.ArrayList<>();
+			for (int n : PathFinder.NEIGHBOURS8) if (level.passable[hero.pos + n] && Actor.findChar(hero.pos + n) == null) free.add(hero.pos + n);
+			Rat charmer = rat(free.get(0)), other = rat(free.get(1));
+			charmer.state = charmer.PASSIVE;
+			other.state = other.PASSIVE;
+			Settings.attackMode(AttackMode.AUTO);
+			run(1); // to look around
+			click(charmer.pos);
+			run(6);
+			boolean fights = charmer.HP < charmer.HT;
+			Buff.affect(hero, Charm.class, 8f).object = charmer.id();
+			int hp = charmer.HP;
+			run(4);
+			boolean waits = charmer.HP == hp && told[0] == 0 && hero.buff(Charm.class) != null;
+			for (int i = 0; i < 20; i++) {
+				click(charmer.pos);
+				RealTime.tick(); // which is when the hero acts on it
+			}
+			boolean once = told[0] == 1 && charmer.HP == hp;
+			run(12);
+			boolean goesOn = hero.buff(Charm.class) == null && charmer.HP < hp && told[0] == 1;
+			r.check("a charmed hero waits in silence, says why when asked, and fights on afterwards", fights && waits && once && goesOn,
+					fights + " " + waits + " " + once + " " + goesOn + ", told " + told[0]);
+			Settings.attackMode(AttackMode.MANUAL);
+			told[0] = 0;
+			other.state = other.HUNTING; // the key passes over who is not in the fight
+			Buff.affect(hero, Charm.class, 500f).object = charmer.id(); // every bite takes 5 turns off
+			hp = charmer.HP;
+			int its = other.HP;
+			Combat.held = true;
+			run(6);
+			Combat.held = false;
+			r.check("with the attack key held, a charmed hero hits somebody else", charmer.HP == hp && other.HP < its && told[0] == 0, charmer.HP - hp + " " + (other.HP - its) + ", told " + told[0]);
+		} finally {
+			Combat.held = false;
+			GLog.update.remove(ear);
+			Settings.attackMode(before);
+		}
 	}
 
 	/** What the ranged button offers and takes, quickslot or not, and what comes next when that has run out. */

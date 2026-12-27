@@ -835,6 +835,13 @@ Not checked: two computers, the firewall prompt.
   but water is left besides; against water it is weighed like a healing potion. It waits while a shield still holds or a potion still heals.
 - Check: "a potion of shielding comes after everything that heals" in `QolCheck`.
 
+## Charmed heroes stop swinging. Fixed 2026-12-27
+
+- A hero charmed by a succubus went on trying to hit her, and the game refused every time, with a message, 40 times a second. Now the
+  automatic attack passes over whoever charmed the hero and goes on by itself when the charm ends. A click or press on her says why not,
+  at most once a second.
+- Check: "a charmed hero" in `QolCheck`.
+
 ## What is left
 
 - Phase 5: playable monsters, and five people playing a run to its end. Everything else in the phase is built.
