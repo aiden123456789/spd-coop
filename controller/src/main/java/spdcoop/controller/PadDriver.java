@@ -39,10 +39,8 @@ import java.util.List;
 import java.util.Map;
 import spdcoop.api.AttackMode;
 import spdcoop.api.ClassItem;
-import spdcoop.api.Controls;
 import spdcoop.api.HeroControl;
 import spdcoop.api.HeroControls;
-import spdcoop.base.tutorial.Practice;
 import spdcoop.api.LockOn;
 import spdcoop.base.Refill;
 import spdcoop.controller.logic.HighlightNav;
@@ -127,12 +125,10 @@ final class PadDriver {
 	private final TapHold hero = new TapHold(), pause = new TapHold();
 	/** Where the left stick pointed last, and how long ago in seconds. */
 	private float wayX, wayY, sinceWay = WAY;
-	/** Modern controls: how long the cursor's stick has been pushed without a cursor, and how long the cursor has been left alone, in seconds. */
+	/** How long the cursor's stick has been pushed without a cursor, and how long the cursor has been left alone, in seconds. */
 	private float pushed, idle;
 	/** How long it has to be pushed, so that a knock does nothing, and when the cursor goes away again. */
 	private static final float MEANT = 0.1f, LEFT_ALONE = 2;
-	/** The dungeon on the screen is the practice room. */
-	private boolean practised;
 	/** The left stick was still held from walking when aiming began, and does nothing until it is let go. */
 	private boolean walkedIn;
 	/** The cursor has been moved since aiming began. Before that it may be on the hero, who is no target. */
@@ -172,8 +168,7 @@ final class PadDriver {
 			usedSlot = shotCell = -1;
 			shotAt = null;
 			settle = 0;
-			if (!(s instanceof GameScene)) MenuNav.arrived(Controls.modern || practised);
-			practised = false;
+			if (!(s instanceof GameScene)) MenuNav.arrived();
 			pushed = idle = 0;
 			if (s instanceof AlchemyScene) PadCursor.hide(); // left over from the dungeon; the frame takes its place
 		}
@@ -189,9 +184,7 @@ final class PadDriver {
 		if (stickSpent && Math.abs(pad.axis(PadAction.MOVE_LEFT, PadAction.MOVE_RIGHT)) < 0.3f && Math.abs(pad.axis(PadAction.MOVE_UP, PadAction.MOVE_DOWN)) < 0.3f
 				&& Math.abs(pad.axis(PadAction.CURSOR_LEFT, PadAction.CURSOR_RIGHT)) < 0.3f && Math.abs(pad.axis(PadAction.CURSOR_UP, PadAction.CURSOR_DOWN)) < 0.3f) stickSpent = false;
 		boolean dungeon = s instanceof GameScene && Dungeon.hero != null && Dungeon.level != null;
-		if (dungeon && Practice.on()) practised = true;
 		Window window = topWindow(s);
-		WndPadLayout.settle(window);
 		windows(window != null, dungeon);
 		mouse(s, dungeon && window == null);
 		ended(s, dungeon, window == null);
@@ -228,7 +221,7 @@ final class PadDriver {
 	private void ended(Scene s, boolean dungeon, boolean free) {
 		boolean before = ended;
 		ended = gameOver.frame(dungeon && !Dungeon.hero.isAlive() ? (GameScene) s : null, free && !inPane && ControllerHandler.controllerActive && !PadCursor.shown());
-		if (!ended || before || !Controls.modern || !ControllerHandler.controllerActive) return;
+		if (!ended || before || !ControllerHandler.controllerActive) return;
 		if (aiming()) GameScene.cancel();
 		inPane = onRow = false;
 		PadCursor.hide();
@@ -299,14 +292,14 @@ final class PadDriver {
 		MenuNav.hideFrame();
 		// The game ignores anything under 0.2.
 		float speed = 0.3f + 0.7f * far;
-		if (dungeon && Controls.modern && PadSettings.sticky() && aiming() && !examining() && Foes.underCursor()) speed = StickMath.sticky(speed);
+		if (dungeon && PadSettings.sticky() && aiming() && !examining() && Foes.underCursor()) speed = StickMath.sticky(speed);
 		ControllerHandler.rightStickPosition.set(x / length * speed, y / length * speed);
 	}
 
-	/** Whether the cursor has something to do at once. With modern controls that is only aiming and the inventory. */
-	private boolean wanted() { return !Controls.modern || aiming() || inPane || !Dungeon.hero.isAlive(); }
+	/** Whether the cursor has something to do at once. That is only aiming and the inventory. */
+	private boolean wanted() { return aiming() || inPane || !Dungeon.hero.isAlive(); }
 
-	/** With modern controls a cursor in the dungeon goes away when it is not moved for a while. A marked quickslot stays marked. */
+	/** A cursor in the dungeon goes away when it is not moved for a while. A marked quickslot stays marked. */
 	private void leftAlone() {
 		if (wanted() || onRow || clicking || !PadCursor.shown()) idle = 0;
 		else if ((idle += Game.elapsed) >= LEFT_ALONE) {
@@ -475,11 +468,10 @@ final class PadDriver {
 		int slots = pressed(pad, PadAction.SLOT_LEFT, PadAction.SLOT_RIGHT);
 		if (slots != 0 && Dungeon.hero.isAlive()) alongTools(slots);
 		inventoryButton(pad, pane);
-		if (!Controls.modern && pad.pressed(PadAction.PAUSE)) GameScene.show(new WndGame());
-		else if (pad.pressed(PadAction.BACK)) back();
+		if (pad.pressed(PadAction.BACK)) back();
 		else if (pad.pressed(PadAction.SELECT)) select();
 		HeroControl control = HeroControls.get();
-		if (Controls.modern) pauseButton(pad, control);
+		pauseButton(pad, control);
 		if (inPane) return;
 		if (pad.pressed(PadAction.QUICK)) openWheel(PadAction.QUICK);
 		heroButton(pad);
@@ -498,7 +490,7 @@ final class PadDriver {
 			healButton(pad, control);
 			rangedButton(pad, control);
 		}
-		modeButton(pad, control);
+		abilityButton(pad, control);
 	}
 
 	/** A fallen hero needs neither steps, quickslots nor triggers, so all of them go from one friend to the next. */
@@ -512,10 +504,6 @@ final class PadDriver {
 	}
 
 	private void heroButton(PadReader pad) {
-		if (!Controls.modern) {
-			if (pad.pressed(PadAction.HERO)) hero();
-			return;
-		}
 		if (pad.pressed(PadAction.HERO)) hero.press();
 		switch (hero.frame(pad.held(PadAction.HERO), Game.elapsed)) {
 			case TAP -> hero();
@@ -538,12 +526,10 @@ final class PadDriver {
 
 	private static boolean modes(HeroControl control) { return control != null && control.realTime(); }
 
-	/** The class ability or the item of the class with modern controls, and the attack mode with classic ones. */
-	private void modeButton(PadReader pad, HeroControl control) {
+	/** The class ability or the item of the class. */
+	private void abilityButton(PadReader pad, HeroControl control) {
 		if (!pad.pressed(PadAction.MODE)) return;
-		if (!Controls.modern) {
-			if (modes(control)) switchMode(control);
-		} else if (ActionIndicator.action != null) {
+		if (ActionIndicator.action != null) {
 			GameKeys.tap(SPDAction.TAG_ACTION);
 		} else if (!classItem(control)) {
 			GLog.i("No ability is ready.");
@@ -700,13 +686,13 @@ final class PadDriver {
 	}
 
 	/**
-	 * Leaves the cursor on this quickslot, as if L1 or R1 had gone there: Select then uses it again. With modern
-	 * controls only what is aimed, so that Select does not drink a second potion when it was meant to attack.
+	 * Leaves the cursor on this quickslot, as if L1 or R1 had gone there: Select then uses it again.
+	 * Only what is aimed, so that Select does not drink a second potion when it was meant to attack.
 	 */
 	private void mark(int slot) {
 		toolBefore = null; // the cursor goes there when the wheel is gone
 		Item item = ItemWheel.usable(slot);
-		if (item == null || Controls.modern && !item.usesTargeting) return;
+		if (item == null || !item.usesTargeting) return;
 		for (ToolRow.Tool t : ToolRow.quick()) {
 			if (t.slot() != slot) continue;
 			toolBefore = lastTool = aimedFrom = t;
@@ -764,7 +750,7 @@ final class PadDriver {
 	private static void still() { ControllerHandler.leftStickPosition.set(0, 0); }
 
 	private void select() {
-		if (ended && !PadCursor.shown() && (gameOver.marked() || gameOver.fresh())) {
+		if (ended && !PadCursor.shown()) {
 			if (!gameOver.fresh()) gameOver.press();
 			return;
 		}

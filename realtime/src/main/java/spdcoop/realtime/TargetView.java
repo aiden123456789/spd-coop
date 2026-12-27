@@ -17,7 +17,6 @@ import com.watabou.noosa.Gizmo;
 import com.watabou.utils.PointF;
 import java.util.ArrayList;
 import java.util.List;
-import spdcoop.api.Controls;
 import spdcoop.realtime.logic.Reveal;
 import spdcoop.realtime.logic.Reveal.Box;
 import spdcoop.realtime.mixin.QuickSlotButtonAccess;
@@ -25,7 +24,7 @@ import spdcoop.realtime.mixin.SelectorAccess;
 
 /**
  * Moves the view when the enemy that is locked on is off the screen or behind the interface, and back to the
- * hero afterwards. With modern controls only. Not for the mouse, which points at what it sees, and never against the player's own dragging.
+ * hero afterwards. Not for the mouse, which points at what it sees, and never against the player's own dragging.
  */
 public final class TargetView extends Gizmo {
 	private static final float MARGIN = 8, SPEED = 5, BACK = 1;
@@ -55,7 +54,7 @@ public final class TargetView extends Gizmo {
 		CharSprite hero = Dungeon.hero == null ? null : Dungeon.hero.sprite;
 		if (c == null || hero == null) return;
 		if (asked != null && (dragged || c.followTarget() != null)) asked = null; // somebody else moves it now
-		Char foe = Controls.modern && (ControllerHandler.controllerActive || Ranged.aims()) ? Lock.target() : null;
+		Char foe = (ControllerHandler.controllerActive || Ranged.aims()) ? Lock.target() : null;
 		if (foe != at) dragged = false;
 		at = foe;
 		if (foe == null || foe.sprite == null) {

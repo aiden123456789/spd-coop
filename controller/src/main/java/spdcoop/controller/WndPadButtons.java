@@ -9,7 +9,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
-import spdcoop.api.Controls;
 import spdcoop.controller.logic.PadAction;
 import spdcoop.controller.logic.PadMap;
 import spdcoop.controller.logic.PadNames;
@@ -106,7 +105,7 @@ public final class WndPadButtons extends Window {
 	private PadMap map() { return Pads.map(profile, known); }
 
 	private void row(PadAction a, float x, float y, float width) {
-		RenderedTextBlock label = PixelScene.renderTextBlock(a.title(Controls.modern), 6);
+		RenderedTextBlock label = PixelScene.renderTextBlock(a.title, 6);
 		float buttons = width * 0.6f, each = buttons / PadAction.INPUTS;
 		label.setPos(x, y + (ROW - label.height()) / 2);
 		PixelScene.align(label);
@@ -176,7 +175,7 @@ public final class WndPadButtons extends Window {
 			this.known = known;
 			this.after = after;
 			int w = 120;
-			RenderedTextBlock text = PixelScene.renderTextBlock("Press the button, trigger or stick direction for _" + action.title(Controls.modern) + "_.", 7);
+			RenderedTextBlock text = PixelScene.renderTextBlock("Press the button, trigger or stick direction for _" + action.title + "_.", 7);
 			text.maxWidth(w);
 			add(text);
 			RedButton clear = new RedButton("Clear", 7) {
@@ -184,7 +183,7 @@ public final class WndPadButtons extends Window {
 					PadMap m = Pads.map(profile, known);
 					boolean ok = m.clear(action, place);
 					Pads.save(profile, m);
-					finish(ok ? null : action.title(Controls.modern) + " needs at least one button.");
+					finish(ok ? null : action.title + " needs at least one button.");
 				}
 			};
 			clear.setRect(0, text.bottom() + 4, w / 2f - GAP, TAB);
@@ -224,8 +223,8 @@ public final class WndPadButtons extends Window {
 			PadMap.Change c = m.assign(action, place, most);
 			Pads.save(d.profile(), m);
 			String name = PadNames.of(most, Pads.family(d), d.known());
-			finish(c.done() ? c.from() == null ? null : name + " was " + c.from().title(Controls.modern) + ". " + (m.inputs(c.from()).isEmpty() ? "That has no button now." : "That now has another button.")
-					: c.from() == null ? null : name + " is the only button for " + c.from().title(Controls.modern) + ". Give that another one first.");
+			finish(c.done() ? c.from() == null ? null : name + " was " + c.from().title + ". " + (m.inputs(c.from()).isEmpty() ? "That has no button now." : "That now has another button.")
+					: c.from() == null ? null : name + " is the only button for " + c.from().title + ". Give that another one first.");
 		}
 
 		private void finish(String note) {

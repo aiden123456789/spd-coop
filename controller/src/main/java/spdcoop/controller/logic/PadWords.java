@@ -16,7 +16,7 @@ public final class PadWords {
 	}
 
 	/** The settings that change what buttons do. */
-	public record Rules(boolean modern, boolean dpadOnly, boolean wheelOnly) {}
+	public record Rules(boolean dpadOnly, boolean wheelOnly) {}
 
 	/**
 	 * One line of a label.
@@ -44,7 +44,7 @@ public final class PadWords {
 			case MOVE_UP, MOVE_DOWN, MOVE_LEFT, MOVE_RIGHT, CURSOR_UP, CURSOR_DOWN, CURSOR_LEFT, CURSOR_RIGHT -> List.of("Point at an item");
 			default -> List.of();
 		};
-		if (a == PadAction.PAUSE) return r.modern() ? List.of("Pause", "hold: Auto / Manual") : List.of("Pause");
+		if (a == PadAction.PAUSE) return List.of("Pause", "hold: Auto / Manual");
 		if (page == Page.INVENTORY) return switch (a) {
 			case SELECT -> List.of("Use");
 			case BACK -> List.of("Back");
@@ -66,13 +66,13 @@ public final class PadWords {
 			case SLOT_LEFT -> r.wheelOnly() ? List.of() : List.of("Previous quickslot");
 			case SLOT_RIGHT -> r.wheelOnly() ? List.of() : List.of("Next quickslot");
 			case INVENTORY -> List.of("Inventory", "hold: Quick menu");
-			case HERO -> r.modern() ? List.of("Hero and talents", "hold: Journal") : List.of("Hero and talents");
+			case HERO -> List.of("Hero and talents", "hold: Journal");
 			case SEARCH -> List.of("Search");
 			case ATTACK -> dungeon ? List.of("Attack") : List.of();
 			case HEAL -> List.of("Heal", "hold: Choose");
 			case RANGED -> dungeon ? List.of("Ranged", "hold: Choose") : List.of("Throw");
-			case MODE -> List.of(r.modern() ? "Ability" : "Auto / Manual");
-			case QUICK, ABILITY, JOURNAL, TARGET_LEFT, TARGET_RIGHT, ZOOM_IN, ZOOM_OUT -> List.of(a.title(r.modern()));
+			case MODE -> List.of("Ability");
+			case QUICK, ABILITY, JOURNAL, TARGET_LEFT, TARGET_RIGHT, ZOOM_IN, ZOOM_OUT -> List.of(a.title);
 			case MOVE_UP, MOVE_DOWN, MOVE_LEFT, MOVE_RIGHT -> List.of(dungeon ? "Walk" : "Enemy that way");
 			case CURSOR_UP, CURSOR_DOWN, CURSOR_LEFT, CURSOR_RIGHT -> List.of(dungeon ? "Cursor" : "Aim by hand");
 			default -> List.of();

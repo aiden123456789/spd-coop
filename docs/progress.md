@@ -852,6 +852,14 @@ Not checked: two computers, the firewall prompt.
 - One hook in `Potion.execute`, so it holds for the bag, the quickslots and the healing button. In a network game the host decides.
 - Checks: `QolCheck.sips`.
 
+## One set of controls. Built 2026-12-27
+
+- The Classic preset is gone, and with it the preset button, the two buttons below the picture of the controller, and `Controls` in the api.
+  What the notes call Modern is simply how the controller works now, for everybody and with nothing to choose.
+- Buttons are read from where Modern kept them, and from Classic's place for a player who only ever changed those (`Pads.map`).
+- Two things came with Modern for the keyboard as well: the view slides to a target that is off the screen, and an ability pressed while the hero
+  is busy is kept until they are free.
+
 ## What is left
 
 - Phase 5: playable monsters, and five people playing a run to its end. Everything else in the phase is built.
@@ -1286,8 +1294,6 @@ With a controller, chat can only be written in the lobby.
 - Checks: `RequirementsTest`, `ModsTest`, all headless parts; in hidden windows without real time, controller, co-op and enhanced audio, three players, joining a run alone, and each switch. Not by ear.
 
 ### To try with a real controller
-
-Items 5 and 9 are for the Modern preset. With Classic, R3 switches Auto / Manual at once and Menu only pauses.
 
 1. Inventory: L2 and R2 go between quick items, worn and bag; L1 and R1 change the bag.
 2. X on a bag item: into the first free slot; on an item in a slot: out. With all of them full: pick one to replace.
