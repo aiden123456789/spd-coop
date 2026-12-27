@@ -37,6 +37,7 @@ import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import spdcoop.api.AbilityChoice;
 import spdcoop.api.AttackMode;
 import spdcoop.api.ClassItem;
 import spdcoop.api.HeroControl;
@@ -121,6 +122,10 @@ final class PadDriver {
 	private boolean stickSpent;
 	/** Inventory opens the inventory or the wheel, Heal heals or opens its own, and Ranged takes the item in hand or opens a third. */
 	private final TapHold inventory = new TapHold(), heal = new TapHold(), ranged = new TapHold();
+	/** Uses the ability, or what is there instead, or asks for an item to put there. */
+	private final TapHold ability = new TapHold();
+	/** What is aimed came from that button, so the button also fires it. */
+	private boolean byAbility;
 	/** The hero's window or the journal, and the pause menu or the attack mode. */
 	private final TapHold hero = new TapHold(), pause = new TapHold();
 	/** Where the left stick pointed last, and how long ago in seconds. */
@@ -160,7 +165,7 @@ final class PadDriver {
 			putting = null;
 			paneAfter = null;
 			places.clear();
-			for (TapHold b : new TapHold[] {inventory, heal, ranged, hero, pause}) b.forget();
+			for (TapHold b : new TapHold[] {inventory, heal, ranged, ability, hero, pause}) b.forget();
 			sinceWay = WAY;
 			searchFor = aimFor = 0;
 			onRow = aimed = fireSoon = burst = again = false;
@@ -192,6 +197,7 @@ final class PadDriver {
 		if (window != null || inPane) {
 			heal.forget();
 			ranged.forget();
+			ability.forget();
 			hero.forget();
 		}
 		LockOn.byHand = dungeon && ControllerHandler.controllerActive && PadCursor.shown() && ToolRow.under() == null;
@@ -526,26 +532,57 @@ final class PadDriver {
 
 	private static boolean modes(HeroControl control) { return control != null && control.realTime(); }
 
-	/** The class ability or the item of the class. */
+	/**
+	 * The class ability, the item of the class, or whatever the player has put there instead: holding the button asks for that.
+	 * A duelist has the ability of her weapon there for good, and holding it is for that of her subclass.
+	 */
 	private void abilityButton(PadReader pad, HeroControl control) {
-		if (!pad.pressed(PadAction.MODE)) return;
-		if (ActionIndicator.action != null) {
-			GameKeys.tap(SPDAction.TAG_ACTION);
-		} else if (!classItem(control)) {
-			GLog.i("No ability is ready.");
+		boolean locked = AbilityChoice.locked(Dungeon.hero);
+		if (pad.pressed(PadAction.MODE)) {
+			if (aiming() && byAbility) {
+				shootAimed();
+				return;
+			}
+			if (aiming()) GameScene.cancel(); // something else is wanted
+			if (locked && ActionIndicator.action == null) {
+				useAbility(control);
+				return;
+			}
+			ability.press();
+		}
+		switch (ability.frame(pad.held(PadAction.MODE), Game.elapsed)) {
+			case TAP -> useAbility(control);
+			case HOLD -> {
+				if (locked) classAbility();
+				else QuickSlots.chooseAbility();
+			}
+			default -> {}
 		}
 	}
 
-	/** Without an ability the button uses the item of the hero's class, like the rogue's cloak. False if there is none. */
+	private void useAbility(HeroControl control) {
+		boolean item = AbilityChoice.locked(Dungeon.hero) || AbilityChoice.made(Dungeon.hero);
+		if (item && classItem(control) || classAbility() || !item && classItem(control)) return;
+		GLog.i(AbilityChoice.locked(Dungeon.hero) ? "You need a weapon in hand for that." : "Nothing is on this button yet. Hold it to choose an item.");
+	}
+
+	private boolean classAbility() {
+		if (ActionIndicator.action == null) return false;
+		GameKeys.tap(SPDAction.TAG_ACTION);
+		byAbility = true;
+		return true;
+	}
+
+	/** Uses the item that is on the button. False if there is none. */
 	private boolean classItem(HeroControl control) {
-		Item item = ClassItem.of(Dungeon.hero);
-		if (item == null) return false;
-		if (aiming()) return true; // it is in hand already
-		if (item.usesTargeting) {
+		Item item = ClassItem.onButton(Dungeon.hero);
+		if (item != null && ClassItem.aimed(item)) {
 			leaveSlots();
 			firstTarget();
 		}
+		byAbility = true;
 		if (control != null) return control.classItem();
+		if (item == null) return false;
 		if (Dungeon.hero.ready) item.execute(Dungeon.hero);
 		return true;
 	}
@@ -572,8 +609,7 @@ final class PadDriver {
 		if (pad.pressed(PadAction.RANGED)) {
 			if (aiming()) {
 				if (examining()) return;
-				if (!LockOn.byHand) fire(-1);
-				else if (pointed) clickUnderCursor();
+				shootAimed();
 			} else if (!control.rangedAgain()) {
 				ranged.press();
 			}
@@ -593,8 +629,15 @@ final class PadDriver {
 		}
 	}
 
+	/** The button that took it in hand was pressed again. A cursor has to be moved first: it begins on the hero. */
+	private void shootAimed() {
+		if (!LockOn.byHand) fire(-1);
+		else if (pointed) clickUnderCursor();
+	}
+
 	/** The quickslot used before has nothing to do with what is thrown now, and a cursor left in the dungeon does not aim it. */
 	private void leaveSlots() {
+		byAbility = false;
 		usedSlot = -1;
 		burst = fireSoon = again = false;
 		aimFor = 0;
@@ -799,6 +842,7 @@ final class PadDriver {
 	 * asks for another item, and the next press would then put that in its place.
 	 */
 	void use(int slot) {
+		byAbility = false;
 		if (ControllerHandler.controllerActive) firstTarget();
 		Char c = ControllerHandler.controllerActive ? Foes.toAim() : null;
 		if (c != null) QuickSlotButton.target(c);

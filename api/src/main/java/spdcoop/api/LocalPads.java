@@ -35,8 +35,14 @@ public final class LocalPads {
 	/** Set by the controller mod: shakes one of them. */
 	public static Rumble rumble = (id, strength, ms) -> { };
 
-	/** Set by the controller mod: what is printed on this button of it, where the button goes by the name it has on a usual controller. */
+	/** Set by the controller mod: what is printed on this button of it, where the button goes by the name in {@link #meant}. */
 	public static java.util.function.BiFunction<Pad, String, String> named = (pad, button) -> button;
+
+	/**
+	 * Set by the controller mod: what a button that is down stands for by the player's own settings. Whatever selects for them
+	 * is {@code b0} and whatever goes back is {@code b1}, the names these have to begin with. A button without a part here is "".
+	 */
+	public static java.util.function.BiFunction<Pad, String, String> meant = (pad, button) -> button;
 
 	/** The controller this window's player has. */
 	public static int mine = ANY;

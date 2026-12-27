@@ -10,6 +10,7 @@ import com.watabou.noosa.Image;
 import com.watabou.noosa.ui.Component;
 import java.util.List;
 import java.util.Locale;
+import spdcoop.api.DungeonButton;
 import spdcoop.api.MainButton;
 import spdcoop.base.ui.Heading;
 import spdcoop.base.ui.Rows;
@@ -38,7 +39,7 @@ public final class WndLobby extends Window {
 	private boolean first, ready;
 
 	/** What a controller is on when the window opens. */
-	private static class Enter extends RedButton implements MainButton {
+	private static class Enter extends RedButton implements MainButton, DungeonButton {
 		Enter() { super("Enter The Dungeon", 6); }
 	}
 
@@ -62,6 +63,8 @@ public final class WndLobby extends Window {
 		add(heading);
 		add(chat = new ChatPane(said -> arrival.send(new Messages.Chat(said)), null));
 		enter = new Enter() {
+			@Override public boolean enters() { return !shown.waiting() || first; }
+
 			@Override protected void onClick() {
 				enable(false);
 				if (!shown.waiting()) arrival.enter();
@@ -164,5 +167,6 @@ public final class WndLobby extends Window {
 	public void onBackPressed() {
 		arrival.giveUp();
 		super.onBackPressed();
+		WndMultiplayer.back();
 	}
 }

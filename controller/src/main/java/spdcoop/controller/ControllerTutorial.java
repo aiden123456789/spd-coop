@@ -16,6 +16,7 @@ import com.shatteredpixel.shatteredpixeldungeon.windows.WndJournal;
 import com.watabou.input.ControllerHandler;
 import com.watabou.noosa.Game;
 import java.util.List;
+import spdcoop.api.AbilityChoice;
 import spdcoop.api.Buttons.What;
 import spdcoop.api.RealTimeToggle;
 import spdcoop.api.RealTimeToggles;
@@ -250,7 +251,7 @@ public final class ControllerTutorial implements TutorialPart {
 				new GuidePage("Your Controller", ItemSpriteSheet.KIT, () -> "_Show Controller_ in the _Control Settings_ shows your controller with what each button does, and lights up what you press. Click on a label there to change its button."),
 				new GuidePage("Moving And Selecting", ItemSpriteSheet.ARTIFACT_BOOTS, () -> "Walk with the _" + stick(PadAction.MOVE_LEFT) + "_. " + press(PadAction.SELECT) + (real() ? " opens and attacks what is beside you. Things on the floor are picked up as you walk over them. " : " picks up, opens and attacks what is beside you. ")
 						+ press(PadAction.BACK) + " goes back. The _" + stick(PadAction.CURSOR_LEFT) + "_ moves a cursor for everything further away.\n\n"
-						+ "Hold " + press(PadAction.HERO) + " for the journal" + (real() ? " and " + press(PadAction.PAUSE) + " for Auto / Manual" : "") + ". " + press(PadAction.MODE) + " uses your class ability. While you have none, it uses the item of your class: the cloak, the holy tome, the staff or the bow."),
+						+ "Hold " + press(PadAction.HERO) + " for the journal" + (real() ? " and " + press(PadAction.PAUSE) + " for Auto / Manual" : "") + ". " + press(PadAction.MODE) + " uses your class ability. While you have none, it uses the item of your class: the cloak, the holy tome, the staff or the bow. Hold it to put any other item there, for this hero only, and pick the same item again to undo that. For a duelist it is always the ability of her weapon, and holding it uses that of her subclass."),
 				new GuidePage("Aiming", ItemSpriteSheet.THROWING_KNIFE, () -> "While something is aimed, the _" + stick(PadAction.MOVE_LEFT) + "_ goes from enemy to enemy and " + press(PadAction.SELECT) + " throws. "
 						+ "To aim at any other place, move the cursor with the _" + stick(PadAction.CURSOR_LEFT) + "_. " + press(PadAction.BACK) + " cancels."),
 				new GuidePage("Inventory And Quick Menu", ItemSpriteSheet.BACKPACK, () -> "Tap " + press(PadAction.INVENTORY) + " for the inventory, and hold it for the quick menu. In the inventory "
@@ -261,7 +262,7 @@ public final class ControllerTutorial implements TutorialPart {
 	@Override
 	public List<Tip> tips() {
 		return List.of(
-				new Tip("controller-ability", () -> playing() && ActionIndicator.action != null && has(PadAction.MODE), () -> "Your ability is ready. Press " + press(PadAction.MODE) + " to use it."),
+				new Tip("controller-ability", () -> playing() && ActionIndicator.action != null && has(PadAction.MODE) && !AbilityChoice.made(Dungeon.hero), () -> "Your ability is ready. " + (AbilityChoice.locked(Dungeon.hero) ? "Hold " : "Press ") + press(PadAction.MODE) + " to use it."),
 				new Tip("controller-wheel", () -> playing() && Dungeon.hero.lvl >= 2 && has(PadAction.INVENTORY), () -> "Hold " + press(PadAction.INVENTORY) + " for a wheel with your quickslots."),
 				new Tip("controller-journal", () -> playing() && Dungeon.hero.lvl >= 3 && has(PadAction.HERO), () -> "Hold " + press(PadAction.HERO) + " for the journal."));
 	}

@@ -860,6 +860,23 @@ Not checked: two computers, the firewall prompt.
 - Two things came with Modern for the keyboard as well: the view slides to a target that is off the screen, and an ability pressed while the hero
   is busy is kept until they are free.
 
+## Menu sounds, Esc and the player setup (2026-12-27)
+
+- Better SFX: `button_press.ogg` is only for buttons that lead into the dungeon at once (`api/DungeonButton`): Start on the hero screen, Continue on a saved game, and Start Game or Enter The Dungeon in the lobby. Every other menu button has `hit_puncture.ogg`.
+- Esc never closes the game (`NoQuitMixin`, `ExitButtonMixin`): it used to press the exit button of the title. On a controller, Back does nothing there either. The exit button still asks first when a controller is in use.
+- Esc on the hero screen goes to the saved games if there are any, else to the title. Esc or Cancel while connecting, and Leave in the lobby, go back to the Multiplayer window.
+- The player setup and the "press A to join" of a running game take Select and Back from each controller's own settings (`LocalPads.meant`, `PadMeant`). Players 2 to 4 get player 1's button settings for controllers they have none for.
+- The "Press A To Join" box can be clicked. Whoever was added that way gets the next controller that joins (`Seats.bare`), or keyboard and mouse if nobody has those.
+- Checked without a window: `PadMeantTest`, `SplitTest`, `SplitCheck`. Not seen or heard in a real one.
+
+## The ability button on a controller (2026-12-27)
+
+- A duelist's button (right stick pressed in, `PadAction.MODE`) uses the ability of the weapon she holds. It did nothing, as she has no class item. It cannot be changed; holding it uses the ability of her subclass (monk, champion) if there is one.
+- Everybody else can hold it to pick an item from the bag, which a press then uses as a quickslot would. Picking the same item again undoes that (`AbilityChoice`). It is kept for each hero of each run in the settings; a new run begins with the usual.
+- What has to be aimed is aimed at the first press and fired at the second, or with Select.
+- Whoever puts an item there still reaches the class ability by its symbol on the screen, or by a button for "Class ability" in the control settings.
+- Checked without a window in `TurnCheck`. The picking itself and the held stick have not been tried with a controller.
+
 ## What is left
 
 - Phase 5: playable monsters, and five people playing a run to its end. Everything else in the phase is built.
@@ -1156,7 +1173,7 @@ Not checked: two computers, the firewall prompt.
 - Every game and the tutorial start with the full-size inventory closed (`InventoryClosedMixin`). Once open, it stays open from floor to floor.
 - Quickslots 11 and 12 have the keys - and =. The game's zoom moves to [ and ], and to - and + on the number pad.
 - The menus can be used with a controller again after a dungeon. The game's loading screen forgets every key listener, and `MenuNav` only registered once.
-- Back on the title asks before it closes the game when a controller is in use (`Quit`). Mouse and keyboard close it at once, as before.
+- The exit button on the title asks before it closes the game when a controller is in use (`Quit`). With the mouse it closes at once, as before.
 - Vibration: a light tick when another enemy is locked on, two short ones for nothing to throw, an empty wand or no clear shot (`Feel`).
 - "Step Speed": how fast a held stick or D-pad goes from one thing to the next. The middle is how it was.
 - Checks: `TapHoldTest`, `RevealTest`, `PadReaderTest`, `PadTipsTest`; `engine` for the ability; in windows for the rest. Not yet with a real controller.

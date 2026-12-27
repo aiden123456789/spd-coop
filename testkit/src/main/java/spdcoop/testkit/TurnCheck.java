@@ -4,20 +4,31 @@ import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.GamesInProgress;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Haste;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.RotLasher;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.CloakOfShadows;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHaste;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHealing;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Dagger;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Greatsword;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MeleeWeapon;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.RoundShield;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Sword;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.CellSelector;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
+import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndBag;
 import com.watabou.utils.GameSettings;
 import java.util.ArrayList;
 import java.util.List;
+import spdcoop.api.AbilityChoice;
+import spdcoop.api.ClassItem;
 import spdcoop.api.Difficulty;
 import spdcoop.realtime.Acts;
 import spdcoop.realtime.ClassButton;
@@ -62,6 +73,8 @@ final class TurnCheck {
 		c.inputs();
 		c.damage();
 		c.classItem();
+		c.onTheButton();
+		c.duelist();
 		c.acts();
 		c.heldKey();
 		RealTime.start(false);
@@ -376,6 +389,85 @@ final class TurnCheck {
 		}
 		r.check("every blow is told with who dealt it", dealt > 0 && taken > 0 && dealt == its - rat.HP && taken >= lost && taken <= lost * 1.3f + 5, // points healed in the same moment hide some lost
 				dealt + " of " + (its - rat.HP) + ", " + taken + " of " + lost);
+	}
+
+	/** What a player puts on the ability button is used in place of the usual, and only by that hero in that run. */
+	private void onTheButton() {
+		open();
+		boolean none = !ClassButton.press();
+		CloakOfShadows cloak = new CloakOfShadows();
+		hero.heroClass = HeroClass.ROGUE;
+		hero.belongings.artifact = cloak;
+		boolean usual = ClassItem.onButton(hero) == cloak && !AbilityChoice.made(hero);
+		PotionOfHaste potion = new PotionOfHaste();
+		potion.identify();
+		potion.collect();
+		AbilityChoice.choose(hero, potion);
+		boolean there = ClassItem.onButton(hero) == potion;
+		run(1.5f);
+		ClassButton.press();
+		run(1.5f);
+		boolean drunk = hero.buff(Haste.class) != null, left = AbilityChoice.made(hero) && ClassItem.onButton(hero) == null, says = ClassButton.press();
+		PotionOfHaste more = new PotionOfHaste();
+		more.collect();
+		boolean again = ClassItem.onButton(hero) == more;
+		hero.heroClass = HeroClass.MAGE;
+		boolean others = !AbilityChoice.made(hero);
+		hero.heroClass = HeroClass.ROGUE;
+		Dungeon.seed++;
+		boolean runs = !AbilityChoice.made(hero);
+		Dungeon.seed--;
+		AbilityChoice.choose(hero, null);
+		boolean back = ClassItem.onButton(hero) == cloak;
+		hero.heroClass = HeroClass.WARRIOR;
+		r.check("an item on the ability button is used from there", none && usual && there && drunk && left && says && again && others && runs && back,
+				none + " " + usual + " " + there + " " + drunk + " " + left + " " + says + " " + again + " " + others + " " + runs + " " + back);
+	}
+
+	/** Hers is the ability of the weapon in her hand, whatever that is, and nothing else can be put there. */
+	private void duelist() {
+		int row = open();
+		hero.heroClass = HeroClass.DUELIST;
+		RoundShield shield = new RoundShield();
+		Sword sword = new Sword();
+		PotionOfHaste potion = new PotionOfHaste();
+		potion.collect();
+		AbilityChoice.choose(hero, potion);
+		hero.STR = 30;
+		hero.belongings.weapon = shield;
+		shield.activate(hero);
+		run(1.5f);
+		boolean locked = !AbilityChoice.made(hero) && ClassItem.onButton(hero) == shield;
+		ClassButton.press();
+		run(0.5f);
+		boolean guards = hero.buff(RoundShield.GuardTracker.class) != null;
+		run(3);
+		hero.belongings.weapon = sword;
+		sword.activate(hero);
+		Mob rat = rat(row + 1);
+		int health = rat.HP;
+		hero.buff(MeleeWeapon.Charger.class).charges = 2;
+		int[] asked = {0};
+		var before = Stage.asker;
+		Stage.asker = new Stage.Asker() { // whoever plays picks the rat
+			@Override public void cell(CellSelector.Listener listener) {
+				asked[0]++;
+				listener.onSelect(rat.pos);
+			}
+			@Override public void item(WndBag.ItemSelector selector) {}
+			@Override public void window(Window window) {}
+		};
+		ClassButton.press();
+		run(1);
+		Stage.asker = before;
+		boolean asks = asked[0] == 1 && ClassItem.aimed(sword) && ClassItem.atEnemies(sword);
+		boolean spent = hero.buff(MeleeWeapon.Charger.class).charges < 2;
+		boolean blade = !ClassItem.atEnemies(new Dagger()) && ClassItem.aimed(new Dagger());
+		hero.belongings.weapon = null;
+		boolean bare = !ClassButton.press();
+		hero.heroClass = HeroClass.WARRIOR;
+		r.check("the ability button of a duelist uses her weapon", locked && guards && asks && spent && blade && bare,
+				locked + " " + guards + " " + asks + " " + spent + " (" + health + " to " + rat.HP + ") " + blade + " " + bare);
 	}
 
 	/** The ability button of a rogue without an ability. */

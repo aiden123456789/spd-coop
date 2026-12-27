@@ -93,7 +93,7 @@ class PadSheetTest {
 		Map<Place, Page> pages = Map.of(Place.WALKING, Page.DUNGEON, Place.AIMING, Page.AIMING, Place.PANE, Page.INVENTORY, Place.WHEEL, Page.WHEELS, Place.HEALING, Page.WHEELS,
 				Place.RANGED, Page.WHEELS);
 		pages.forEach((place, page) -> {
-			for (PadTips.Tip t : PadTips.list(place, true, true, true, true, PadTips.Pane.NONE))
+			for (PadTips.Tip t : PadTips.list(place, true, true, true, "Ability", PadTips.Pane.NONE))
 				for (PadAction a : t.buttons()) assertFalse(PadWords.of(page, a, RULES).isEmpty(), place + ": " + t.label());
 		});
 	}

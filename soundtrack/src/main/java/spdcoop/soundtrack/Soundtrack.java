@@ -101,6 +101,9 @@ public final class Soundtrack {
 	/** Whether the player has music on at all. */
 	private static boolean music = true;
 
+	/** The button that goes down now leads into the dungeon at once, and has a sound of its own. */
+	public static boolean entering;
+
 	private Soundtrack() {}
 
 	/** The game switches its music on or off. Returns whether its own player should be. */
@@ -187,8 +190,8 @@ public final class Soundtrack {
 		}
 		if (loudness == 0.8f && LANDING.contains(id)) return DROPS.lands(); // only items that land are this loud
 		if (id.equals(Assets.Sounds.CLICK)) {
-			if (where() != Score.Where.MENU) return false; // only the menu has a button sound of its own
-			SPEAKERS.effect("button_press.ogg", volume);
+			if (where() != Score.Where.MENU) return false; // only the menu has button sounds of its own
+			SPEAKERS.effect(entering ? "button_press.ogg" : Blows.PUNCTURE, volume);
 			return true;
 		}
 		if (id.equals(Assets.Sounds.SECRET)) {
