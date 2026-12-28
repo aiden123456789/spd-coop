@@ -188,4 +188,41 @@ class ScoreTest {
 		assertEquals(Boss.NONE, w.look(new Object(), true, true, false, false, false), "back on a beaten boss's floor");
 		assertEquals(Boss.NONE, w.look(new Object(), false, false, false, false, false), "a floor without one");
 	}
+
+	@Test void theLastBossIsFollowedByASongAndTheFloorBelowHasAnother() {
+		run(1, Where.DUNGEON, 24, Boss.NONE);
+		run(20, Where.DUNGEON, 25, Boss.WAITING);
+		run(60, Where.DUNGEON, 25, Boss.SEEN);
+		assertFalse(tape.started.contains(Clip.AFTER_FINAL_BOSS));
+		run(2.5f, Where.DUNGEON, 25, Boss.NONE);
+		assertFalse(tape.started.contains(Clip.AFTER_FINAL_BOSS)); // the fight's music goes first
+		run(5, Where.DUNGEON, 25, Boss.NONE);
+		assertEquals(Set.of(Clip.SILENT, Clip.AFTER_FINAL_BOSS), now());
+		tape.started.clear();
+		run(300, Where.DUNGEON, 25, Boss.NONE);
+		assertEquals(List.of(), tape.started); // nothing on top of it
+		run(3, Where.BETWEEN, 26, Boss.NONE);
+		score.arrived();
+		run(5, Where.DUNGEON, 26, Boss.NONE);
+		assertEquals(List.of(Clip.LAST_FLOOR), tape.started);
+		assertEquals(Set.of(Clip.SILENT, Clip.LAST_FLOOR), now());
+		assertEquals(1f, tape.playing.get(Clip.LAST_FLOOR), 0.001f);
+		// Back up with the Amulet, and quickly down and up again.
+		run(1, Where.DUNGEON, 25, Boss.NONE);
+		run(1, Where.DUNGEON, 26, Boss.NONE);
+		run(5, Where.DUNGEON, 25, Boss.NONE);
+		assertEquals(Set.of(Clip.SILENT, Clip.AFTER_FINAL_BOSS), now());
+		run(4, Where.DUNGEON, 24, Boss.NONE);
+		assertEquals(Set.of(Clip.SILENT), now());
+		run(30, Where.DUNGEON, 24, Boss.NONE);
+		assertTrue(tape.started.stream().anyMatch(Clip.OVERLAYS::contains));
+	}
+
+	@Test void aSongEndsWithTheGame() {
+		run(5, Where.DUNGEON, 26, Boss.NONE);
+		run(3, Where.MENU, 0, Boss.NONE);
+		assertEquals(Set.of(Clip.MENU), now());
+		run(40, Where.DUNGEON, 1, Boss.NONE);
+		assertFalse(now().contains(Clip.LAST_FLOOR));
+	}
 }

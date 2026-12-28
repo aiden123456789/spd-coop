@@ -917,6 +917,13 @@ Not checked: two computers, the firewall prompt.
   target buttons go through them in order; the button that cast it, or the attack key, gives it. A click or the cursor still picks any cell.
 - Checks: `PartyCheck` (`-Ponly=party`). Not tried in a window or with a controller.
 
+## Songs for the last two floors (2026-12-28)
+
+- Once the boss of floor 25 is dead their music fades, and a quiet song begins (`after_final_boss`). It loops without a gap. Floor 26 has
+  a piano piece of its own (`last_floor_piano`). Both are under Better Music, at -28 LUFS: about half as loud as a boss's music.
+- While they play there are no overlays, and no broken piano on the way down to floor 26. The silent ambience goes on (`Clip.song`, `Score`).
+- They also play on the way back up with the Amulet. Not tried in a window.
+
 ## What is left
 
 - Phase 5: playable monsters, and five people playing a run to its end. Everything else in the phase is built.

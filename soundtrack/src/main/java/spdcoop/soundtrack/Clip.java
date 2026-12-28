@@ -57,6 +57,9 @@ enum Clip {
 	BOSS("boss_music", 103.33f),
 	BOSS_2("boss_music_two", 49.33f),
 	BOSS_3("boss_music_three", 118.72f),
+	/** For the floor of the last boss once they are dead, and for the one below. They stay in the background: -28 LUFS, about half as loud as a boss's. */
+	AFTER_FINAL_BOSS("after_final_boss", 48.2f),
+	LAST_FLOOR("last_floor_piano", 153.71f),
 	GRASS("grass", 10.45f);
 
 	/** What comes and goes over the silent ambience in the dungeon. */
@@ -69,6 +72,9 @@ enum Clip {
 
 	/** Each boss gets one of these, see {@link BossShuffle}. More can simply be added, levelled to sound as loud as the others: about -18.5 LUFS. */
 	static final List<Clip> BOSSES = List.of(BOSS, BOSS_2, BOSS_3);
+
+	/** What a floor without a living boss has all the time, or null: most have only what comes and goes. */
+	static Clip song(int depth) { return depth == 25 ? AFTER_FINAL_BOSS : depth == 26 ? LAST_FLOOR : null; }
 
 	/** These are only ever heard damaged, so there is no file of their clean take. */
 	private static final Set<Clip> NEVER_CLEAN = EnumSet.of(PIANO, DARK_BELLS, SAME_NOTE,
