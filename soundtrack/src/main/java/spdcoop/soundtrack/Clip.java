@@ -57,6 +57,8 @@ enum Clip {
 	BOSS("boss_music", 103.33f),
 	BOSS_2("boss_music_two", 49.33f),
 	BOSS_3("boss_music_three", 118.72f),
+	BOSS_4("boss_music_four", 200.3f),
+	BOSS_5("boss_music_five", 81.81f),
 	/** For the floor of the last boss once they are dead, and for the one below. They stay in the background: -28 LUFS, about half as loud as a boss's. */
 	AFTER_FINAL_BOSS("after_final_boss", 48.2f),
 	LAST_FLOOR("last_floor_piano", 153.71f),
@@ -70,8 +72,16 @@ enum Clip {
 			BOSS_2_PIECE_1, BOSS_2_PIECE_2, BOSS_2_PIECE_3, BOSS_2_PIECE_4, BOSS_2_PIECE_5, BOSS_2_PIECE_6,
 			BOSS_3_PIECE_1, BOSS_3_PIECE_2, BOSS_3_PIECE_3, BOSS_3_PIECE_4, BOSS_3_PIECE_5, BOSS_3_PIECE_6);
 
-	/** Each boss gets one of these, see {@link BossShuffle}. More can simply be added, levelled to sound as loud as the others: about -18.5 LUFS. */
-	static final List<Clip> BOSSES = List.of(BOSS, BOSS_2, BOSS_3);
+	/** Every boss has their own. All sound equally loud: about -18.5 LUFS. */
+	static Clip boss(int depth) {
+		return switch (depth) {
+			case 5 -> BOSS_2; // Goo
+			case 10 -> BOSS_4; // Tengu
+			case 20 -> BOSS_5; // the Dwarf King
+			case 25 -> BOSS_3; // Yog-Dzewa
+			default -> BOSS; // DM-300, on floor 15
+		};
+	}
 
 	/** What a floor without a living boss has all the time, or null: most have only what comes and goes. */
 	static Clip song(int depth) { return depth == 25 ? AFTER_FINAL_BOSS : depth == 26 ? LAST_FLOOR : null; }
