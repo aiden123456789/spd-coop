@@ -323,6 +323,49 @@ final class PartyCheck {
 		boolean down = f.until(400, () -> a.snapshot.depth() == 2 && f.room(ha.id()) != room);
 		f.check("one click takes a hero down the stairs in the middle of a fight", fight && down, "enemy in sight " + fight + ", from " + stood + ", down " + down);
 
+		// And back up, with another enemy there.
+		Room below = f.room(ha.id());
+		Level d = below.level();
+		LevelTransition entry = d.getTransition(LevelTransition.Type.REGULAR_ENTRANCE);
+		boolean[] near = {false};
+		Rat other = new Rat();
+		int[] den = {-1};
+		StairsCheck.calm(below);
+		java.util.Arrays.fill(d.mapped, true);
+		below.withHero(ha, () -> {
+			PathFinder.buildDistanceMap(entry.cell(), d.passable);
+			for (int c = 0; c < d.length(); c++) if (PathFinder.distance[c] == 2 && d.traps.get(c) == null && d.getTransition(c) == null) ha.pos = c;
+			for (int n : PathFinder.NEIGHBOURS8) if (d.passable[ha.pos + n] && ha.pos + n != entry.cell() && PathFinder.distance[ha.pos + n] >= 2) other.pos = ha.pos + n;
+			other.HP = other.HT = 1000;
+			den[0] = other.pos;
+			GameScene.add(other);
+			other.aggro(ha);
+			Dungeon.observe();
+		});
+		wait(80);
+		near[0] = ha.visibleEnemies() > 0;
+		// Not while a boss has shut the floor.
+		int start = ha.pos;
+		d.locked = true;
+		a.send(new Messages.Act(entry.cell() % d.width(), entry.cell() / d.width()));
+		boolean shut = f.until(200, () -> ha.pos == entry.cell());
+		wait(60);
+		shut &= f.room(ha.id()) == below;
+		d.locked = false;
+		below.withHero(ha, () -> {
+			ha.pos = start;
+			other.pos = den[0]; // it has come after them, and stands in the way
+			Dungeon.observe();
+		});
+		wait(20);
+		f.check("nobody leaves by the stairs in the middle of a boss fight", shut, "stands on them at " + ha.pos + " of " + entry.cell());
+		a.send(new Messages.Act(entry.cell() % d.width(), entry.cell() / d.width()));
+		boolean back = f.until(400, () -> f.room(ha.id()) == room && a.snapshot.depth() == 1);
+		wait(120);
+		f.check("and one takes them back up, where they stay", near[0] && back && f.room(ha.id()) == room, "enemy in sight " + near[0] + ", up " + back);
+
+		room.withHero(ha, () -> ha.pos = hb.pos - 1); // off the stairs again
+
 		// A friend who fell on the stairs is helped up, not walked over.
 		room.withHero(hb, () -> {
 			hb.pos = exit.cell();

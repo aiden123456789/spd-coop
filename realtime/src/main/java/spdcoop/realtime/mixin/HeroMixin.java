@@ -208,7 +208,7 @@ public abstract class HeroMixin implements RtHero {
 		spdcoop$presses.clear();
 		Acts.stepped((Hero) (Object) this);
 		PickUp.sweep((Hero) (Object) this);
-		Stairs.stepped((Hero) (Object) this);
+		Stairs.stepped((Hero) (Object) this, spdcoop$stepFrom);
 	}
 
 	/** The hero can walk on at once after a search. It still makes them as hungry as before. */

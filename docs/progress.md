@@ -146,7 +146,7 @@ Not done or not checked:
   such as a weapon that is too heavy, skip a beat now and then to keep their average. Items work at once, and their turn ends on a beat.
 - Easy has no combat pace: it is quick all the time, and the hero outruns enemies. Normal always has it.
 - Stepping on the stairs down takes the hero down, also with enemies in sight (`Stairs`, `QolCheck`). The original wants a
-  second click then. The stairs up still do.
+  second click then. The stairs up do the same.
 - Each quickslot shows its key in the lower left corner. Not seen in a window yet.
 - Quickslot keys pressed while the hero is busy are used as soon as the hero is free (`QuickKeys`).
   The original ignores them. None of these four has been seen in a window. Rules: `TurnCheck`.
@@ -911,8 +911,8 @@ Not checked: two computers, the firewall prompt.
   chosen, and two may choose the same. The blacksmith keeps an account of favour for each hero; there is still one pickaxe to buy
   back. The Imp's vault stays open to whoever has not been through it, and no longer throws out a friend who is still inside. The
   statue counts for all, the things on the pedestals are there once each. Who has had what is saved with the run.
-- One step onto the stairs down goes down in a network game too, with enemies in sight (`Stairs`). Whoever goes there to help up
-  a friend stays. The stairs up still want a second click then.
+- One step onto the stairs goes down or up, in a network game too, with enemies in sight (`Stairs`). Whoever goes there to help
+  up a friend stays, and so does whoever only moves about on wide stairs. The way out of floor 1 still takes a click.
 - Bless locks on to the cleric first (`Friends`). Left stick or movement keys go to the other heroes and allies in sight, the
   target buttons go through them in order; the button that cast it, or the attack key, gives it. A click or the cursor still picks any cell.
 - Checks: `PartyCheck` (`-Ponly=party`). Not tried in a window or with a controller.
@@ -922,7 +922,7 @@ Not checked: two computers, the firewall prompt.
 - Phase 5: playable monsters, and five people playing a run to its end. Everything else in the phase is built.
 - Co-op rules, one at a time: shared experience and the party's share of drops and of new floors are done; next are
   faster respawns in co-op, and server settings for quest rewards and boss scaling.
-- Known gaps: going up stairs can need a second click; the original's public dungeon, where
+- Known gaps: the original's public dungeon, where
   things come back, is not built. What has not been tried by hand is listed in `STATUS.md`.
 - Phases 6 (macOS and Linux) and 7 (web) are not started.
 

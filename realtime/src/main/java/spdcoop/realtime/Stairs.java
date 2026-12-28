@@ -8,9 +8,10 @@ import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 
 /**
- * Stepping on the stairs down takes the hero down at once. The original asks for a second click while
+ * Stepping on the stairs takes the hero down or up at once. The original asks for a second click while
  * an enemy is in sight, which in real time leaves the hero standing on the stairs in the middle of a
- * fight. The stairs up still work as they did, so nobody runs back up by accident.
+ * fight. Only a step onto them counts: some are several cells wide, and whoever arrives on those can walk
+ * about on them. The way out of the dungeon still takes a click.
  */
 public final class Stairs {
 	/** What taking the stairs does. Checks without a window put their own here. */
@@ -21,13 +22,15 @@ public final class Stairs {
 
 	private Stairs() {}
 
-	/** The hero just took a step. */
-	public static void stepped(Hero h) {
-		// With the Amulet the way is up.
-		if (!RealTime.active() || h != Dungeon.hero || !h.isAlive() || Statistics.amuletObtained) return;
+	/** The hero just took a step from this cell. */
+	public static void stepped(Hero h, int from) {
+		if (!RealTime.active() || h != Dungeon.hero || !h.isAlive()) return;
 		LevelTransition stairs = Dungeon.level.getTransition(h.pos);
-		if (stairs == null || stairs.type != LevelTransition.Type.REGULAR_EXIT) return;
+		if (stairs == null || stairs.inside(from)) return;
+		// With the Amulet the way is up, and down takes a click.
+		if (stairs.type != LevelTransition.Type.REGULAR_ENTRANCE && (stairs.type != LevelTransition.Type.REGULAR_EXIT || Statistics.amuletObtained)) return;
 		if (Dungeon.level.locked || Dungeon.level.plants.containsKey(h.pos) || stays.test(h)) return;
-		if (take.test(h, stairs)) h.curAction = null;
+		take.test(h, stairs);
+		h.curAction = null; // also when it only asked something: getting there would ask again
 	}
 }
