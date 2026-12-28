@@ -254,9 +254,9 @@ final class QolCheck {
 		r.check("moving gives the chance up", lost * 2 == tried, lost + "/" + tried / 2);
 	}
 
-	/** With an enemy next to them, a step on the stairs down is enough. The stairs up wait for a second click. */
+	/** With an enemy next to them, a step on the stairs is enough, down or up. The way out, and down with the Amulet, wait for a click. */
 	private void stairs() {
-		int tried = 0, down = 0, up = 0, amulet = 0;
+		int tried = 0, down = 0, up = 0, out = 0, amulet = 0, wide = 0;
 		StringBuilder off = new StringBuilder();
 		BiPredicate<Hero, LevelTransition> real = Stairs.take;
 		LevelTransition[] taken = {null};
@@ -268,11 +268,11 @@ final class QolCheck {
 		};
 		try {
 			for (int depth : new int[] {1, 2, 3, 4, 6, 7, 11, 12, 16, 17, 21, 22}) {
-				for (int way = 0; way < 3; way++) {
+				for (int way = 0; way < 4; way++) {
 					load(depth);
 					RealTime.start(true);
-					LevelTransition t = level.getTransition(way == 1 ? LevelTransition.Type.REGULAR_ENTRANCE : LevelTransition.Type.REGULAR_EXIT);
-					if (way == 1 && t == null) t = level.getTransition(LevelTransition.Type.SURFACE);
+					LevelTransition t = level.getTransition(way % 2 == 1 ? LevelTransition.Type.REGULAR_ENTRANCE : LevelTransition.Type.REGULAR_EXIT);
+					if (way % 2 == 1 && t == null) t = level.getTransition(LevelTransition.Type.SURFACE);
 					int[] near = PathFinder.NEIGHBOURS8;
 					int from = -1, beside = -1;
 					for (int o : near) {
@@ -285,6 +285,7 @@ final class QolCheck {
 					if (beside < 0) for (int o : near) if (level.passable[from + o] && from + o != t.cell() && level.traps.get(from + o) == null) beside = from + o;
 					if (beside < 0) continue;
 					if (way == 0) tried++;
+					if (way == 3) t.set(t.left - 1, t.top - 1, t.right + 1, t.bottom + 1); // it begins on them
 					hero.pos = from;
 					Dungeon.observe();
 					Rat rat = rat(beside);
@@ -298,7 +299,9 @@ final class QolCheck {
 					for (int i = 0; i < 80 && hero.pos == from; i++) RealTime.tick();
 					boolean there = hero.pos == t.cell(), seen = !hero.getVisibleEnemies().isEmpty();
 					if (way == 0 && taken[0] == t && where[0] == t.cell() && seen) down++;
-					else if (way == 1 && taken[0] == null) up++;
+					else if (way == 1 && t.type == LevelTransition.Type.SURFACE && taken[0] == null) out++;
+					else if (way == 1 && t.type != LevelTransition.Type.SURFACE && taken[0] == t && seen) up++;
+					else if (way == 3 && taken[0] == null && there) wide++;
 					else if (way == 2 && taken[0] == null) amulet++;
 					else off.append(String.format(" %d/%d there %s seen %s", depth, way, there, seen));
 				}
@@ -308,7 +311,8 @@ final class QolCheck {
 			Statistics.amuletObtained = false;
 		}
 		r.check("a step on the stairs down takes the hero down, enemies or not", tried >= 8 && down == tried, down + "/" + tried + off);
-		r.check("the stairs up, and the ones down with the Amulet, wait for a click", up >= 8 && amulet >= 8 && off.length() == 0, up + ", " + amulet + off);
+		r.check("so does one on the stairs up, but not on the way out, nor down with the Amulet, nor from one of their cells to the next", up >= 8 && out == 1 && amulet >= 8 && wide >= 8 && off.length() == 0,
+				up + ", " + out + ", " + amulet + ", " + wide + off);
 	}
 
 	private void hunger() {

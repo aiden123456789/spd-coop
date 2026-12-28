@@ -4,6 +4,7 @@ import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.SPDAction;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.ui.ActionIndicator;
@@ -188,7 +189,8 @@ public abstract class GameSceneMixin extends PixelScene {
 				spdcoop$ranged(event.pressed);
 				return true;
 			}
-			if (event.pressed && Ranged.aims() && Lock.target() != null) {
+			if (event.pressed && Lock.friendly() && spdcoop$gives(KeyBindings.getActionForKey(event)) && Lock.give()) return true;
+			if (event.pressed && (Ranged.aims() || Lock.friendly()) && Lock.target() != null) {
 				Point way = spdcoop$way(KeyBindings.getActionForKey(event));
 				if (way != null) {
 					Lock.step(way.x, way.y);
@@ -211,6 +213,13 @@ public abstract class GameSceneMixin extends PixelScene {
 		if (pressed) spdcoop$thrown = !HoldKey.RANGED.down() && HeroControls.get().rangedAgain();
 		if (!spdcoop$thrown) HoldKey.RANGED.key(pressed);
 		if (!pressed) spdcoop$thrown = false;
+	}
+
+	/** The keys that began a blessing also give it: the ability key, and that of the quickslot with the tome. So does the attack key. */
+	@Unique
+	private boolean spdcoop$gives(GameAction a) {
+		int slot = spdcoop$slotFor(a);
+		return a == SPDAction.TAG_ACTION || a == SPDAction.TAG_ATTACK || slot >= 0 && Dungeon.quickslot.getItem(slot) instanceof HolyTome;
 	}
 
 	/** Where a movement key points, or null for any other. */

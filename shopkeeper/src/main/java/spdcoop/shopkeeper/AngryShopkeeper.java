@@ -38,8 +38,8 @@ import java.util.List;
 public final class AngryShopkeeper extends Mob {
 	private static final String FLOOR = "floor", IMP = "imp", STOCK = "stock", CAST_NEXT = "cast_next", MINION = "minion";
 
-	/** Everything he hits with, fists and spells, does this much more than whoever he has it from. */
-	public static final int EXTRA = 5;
+	/** His fists and his spells do this much more than those of whoever he has them from. */
+	public static final int EXTRA = 5, EXTRA_SPELL = 10;
 
 	/** Things the player sold him and has not bought back. */
 	public final ArrayList<Item> stock = new ArrayList<>();
@@ -167,7 +167,7 @@ public final class AngryShopkeeper extends Mob {
 		boolean harms = spell.max > 0;
 		if (harms) spell.afflict(foe);
 		int damage = harms ? Math.round(Random.NormalIntRange(spell.min, spell.max) * AscensionChallenge.statModifier(this)) : 0;
-		foe.damage(damage + EXTRA, spell.source());
+		foe.damage(damage + EXTRA_SPELL, spell.source());
 		// A blow would thaw whoever has just been frozen.
 		if (!harms && foe.isAlive()) spell.afflict(foe);
 		if (foe == Dungeon.hero && !foe.isAlive()) {

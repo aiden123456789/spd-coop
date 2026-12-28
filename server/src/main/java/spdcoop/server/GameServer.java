@@ -50,6 +50,7 @@ import spdcoop.realtime.NextInput;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.RtHero;
 import spdcoop.realtime.Settings;
+import spdcoop.realtime.Stairs;
 import spdcoop.server.headless.Stage;
 import spdcoop.server.ws.WsConnection;
 import spdcoop.server.ws.WsServer;
@@ -323,7 +324,14 @@ public final class GameServer implements AutoCloseable {
 		Stage.door = this::leaving;
 		Stage.mourner = mourner;
 		Stage.allInside = allInside;
-		Stage.rewards = new QuestRewards(lobby);
+		Stage.rewards = new QuestRewards(lobby, (h, text) -> {
+			Player p = player(h);
+			if (p != null) say(p, text);
+		});
+		Stairs.stays = h -> {
+			Player p = player(h);
+			return p != null && p.helps != null || fallenAt(h.pos) != null;
+		};
 	}
 
 	/**

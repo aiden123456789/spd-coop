@@ -268,6 +268,7 @@ public final class Room {
 		Backpack[] left = {null};
 		withHero(h, () -> {
 			int fell = h.pos;
+			Reviving.cleanse(h);
 			if (how == Rise.HELPED) {
 				helped(h, out);
 				return;

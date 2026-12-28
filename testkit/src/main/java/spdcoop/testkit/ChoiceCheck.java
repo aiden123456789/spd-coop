@@ -432,6 +432,12 @@ final class ChoiceCheck {
 		return -1;
 	}
 
+	private static boolean holds(Room room, Hero h, Class<? extends Item> kind) {
+		boolean[] out = {false};
+		room.withHero(h, () -> out[0] = h.belongings.getItem(kind) != null);
+		return out[0];
+	}
+
 	/** How many embers lie on the room's floor. */
 	private static int emberCount(Room room) {
 		int[] n = {0};
@@ -492,9 +498,7 @@ final class ChoiceCheck {
 		});
 	}
 
-	/** The wandmaker's reward in multiplayer: one ember for every hero of the run, one wand for
-	 *  every hero who brings an offering, and a window left over from an earlier hand-out cannot
-	 *  give the same wand away twice. */
+	/** The wandmaker's reward in multiplayer: one ember for every hero of the run, and a wand for every hero, which may be the same one. */
 	private void flames(Room room, Hero ha, Hero hb, NetCheck.Client a, NetCheck.Client b) throws Exception {
 		int before = server.failures();
 		calm(room);
@@ -513,7 +517,7 @@ final class ChoiceCheck {
 		check.check("a fallen offering elemental leaves an ember for every hero", dropped,
 				"embers on the floor " + (emberCount(room) - embers) + ", wanted 2");
 
-		// The wandmaker waits with two wands. Each hero brings an ember and takes one wand through
+		// The wandmaker waits with two wands. Each hero has an ember and takes one wand through
 		// their own window; Ann leaves hers open while Bob takes the first one.
 		Wandmaker npc = new Wandmaker();
 		int[] spot = free(room, ha, 1);
@@ -540,39 +544,19 @@ final class ChoiceCheck {
 		boolean bTake = until(400, () -> b.question != null && b.question != old);
 		if (bTake) b.answer(b.question.usable().get(0));
 		until(80, () -> false);
-		boolean first = Wandmaker.Quest.wand1 == null && Wandmaker.Quest.wand2 == wand2 && onFloor(room, npc);
+		boolean first = holds(room, hb, WandOfFireblast.class) && onFloor(room, npc);
 		drain(b);
 
-		// Ann's window is stale now: the wand she still sees was already given away.
-		Messages.Question stale = a.question;
+		// Ann's window is from before that, and still good: she takes the same one. That was the last, and the wandmaker leaves.
+		Messages.Question old2 = a.question;
 		if (aAsked) a.answer(offer(a, wand1.title()));
-		boolean aTake = until(400, () -> a.question != null && a.question != stale);
+		boolean aTake = until(400, () -> a.question != null && a.question != old2);
 		if (aTake) a.answer(a.question.usable().get(0));
 		until(80, () -> false);
-		boolean[] kept = {false};
-		room.withHero(ha, () -> kept[0] = ha.belongings.getItem(Embers.class) != null);
-		boolean staleHeld = Wandmaker.Quest.wand1 == null && Wandmaker.Quest.wand2 == wand2
-				&& onFloor(room, npc) && kept[0] && server.failures() == before;
-		drain(a);
-
-		// A fresh window offers the last wand. Taking it ends the quest, and the wandmaker leaves.
-		room.withHero(ha, () -> com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene.show(
-				new WndWandmaker(npc, ha.belongings.getItem(Embers.class))));
-		boolean aAgain = until(400, () -> offer(a, wand2.title()) >= 0);
-		Messages.Question again = a.question;
-		if (aAgain) a.answer(offer(a, wand2.title()));
-		boolean aConfirm = until(400, () -> a.question != null && a.question != again);
-		if (aConfirm) a.answer(a.question.usable().get(0));
-		until(80, () -> false);
-		boolean[] spent = {false};
-		room.withHero(ha, () -> spent[0] = ha.belongings.getItem(Embers.class) == null);
-		boolean last = Wandmaker.Quest.wand1 == null && Wandmaker.Quest.wand2 == null
-				&& !onFloor(room, npc) && spent[0];
-		check.check("every hero of the run takes their own wandmaker reward",
-				aAsked && bAsked && bTake && first && aTake && staleHeld && aAgain && aConfirm && last
-						&& server.failures() == before,
-				"windows " + (aAsked ? "a" : "-") + (bAsked ? "b" : "-") + ", first " + first + ", stale held "
-						+ staleHeld + ", last " + last + ", failures " + (server.failures() - before));
+		boolean last = holds(room, ha, WandOfFireblast.class) && !onFloor(room, npc) && Wandmaker.Quest.wand1 == null && Wandmaker.Quest.wand2 == null;
+		boolean spent = !holds(room, ha, Embers.class) && !holds(room, hb, Embers.class);
+		check.check("every hero of the run takes their own wandmaker reward", aAsked && bAsked && bTake && first && aTake && last && spent && server.failures() == before,
+				"windows " + (aAsked ? "a" : "-") + (bAsked ? "b" : "-") + ", first " + first + ", last " + last + ", spent " + spent + ", failures " + (server.failures() - before));
 		drain(a);
 	}
 

@@ -51,7 +51,7 @@ public final class Reviving {
 		if (!Actor.chars().contains(hero)) return; // they left as they lay there, and are back
 		Map<Buff, Float> kept = new LinkedHashMap<>();
 		for (Buff b : hero.buffs()) {
-			if (!b.revivePersists && !(b instanceof Hunger) && !(b instanceof LostInventory)) continue;
+			if (!outlasts(b)) continue;
 			kept.put(b, b.cooldown());
 			hero.remove(b); // not detach(), which would also undo what the effect did
 		}
@@ -67,6 +67,16 @@ public final class Reviving {
 		});
 		Actor.add(hero); // only so that everything is taken out in one way
 		Globals.take(hero);
+	}
+
+	private static boolean outlasts(Buff b) { return b.revivePersists || b instanceof Hunger || b instanceof LostInventory; }
+
+	/**
+	 * Takes away what got onto a hero after the blow that brought them down. A poison dart, for one, hurts
+	 * first and poisons then: that waited on whoever lay there and went on once they were up.
+	 */
+	static void cleanse(Hero hero) {
+		for (Buff b : hero.buffs()) if (!outlasts(b)) b.detach();
 	}
 
 	/** Why whoever lies on this cell cannot be helped up now, or null if they can. */

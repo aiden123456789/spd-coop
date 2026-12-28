@@ -40,15 +40,35 @@ enum Clip {
 	BOSS_PIECE_4("boss_piece_four", 6f),
 	BOSS_PIECE_5("boss_piece_five", 6f),
 	BOSS_PIECE_6("boss_piece_six", 6f),
+	/** The same of the second and the third one. */
+	BOSS_2_PIECE_1("boss_two_piece_one", 6f),
+	BOSS_2_PIECE_2("boss_two_piece_two", 6f),
+	BOSS_2_PIECE_3("boss_two_piece_three", 6f),
+	BOSS_2_PIECE_4("boss_two_piece_four", 6f),
+	BOSS_2_PIECE_5("boss_two_piece_five", 6f),
+	BOSS_2_PIECE_6("boss_two_piece_six", 6f),
+	BOSS_3_PIECE_1("boss_three_piece_one", 6f),
+	BOSS_3_PIECE_2("boss_three_piece_two", 6f),
+	BOSS_3_PIECE_3("boss_three_piece_three", 6f),
+	BOSS_3_PIECE_4("boss_three_piece_four", 6f),
+	BOSS_3_PIECE_5("boss_three_piece_five", 6f),
+	BOSS_3_PIECE_6("boss_three_piece_six", 6f),
 	BUILD_UP("boss_build_up", 31.75f),
 	BOSS("boss_music", 103.33f),
+	BOSS_2("boss_music_two", 49.33f),
+	BOSS_3("boss_music_three", 118.72f),
 	GRASS("grass", 10.45f);
 
 	/** What comes and goes over the silent ambience in the dungeon. */
 	static final List<Clip> OVERLAYS = List.of(MENU, KEEP_LOWER, RATTLING, MINECRAFT_END, BROKEN_PIANO, HOLLOW_SCREAMS,
 			BASS_SOUNDS, BASS_SOUNDS_2, BASS_SOUNDS_3, BASS_SOUNDS_4, BASS_SOUNDS_6, BASS_SOUNDS_7, BASS_SOUNDS_8, BASS_SLIDE,
 			SCRATCHY, NAPKINS, PIANO, DARK_BELLS, SAME_NOTE, CANT_PLAY_PIANO, PLAYING_WITH_MY_FOOT,
-			BOSS_PIECE_1, BOSS_PIECE_2, BOSS_PIECE_3, BOSS_PIECE_4, BOSS_PIECE_5, BOSS_PIECE_6);
+			BOSS_PIECE_1, BOSS_PIECE_2, BOSS_PIECE_3, BOSS_PIECE_4, BOSS_PIECE_5, BOSS_PIECE_6,
+			BOSS_2_PIECE_1, BOSS_2_PIECE_2, BOSS_2_PIECE_3, BOSS_2_PIECE_4, BOSS_2_PIECE_5, BOSS_2_PIECE_6,
+			BOSS_3_PIECE_1, BOSS_3_PIECE_2, BOSS_3_PIECE_3, BOSS_3_PIECE_4, BOSS_3_PIECE_5, BOSS_3_PIECE_6);
+
+	/** Each boss gets one of these, see {@link BossShuffle}. More can simply be added, levelled to peaks of -11.6 dB. */
+	static final List<Clip> BOSSES = List.of(BOSS, BOSS_2, BOSS_3);
 
 	/** These are only ever heard damaged, so there is no file of their clean take. */
 	private static final Set<Clip> NEVER_CLEAN = EnumSet.of(PIANO, DARK_BELLS, SAME_NOTE,

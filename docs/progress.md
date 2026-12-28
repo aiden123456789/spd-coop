@@ -146,7 +146,7 @@ Not done or not checked:
   such as a weapon that is too heavy, skip a beat now and then to keep their average. Items work at once, and their turn ends on a beat.
 - Easy has no combat pace: it is quick all the time, and the hero outruns enemies. Normal always has it.
 - Stepping on the stairs down takes the hero down, also with enemies in sight (`Stairs`, `QolCheck`). The original wants a
-  second click then. The stairs up still do.
+  second click then. The stairs up do the same.
 - Each quickslot shows its key in the lower left corner. Not seen in a window yet.
 - Quickslot keys pressed while the hero is busy are used as soon as the hero is free (`QuickKeys`).
   The original ignores them. None of these four has been seen in a window. Rules: `TurnCheck`.
@@ -280,7 +280,6 @@ Not checked: two computers, the firewall prompt.
 - Hunger and the effects that outlast death stay with a fallen hero. Before, falling ended them all.
 - Checks: `FallCheck`, now 20 of its own, with six deliberate breaks. In two real windows: a fight with the
   turn circle, leaving it by another floor, "Clear the room first", and being helped up on the stairs.
-- Not in a network game yet: going down at the first step onto the stairs with enemies near (`Stairs`).
 
 ## Fixes after the first evening of play. Done 2026-12-22
 
@@ -814,6 +813,7 @@ Not checked: two computers, the firewall prompt.
 - What is taken without a choice is as before (`UiRoomMixin` only lets larger choices through). Changing it leaves the dungeon's zoom alone.
 - A shopkeeper who fights does 5 more damage with everything, fists and spells (`AngryShopkeeper.EXTRA`). Fire, frost and blindness did none before
   and do 5 now; for those the damage comes first, or it would thaw whoever was frozen.
+- Since 2026-12-27 his spells do 10 more (`EXTRA_SPELL`), so fire, frost and blindness do 10. His fists still do 5 more.
 - Checks: `UiScaleTest`, `ShopkeeperCheck` +4 and all of it passed. The setting has not been seen in a window yet.
 
 ## Effects in multiplayer, and the cursed wand that holds its user. Built 2026-12-27
@@ -884,13 +884,45 @@ Not checked: two computers, the firewall prompt.
 - What is lent never turns off a friend's own enchantment or glyph, which the spell does to a cleric who is no paladin.
 - Checked without a window in `HolyCheck`. Not played with two people.
 
+## More boss music (2026-12-27)
+
+- A new boss gets the next piece of a shuffled list, looped until it is dead (`BossShuffle`, `Clip.BOSSES`). When all have been heard the same order begins again. The order is in the settings, so it goes on after a restart; the same boss of the same run keeps its music.
+- `boss_music_two`: the recording was one piece of 49.33 s twice over, with a short bump where they met. The loop is one of them, cut on the beat. Peak -11.6 dB and -18.3 LUFS; the first has -11.5 and -18.7. New pieces go to the same peak.
+- Six pieces of it, made with `corrupt.py piece`, are overlays in the dungeon like the six of the first: `boss_two_piece_one` to `_six`, peaks of -12.3 dB.
+- `boss_music_three`: 119 s twice over in the recording, with a dropout where they met and off the beat. The loop is one of them, 118.72 s, its last quarter second laid over its beginning so that the beat goes on. Peak -11.6 dB; it has more
+  quiet between its peaks than the others, so on average it is about 3 dB quieter (-21.6 LUFS). `boss_three_piece_one` to `_six` are its overlays.
+- In a network game every window has its own order, so two players may hear different music for one boss.
+- Checks: `BossShuffleTest`, `ScoreTest`. Not heard in the game.
+
+## The game on a Mac (2026-12-27)
+
+- `packaging/play` holds the launchers of the zip that is played from: `PLAY.command`, `CHECK.command` and `start.sh` for a Mac, beside `PLAY.bat`, `CHECK.bat` and `start.ps1` for Windows. Each fetches the game and Java 17 (Apple Silicon or Intel), checks them, and builds.
+- `runGame` and splitscreen's other windows start with `-XstartOnFirstThread`, without which a Mac gives them no window. The game's own launcher would start itself again without the mods.
+- Java's own windows would freeze beside the game there, so they are off (`Main`): an error is only printed, and pages open with `open`.
+- The controller mod carries SDL 3 for both kinds of Mac. libusb is not in it, so a Switch 2 controller by cable may not work.
+- Splitscreen: every player has a window without a frame beside the others, since one window for all is made with Windows' own functions. They stay clear of the menu bar and the Dock.
+- Checked: the launcher with the real downloads on a pretended Mac, `SdlLibraryTest`. Nothing has run on a real Mac yet.
+
+## A clean start, rewards for everyone, stairs and blessings (2026-12-27)
+
+- Nobody gets up with an effect that landed after the blow that felled them (`Reviving.cleanse`). A poison dart hurts first and
+  poisons then, so the poison waited on whoever lay there.
+- A quest is done once and everyone chooses a reward (`QuestRewards`). The Wandmaker and the Ghost stay until each hero here has
+  chosen, and two may choose the same. The blacksmith keeps an account of favour for each hero; there is still one pickaxe to buy
+  back. The Imp's vault stays open to whoever has not been through it, and no longer throws out a friend who is still inside. The
+  statue counts for all, the things on the pedestals are there once each. Who has had what is saved with the run.
+- One step onto the stairs goes down or up, in a network game too, with enemies in sight (`Stairs`). Whoever goes there to help
+  up a friend stays, and so does whoever only moves about on wide stairs. The way out of floor 1 still takes a click.
+- Bless locks on to the cleric first (`Friends`). Left stick or movement keys go to the other heroes and allies in sight, the
+  target buttons go through them in order; the button that cast it, or the attack key, gives it. A click or the cursor still picks any cell.
+- Checks: `PartyCheck` (`-Ponly=party`). Not tried in a window or with a controller.
+
 ## What is left
 
 - Phase 5: playable monsters, and five people playing a run to its end. Everything else in the phase is built.
 - Co-op rules, one at a time: shared experience and the party's share of drops and of new floors are done; next are
   faster respawns in co-op, and server settings for quest rewards and boss scaling.
-- Known gaps: going up stairs can need a second click; the Ghost's and the Imp's rewards are one for the party;
-  whether the Wandmaker's reward was taken is forgotten when the host ends; the original's public dungeon, where
+- Known gaps: the original's public dungeon, where
   things come back, is not built. What has not been tried by hand is listed in `STATUS.md`.
 - Phases 6 (macOS and Linux) and 7 (web) are not started.
 

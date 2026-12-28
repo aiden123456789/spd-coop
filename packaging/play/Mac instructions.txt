@@ -1,0 +1,21 @@
+Playing on a Mac
+================
+
+1. Extract the whole zip, and move the folder to your Documents or Desktop.
+2. Double-click PLAY.command.
+
+The first time, your Mac will say it cannot check PLAY.command, because it
+does not come from the App Store. Either:
+
+  - Click Done. Open System Settings > Privacy & Security, scroll down, click
+    "Open Anyway" beside PLAY.command, and double-click it again.
+
+  - Or open Terminal, type the word  bash  and a space, drag PLAY.command into
+    the window, and press Return.
+
+The first start downloads the game and Java and builds the mods, which takes a
+few minutes. After that it starts much faster. Leave the Terminal window open
+while you play.
+
+If something goes wrong, send Claude the file log-runGame.txt from this folder.
+Your saves are in ~/Library/Application Support/spd-coop
