@@ -67,7 +67,7 @@ enum Clip {
 			BOSS_2_PIECE_1, BOSS_2_PIECE_2, BOSS_2_PIECE_3, BOSS_2_PIECE_4, BOSS_2_PIECE_5, BOSS_2_PIECE_6,
 			BOSS_3_PIECE_1, BOSS_3_PIECE_2, BOSS_3_PIECE_3, BOSS_3_PIECE_4, BOSS_3_PIECE_5, BOSS_3_PIECE_6);
 
-	/** Each boss gets one of these, see {@link BossShuffle}. More can simply be added, levelled to peaks of -11.6 dB. */
+	/** Each boss gets one of these, see {@link BossShuffle}. More can simply be added, levelled to sound as loud as the others: about -18.5 LUFS. */
 	static final List<Clip> BOSSES = List.of(BOSS, BOSS_2, BOSS_3);
 
 	/** These are only ever heard damaged, so there is no file of their clean take. */
