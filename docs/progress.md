@@ -887,10 +887,10 @@ Not checked: two computers, the firewall prompt.
 ## More boss music (2026-12-27)
 
 - A new boss gets the next piece of a shuffled list, looped until it is dead (`BossShuffle`, `Clip.BOSSES`). When all have been heard the same order begins again. The order is in the settings, so it goes on after a restart; the same boss of the same run keeps its music.
-- `boss_music_two`: the recording was one piece of 49.33 s twice over, with a short bump where they met. The loop is one of them, cut on the beat. Peak -11.6 dB and -18.3 LUFS; the first has -11.5 and -18.7. New pieces go to the same peak.
+- `boss_music_two`: the recording was one piece of 49.33 s twice over, with a short bump where they met. The loop is one of them, cut on the beat. Peak -11.6 dB and -18.3 LUFS; the first has -11.5 and -18.7. New pieces are made as loud on average as these.
 - Six pieces of it, made with `corrupt.py piece`, are overlays in the dungeon like the six of the first: `boss_two_piece_one` to `_six`, peaks of -12.3 dB.
-- `boss_music_three`: 119 s twice over in the recording, with a dropout where they met and off the beat. The loop is one of them, 118.72 s, its last quarter second laid over its beginning so that the beat goes on. Peak -11.6 dB; it has more
-  quiet between its peaks than the others, so on average it is about 3 dB quieter (-21.6 LUFS). `boss_three_piece_one` to `_six` are its overlays.
+- `boss_music_three`: 119 s twice over in the recording, with a dropout where they met and off the beat. The loop is one of them, 118.72 s, its last quarter second laid over its beginning so that the beat goes on. It has more
+  quiet between its peaks than the others, so at their peak it sounded 3 dB quieter. It is now as loud on average (-18.5 LUFS), with a peak of about -8.5 dB; nothing is squashed. `boss_three_piece_one` to `_six` are its overlays.
 - In a network game every window has its own order, so two players may hear different music for one boss.
 - Checks: `BossShuffleTest`, `ScoreTest`. Not heard in the game.
 
@@ -916,6 +916,13 @@ Not checked: two computers, the firewall prompt.
 - Bless locks on to the cleric first (`Friends`). Left stick or movement keys go to the other heroes and allies in sight, the
   target buttons go through them in order; the button that cast it, or the attack key, gives it. A click or the cursor still picks any cell.
 - Checks: `PartyCheck` (`-Ponly=party`). Not tried in a window or with a controller.
+
+## Songs for the last two floors (2026-12-28)
+
+- Once the boss of floor 25 is dead their music fades, and a quiet song begins (`after_final_boss`). It loops without a gap. Floor 26 has
+  a piano piece of its own (`last_floor_piano`). Both are under Better Music, at -28 LUFS: about half as loud as a boss's music.
+- While they play there are no overlays, and no broken piano on the way down to floor 26. The silent ambience goes on (`Clip.song`, `Score`).
+- They also play on the way back up with the Amulet. Not tried in a window.
 
 ## What is left
 

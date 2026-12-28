@@ -12,14 +12,15 @@ import java.util.function.IntFunction;
 /**
  * Decides what plays when. In the dungeon the silent ambience never stops; it is alone for a while,
  * then has one of the overlays on it, then is alone again. Every overlay is heard before any repeats, and half
- * of the time it is one of its corrupted takes; some are never heard without that.
+ * of the time it is one of its corrupted takes; some are never heard without that. The last two floors have a song
+ * of their own in place of the overlays.
  */
 final class Score {
 	/** BETWEEN is a loading screen or a visit to the alchemy pot: what plays goes on. */
 	enum Where { MENU, DUNGEON, BETWEEN }
 
 	static final float BOSS_FADE = 3f;
-	private static final float FADE = 1f, CUT = 0.5f;
+	private static final float FADE = 1f, CUT = 0.5f, SONG_FADE = 3f;
 	private static final float ALONE_MIN = 10f, ALONE_MAX = 20f;
 
 	private enum Mood { WANDER, BUILD_UP, BUILD_UP_ENDS, FIGHT, FIGHT_ENDS }
@@ -38,6 +39,8 @@ final class Score {
 	private final List<Clip> bag = new ArrayList<>();
 	private Mood mood = Mood.WANDER;
 	private Clip overlay, last;
+	/** The song of this floor, while it plays. */
+	private Clip song;
 	/** Seconds until the overlay ends, or without one until the next begins. */
 	private float left;
 	/** Seconds until the boss's fade is over. */
@@ -77,7 +80,7 @@ final class Score {
 		lines.clear();
 		bag.clear();
 		mood = Mood.WANDER;
-		overlay = last = null;
+		overlay = last = song = null;
 		depth = 0;
 		inDungeon = fromMenu = arrival = false;
 		noPiano = 0;
@@ -88,7 +91,7 @@ final class Score {
 		arrival = false;
 		if (inDungeon || lines.isEmpty()) {
 			for (Clip c : lines.keySet()) if (c != Clip.MENU) drop(c, FADE);
-			overlay = null;
+			overlay = song = null;
 			mood = Mood.WANDER;
 			inDungeon = false;
 			depth = 0;
@@ -108,7 +111,7 @@ final class Score {
 		// A network game starts without the game's sound for it, so the first floor counts by itself.
 		boolean entered = fromMenu && depth == 1;
 		// Where a boss waits, the build-up says it all.
-		if ((arrival || entered || this.depth != 0 && depth > this.depth) && boss == BossWatch.Boss.NONE && noPiano <= 0) piano();
+		if ((arrival || entered || this.depth != 0 && depth > this.depth) && boss == BossWatch.Boss.NONE && noPiano <= 0 && Clip.song(depth) == null) piano();
 		noPiano -= dt;
 		fromMenu = arrival = false;
 		this.depth = depth;
@@ -148,12 +151,27 @@ final class Score {
 			}
 		}
 
+		song(mood == Mood.WANDER && boss == BossWatch.Boss.NONE ? Clip.song(depth) : null);
+		if (song != null) return;
 		if (overlay != null) {
 			if ((left -= dt) <= 0) endOverlay(CUT);
 		} else if (mood == Mood.WANDER && (left -= dt) <= 0) {
 			Clip c = next();
 			overlay(c, c.neverClean() || c.corrupted > 0 && random.nextBoolean() ? 1 + random.nextInt(c.corrupted) : 0);
 		}
+	}
+
+	private void song(Clip now) {
+		if (now == song) return;
+		if (song != null) {
+			drop(song, SONG_FADE);
+			if (now == null) alone();
+		}
+		if (now != null) {
+			endOverlay(FADE);
+			play(now, true, 0, SONG_FADE);
+		}
+		song = now;
 	}
 
 	private void piano() {
