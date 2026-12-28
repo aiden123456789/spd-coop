@@ -895,6 +895,15 @@ Not checked: two computers, the firewall prompt.
 - In a network game every window has its own order, so two players may hear different music for one boss.
 - Checks: `BossShuffleTest`, `ScoreTest`. Not heard in the game.
 
+## The game on a Mac (2026-12-27)
+
+- `packaging/play` holds the launchers of the zip that is played from: `PLAY.command`, `CHECK.command` and `start.sh` for a Mac, beside `PLAY.bat`, `CHECK.bat` and `start.ps1` for Windows. Each fetches the game and Java 17 (Apple Silicon or Intel), checks them, and builds.
+- `runGame` and splitscreen's other windows start with `-XstartOnFirstThread`, without which a Mac gives them no window. The game's own launcher would start itself again without the mods.
+- Java's own windows would freeze beside the game there, so they are off (`Main`): an error is only printed, and pages open with `open`.
+- The controller mod carries SDL 3 for both kinds of Mac. libusb is not in it, so a Switch 2 controller by cable may not work.
+- Splitscreen: every player has a window without a frame beside the others, since one window for all is made with Windows' own functions. They stay clear of the menu bar and the Dock.
+- Checked: the launcher with the real downloads on a pretended Mac, `SdlLibraryTest`. Nothing has run on a real Mac yet.
+
 ## What is left
 
 - Phase 5: playable monsters, and five people playing a run to its end. Everything else in the phase is built.

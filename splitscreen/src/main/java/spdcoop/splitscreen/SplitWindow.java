@@ -16,6 +16,8 @@ import org.lwjgl.glfw.GLFWVidMode;
  * Drawing thread only, and never while input is being handled: moving a window brings new input, which a click under way cannot cope with.
  */
 public final class SplitWindow {
+	static final boolean MAC = System.getProperty("os.name", "").startsWith("Mac");
+
 	private static Panes.Pane pane;
 	/** The number of the window that this one is a part of, or 0. */
 	private static long in;
@@ -95,6 +97,11 @@ public final class SplitWindow {
 
 	private static Panes.Pane area(long monitor) {
 		int[] x = {0}, y = {0};
+		if (MAC) { // nothing can cover the menu bar and the Dock there
+			int[] w = {0}, h = {0};
+			GLFW.glfwGetMonitorWorkarea(monitor, x, y, w, h);
+			if (w[0] > 0 && h[0] > 0) return new Panes.Pane(x[0], y[0], w[0], h[0]);
+		}
 		GLFW.glfwGetMonitorPos(monitor, x, y);
 		GLFWVidMode mode = GLFW.glfwGetVideoMode(monitor);
 		return mode == null ? null : new Panes.Pane(x[0], y[0], mode.width(), mode.height());

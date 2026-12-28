@@ -32,7 +32,10 @@ game code, art or sound, and the repo rules check fails if any of it leaks into 
 
 ### Playing
 
-    ./gradlew runGame          # starts the game with the mods
+    ./gradlew runGame          # starts the game with the mods, on Windows or a Mac
+
+`packaging/play` has launchers that need nothing installed: put them beside a folder `source` that holds this repo, and
+start `PLAY.bat` or, on a Mac, `PLAY.command`.
 
 Or build the player download with `./gradlew distWindows` - a runtime plus the mods, no game
 files - and launch it against your own copy of the game.

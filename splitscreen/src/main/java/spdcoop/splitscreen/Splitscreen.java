@@ -317,8 +317,10 @@ public final class Splitscreen {
 		String java = Path.of(System.getProperty("java.home"), "bin", File.separatorChar == '\\' ? "java.exe" : "java").toString();
 		String classPath = Stream.of(System.getProperty("java.class.path").split(File.pathSeparator))
 				.map(p -> Path.of(p).toAbsolutePath().toString()).collect(Collectors.joining(File.pathSeparator));
-		ProcessBuilder b = new ProcessBuilder(java, "-Xmx1g", "-D" + PROPERTY + "=" + number, "-Dspdcoop.profile=" + profile,
-				"-cp", classPath, "spdcoop.loader.Main", "--game", game);
+		List<String> command = new ArrayList<>(List.of(java, "-Xmx1g", "-D" + PROPERTY + "=" + number, "-Dspdcoop.profile=" + profile,
+				"-cp", classPath, "spdcoop.loader.Main", "--game", game));
+		if (SplitWindow.MAC) command.add(1, "-XstartOnFirstThread"); // or it could have no window there
+		ProcessBuilder b = new ProcessBuilder(command);
 		b.environment().put(NAME, seat.name);
 		b.environment().put(HERO, seat.hero);
 		b.environment().put(HOST, host);

@@ -99,8 +99,13 @@ public final class WndMods extends Window {
 	}
 
 	private static void open(String page) {
-		if (page == null || !DeviceCompat.isDesktop() || !Desktop.isDesktopSupported()) return;
+		if (page == null || !DeviceCompat.isDesktop()) return;
 		try {
+			if (System.getProperty("os.name").startsWith("Mac")) { // see the loader's Main
+				new ProcessBuilder("open", new URI(page).toString()).start();
+				return;
+			}
+			if (!Desktop.isDesktopSupported()) return;
 			Desktop.getDesktop().browse(new URI(page));
 		} catch (Exception e) {
 			// the page could not be opened; there is nothing else to do about it

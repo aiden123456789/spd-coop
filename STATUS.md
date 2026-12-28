@@ -24,7 +24,7 @@ the other co-op rules come first, then people playing it; see the unchecked item
 | 3 | 2 controller | Pad-only menus and windows, stick click as the Auto/Manual switch, highlight nav | A full run needs no mouse in all three modes | Done; the 0.3.0 release was never cut |
 | 4 | 3 multiplayer | First connection: protocol, codec, transport, rooms, lobby, replica | **Two Windows players fight on one floor** | Done 2026-12-22; not released on its own |
 | 5 | 3 multiplayer | Full multiplayer: many floors, rejoin, saves, command checks, public dungeon, playable monsters, lobby/chat/party screens | Five players split up, drop, rejoin and finish | Screens and systems built, and of the co-op rules of `docs/01-gameplay.md` shared XP and loot scaling. Respawns and the reward and boss settings are not built, and playable monsters are deferred. Five players finishing a run has not been played — **Release 3** planned here (multiplayer + dedicated server, Windows) |
-| 6 | — | macOS and Linux: launch and runtime differences, controller drivers, packaging | All three systems share a room | Not started (no Mac to test on) |
+| 6 | — | macOS and Linux: launch and runtime differences, controller drivers, packaging | All three systems share a room | macOS started 2026-12-27, not run on a real Mac yet; Linux not started |
 | 7 | 4 web | TeaVM build, browser graphics and sound, touch layout | A phone, a browser and a desktop finish a floor together | Not started — **Release 4** planned here |
 
 ## Phase 4, part by part
@@ -122,7 +122,7 @@ From `docs/progress.md`, still open:
   controller, never with a real one.
 - Winning together is checked headless and its window was seen; nobody has carried the Amulet up through a whole dungeon.
 - The dedicated server's first start, which asks for the game's folder, and closing its window have not been tried.
-- macOS and Linux have never run (phase 6).
+- macOS has launchers and libraries but has never run on a real Mac, and Linux has never run (phase 6).
 
 ## Gates
 
