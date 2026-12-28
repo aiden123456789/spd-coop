@@ -280,7 +280,6 @@ Not checked: two computers, the firewall prompt.
 - Hunger and the effects that outlast death stay with a fallen hero. Before, falling ended them all.
 - Checks: `FallCheck`, now 20 of its own, with six deliberate breaks. In two real windows: a fight with the
   turn circle, leaving it by another floor, "Clear the room first", and being helped up on the stairs.
-- Not in a network game yet: going down at the first step onto the stairs with enemies near (`Stairs`).
 
 ## Fixes after the first evening of play. Done 2026-12-22
 
@@ -904,13 +903,26 @@ Not checked: two computers, the firewall prompt.
 - Splitscreen: every player has a window without a frame beside the others, since one window for all is made with Windows' own functions. They stay clear of the menu bar and the Dock.
 - Checked: the launcher with the real downloads on a pretended Mac, `SdlLibraryTest`. Nothing has run on a real Mac yet.
 
+## A clean start, rewards for everyone, stairs and blessings (2026-12-27)
+
+- Nobody gets up with an effect that landed after the blow that felled them (`Reviving.cleanse`). A poison dart hurts first and
+  poisons then, so the poison waited on whoever lay there.
+- A quest is done once and everyone chooses a reward (`QuestRewards`). The Wandmaker and the Ghost stay until each hero here has
+  chosen, and two may choose the same. The blacksmith keeps an account of favour for each hero; there is still one pickaxe to buy
+  back. The Imp's vault stays open to whoever has not been through it, and no longer throws out a friend who is still inside. The
+  statue counts for all, the things on the pedestals are there once each. Who has had what is saved with the run.
+- One step onto the stairs down goes down in a network game too, with enemies in sight (`Stairs`). Whoever goes there to help up
+  a friend stays. The stairs up still want a second click then.
+- Bless locks on to the cleric first (`Friends`). Left stick or movement keys go to the other heroes and allies in sight, the
+  target buttons go through them in order; the button that cast it, or the attack key, gives it. A click or the cursor still picks any cell.
+- Checks: `PartyCheck` (`-Ponly=party`). Not tried in a window or with a controller.
+
 ## What is left
 
 - Phase 5: playable monsters, and five people playing a run to its end. Everything else in the phase is built.
 - Co-op rules, one at a time: shared experience and the party's share of drops and of new floors are done; next are
   faster respawns in co-op, and server settings for quest rewards and boss scaling.
-- Known gaps: going up stairs can need a second click; the Ghost's and the Imp's rewards are one for the party;
-  whether the Wandmaker's reward was taken is forgotten when the host ends; the original's public dungeon, where
+- Known gaps: going up stairs can need a second click; the original's public dungeon, where
   things come back, is not built. What has not been tried by hand is listed in `STATUS.md`.
 - Phases 6 (macOS and Linux) and 7 (web) are not started.
 

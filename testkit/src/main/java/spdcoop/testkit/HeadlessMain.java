@@ -74,6 +74,7 @@ public final class HeadlessMain {
 		part("stairs", () -> StairsCheck.run(HeadlessMain::check));
 		part("quest", () -> QuestCheck.run(HeadlessMain::check));
 		part("fall", () -> FallCheck.run(HeadlessMain::check, FallCheck::play));
+		part("party", () -> FallCheck.run(HeadlessMain::check, PartyCheck::run));
 		part("boss", () -> FallCheck.run(HeadlessMain::check, BossCheck::doors));
 		part("bosses", () -> FallCheck.run(HeadlessMain::check, BossCheck::others));
 		part("effects", () -> FallCheck.run(HeadlessMain::check, FxCheck::play));

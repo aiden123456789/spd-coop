@@ -1,0 +1,415 @@
+package spdcoop.testkit;
+
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Bless;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Poison;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.BlessSpell;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.GuidingLight;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Blacksmith;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Ghost;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Imp;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.MirrorImage;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.NPC;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Wandmaker;
+import com.shatteredpixel.shatteredpixeldungeon.items.Gold;
+import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.items.armor.LeatherArmor;
+import com.shatteredpixel.shatteredpixeldungeon.items.armor.PlateArmor;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome;
+import com.shatteredpixel.shatteredpixeldungeon.items.quest.CorpseDust;
+import com.shatteredpixel.shatteredpixeldungeon.items.quest.EscapeCrystal;
+import com.shatteredpixel.shatteredpixeldungeon.items.quest.ImpStatue;
+import com.shatteredpixel.shatteredpixeldungeon.items.quest.Pickaxe;
+import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfFireblast;
+import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfFrost;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Greatsword;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Sword;
+import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
+import com.shatteredpixel.shatteredpixeldungeon.levels.features.LevelTransition;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.CellSelector;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
+import com.watabou.utils.PathFinder;
+import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.List;
+import spdcoop.api.Friends;
+import spdcoop.net.Messages;
+import spdcoop.server.Room;
+
+/** What a party shares: a clean start after a fall, quest rewards, the way down in a fight, and a blessing. */
+final class PartyCheck {
+	private final FallCheck f;
+	private NetCheck.Client a, b;
+	private Hero ha, hb;
+	private Room room;
+
+	static void run(FallCheck f) throws Exception { new PartyCheck(f).play(); }
+
+	private PartyCheck(FallCheck f) { this.f = f; }
+
+	private void join() throws Exception {
+		a = f.join("ann", "WARRIOR");
+		b = f.join("bob", "CLERIC");
+		ha = f.hero(a);
+		hb = f.hero(b);
+		room = f.room(ha.id());
+	}
+
+	private void play() throws Exception {
+		join();
+		StairsCheck.calm(room);
+		poison();
+		bless();
+		wands();
+		ghost();
+		smith();
+		stairs();
+		vault();
+		f.check("nothing broke on the way", f.failures() == 0, f.failures() + " failures");
+	}
+
+	private static String names(List<Char> all) { return all.stream().map(c -> c == null ? "nobody" : c.getClass().getSimpleName() + " " + c.id()).toList().toString(); }
+
+	private void wait(int beats) throws Exception { f.until(beats, () -> false); }
+
+	/** Both heroes side by side in the open, as far from the stairs as it goes. */
+	private void together() {
+		Level l = room.level();
+		room.withHero(ha, () -> {
+			PathFinder.buildDistanceMap(l.entrance(), l.passable);
+			int[] far = PathFinder.distance.clone();
+			int best = -1;
+			for (int c = 0; c < far.length; c++) {
+				if (far[c] == Integer.MAX_VALUE || l.heaps.get(c) != null || l.getTransition(c) != null || !l.insideMap(c)) continue;
+				int free = 0;
+				for (int n : PathFinder.NEIGHBOURS8) if (l.passable[c + n] && !l.avoid[c + n] && l.heaps.get(c + n) == null && l.getTransition(c + n) == null && l.traps.get(c + n) == null) free++;
+				if (free == 8 && (best < 0 || far[c] < far[best])) best = c;
+			}
+			ha.pos = best;
+			hb.pos = best + 1;
+			for (Hero h : List.of(ha, hb)) {
+				h.HP = h.HT;
+				h.curAction = null;
+			}
+			Dungeon.observe();
+		});
+		room.withHero(hb, Dungeon::observe);
+	}
+
+	private void poison() throws Exception {
+		together();
+		wait(20);
+		int fell = ha.pos;
+		room.withHero(ha, () -> {
+			Buff.affect(ha, Poison.class).set(30);
+			ha.damage(5000, new Gold());
+			Buff.affect(ha, Poison.class).set(30); // as a poison dart does, after its damage
+		});
+		boolean down = f.until(100, () -> !ha.isAlive());
+		int was = a.floors;
+		b.send(new Messages.Act(fell % room.level().width(), fell / room.level().width()));
+		boolean up = f.until(600, () -> a.floors > was && ha.isAlive());
+		boolean clean = ha.buff(Poison.class) == null;
+		int hp = ha.HP;
+		wait(200);
+		f.check("nobody gets up still poisoned", down && up && clean && ha.HP >= hp, "down " + down + ", up " + up + ", clean " + clean + ", health " + hp + " then " + ha.HP);
+	}
+
+	private void bless() throws Exception {
+		together();
+		HolyTome tome = new HolyTome();
+		Rat rat = new Rat();
+		MirrorImage image = new MirrorImage();
+		List<List<Char>> seen = new ArrayList<>();
+		room.withHero(hb, () -> {
+			hb.talents.get(1).put(Talent.BLESS, 1);
+			int w = room.level().width();
+			rat.pos = hb.pos + w;
+			rat.state = rat.PASSIVE;
+			image.pos = hb.pos - w;
+			GameScene.add(rat);
+			GameScene.add(image);
+			Dungeon.observe();
+			CellSelector.Listener l = new CellSelector.Listener() {
+				@Override public void onSelect(Integer cell) {}
+				@Override public String prompt() { return "?"; }
+			};
+			Friends.ask(l);
+			List<Char> order = new ArrayList<>(List.of(Friends.target()));
+			for (int i = 0; i < 3; i++) order.add(Friends.next(1));
+			seen.add(order);
+			// By direction: ann is to the west of bob, the image north of him.
+			List<Char> ways = new ArrayList<>();
+			ways.add(Friends.toward(-1, 0));
+			ways.add(Friends.toward(1, 0));
+			ways.add(Friends.toward(0, -1));
+			ways.add(Friends.toward(0, 1));
+			seen.add(ways);
+			BlessSpell.INSTANCE.onCast(tome, hb);
+		});
+		boolean asked = f.until(100, () -> b.question != null);
+		boolean friend = asked && b.question.kind() == Messages.Question.KIND_CELL && b.question.usable().equals(List.of(1));
+		if (asked) b.answer(ha.pos);
+		boolean blessed = f.until(100, () -> ha.buff(Bless.class) != null);
+		wait(60);
+		room.withHero(hb, () -> GuidingLight.INSTANCE.onCast(tome, hb));
+		boolean foe = f.until(100, () -> b.question != null) && b.question.usable().isEmpty();
+		if (b.question != null) b.answer(-1);
+		wait(20);
+		room.withHero(hb, () -> {
+			for (Mob m : List.of(rat, image)) {
+				m.destroy();
+			}
+		});
+		f.check("a blessing begins with the cleric, then goes to the others and then to allies, and back", seen.get(0).equals(List.of(hb, ha, image, hb)), names(seen.get(0)));
+		f.check("it can be sent any way from there", seen.get(1).equals(List.of(ha, hb, image, hb)), names(seen.get(1)));
+		f.check("a player is told that a blessing is for friends, and a light is not", friend && blessed && foe, friend + " " + blessed + " " + foe);
+	}
+
+	/** Puts this person beside both heroes. */
+	private void place(NPC npc) throws Exception {
+		together();
+		room.withHero(ha, () -> {
+			npc.pos = ha.pos + room.level().width();
+			GameScene.add(npc);
+		});
+		wait(20);
+	}
+
+	private boolean there(Mob npc) {
+		boolean[] out = {false};
+		room.withGlobals(() -> out[0] = room.level().mobs.contains(npc));
+		return out[0];
+	}
+
+	/** Talks to them and presses these, one after the other. False if one is not offered. */
+	private boolean choose(NetCheck.Client c, Mob npc, String... words) throws Exception {
+		int w = room.level().width();
+		c.question = null;
+		c.send(new Messages.Act(npc.pos % w, npc.pos / w));
+		Messages.Question[] was = {null};
+		for (String word : words) {
+			if (!f.until(300, () -> c.question != null && c.question != was[0])) return false;
+			was[0] = c.question;
+			int at = -1;
+			for (int i = 0; i < was[0].choices().size(); i++) if (was[0].usable().contains(i) && was[0].choices().get(i).toLowerCase().contains(word)) at = i;
+			if (at < 0) return false;
+			c.answer(at);
+		}
+		wait(80);
+		return true;
+	}
+
+	private int has(Hero h, Class<? extends Item> kind) {
+		int[] n = {0};
+		room.withHero(h, () -> { for (Item i : h.belongings) if (i.getClass() == kind) n[0] += i.quantity(); });
+		return n[0];
+	}
+
+	private static void set(Class<?> k, Object on, String field, Object value) {
+		try {
+			Field x = k.getDeclaredField(field);
+			x.setAccessible(true);
+			x.set(on, value);
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	/** The host program ends, starts again, and both come back. */
+	private void again() throws Exception {
+		f.restart();
+		join();
+	}
+
+	private <T extends Mob> T find(Class<T> kind) {
+		for (Mob m : room.level().mobs) if (kind.isInstance(m)) return kind.cast(m);
+		return null;
+	}
+
+	private void wands() throws Exception {
+		Wandmaker npc = new Wandmaker();
+		place(npc);
+		for (String s : List.of("spawned", "given")) set(Wandmaker.Quest.class, null, s, true);
+		set(Wandmaker.Quest.class, null, "type", 1);
+		Wandmaker.Quest.wand1 = new WandOfFireblast();
+		Wandmaker.Quest.wand2 = new WandOfFrost();
+		boolean early = choose(b, npc, "fireblast");
+		b.question = null;
+		room.withHero(ha, () -> new CorpseDust().collect());
+		boolean first = choose(a, npc, "fireblast", "confirm");
+		boolean one = has(ha, WandOfFireblast.class) == 1 && has(ha, CorpseDust.class) == 0;
+		boolean stays = there(npc), told = b.lines.stream().anyMatch(x -> x.contains("Wandmaker has a reward for you"));
+		boolean twice = choose(a, npc, "frost");
+		again();
+		npc = find(Wandmaker.class);
+		together();
+		Wandmaker him = npc;
+		room.withHero(ha, () -> him.pos = ha.pos + room.level().width());
+		wait(20);
+		boolean twiceToo = choose(a, npc, "frost");
+		boolean second = choose(b, npc, "fireblast", "confirm");
+		boolean other = has(hb, WandOfFireblast.class) == 1 && has(ha, WandOfFireblast.class) == 1;
+		f.check("one hero brings the wandmaker what he wants, and everyone chooses a wand", !early && first && one && stays && told && second && other && !there(npc),
+				"early " + early + ", first " + first + " " + one + ", stays " + stays + ", told " + told + ", second " + second + " " + other + ", gone " + !there(npc));
+		f.check("nobody gets two, not even when the host starts again in between", !twice && !twiceToo && has(ha, WandOfFrost.class) == 0, twice + " " + twiceToo);
+	}
+
+	private void ghost() throws Exception {
+		Ghost npc = new Ghost();
+		place(npc);
+		for (String s : List.of("spawned", "given", "processed")) set(Ghost.Quest.class, null, s, true);
+		set(Ghost.Quest.class, null, "type", 1);
+		Ghost.Quest.weapon = new Sword();
+		Ghost.Quest.armor = new LeatherArmor();
+		int before = has(ha, LeatherArmor.class);
+		npc.state = npc.PASSIVE;
+		boolean first = choose(a, npc, "leather", "confirm");
+		boolean stays = there(npc), twice = choose(a, npc, "sword");
+		a.question = null;
+		boolean second = choose(b, npc, "sword", "confirm");
+		f.check("the ghost has a reward for everyone", first && has(ha, LeatherArmor.class) == before + 1 && stays && !twice && second && has(hb, Sword.class) == 1 && !there(npc),
+				"first " + first + ", stays " + stays + ", twice " + twice + ", second " + second + ", gone " + !there(npc));
+	}
+
+	private void smith() throws Exception {
+		Blacksmith npc = new Blacksmith();
+		place(npc);
+		for (String s : List.of("spawned", "given", "completed")) set(Blacksmith.Quest.class, null, s, true);
+		set(Blacksmith.Quest.class, null, "type", 1);
+		Blacksmith.Quest.favor = 2000;
+		Blacksmith.Quest.pickaxe = new Pickaxe();
+		Blacksmith.Quest.freePickaxe = false;
+		Blacksmith.Quest.smithRewards = new ArrayList<>(List.of(new Sword(), new Greatsword(), new PlateArmor()));
+		int gold = a.gold;
+		boolean first = choose(a, npc, "cash", "give me");
+		boolean paid = a.gold == gold + 2000, open = Blacksmith.Quest.rewardsAvailable();
+		choose(a, npc, "cash");
+		a.question = null;
+		boolean second = choose(b, npc, "_smith", "warm", "greatsword", "confirm");
+		boolean got = has(hb, Greatsword.class) == 1;
+		f.check("the blacksmith owes everyone as much as the one who went to the mine", first && paid && open && second && got && !Blacksmith.Quest.rewardsAvailable() && a.gold == gold + 2000,
+				"first " + first + " " + paid + ", open " + open + ", second " + second + " " + got + ", done " + !Blacksmith.Quest.rewardsAvailable());
+	}
+
+	private void stairs() throws Exception {
+		Level l = room.level();
+		int w = l.width();
+		LevelTransition exit = l.getTransition(LevelTransition.Type.REGULAR_EXIT);
+		Rat rat = new Rat();
+		int[] from = {-1};
+		java.util.Arrays.fill(l.mapped, true);
+		room.withHero(ha, () -> {
+			ha.HP = ha.HT = 1000;
+			PathFinder.buildDistanceMap(exit.cell(), l.passable);
+			for (int c = 0; c < l.length(); c++) if (PathFinder.distance[c] == 3 && l.traps.get(c) == null) from[0] = c;
+			ha.pos = from[0];
+			for (int n : PathFinder.NEIGHBOURS8) if (l.passable[from[0] + n] && PathFinder.distance[from[0] + n] == 4) rat.pos = from[0] + n;
+			rat.HP = rat.HT = 1000;
+			GameScene.add(rat);
+			rat.aggro(ha);
+			Dungeon.observe();
+		});
+		wait(80);
+		boolean fight = ha.visibleEnemies() > 0;
+		int stood = ha.pos;
+		a.send(new Messages.Act(exit.cell() % w, exit.cell() / w));
+		boolean down = f.until(400, () -> a.snapshot.depth() == 2 && f.room(ha.id()) != room);
+		f.check("one click takes a hero down the stairs in the middle of a fight", fight && down, "enemy in sight " + fight + ", from " + stood + ", down " + down);
+
+		// A friend who fell on the stairs is helped up, not walked over.
+		room.withHero(hb, () -> {
+			hb.pos = exit.cell();
+			hb.damage(5000, new Gold());
+		});
+		NetCheck.Client c = f.join("cat", "ROGUE");
+		Hero hc = f.hero(c);
+		boolean same = f.room(hc.id()) == room;
+		room.withHero(hc, () -> {
+			rat.destroy();
+			hc.pos = from[0];
+			Dungeon.observe();
+		});
+		wait(20);
+		c.send(new Messages.Act(exit.cell() % w, exit.cell() / w));
+		boolean up = f.until(400, () -> hb.isAlive());
+		f.check("a friend who lies on the stairs is helped up there", same && up && f.room(hc.id()) == room, "same floor " + same + ", up " + up + ", stayed " + (f.room(hc.id()) == room));
+	}
+
+	private void vault() throws Exception {
+		for (String s : List.of("spawned", "given")) set(Imp.Quest.class, null, s, true);
+		set(Imp.Quest.class, null, "oldQuest", false);
+		set(Imp.Quest.class, null, "completed", false);
+		Imp.Quest.rewardOptions = new ArrayList<>(List.of(new Greatsword()));
+		for (Hero h : List.of(ha, hb)) {
+			f.room(h.id()).withHero(h, () -> {
+				EscapeCrystal crystal = new EscapeCrystal();
+				crystal.storeHeroBelongings(h);
+				crystal.collect();
+			});
+			Room was = f.room(h.id());
+			was.withHero(h, () -> {
+				com.shatteredpixel.shatteredpixeldungeon.scenes.InterlevelScene.mode = com.shatteredpixel.shatteredpixeldungeon.scenes.InterlevelScene.Mode.RETURN;
+				com.shatteredpixel.shatteredpixeldungeon.scenes.InterlevelScene.returnDepth = 18;
+				com.shatteredpixel.shatteredpixeldungeon.scenes.InterlevelScene.returnBranch = 1;
+				com.shatteredpixel.shatteredpixeldungeon.scenes.InterlevelScene.returnPos = -1;
+				com.watabou.noosa.Game.switchScene(com.shatteredpixel.shatteredpixeldungeon.scenes.InterlevelScene.class);
+			});
+			f.until(400, () -> f.room(h.id()) != was);
+		}
+		room = f.room(ha.id());
+		boolean in = room == f.room(hb.id()) && room.level() instanceof com.shatteredpixel.shatteredpixeldungeon.levels.VaultLevel;
+		boolean first = in && leave(a, ha, new PlateArmor(), true);
+		boolean out = f.until(300, () -> f.room(ha.id()) != room);
+		room.withHero(hb, () -> {
+			Level l = room.level();
+			for (int c = 0; c < l.length(); c++) if (l.distance(c, hb.pos) == 3 && l.passable[c] && !l.avoid[c] && l.getTransition(c) == null && l.traps.get(c) == null) hb.pos = c;
+			Dungeon.observe();
+		});
+		int cell = hb.pos;
+		for (int n : PathFinder.NEIGHBOURS8) if (room.level().passable[hb.pos + n] && !room.level().avoid[hb.pos + n] && room.level().heaps.get(hb.pos + n) == null && room.level().getTransition(hb.pos + n) == null) cell = hb.pos + n;
+		int w = room.level().width(), to = cell;
+		b.send(new Messages.Act(to % w, to / w));
+		boolean walked = f.until(200, () -> hb.pos == to);
+		wait(60);
+		boolean stays = f.room(hb.id()) == room;
+		Room vault = room;
+		boolean second = stays && leave(b, hb, new Greatsword(), false);
+		boolean outToo = f.until(300, () -> f.room(hb.id()) != vault);
+		room = f.room(ha.id());
+		boolean armor = has(ha, PlateArmor.class) == 1;
+		room = f.room(hb.id());
+		boolean sword = has(hb, Greatsword.class) == 2; // and the blacksmith's
+		f.check("everyone brings something of their own out of the imp's vault, with all they left behind", in && first && out && armor && walked && stays && second && outToo && sword,
+				"in " + in + ", first " + first + " " + out + " " + armor + ", friend stays " + walked + " " + stays + ", second " + second + " " + outToo + " " + sword);
+	}
+
+	/** Uses the crystal and takes this along. */
+	private boolean leave(NetCheck.Client c, Hero h, Item prize, boolean statue) throws Exception {
+		int[] id = {0};
+		room.withHero(h, () -> {
+			if (statue) new ImpStatue().collect();
+			prize.identify(false).level(3);
+			prize.collect();
+			c.question = null;
+			h.belongings.getItem(EscapeCrystal.class).execute(h, EscapeCrystal.AC_USE);
+		});
+		if (!f.until(200, () -> c.question != null)) return false;
+		Messages.Question q = c.question;
+		c.answer(0);
+		if (!f.until(200, () -> c.question != null && c.question != q && c.question.kind() == Messages.Question.KIND_ITEM)) return false;
+		Messages.Question pick = c.question;
+		room.withHero(h, () -> id[0] = spdcoop.server.Carried.id(prize));
+		if (!pick.usable().contains(id[0])) return false;
+		c.answer(id[0]);
+		if (!f.until(200, () -> c.question != null && c.question != pick)) return false;
+		c.answer(0);
+		return true;
+	}
+}

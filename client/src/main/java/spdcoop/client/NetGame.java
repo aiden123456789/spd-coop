@@ -51,6 +51,7 @@ import java.util.Map;
 import spdcoop.api.AttackMode;
 import spdcoop.api.Balance;
 import spdcoop.api.Difficulty;
+import spdcoop.api.Friends;
 import spdcoop.api.GameRules;
 import spdcoop.api.HeroControl;
 import spdcoop.api.HeroControls;
@@ -848,10 +849,11 @@ public final class NetGame {
 		question = q;
 		if (!GameSceneParts.showing()) return; // sceneReady asks it
 		if (q.kind() == Messages.Question.KIND_CELL) {
-			GameScene.selectCell(new CellSelector.Listener() {
+			CellSelector.Listener l = new CellSelector.Listener() {
 				@Override public void onSelect(Integer cell) { answer(q, cell == null ? -1 : cell); }
 				@Override public String prompt() { return q.prompt(); }
-			});
+			};
+			GameScene.selectCell(q.usable().isEmpty() ? l : Friends.ask(l));
 		} else if (q.kind() == Messages.Question.KIND_ITEM) {
 			asking = GameScene.selectItem(new WndBag.ItemSelector() {
 				@Override public String textPrompt() { return q.prompt(); }

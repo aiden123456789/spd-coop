@@ -949,7 +949,7 @@ final class PadDriver {
 			return;
 		}
 		Item item = slot >= 0 ? Dungeon.quickslot.getItem(slot) : null;
-		int cell = item == null ? QuickSlotButton.autoAim(c) : QuickSlotButton.autoAim(c, item);
+		int cell = Foes.friendly() ? c.pos : item == null ? QuickSlotButton.autoAim(c) : QuickSlotButton.autoAim(c, item);
 		if (cell < 0) Pads.refuse(); // something will stop it
 		firingAt = c; // the cell may be beside them
 		GameScene.handleCell(cell >= 0 ? cell : c.pos);

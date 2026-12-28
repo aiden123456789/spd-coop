@@ -58,7 +58,8 @@
     "HolyBareMixin",
     "HolyImageMixin",
     "HolyBonesMixin",
-    "HolyPrickMixin"
+    "HolyPrickMixin",
+    "BlessAimMixin"
   ],
   "client": [
     "HeroSelectMixin",
@@ -81,7 +82,8 @@
     "SelectorAccess",
     "CrossAccess",
     "CameraMixin",
-    "InfoBuffMixin"
+    "InfoBuffMixin",
+    "AbilityTagMixin"
   ],
   "injectors": {
     "defaultRequire": 1

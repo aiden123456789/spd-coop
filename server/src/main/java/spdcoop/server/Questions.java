@@ -15,6 +15,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
+import spdcoop.api.Friends;
 import spdcoop.net.Message;
 import spdcoop.net.Messages;
 import spdcoop.server.headless.Stage;
@@ -49,7 +50,7 @@ final class Questions implements Stage.Asker {
 	// ---- asked by the rules, about Dungeon.hero ----
 
 	@Override public void cell(CellSelector.Listener l) {
-		ask(Messages.Question.KIND_CELL, l, l.prompt(), List.of(), List.of());
+		ask(Messages.Question.KIND_CELL, l, l.prompt(), List.of(), Friends.wants(l) ? List.of(1) : List.of());
 	}
 
 	@Override public void item(WndBag.ItemSelector s) {
@@ -142,6 +143,11 @@ final class Questions implements Stage.Asker {
 	void time(long now) { this.now = now; }
 
 	private void give(Hero h, Open q, int choice) {
+		if (Stage.rewards == null) hand(h, q, choice);
+		else Stage.rewards.smith(h, () -> hand(h, q, choice)); // it may be the blacksmith's
+	}
+
+	private void hand(Hero h, Open q, int choice) {
 		Object[] before = context(q.context);
 		try {
 			if (q.listener instanceof CellSelector.Listener l) {

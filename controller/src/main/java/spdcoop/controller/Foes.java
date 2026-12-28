@@ -10,9 +10,11 @@ import com.watabou.noosa.Camera;
 import com.watabou.utils.PointF;
 import java.util.ArrayList;
 import java.util.List;
+import spdcoop.api.Friends;
 import spdcoop.api.HeroControl;
 import spdcoop.api.HeroControls;
 import spdcoop.api.TargetStep;
+import spdcoop.controller.mixin.GameSceneAccess;
 import spdcoop.controller.logic.TargetCycle;
 
 /** The enemies in sight, and which of them the player means. */
@@ -20,6 +22,9 @@ public final class Foes {
 	private static int picked = -1;
 
 	private Foes() {}
+
+	/** What is being aimed is meant for a friend: then all of this is about friends. */
+	static boolean friendly() { return Friends.asks(GameSceneAccess.spdcoop$cellSelector()); }
 
 	static boolean inSight(Char c) {
 		return c != null && c.isAlive() && c.alignment == Char.Alignment.ENEMY && c.invisible <= 0
@@ -38,6 +43,7 @@ public final class Foes {
 
 	/** The enemy the player picked, else the last one aimed at, else the nearest. Null if none is in sight. */
 	static Char best() {
+		if (friendly()) return Friends.target();
 		if (Dungeon.level == null || Dungeon.hero == null) return null;
 		if (picked >= 0 && Actor.findById(picked) instanceof Char c && inSight(c)) return c;
 		if (inSight(QuickSlotButton.lastTarget)) return QuickSlotButton.lastTarget;
@@ -69,15 +75,21 @@ public final class Foes {
 	}
 
 	/** Picks the next enemy in that direction, or returns null if there is none. */
-	static Char next(int dir) { return pick(TargetCycle.step(all(), picked, dir)); }
+	static Char next(int dir) { return friendly() ? friend(Friends.next(dir)) : pick(TargetCycle.step(all(), picked, dir)); }
 
 	/** Picks the nearest enemy that way from the hero. */
 	static Char first(float x, float y) { return pick(TargetStep.first(all(), x, y)); }
 
 	/** Goes on that way from the enemy that is aimed at. */
 	static Char toward(float x, float y) {
+		if (friendly()) return friend(Friends.toward(x, y));
 		Char now = best();
 		return pick(TargetStep.next(all(), now == null ? -1 : now.id(), x, y));
+	}
+
+	private static Char friend(Char c) {
+		if (c != null) Pads.tick();
+		return c;
 	}
 
 	private static Char pick(int id) {
