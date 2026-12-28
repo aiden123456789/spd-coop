@@ -42,7 +42,7 @@ class ScoreTest {
 	}
 
 	private final Tape tape = new Tape();
-	private final Score score = new Score(tape, new Random(7), depth -> depth == 10 ? Clip.BOSS_2 : Clip.BOSS);
+	private final Score score = new Score(tape, new Random(7));
 
 	private void run(float seconds, Where where, int depth, Boss boss) {
 		for (float t = 0; t < seconds; t += DT) score.tick(DT, where, depth, boss);
@@ -134,34 +134,36 @@ class ScoreTest {
 		assertEquals(Set.of(Clip.SILENT, Clip.BUILD_UP), now());
 		run(1.5f, Where.DUNGEON, 5, Boss.SEEN);
 		assertEquals(0.5f, tape.playing.get(Clip.BUILD_UP), 0.03f);
-		assertFalse(now().contains(Clip.BOSS));
+		assertFalse(now().contains(Clip.BOSS_2));
 		run(1.6f, Where.DUNGEON, 5, Boss.SEEN);
-		assertEquals(Set.of(Clip.SILENT, Clip.BOSS), now());
+		assertEquals(Set.of(Clip.SILENT, Clip.BOSS_2), now());
 		run(300, Where.DUNGEON, 5, Boss.SEEN);
-		assertEquals(Set.of(Clip.SILENT, Clip.BOSS), now());
+		assertEquals(Set.of(Clip.SILENT, Clip.BOSS_2), now());
 		run(1.5f, Where.DUNGEON, 5, Boss.NONE);
-		assertEquals(0.5f, tape.playing.get(Clip.BOSS), 0.03f);
+		assertEquals(0.5f, tape.playing.get(Clip.BOSS_2), 0.03f);
 		run(2, Where.DUNGEON, 5, Boss.NONE);
 		assertEquals(Set.of(Clip.SILENT), now());
 		run(21, Where.DUNGEON, 5, Boss.NONE);
 		assertEquals(2, now().size());
 	}
 
-	@Test void theNextBossHasOtherMusic() {
-		run(10, Where.DUNGEON, 5, Boss.SEEN);
-		assertEquals(Set.of(Clip.SILENT, Clip.BOSS), now());
-		run(5, Where.DUNGEON, 5, Boss.NONE);
-		run(200, Where.DUNGEON, 10, Boss.SEEN);
-		assertEquals(Set.of(Clip.SILENT, Clip.BOSS_2), now());
-		run(5, Where.DUNGEON, 10, Boss.NONE);
-		assertFalse(now().contains(Clip.BOSS_2));
+	@Test void everyBossHasTheirOwnMusic() {
+		List<Clip> theirs = List.of(Clip.BOSS_2, Clip.BOSS_4, Clip.BOSS, Clip.BOSS_5, Clip.BOSS_3);
+		for (int i = 0; i < 5; i++) {
+			int depth = 5 * (i + 1);
+			run(5, Where.DUNGEON, depth, Boss.WAITING);
+			run(250, Where.DUNGEON, depth, Boss.SEEN);
+			assertEquals(Set.of(Clip.SILENT, theirs.get(i)), now());
+			run(5, Where.DUNGEON, depth, Boss.NONE);
+			assertFalse(now().contains(theirs.get(i)));
+		}
 	}
 
 	@Test void aBossKilledDuringTheFadeGetsNoMusic() {
 		run(5, Where.DUNGEON, 5, Boss.WAITING);
 		run(1, Where.DUNGEON, 5, Boss.SEEN);
 		run(5, Where.DUNGEON, 5, Boss.NONE);
-		assertFalse(tape.started.contains(Clip.BOSS));
+		assertFalse(tape.started.contains(Clip.BOSS_2));
 		assertEquals(Set.of(Clip.SILENT), now());
 	}
 
