@@ -88,14 +88,11 @@ public final class PadMap {
 		return true;
 	}
 
-	/**
-	 * Whether this is a button that does nothing in the dungeon, so that the player can put an item on it. Sticks are none,
-	 * and neither is the one with the maker's sign: Windows and Steam use that. On a controller nobody knows an axis may be anything.
-	 */
-	public boolean free(String input) {
-		if (!input.matches(known ? "b\\d{1,3}|a[45]\\+" : "b\\d{1,3}|h\\d[udlr]") || known && input.equals("b5")) return false;
-		for (PadAction a : PadAction.values()) if (!a.inventoryOnly() && inputs.get(a).contains(input)) return false;
-		return true;
+	/** Whether the settings list it: all but the extra abilities after the first that has no button yet. */
+	public boolean shown(PadAction a) {
+		if (!a.extra() || !inputs.get(a).isEmpty()) return true;
+		for (PadAction e : PadAction.EXTRAS) if (inputs.get(e).isEmpty()) return e == a;
+		return false;
 	}
 
 	/** One line of text with everything in it. */

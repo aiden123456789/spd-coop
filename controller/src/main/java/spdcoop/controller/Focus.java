@@ -86,7 +86,9 @@ final class Focus {
 		}
 		if (current == null || !all.contains(current)) {
 			holding = false;
-			current = start >= 0 && start < all.size() ? all.get(start) : last != null ? nearest(all, last) : begin(all);
+			boolean at = start >= 0 && start < all.size();
+			current = at ? all.get(start) : last != null ? nearest(all, last) : begin(all);
+			if (at) current.show(); // it may be further down in its list
 		}
 		draw();
 	}

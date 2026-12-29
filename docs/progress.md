@@ -986,17 +986,17 @@ Not checked: two computers, the firewall prompt.
 - Checks: `UpdatesTest`, `CurrentTest`, and three builds updated one to the next with the real launcher window: one mod, the rest, all with the launcher itself,
   nothing new, offline, and a download that fails.
 
-## Items on buttons that do nothing else (2026-12-29)
+## Extra abilities on a controller (2026-12-29)
 
-- Any button of the controller that has nothing to do in the dungeon works like the ability button: holding it asks for an item, and pressing it
-  uses that (`PadMap.free`, `FreeButtons`, `AbilityChoice`). Each hero of each run has their own, and a duelist can use them too.
-- Free from the start are the left upper paddle, the share button and the touchpad. Any other is once it is cleared in the button settings, the
-  D-pad too, as the stick still walks. Not the button with the maker's sign, which Windows and Steam use.
-- The row along the bottom shows them with their items, and the picture of the controller says "Your item".
+- The ability button is called "Ability" in the button settings, and "Extra ability (1)" below it has no button at first. Giving it one adds
+  "Extra ability (2)", and so on up to 20 (`PadAction.EXTRAS`, `PadMap.shown`). Each works like the ability button: holding it asks for an item,
+  and pressing it uses that (`AbilityChoice`). The item belongs to the extra ability and not to the button. A duelist can use them too.
+- Before, every button that did nothing else worked like that by itself. That is gone: a button without anything to do does nothing.
+- The row along the bottom shows them with their items. The list in the settings scrolls when it does not fit on the screen.
 - Buttons that SDL knows no name for, such as some on the back, go by number from 100 on (`ExtraButtons`). "Show Controller" names one that is
   not in its picture, and the log says how many there are. Windows itself tells programs of 11 buttons on anything that it takes for an Xbox
   controller, so back buttons of those stay unseen, unless the controller can be switched to another mode.
-- Checks: `FreeButtonsTest`, `ExtraButtonsTest`, `TurnCheck`. The first part worked on a real controller; the numbered buttons are not tried.
+- Checks: `ExtraAbilitiesTest`, `ExtraButtonsTest`, `TurnCheck`. Neither the longer list nor the numbered buttons are tried on a real controller.
 
 ## Releases come from `main`, 2026-12-29
 

@@ -8,6 +8,7 @@ import com.shatteredpixel.shatteredpixeldungeon.ui.QuickSlotButton;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndBag;
 import spdcoop.api.AbilityChoice;
+import spdcoop.controller.logic.PadAction;
 
 /** Puts items in the quickslots and takes them out again. */
 final class QuickSlots {
@@ -51,8 +52,8 @@ final class QuickSlots {
 	/** Lets the player pick an item for the ability button. The one that is there already gives the button back its usual work. */
 	static void chooseAbility() { choose(AbilityChoice.ABILITY, "The ability button", "does what it usually does again"); }
 
-	/** The same for a button that does nothing else. */
-	static void choose(String button) { choose(button, Pads.name(button), "has nothing on it any more"); }
+	/** The same for an extra ability. */
+	static void choose(PadAction extra) { choose(extra.name(), extra.title, "has nothing on it any more"); }
 
 	private static void choose(String button, String name, String without) {
 		Item now = AbilityChoice.item(Dungeon.hero, button);

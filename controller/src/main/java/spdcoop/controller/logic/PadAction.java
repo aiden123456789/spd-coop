@@ -35,7 +35,11 @@ public enum PadAction {
 	RANGED("Ranged", Page.MORE, "a5+", "b7"),
 	TARGET_LEFT("Previous enemy", Page.MORE, "", ""),
 	TARGET_RIGHT("Next enemy", Page.MORE, "b18", ""),
-	MODE("Ability, wait", Page.MORE, "b8", "b11"),
+	MODE("Ability", Page.MORE, "b8", "b11"),
+	/** Each has an item of the player's choice. There is always one more than are in use; see {@link PadMap#shown}. */
+	EXTRA_1(1), EXTRA_2(2), EXTRA_3(3), EXTRA_4(4), EXTRA_5(5), EXTRA_6(6), EXTRA_7(7),
+	EXTRA_8(8), EXTRA_9(9), EXTRA_10(10), EXTRA_11(11), EXTRA_12(12), EXTRA_13(13), EXTRA_14(14),
+	EXTRA_15(15), EXTRA_16(16), EXTRA_17(17), EXTRA_18(18), EXTRA_19(19), EXTRA_20(20),
 	ABILITY("Class ability", Page.MORE, "", ""),
 	JOURNAL("Journal", Page.MORE, "", ""),
 	CHAT("Chat", Page.MORE, "", ""),
@@ -64,6 +68,13 @@ public enum PadAction {
 		this.other = other;
 	}
 
+	PadAction(int extra) { this("Extra ability (" + extra + ")", Page.MORE, "", ""); }
+
+	/** All the extra abilities, in order. */
+	public static final List<PadAction> EXTRAS = List.of(values()).subList(EXTRA_1.ordinal(), EXTRA_20.ordinal() + 1);
+
+	public boolean extra() { return EXTRAS.contains(this); }
+
 	/** What the action starts with: on a controller SDL knows, or a guess for any other. */
 	public List<String> defaults(boolean known) {
 		String s = known ? gamepad : other;
@@ -74,7 +85,7 @@ public enum PadAction {
 	public boolean essential() { return this == SELECT || this == BACK || name().startsWith("MOVE_"); }
 
 	boolean inventoryOnly() { return this == BAG_LEFT || this == BAG_RIGHT || this == QUICKSWAP; }
-	private boolean dungeonOnly() { return this == TARGET_LEFT || this == TARGET_RIGHT || this == HEAL || this == RANGED || this == ATTACK; }
+	private boolean dungeonOnly() { return this == TARGET_LEFT || this == TARGET_RIGHT || this == HEAL || this == RANGED || this == ATTACK || extra(); }
 
 	/** Whether one input can do both, because the two are never wanted at the same time. */
 	public boolean shares(PadAction o) {
