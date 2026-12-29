@@ -273,6 +273,27 @@ public final class Stage {
 		fx(Fx.BLOOD, out);
 	}
 
+	/** While something is only for one player to see and hear, their hero. */
+	private static Hero only;
+
+	/** The hero whose player alone is shown what the rules do now, or null. */
+	public static Hero only() { return only; }
+
+	/** Runs something that nobody but this hero's player sees and hears. */
+	public static void privately(Hero h, Runnable what) {
+		Runnable r = () -> {
+			Hero before = only;
+			only = h;
+			try {
+				what.run();
+			} finally {
+				only = before;
+			}
+		};
+		if (turn == null || Dungeon.hero == h) r.run();
+		else turn.accept(h, r);
+	}
+
 	/** Whether what the rules do now is to be seen by more than the hero it is about. A flash from a scroll is not. */
 	public static int forAll() { return spdcoop.realtime.RealTime.acting() instanceof Hero ? 0 : 1; }
 
@@ -293,6 +314,13 @@ public final class Stage {
 		@Override public void drop(int from) {}
 	}
 
+	/** A creature that was thrown lands. It is about that hero, or else about whoever threw it. */
+	public static void landed(Char who, Hero by, Callback done) {
+		Hero about = who instanceof Hero h ? h : by;
+		if (turn == null || party == null || about == null || !party.get().contains(about)) done.call();
+		else turn.accept(about, done::call);
+	}
+
 	/** Runs an effect's completion callback straight away instead of showing the effect. */
 	private static final class Effects extends Group {
 		@Override public Gizmo add(Gizmo g) { finish(g); return g; }
@@ -302,7 +330,19 @@ public final class Stage {
 
 		static void finish(Gizmo g) {
 			if (g instanceof Tweener t) {
-				if (t.listener != null) t.listener.onComplete(t);
+				// Some rules go on in here, such as what comes after a delay. The one of the game's own tells the listener.
+				for (Class<?> k = t.getClass(); k != Gizmo.class; k = k.getSuperclass()) {
+					try {
+						Method m = k.getDeclaredMethod("onComplete");
+						m.setAccessible(true);
+						m.invoke(t);
+						return;
+					} catch (NoSuchMethodException e) {
+						// keep looking in the parent class
+					} catch (ReflectiveOperationException e) {
+						throw new IllegalStateException(e);
+					}
+				}
 				return;
 			}
 			for (Class<?> k = g.getClass(); k != null && k != Gizmo.class; k = k.getSuperclass()) {

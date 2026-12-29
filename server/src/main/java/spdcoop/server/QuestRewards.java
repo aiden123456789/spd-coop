@@ -168,7 +168,7 @@ public class QuestRewards {
 	private static final class Account {
 		int favor, reforges, hardens, upgrades, smiths;
 		ArrayList<Item> rewards;
-		/** The pickaxe this hero gave back. The others still have theirs. */
+		/** The pickaxe this hero gave back. */
 		Item pickaxe;
 		boolean free;
 		Weapon.Enchantment enchant;
@@ -266,6 +266,9 @@ public class QuestRewards {
 		accounts.put(h.id(), Account.current());
 	}
 
+	/** With this much favour the game gives the pickaxe back for nothing. */
+	private static final int FREE = 2500;
+
 	/** How much of the dark gold is this hero's own, while the quest ends. */
 	private int ownGold;
 
@@ -296,7 +299,7 @@ public class QuestRewards {
 		return g == null ? 0 : g.quantity();
 	}
 
-	/** The quest is done, paid for what this hero carried. The others' gold counts too, up to as much as he ever pays, and everybody keeps a pickaxe. */
+	/** The quest is done, paid for what this hero carried. The others' gold counts too, up to as much as he ever pays. He wants every pickaxe back, and each hero can buy their own, at the game's price. */
 	public void mined(Hero h) {
 		int all = ownGold;
 		for (Hero x : heroes()) {
@@ -307,8 +310,33 @@ public class QuestRewards {
 		int more = Math.min(2000, all * 50) - Math.min(2000, ownGold * 50);
 		Blacksmith.Quest.favor += more;
 		Statistics.questScores[2] += more;
-		if (party() > 1) Blacksmith.Quest.freePickaxe = true;
+		if (Blacksmith.Quest.favor >= FREE) Blacksmith.Quest.freePickaxe = true;
+		takePickaxe(h); // the game has taken one, and somebody may carry a friend's as well
 		openAccounts(h);
+		for (Hero x : heroes()) {
+			if (x == h) continue;
+			Account a = base.copy();
+			a.pickaxe = takePickaxe(x);
+			accounts.put(x.id(), a);
+			if (a.pickaxe != null) tell.accept(x, "The blacksmith has taken his pickaxe back.");
+		}
+	}
+
+	/** Takes all of this hero's pickaxes, also one in hand, wherever they are. Returns the best, or null. */
+	private static Item takePickaxe(Hero h) {
+		Pickaxe best = null;
+		List<Item> all = new ArrayList<>(h.belongings.backpack.items);
+		all.add(h.belongings.weapon);
+		all.add(h.belongings.secondWep);
+		for (Item i : all) {
+			if (!(i instanceof Pickaxe p)) continue;
+			if (h.belongings.weapon == p) h.belongings.weapon = null;
+			else if (h.belongings.secondWep == p) h.belongings.secondWep = null;
+			else p.detachAll(h.belongings.backpack);
+			Room.purse(h).slots.clearItem(p);
+			if (best == null || p.trueLevel() > best.trueLevel()) best = p;
+		}
+		return best;
 	}
 
 	/** From now on he goes by this hero's account, until {@link #leave}. False if he does so already, or has nothing to give yet. */

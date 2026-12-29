@@ -22,7 +22,7 @@ public final class Veins {
 	}
 
 	/** Whether a pickaxe opens this cell. */
-	static boolean rock(int cell) {
+	public static boolean rock(int cell) {
 		if (!(Dungeon.level instanceof MiningLevel)) return false;
 		int t = Dungeon.level.map[cell];
 		return t == Terrain.WALL || t == Terrain.WALL_DECO || t == Terrain.MINE_CRYSTAL || t == Terrain.MINE_BOULDER;

@@ -52,6 +52,8 @@ final class FxPlayer {
 	private final IntPredicate sees;
 	private final Deque<Later> later = new ArrayDeque<>();
 	private final Map<Integer, Thrown> thrown = new HashMap<>();
+	/** The pushes on the screen. Each ends by putting its creature where it pushed it to. */
+	private final Map<Integer, Pushing.Effect> pushes = new HashMap<>();
 	private float now, landsAt;
 
 	FxPlayer(IntFunction<Char> creatures, IntPredicate sees) {
@@ -63,6 +65,7 @@ final class FxPlayer {
 	void clear() {
 		later.clear();
 		thrown.clear();
+		pushes.clear();
 		landsAt = 0;
 	}
 
@@ -82,7 +85,15 @@ final class FxPlayer {
 	/** Whether this creature is being shown on its way to a cell, so that it must not be put there. */
 	boolean flying(Char c, int to) {
 		Thrown t = thrown.remove(c.id());
-		return t != null && t.to == to && now <= t.until;
+		if (t != null && t.to == to && now <= t.until) return true;
+		// It is somewhere else by now, thrown and then teleported for example, and must not be put back when the push ends.
+		stop(c.id());
+		return false;
+	}
+
+	private void stop(int id) {
+		Pushing.Effect push = pushes.remove(id);
+		if (push != null && push.alive) push.killAndErase();
 	}
 
 	/** {@code mine} is an effect about the hero of this window, {@code seen} one about a hero who can be seen. */
@@ -221,7 +232,8 @@ final class FxPlayer {
 		if (c == null || c.sprite == null || c.sprite.parent == null || from == to || !sees.test(from) && !sees.test(to)) return;
 		c.sprite.interruptMotion();
 		thrown.put(id, new Thrown(to, now + LANDS));
-		new Pushing(c, from, to).new Effect(); // puts itself on the screen
+		stop(id);
+		pushes.put(id, new Pushing(c, from, to).new Effect()); // puts itself on the screen
 	}
 
 	private void emit(String name, Args a) {

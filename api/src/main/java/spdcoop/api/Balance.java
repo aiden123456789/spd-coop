@@ -20,6 +20,8 @@ public final class Balance {
 	}
 
 	public float heroStep() { return number("hero", "step"); }
+	/** Seconds that mining takes while nobody is fighting. */
+	public float heroMine() { return number("hero", "mine"); }
 	public float heroAttack() { return number("hero", "attack"); }
 	/** Real seconds a turn lasts while an enemy is in the hero's line of sight or after them. It is one second otherwise. */
 	public float combatTurn() { return number("hero", "combatTurn"); }

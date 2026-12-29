@@ -7,6 +7,7 @@ import com.shatteredpixel.shatteredpixeldungeon.QuickSlot;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Frost;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.LostInventory;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Belongings;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
@@ -23,6 +24,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.Scroll;
 import com.shatteredpixel.shatteredpixeldungeon.journal.Notes;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
 import com.shatteredpixel.shatteredpixeldungeon.ui.ActionIndicator;
+import com.watabou.noosa.Gizmo;
 import com.watabou.utils.Bundle;
 import com.watabou.utils.Reflection;
 import java.io.IOException;
@@ -334,7 +336,7 @@ public final class Carried {
 			Deque<Buff> same = before.get(one.getString(CLASS));
 			if (!(object(one) instanceof Buff fresh)) continue; // a worn item's own effect
 			if (same == null || same.isEmpty()) {
-				fresh.attachTo(c);
+				attach(c, fresh);
 			} else {
 				Buff x = same.poll();
 				copy(fresh, x);
@@ -354,6 +356,22 @@ public final class Carried {
 		if (hidden) c.sprite.remove(CharSprite.State.INVISIBLE);
 		else c.sprite.add(CharSprite.State.INVISIBLE);
 	}
+
+	/** Puts a buff on. Frost would freeze something in the bag as well, but the host has done that, and picked something else. */
+	private static void attach(Char c, Buff x) {
+		if (!(x instanceof Frost)) {
+			x.attachTo(c);
+			return;
+		}
+		x.target = c;
+		if (c.add(x) && c.sprite != null) x.fx(true);
+	}
+
+	/**
+	 * Takes everything off a creature that leaves this window. The game does that itself, but by its rules: a creature
+	 * marked for the sacrificial fire would feed the window's copy of it, which then paid out before the host's.
+	 */
+	public static void strip(Char c) { for (Buff x : new ArrayList<>(c.buffs())) drop(c, x); }
 
 	/** Takes a buff off without the rules its own way of ending would run. */
 	private static void drop(Char c, Buff x) {
@@ -385,7 +403,10 @@ public final class Carried {
 				for (Field f : k.getDeclaredFields()) {
 					if (Modifier.isStatic(f.getModifiers()) || f.isSynthetic()) continue;
 					f.setAccessible(true);
-					f.set(to, f.get(from));
+					Object now = f.get(from);
+					// What shows it on the screen is this window's own. Without it, it could never be turned off again.
+					if (now == null && Gizmo.class.isAssignableFrom(f.getType())) continue;
+					f.set(to, now);
 				}
 			}
 		} catch (IllegalAccessException e) {

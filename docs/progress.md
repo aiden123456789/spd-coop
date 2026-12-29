@@ -1034,6 +1034,36 @@ Not checked: two computers, the firewall prompt.
 - Hosts still tell of the damage that is dealt (`KIND_HIT`), as the protocol has not changed, but no window shows it.
 - Checks: `TurnLogTest`, `PadReaderTest`, `PadSheetTest`. The settings have not been seen on a screen.
 
+## Bugs from playing together (2026-12-29)
+
+- The red flash and the low-health sounds go only to the player who was hurt (`Stage.privately`, `OwnPainMixin`).
+- The altar: a window that took a slain, marked creature away ran the game's own end of its effects, which fed the window's
+  copy of the sacrificial fire a second time. That copy was used up before the host's and laid down a prize that nobody could pick
+  up. Windows now take effects off without their rules (`Carried.strip`). The host gives each hero a prize of their own.
+- Creatures standing in the wrong place on one screen, three causes: a push still on the screen put its creature back after a
+  teleport (`FxPlayer.flying`); one change that failed lost all others in the same message (`NetGame`); and nothing ever put it
+  right. The host now repeats where everyone is every 80 beats, and `Astray` moves a sprite that stands still in another cell.
+- An effect that was updated lost its hold on its own sparkles, so they stayed for ever (Aura of Protection). `Carried.copy`
+  keeps what a window made itself.
+- Lay on Hands is aimed like Bless, but only at who stands beside the cleric (`Friends.ask(l, true)`, `usable` is `[2]`).
+- Mining takes 0.3 s (`hero.mine` in `balance.json`) instead of 1 s outside a fight, for as much food. Guardians of the crystal
+  cavern that sleep or lie in pieces no longer count as a fight. In a fight mining is still a turn.
+- **Knockback never happened on the host.** `WandOfBlastWave.throwChar` and the ethereal chains move a creature in the callback of
+  `Pushing`, when its animation has ended, and the host has none. Every window showed the push, and the host left the creature
+  where it was: Elastic, Repulsion, Blast Wave, geysers, the crossbow, spear and monk abilities, Heroic Leap, Combo's slam, the
+  DM-300, guards' chains and more. `FxPushMixin` lands it at once, with the thrown hero or whoever threw it as the current hero.
+- **A `Delayer` never ended on the host** (`Stage.Effects.finish` only told a listener, and these override `onComplete`). Mining
+  beside a crystal held the hero for 3 s (`STUCK_AFTER`), Wild Magic fired one wand, and Feint's image did not strike.
+- The gate behind the DM-300 looked shut on the screens after it had opened, and so did the way out behind Yog. The game paints
+  these pictures again by its rules, which only run on the host. Windows do it now whenever the floor or who is on it changes
+  (`Decor`), which also covers the wires and pylons of the DM-300.
+- Frost picked a second potion or piece of meat to freeze in the window of whoever was frozen (`Carried.attach`).
+- Gone through for the same faults and found right: bolts, thrown items, chains, lightning, jumps, the special attacks of all
+  monsters, and creatures the rules move by themselves (teleports, summoning, warps).
+- The blacksmith takes every hero's pickaxe when his quest ends, not only that of the last one out (`QuestRewards.takePickaxe`).
+  Each is sold back to its owner at the game's price; for a party it was free before.
+- Not tried in a real window: the push, the sprites put right and the sparkles.
+
 ## What is left
 
 - Phase 5: five people playing a run to its end. Playable monsters become a mod of their own, later.

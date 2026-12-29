@@ -142,7 +142,7 @@ The quest is the game's own: its crystals, gnolls, guardians and gold are as in 
 
 - He drops a pickaxe for every other hero when he hands over the first. Who still has none, and sees none in the mine, gets one at the way out.
 - The quest is done when the last hero who can walk leaves the mine. Until then everyone may go up and down.
-- He pays for the dark gold of all of them together, up to the game's 2000, and owes everyone that much. Everybody can keep a pickaxe.
+- He pays for the dark gold of all of them together, up to the game's 2000, and owes everyone that much. He takes everyone's pickaxe back, and each hero can buy their own from him as in the game: 250 favour, or nothing with 2500.
 
 ## 4. Errors in the old handoff doc
 

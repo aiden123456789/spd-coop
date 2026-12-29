@@ -1,14 +1,20 @@
 package spdcoop.testkit;
 
+import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blob;
+import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.SacrificialFire;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Bless;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Poison;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroAction;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.BlessSpell;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.GuidingLight;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.LayOnHands;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Blacksmith;
@@ -27,12 +33,15 @@ import com.shatteredpixel.shatteredpixeldungeon.items.quest.DarkGold;
 import com.shatteredpixel.shatteredpixeldungeon.items.quest.EscapeCrystal;
 import com.shatteredpixel.shatteredpixeldungeon.items.quest.ImpStatue;
 import com.shatteredpixel.shatteredpixeldungeon.items.quest.Pickaxe;
+import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfBlastWave;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfFireblast;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfFrost;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Greatsword;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Sword;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
+import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.shatteredpixel.shatteredpixeldungeon.levels.features.LevelTransition;
+import com.shatteredpixel.shatteredpixeldungeon.mechanics.Ballistica;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.CellSelector;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.watabou.utils.PathFinder;
@@ -41,6 +50,8 @@ import java.util.ArrayList;
 import java.util.List;
 import spdcoop.api.Friends;
 import spdcoop.net.Messages;
+import spdcoop.server.Carried;
+import spdcoop.server.Fx;
 import spdcoop.server.QuestRewards;
 import spdcoop.server.Room;
 import spdcoop.server.headless.Stage;
@@ -69,6 +80,11 @@ final class PartyCheck {
 		StairsCheck.calm(room);
 		poison();
 		bless();
+		hands();
+		pain();
+		altar();
+		thrown();
+		crystals();
 		wands();
 		ghost();
 		smith();
@@ -174,6 +190,128 @@ final class PartyCheck {
 		f.check("a blessing begins with the cleric, then goes to the others and then to allies, and back", seen.get(0).equals(List.of(hb, ha, image, hb)), names(seen.get(0)));
 		f.check("it can be sent any way from there", seen.get(1).equals(List.of(ha, hb, image, hb)), names(seen.get(1)));
 		f.check("a player is told that a blessing is for friends, and a light is not", friend && blessed && foe, friend + " " + blessed + " " + foe);
+	}
+
+	/** Laying on hands is aimed like a blessing, but only reaches who stands beside the cleric. */
+	private void hands() throws Exception {
+		together();
+		HolyTome tome = new HolyTome();
+		List<List<Char>> reach = new ArrayList<>();
+		room.withHero(hb, () -> {
+			hb.talents.get(1).put(Talent.LAY_ON_HANDS, 1);
+			ha.HP = 1;
+			LayOnHands.INSTANCE.onCast(tome, hb);
+			reach.add(Friends.all());
+			int was = ha.pos;
+			ha.pos = was - 1;
+			Dungeon.observe();
+			reach.add(Friends.all());
+			ha.pos = was;
+		});
+		boolean asked = f.until(100, () -> b.question != null);
+		boolean beside = asked && b.question.usable().equals(List.of(2));
+		if (asked) b.answer(ha.pos);
+		boolean healed = f.until(100, () -> ha.HP > 5);
+		wait(40);
+		f.check("laying on hands goes to friends, and only to those beside the cleric", reach.get(0).equals(List.of(hb, ha)) && reach.get(1).equals(List.of(hb)), names(reach.get(0)) + " and " + names(reach.get(1)));
+		f.check("a player is told so, and it heals the friend", beside && healed, beside + " " + healed);
+	}
+
+	private static long warnings(NetCheck.Client c) { return c.sounds.stream().filter(x -> x.equals(Assets.Sounds.HEALTH_WARN) || x.equals(Assets.Sounds.HEALTH_CRITICAL)).count(); }
+
+	private static long flashes(NetCheck.Client c) { return c.effects.stream().filter(x -> x.name().equals(Fx.FLASH)).count(); }
+
+	/** Whoever is hurt badly sees red and hears it. The others don't. */
+	private void pain() throws Exception {
+		together();
+		wait(10);
+		long[] was = {flashes(a), warnings(a), flashes(b), warnings(b)};
+		int hp = ha.HP;
+		room.withHero(hb, () -> ha.damage(ha.HP * 4 / 5, new Rat()));
+		wait(20);
+		boolean whose = !a.effects.isEmpty() && a.effects.stream().filter(x -> x.name().equals(Fx.FLASH)).allMatch(x -> x.actorId() == ha.id());
+		f.check("only who is hurt badly sees red and hears it", ha.HP < hp && flashes(a) == was[0] + 1 && warnings(a) == was[1] + 1 && whose && flashes(b) == was[2] && warnings(b) == was[3],
+				ha.HP + " of " + hp + ", flashes " + flashes(a) + " and " + flashes(b) + ", sounds " + warnings(a) + " and " + warnings(b));
+		room.withHero(ha, () -> ha.HP = ha.HT);
+	}
+
+	/** A window that takes a slain creature away must not feed it to its own copy of the sacrificial fire. */
+	private void altar() {
+		int[] left = {0, 0};
+		boolean[] lies = {true};
+		room.withHero(hb, () -> {
+			Level l = room.level();
+			int cell = hb.pos + l.width();
+			SacrificialFire fire = Blob.seed(cell, 1, SacrificialFire.class, l);
+			Rat rat = new Rat();
+			rat.pos = cell;
+			GameScene.add(rat);
+			Buff.affect(rat, SacrificialFire.Marked.class, 5);
+			left[0] = fire.volume;
+			rat.HP = 0;
+			Carried.strip(rat);
+			l.mobs.remove(rat);
+			Actor.remove(rat);
+			left[1] = fire.volume;
+			lies[0] = l.heaps.get(cell) != null;
+			fire.fullyClear();
+			l.blobs.remove(SacrificialFire.class);
+		});
+		f.check("no window finishes a sacrifice by itself", left[0] == 1 && left[1] == 1 && !lies[0], left[0] + " then " + left[1] + (lies[0] ? ", with a prize" : ""));
+	}
+
+	/** Whoever is knocked back is there for the host too, not only on the screens. */
+	private void thrown() throws Exception {
+		together();
+		Rat rat = new Rat();
+		room.withHero(ha, () -> {
+			rat.pos = ha.pos + room.level().width();
+			rat.HP = rat.HT = 500;
+			rat.state = rat.PASSIVE;
+			GameScene.add(rat);
+		});
+		wait(10);
+		int from = rat.pos, w = room.level().width();
+		a.effects.clear();
+		room.withHero(ha, () -> {
+			Ballistica way = new Ballistica(ha.pos, rat.pos, Ballistica.STOP_TARGET);
+			way = new Ballistica(way.collisionPos, way.path.get(way.path.size() - 1), Ballistica.PROJECTILE);
+			WandOfBlastWave.throwChar(rat, way, 1, true, false, this);
+		});
+		wait(10);
+		int[] seen = a.world.get(rat.id());
+		int shown = a.effects.stream().filter(x -> x.name().equals(Fx.PUSH)).mapToInt(x -> x.args().get(2)).findFirst().orElse(-1);
+		int at = seen == null ? -1 : seen[0] + seen[1] * w;
+		f.check("whoever is knocked back is there on the host and on every screen", rat.pos != from && rat.pos == shown && at == rat.pos, "from " + from + " to " + rat.pos + ", shown to " + shown + ", told " + at);
+		room.withHero(ha, rat::destroy);
+	}
+
+	/** Rock beside crystals breaks them a moment later, and the hero goes on right after. */
+	private void crystals() throws Exception {
+		together();
+		wait(60);
+		Level l = room.level();
+		int cell = ha.pos - 1, w = l.width();
+		int[] was = {l.map[cell], l.map[cell - w]};
+		boolean[] on = {false};
+		room.withHero(ha, () -> {
+			l.map[cell] = Terrain.MINE_BOULDER;
+			l.map[cell - w] = Terrain.MINE_CRYSTAL;
+			ha.curAction = new HeroAction.Mine(cell);
+			try {
+				var mine = Hero.class.getDeclaredMethod("actMine", HeroAction.Mine.class);
+				mine.setAccessible(true);
+				mine.invoke(ha, ha.curAction);
+				on[0] = ha.ready;
+			} catch (ReflectiveOperationException e) {
+				throw new IllegalStateException(e);
+			}
+		});
+		f.check("mining beside crystals breaks them, and does not hold the hero", on[0] && l.map[cell - w] != Terrain.MINE_CRYSTAL, on[0] + " " + l.map[cell - w]);
+		room.withHero(ha, () -> {
+			Level.set(cell, was[0]);
+			Level.set(cell - w, was[1]);
+		});
 	}
 
 	/** Puts this person beside both heroes. */
@@ -312,7 +450,7 @@ final class PartyCheck {
 		Blacksmith.Quest.smithRewards = null;
 		Blacksmith.Quest.pickaxe = new Pickaxe().identify(false);
 		Blacksmith.Quest.freePickaxe = false;
-		int w = room.level().width(), mine = has(ha, Pickaxe.class), his = has(hb, Pickaxe.class);
+		int w = room.level().width(), mine = has(ha, Pickaxe.class);
 		a.question = null;
 		a.send(new Messages.Act(npc.pos % w, npc.pos / w));
 		if (f.until(300, () -> a.question != null)) a.answer(-1);
@@ -334,11 +472,13 @@ final class PartyCheck {
 		boolean[] done = {true, false};
 		int[] favor = {0, 0};
 		Item[] back = {null, null};
+		boolean[] free = {false};
 		room.withHero(ha, () -> {
 			new DarkGold().quantity(10).collect();
 			Blacksmith.Quest.complete(); // both are down there
 			done[0] = Blacksmith.Quest.completed();
 		});
+		for (Item i : List.copyOf(hb.belongings.backpack.items)) if (i instanceof Pickaxe p) hb.belongings.secondWep = (Pickaxe) p.detachAll(hb.belongings.backpack);
 		boolean kept = has(ha, DarkGold.class) == 10 && has(ha, Pickaxe.class) == mine + 1;
 		room.withHero(ha, () -> {
 			Stage.party = () -> List.of(ha); // bob has gone up
@@ -348,11 +488,13 @@ final class PartyCheck {
 			for (Hero h : List.of(ha, hb)) {
 				Stage.rewards.enter(h);
 				favor[i] = Blacksmith.Quest.favor;
-				back[i++] = Blacksmith.Quest.freePickaxe ? Blacksmith.Quest.pickaxe : null;
+				free[0] |= Blacksmith.Quest.freePickaxe;
+				back[i++] = Blacksmith.Quest.pickaxe;
 				Stage.rewards.leave();
 			}
 			npc.destroy();
 		});
+		int[] left = {has(ha, Pickaxe.class), has(hb, Pickaxe.class)};
 		int[] given = {0, 0, 0};
 		room.withHero(hb, () -> {
 			set(Blacksmith.Quest.class, null, "completed", false);
@@ -373,7 +515,8 @@ final class PartyCheck {
 		f.check("nobody is stuck in the mine without a pickaxe, and nobody gets a second one", given[0] == 1 && given[1] == 1 && given[2] == 0, given[0] + " " + given[1] + " " + given[2]);
 		f.check("the mine is done when the last one leaves it, and everyone's gold counts for everyone", !done[0] && kept && done[1] && favor[0] == 1500 && favor[1] == 1500
 				&& has(ha, DarkGold.class) == 0 && has(hb, DarkGold.class) == 0, "early " + done[0] + ", kept " + kept + ", done " + done[1] + ", favor " + favor[0] + " and " + favor[1]);
-		f.check("everyone can keep a pickaxe", back[0] != null && has(ha, Pickaxe.class) == mine && back[1] == null && has(hb, Pickaxe.class) == his + 1, back[0] + " " + back[1]);
+		f.check("the blacksmith takes everyone's pickaxe, and each can buy their own back", left[0] == 0 && left[1] == 0 && back[0] != null && back[1] != null && back[0] != back[1] && !free[0],
+				back[0] + " " + back[1] + ", left " + left[0] + " and " + left[1]);
 	}
 
 	private void stairs() throws Exception {

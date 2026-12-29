@@ -10,9 +10,11 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import spdcoop.api.Balance;
 import spdcoop.realtime.Acts;
 import spdcoop.realtime.Beats;
 import spdcoop.realtime.Combat;
@@ -121,6 +123,19 @@ public abstract class HeroMixin implements RtHero {
 		spdcoop$glance = new Glance();
 		spdcoop$current = -1;
 		spdcoop$lastPos = -1; // the first rest check then counts as a move, so no healing is back-dated
+	}
+
+	/**
+	 * Outside a fight, mining goes about as fast as the swing of the pickaxe, which is how the original feels. There it is
+	 * a turn, and a whole second here. It makes as hungry as before. The gold takes a turn to pick up and gives it back.
+	 */
+	@ModifyVariable(method = "spendConstant", at = @At("HEAD"), argsOnly = true)
+	private float spdcoop$mine(float time) {
+		Hero self = (Hero) (Object) this;
+		if (!RealTime.active() || !(self.curAction instanceof HeroAction.Mine) || Pace.fighting(self)) return time;
+		float quick = time * Balance.get().heroMine();
+		if (time > 0) spdcoop$count(time - quick);
+		return quick;
 	}
 
 	/** Anything that takes the hero's time also keeps the body busy, even while time is frozen. */

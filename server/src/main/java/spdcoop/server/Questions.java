@@ -50,7 +50,7 @@ final class Questions implements Stage.Asker {
 	// ---- asked by the rules, about Dungeon.hero ----
 
 	@Override public void cell(CellSelector.Listener l) {
-		ask(Messages.Question.KIND_CELL, l, l.prompt(), List.of(), Friends.wants(l) ? List.of(1) : List.of());
+		ask(Messages.Question.KIND_CELL, l, l.prompt(), List.of(), !Friends.wants(l) ? List.of() : List.of(Friends.beside() ? 2 : 1));
 	}
 
 	@Override public void item(WndBag.ItemSelector s) {

@@ -11,22 +11,31 @@ import java.util.List;
 
 /**
  * Whom something that is meant for a friend goes to, such as a blessing: the player's own hero to begin with,
- * then the other heroes in sight and then the allies, the nearest first. Any cell can still be picked by hand.
+ * then the other heroes in sight and then the allies, the nearest first. What only works at arm's length goes no further than that. Any cell can still be picked by hand.
  */
 public final class Friends {
 	private static CellSelector.Listener asking;
 	private static int picked;
+	/** Only who stands beside the hero can be picked. */
+	private static boolean near;
 
 	private Friends() {}
 
 	/** What asks here is for a friend. It begins with the hero again. */
-	public static CellSelector.Listener ask(CellSelector.Listener l) {
+	public static CellSelector.Listener ask(CellSelector.Listener l) { return ask(l, false); }
+
+	/** The same, for what may only reach somebody beside the hero. */
+	public static CellSelector.Listener ask(CellSelector.Listener l, boolean beside) {
+		near = beside;
 		asking = l;
 		picked = -1;
 		return l;
 	}
 
 	public static boolean wants(CellSelector.Listener l) { return l != null && l == asking; }
+
+	/** Whether what was asked last only reaches who stands beside the hero. */
+	public static boolean beside() { return near; }
 
 	/** Whether that is what the player is being asked for now. */
 	public static boolean asks(CellSelector s) { return s != null && wants(s.listener); }
@@ -36,7 +45,7 @@ public final class Friends {
 		List<Char> out = new ArrayList<>();
 		Hero me = Dungeon.hero;
 		if (me == null || Dungeon.level == null || !me.isAlive()) return out;
-		for (Char c : Actor.chars()) if (c != me && inSight(c)) out.add(c);
+		for (Char c : Actor.chars()) if (c != me && inSight(c) && (!near || Dungeon.level.adjacent(me.pos, c.pos))) out.add(c);
 		out.sort(Comparator.<Char>comparingInt(c -> c instanceof Hero ? 0 : 1).thenComparingInt(c -> Dungeon.level.distance(me.pos, c.pos)).thenComparingInt(Char::id));
 		out.add(0, me);
 		return out;
