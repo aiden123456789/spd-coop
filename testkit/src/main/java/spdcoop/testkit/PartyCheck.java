@@ -10,6 +10,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Bless;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Poison;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroAction;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.BlessSpell;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.GuidingLight;
@@ -32,12 +33,15 @@ import com.shatteredpixel.shatteredpixeldungeon.items.quest.DarkGold;
 import com.shatteredpixel.shatteredpixeldungeon.items.quest.EscapeCrystal;
 import com.shatteredpixel.shatteredpixeldungeon.items.quest.ImpStatue;
 import com.shatteredpixel.shatteredpixeldungeon.items.quest.Pickaxe;
+import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfBlastWave;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfFireblast;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfFrost;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Greatsword;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Sword;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
+import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.shatteredpixel.shatteredpixeldungeon.levels.features.LevelTransition;
+import com.shatteredpixel.shatteredpixeldungeon.mechanics.Ballistica;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.CellSelector;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.watabou.utils.PathFinder;
@@ -79,6 +83,8 @@ final class PartyCheck {
 		hands();
 		pain();
 		altar();
+		thrown();
+		crystals();
 		wands();
 		ghost();
 		smith();
@@ -252,6 +258,60 @@ final class PartyCheck {
 			l.blobs.remove(SacrificialFire.class);
 		});
 		f.check("no window finishes a sacrifice by itself", left[0] == 1 && left[1] == 1 && !lies[0], left[0] + " then " + left[1] + (lies[0] ? ", with a prize" : ""));
+	}
+
+	/** Whoever is knocked back is there for the host too, not only on the screens. */
+	private void thrown() throws Exception {
+		together();
+		Rat rat = new Rat();
+		room.withHero(ha, () -> {
+			rat.pos = ha.pos + room.level().width();
+			rat.HP = rat.HT = 500;
+			rat.state = rat.PASSIVE;
+			GameScene.add(rat);
+		});
+		wait(10);
+		int from = rat.pos, w = room.level().width();
+		a.effects.clear();
+		room.withHero(ha, () -> {
+			Ballistica way = new Ballistica(ha.pos, rat.pos, Ballistica.STOP_TARGET);
+			way = new Ballistica(way.collisionPos, way.path.get(way.path.size() - 1), Ballistica.PROJECTILE);
+			WandOfBlastWave.throwChar(rat, way, 1, true, false, this);
+		});
+		wait(10);
+		int[] seen = a.world.get(rat.id());
+		int shown = a.effects.stream().filter(x -> x.name().equals(Fx.PUSH)).mapToInt(x -> x.args().get(2)).findFirst().orElse(-1);
+		int at = seen == null ? -1 : seen[0] + seen[1] * w;
+		f.check("whoever is knocked back is there on the host and on every screen", rat.pos != from && rat.pos == shown && at == rat.pos, "from " + from + " to " + rat.pos + ", shown to " + shown + ", told " + at);
+		room.withHero(ha, rat::destroy);
+	}
+
+	/** Rock beside crystals breaks them a moment later, and the hero goes on right after. */
+	private void crystals() throws Exception {
+		together();
+		wait(60);
+		Level l = room.level();
+		int cell = ha.pos - 1, w = l.width();
+		int[] was = {l.map[cell], l.map[cell - w]};
+		boolean[] on = {false};
+		room.withHero(ha, () -> {
+			l.map[cell] = Terrain.MINE_BOULDER;
+			l.map[cell - w] = Terrain.MINE_CRYSTAL;
+			ha.curAction = new HeroAction.Mine(cell);
+			try {
+				var mine = Hero.class.getDeclaredMethod("actMine", HeroAction.Mine.class);
+				mine.setAccessible(true);
+				mine.invoke(ha, ha.curAction);
+				on[0] = ha.ready;
+			} catch (ReflectiveOperationException e) {
+				throw new IllegalStateException(e);
+			}
+		});
+		f.check("mining beside crystals breaks them, and does not hold the hero", on[0] && l.map[cell - w] != Terrain.MINE_CRYSTAL, on[0] + " " + l.map[cell - w]);
+		room.withHero(ha, () -> {
+			Level.set(cell, was[0]);
+			Level.set(cell - w, was[1]);
+		});
 	}
 
 	/** Puts this person beside both heroes. */

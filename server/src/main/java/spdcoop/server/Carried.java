@@ -7,6 +7,7 @@ import com.shatteredpixel.shatteredpixeldungeon.QuickSlot;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Frost;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.LostInventory;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Belongings;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
@@ -335,7 +336,7 @@ public final class Carried {
 			Deque<Buff> same = before.get(one.getString(CLASS));
 			if (!(object(one) instanceof Buff fresh)) continue; // a worn item's own effect
 			if (same == null || same.isEmpty()) {
-				fresh.attachTo(c);
+				attach(c, fresh);
 			} else {
 				Buff x = same.poll();
 				copy(fresh, x);
@@ -354,6 +355,16 @@ public final class Carried {
 		if (c.sprite == null || hidden == c.invisible > 0) return;
 		if (hidden) c.sprite.remove(CharSprite.State.INVISIBLE);
 		else c.sprite.add(CharSprite.State.INVISIBLE);
+	}
+
+	/** Puts a buff on. Frost would freeze something in the bag as well, but the host has done that, and picked something else. */
+	private static void attach(Char c, Buff x) {
+		if (!(x instanceof Frost)) {
+			x.attachTo(c);
+			return;
+		}
+		x.target = c;
+		if (c.add(x) && c.sprite != null) x.fx(true);
 	}
 
 	/**

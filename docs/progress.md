@@ -1048,6 +1048,15 @@ Not checked: two computers, the firewall prompt.
 - Lay on Hands is aimed like Bless, but only at who stands beside the cleric (`Friends.ask(l, true)`, `usable` is `[2]`).
 - Mining takes 0.3 s (`hero.mine` in `balance.json`) instead of 1 s outside a fight, for as much food. Guardians of the crystal
   cavern that sleep or lie in pieces no longer count as a fight. In a fight mining is still a turn.
+- **Knockback never happened on the host.** `WandOfBlastWave.throwChar` and the ethereal chains move a creature in the callback of
+  `Pushing`, when its animation has ended, and the host has none. Every window showed the push, and the host left the creature
+  where it was: Elastic, Repulsion, Blast Wave, geysers, the crossbow, spear and monk abilities, Heroic Leap, Combo's slam, the
+  DM-300, guards' chains and more. `FxPushMixin` lands it at once, with the thrown hero or whoever threw it as the current hero.
+- **A `Delayer` never ended on the host** (`Stage.Effects.finish` only told a listener, and these override `onComplete`). Mining
+  beside a crystal held the hero for 3 s (`STUCK_AFTER`), Wild Magic fired one wand, and Feint's image did not strike.
+- Frost picked a second potion or piece of meat to freeze in the window of whoever was frozen (`Carried.attach`).
+- Gone through for the same faults and found right: bolts, thrown items, chains, lightning, jumps, the special attacks of all
+  monsters, and creatures the rules move by themselves (teleports, summoning, warps).
 - The blacksmith takes every hero's pickaxe when his quest ends, not only that of the last one out (`QuestRewards.takePickaxe`).
   Each is sold back to its owner at the game's price; for a party it was free before.
 - Not tried in a real window: the push, the sprites put right and the sparkles.

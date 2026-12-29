@@ -314,6 +314,13 @@ public final class Stage {
 		@Override public void drop(int from) {}
 	}
 
+	/** A creature that was thrown lands. It is about that hero, or else about whoever threw it. */
+	public static void landed(Char who, Hero by, Callback done) {
+		Hero about = who instanceof Hero h ? h : by;
+		if (turn == null || party == null || about == null || !party.get().contains(about)) done.call();
+		else turn.accept(about, done::call);
+	}
+
 	/** Runs an effect's completion callback straight away instead of showing the effect. */
 	private static final class Effects extends Group {
 		@Override public Gizmo add(Gizmo g) { finish(g); return g; }
@@ -323,7 +330,19 @@ public final class Stage {
 
 		static void finish(Gizmo g) {
 			if (g instanceof Tweener t) {
-				if (t.listener != null) t.listener.onComplete(t);
+				// Some rules go on in here, such as what comes after a delay. The one of the game's own tells the listener.
+				for (Class<?> k = t.getClass(); k != Gizmo.class; k = k.getSuperclass()) {
+					try {
+						Method m = k.getDeclaredMethod("onComplete");
+						m.setAccessible(true);
+						m.invoke(t);
+						return;
+					} catch (NoSuchMethodException e) {
+						// keep looking in the parent class
+					} catch (ReflectiveOperationException e) {
+						throw new IllegalStateException(e);
+					}
+				}
 				return;
 			}
 			for (Class<?> k = g.getClass(); k != null && k != Gizmo.class; k = k.getSuperclass()) {
