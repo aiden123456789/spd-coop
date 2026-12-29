@@ -23,12 +23,64 @@ class PadReaderTest {
 	}
 
 	@Test void aTriggerDoesNotFlicker() {
+		r.live(a -> false);
 		int presses = 0;
 		for (float v : new float[] {0.4f, 0.51f, 0.45f, 0.52f, 0.4f, 0.51f}) {
 			r.update(Map.of("a4+", v), map, 0.02f);
 			if (r.pressed(PadAction.BAG_LEFT)) presses++;
 		}
 		assertEquals(1, presses);
+	}
+
+	/** Everything that goes down while {@code input} is pushed and let go again for so many frames of 20 ms each, in turn, with how often. */
+	private String downs(String input, int... frames) {
+		StringBuilder s = new StringBuilder();
+		for (int n = 0; n < frames.length; n++) for (int i = 0; i < frames[n]; i++) {
+			r.update(n % 2 == 0 ? Map.of(input, 1f) : Map.of(), map, 0.02f);
+			for (PadAction a : PadAction.values()) if (r.pressed(a)) s.append(a).append(' ');
+		}
+		return s.toString().trim();
+	}
+
+	@Test void aButtonCanBeHeldAsWell() {
+		r.live(a -> a == PadAction.JOURNAL);
+		assertEquals("HERO", downs("b4", 5, 30));
+		assertEquals("JOURNAL", downs("b4", 40, 30));
+		assertFalse(r.held(PadAction.JOURNAL));
+		downs("b4", 30);
+		assertTrue(r.held(PadAction.JOURNAL)); // for as long as the button is down
+		downs("b4", 0, 1);
+		assertTrue(r.released(PadAction.JOURNAL));
+		r.live(a -> false); // nothing to wait for
+		assertEquals("HERO", downs("b4", 1));
+		assertTrue(r.held(PadAction.HERO));
+	}
+
+	@Test void aSecondTapGoesOnWithTheFirst() {
+		r.live(a -> a == PadAction.AIM_RANGED);
+		assertEquals("BAG_RIGHT RANGED", downs("a5+", 1)); // at once
+		assertEquals("", downs("a5+", 3, 5));
+		assertEquals("AIM_RANGED", downs("a5+", 1));
+		assertEquals("BAG_RIGHT RANGED", downs("a5+", 3, 5, 3)); // a third one begins anew
+		assertEquals("", downs("a5+", 0, 40));
+		assertEquals("BAG_RIGHT RANGED", downs("a5+", 3, 40));
+		r.live(a -> a == PadAction.AIM_RANGED || a == PadAction.CHOOSE_RANGED);
+		assertEquals("BAG_RIGHT RANGED AIM_RANGED", downs("a5+", 4, 5, 4, 40));
+		assertEquals("CHOOSE_RANGED", downs("a5+", 40, 40));
+	}
+
+	@Test void aPressWaitsForAnUnrelatedSecondTap() {
+		map.assign(PadAction.SEARCH, PadAction.Kind.DOUBLE, 0, "b2");
+		r.live(a -> a == PadAction.SEARCH);
+		assertEquals("", downs("b2", 3, 5));
+		assertEquals("SEARCH", downs("b2", 3, 40));
+		assertEquals("QUICKSWAP ATTACK", downs("b2", 3, 40));
+		downs("b2", 30);
+		assertTrue(r.held(PadAction.ATTACK)); // held down it swings on
+		downs("b2", 0, 40);
+		assertEquals("", downs("b2", 3, 2));
+		r.forget();
+		assertEquals("", downs("b2", 0, 40));
 	}
 
 	@Test void sticksAndButtonsBothMove() {
@@ -159,7 +211,7 @@ class PadReaderTest {
 		// Each action's first button is called the same as on a controller that is known.
 		PadMap known = new PadMap(true), other = new PadMap(false);
 		for (PadAction a : PadAction.values()) {
-			if (a == PadAction.MODE || known.inputs(a).isEmpty() || other.inputs(a).isEmpty()) continue;
+			if (a == PadAction.MODE || a == PadAction.WAITING || a.with() == PadAction.MODE || a.with() == PadAction.WAITING || known.inputs(a).isEmpty() || other.inputs(a).isEmpty()) continue;
 			assertEquals(PadNames.of(known.input(a, 0), PadNames.Family.XBOX, true), PadNames.of(other.input(a, 0), PadNames.Family.XBOX, false), a.name());
 		}
 	}

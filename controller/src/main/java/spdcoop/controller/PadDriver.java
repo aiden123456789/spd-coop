@@ -53,7 +53,6 @@ import spdcoop.controller.logic.PadTips;
 import spdcoop.controller.logic.SlotWalk;
 import spdcoop.controller.logic.StickFilter;
 import spdcoop.controller.logic.StickMath;
-import spdcoop.controller.logic.TapHold;
 import spdcoop.controller.mixin.ButtonAccess;
 import spdcoop.controller.mixin.GameSceneAccess;
 import spdcoop.controller.mixin.GameToolbarAccess;
@@ -122,16 +121,8 @@ final class PadDriver {
 	private PadAction wheelBy;
 	/** The stick was used on the wheel, and does nothing else until it is let go. */
 	private boolean stickSpent;
-	/** Inventory opens the inventory or the wheel, Heal heals or opens its own, and Ranged takes the item in hand or opens a third. */
-	private final TapHold inventory = new TapHold(), heal = new TapHold(), ranged = new TapHold();
-	/** Uses the ability, or what is there instead, or asks for an item to put there. */
-	private final TapHold ability = new TapHold();
-	/** The same for each extra ability. */
-	private final Map<PadAction, TapHold> extras = new EnumMap<>(PadAction.class);
 	/** What is aimed came from this button of {@link AbilityChoice}, so the button also fires it. Null for none of these. */
 	private String aimedBy;
-	/** The hero's window or the journal, and the pause menu or the attack mode. */
-	private final TapHold hero = new TapHold(), pause = new TapHold(), talk = new TapHold();
 	/** Where the left stick pointed last, and how long ago in seconds. */
 	private float wayX, wayY, sinceWay = WAY;
 	/** How long the cursor's stick has been pushed without a cursor, and how long the cursor has been left alone, in seconds. */
@@ -142,6 +133,11 @@ final class PadDriver {
 	private boolean walkedIn;
 	/** The cursor has been moved since aiming began. Before that it may be on the hero, who is no target. */
 	private boolean pointed;
+	/** What had the controller in the last frame. */
+	private Window lastWindow;
+	private boolean lastPane;
+	/** How long ago the ranged button was pressed, in seconds. */
+	private float sinceRanged = SPAM;
 	/** How much longer the hero may take to finish what they do before a search is forgotten, in seconds. */
 	private float searchFor;
 	private static final float WAY = 1, SEARCH_WAITS = 1, AIM_WAITS = 2;
@@ -169,8 +165,7 @@ final class PadDriver {
 			putting = null;
 			paneAfter = null;
 			places.clear();
-			for (TapHold b : new TapHold[] {inventory, heal, ranged, ability, hero, pause, talk}) b.forget();
-			extras.clear();
+			pad.forget();
 			sinceWay = WAY;
 			searchFor = aimFor = 0;
 			onRow = aimed = fireSoon = burst = again = false;
@@ -185,6 +180,7 @@ final class PadDriver {
 		sincePress += Game.elapsed;
 		settle -= Game.elapsed;
 		sinceWay += Game.elapsed;
+		sinceRanged += Game.elapsed;
 		releaseHeld(pad);
 		if (KeyBindings.bindingKey) { // the game is waiting for a key of its own
 			rest();
@@ -198,15 +194,9 @@ final class PadDriver {
 		windows(window != null, dungeon);
 		mouse(s, dungeon && window == null);
 		ended(s, dungeon, window == null);
-		if (window != null) pause.forget();
-		if (window != null || inPane) {
-			talk.forget();
-			heal.forget();
-			ranged.forget();
-			ability.forget();
-			extras.clear();
-			hero.forget();
-		}
+		if (window != lastWindow || inPane != lastPane) pad.forget(); // what was begun with a button belongs to what was there before
+		lastWindow = window;
+		lastPane = inPane;
 		LockOn.byHand = dungeon && ControllerHandler.controllerActive && PadCursor.shown() && ToolRow.under() == null;
 		if (window instanceof RadialMenu wheel) {
 			wheel(pad, wheel);
@@ -359,6 +349,10 @@ final class PadDriver {
 		if (w instanceof WndBag bag && bag(pad, bag)) return;
 		int tab = pressed(pad, PadAction.BAG_LEFT, PadAction.BAG_RIGHT);
 		if (tab == 0) tab = pressed(pad, PadAction.SLOT_LEFT, PadAction.SLOT_RIGHT);
+		if (tab != 0 && w instanceof WndPadButtons b) {
+			b.jump(tab);
+			return;
+		}
 		if (tab != 0 && w instanceof WndTabbed) {
 			changeTab((WndTabbed) w, tab);
 			return;
@@ -484,29 +478,28 @@ final class PadDriver {
 
 		int slots = pressed(pad, PadAction.SLOT_LEFT, PadAction.SLOT_RIGHT);
 		if (slots != 0 && Dungeon.hero.isAlive()) alongTools(slots);
-		inventoryButton(pad, pane);
+		if (pad.pressed(PadAction.INVENTORY)) inventory(pane);
 		if (pad.pressed(PadAction.BACK)) {
-			if (back()) talk.press();
+			back();
 		} else if (pad.pressed(PadAction.SELECT)) select();
-		if (talk.frame(pad.held(PadAction.BACK), Game.elapsed) == TapHold.Did.HOLD || pad.pressed(PadAction.CHAT)) chat(); // the fallen may write too
+		if (pad.pressed(PadAction.CHAT)) chat(); // the fallen may write too
 		HeroControl control = HeroControls.get();
 		pauseButton(pad, control);
 		if (inPane) return;
 		if (pad.pressed(PadAction.QUICK)) openWheel(PadAction.QUICK);
-		heroButton(pad);
+		if (pad.pressed(PadAction.HERO)) hero();
+		if (pad.pressed(PadAction.JOURNAL)) GameKeys.tap(SPDAction.JOURNAL); // opens at the page that flashes, if one does
 		if (!Dungeon.hero.isAlive()) return; // the rest is for a hero who stands
 		search(pad.pressed(PadAction.SEARCH));
 
-		int foe = pressed(pad, PadAction.TARGET_LEFT, PadAction.TARGET_RIGHT);
-		if (foe != 0) {
-			boolean aiming = aiming();
-			Char c = Foes.next(foe);
-			if (c != null && aiming) PadCursor.to(c); // Select fires there
-		}
-		for (PadAction a : new PadAction[] {PadAction.ATTACK, PadAction.ABILITY, PadAction.JOURNAL, PadAction.ZOOM_IN, PadAction.ZOOM_OUT})
+		for (PadAction a : new PadAction[] {PadAction.ATTACK, PadAction.ZOOM_IN, PadAction.ZOOM_OUT})
 			if (pad.pressed(a)) hold(a);
 		if (control != null) {
-			healButton(pad, control);
+			if (pad.pressed(PadAction.HEAL)) control.heal();
+			if (pad.pressed(PadAction.CHOOSE_HEAL)) {
+				wheelBy = PadAction.CHOOSE_HEAL;
+				control.healWheel();
+			}
 			rangedButton(pad, control);
 		}
 		abilityButton(pad, control);
@@ -522,61 +515,111 @@ final class PadDriver {
 		if (dir != 0 && control != null) control.watchNext(dir);
 	}
 
-	private void heroButton(PadReader pad) {
-		if (pad.pressed(PadAction.HERO)) hero.press();
-		switch (hero.frame(pad.held(PadAction.HERO), Game.elapsed)) {
-			case TAP -> hero();
-			case HOLD -> GameKeys.tap(SPDAction.JOURNAL); // opens at the page that flashes, if one does
-			default -> {}
-		}
-	}
-
 	private void pauseButton(PadReader pad, HeroControl control) {
-		if (pad.pressed(PadAction.PAUSE)) pause.press();
-		switch (pause.frame(pad.held(PadAction.PAUSE), Game.elapsed)) {
-			case TAP -> GameScene.show(new WndGame());
-			case HOLD -> {
-				if (modes(control) && Dungeon.hero.isAlive()) switchMode(control);
-				else GameScene.show(new WndGame());
-			}
-			default -> {}
-		}
+		if (pad.pressed(PadAction.PAUSE)) GameScene.show(new WndGame());
+		else if (pad.pressed(PadAction.AUTO) && modes(control) && Dungeon.hero.isAlive()) switchMode(control);
 	}
 
 	private static boolean modes(HeroControl control) { return control != null && control.realTime(); }
 
 	/**
-	 * The class ability, the item of the class, or whatever the player has put there instead: holding the button asks for that.
-	 * A duelist has the ability of her weapon there for good, and holding it is for that of her subclass.
+	 * Whether an action that is held or double tapped would do something now. A press of the same button does not wait for one
+	 * that would not.
+	 */
+	boolean live(PadAction a) {
+		Scene s = Game.scene();
+		if (!(s instanceof GameScene) || Dungeon.hero == null || Dungeon.level == null) return false;
+		Window w = topWindow(s);
+		if (w != null) return switch (a) {
+			case ATTACK -> w instanceof RadialMenu;
+			case HERO -> w instanceof WndHero;
+			case INVENTORY, QUICKSWAP -> w instanceof WndBag;
+			case SLOT_LEFT, SLOT_RIGHT, BAG_LEFT, BAG_RIGHT -> w instanceof WndTabbed || w instanceof WndPadButtons;
+			default -> false;
+		};
+		HeroControl control = HeroControls.get();
+		boolean alive = Dungeon.hero.isAlive(), sharesBack = Pads.map().same(a, PadAction.BACK);
+		if (inPane) return switch (a) {
+			case CHAT -> !sharesBack && chats();
+			case AUTO -> modes(control) && alive;
+			case PAUSE, INVENTORY, SEARCH, SLOT_LEFT, SLOT_RIGHT, BAG_LEFT, BAG_RIGHT, QUICKSWAP, WAITING, RESTING -> true;
+			default -> false;
+		};
+		if (a == PadAction.CHAT) return chats() && !(sharesBack && (aiming() || PadCursor.shown() || Dungeon.hero.curAction != null || Dungeon.hero.resting));
+		if (a == PadAction.AUTO) return modes(control) && alive;
+		if (!alive) return switch (a) {
+			case PAUSE, INVENTORY, QUICK, HERO, JOURNAL, SLOT_LEFT, SLOT_RIGHT -> true;
+			default -> false;
+		};
+		return switch (a) {
+			case BAG_LEFT, BAG_RIGHT, QUICKSWAP, WAITING, RESTING -> false;
+			case HEAL, CHOOSE_HEAL, RANGED, AIM_RANGED -> control != null;
+			// While something is aimed or thrown the button goes on with that, and at once.
+			case CHOOSE_RANGED -> control != null && !aiming() && sinceRanged >= SPAM;
+			case CHOOSE_ABILITY -> !(aiming() && AbilityChoice.ABILITY.equals(aimedBy)) && !(AbilityChoice.locked(Dungeon.hero) && ActionIndicator.action == null);
+			default -> a.with() == null || a != a.with().chooses() || !a.with().extra() || !(aiming() && a.with().name().equals(aimedBy));
+		};
+	}
+
+	/**
+	 * The class ability, the item of the class, or whatever the player has put there instead. A duelist has the ability of her
+	 * weapon there for good, and what chooses the item for others is for that of her subclass.
 	 */
 	private void abilityButton(PadReader pad, HeroControl control) {
-		boolean locked = AbilityChoice.locked(Dungeon.hero);
-		if (pad.pressed(PadAction.MODE)) {
-			if (aiming() && AbilityChoice.ABILITY.equals(aimedBy)) {
-				shootAimed();
-				return;
-			}
-			if (aiming()) GameScene.cancel(); // something else is wanted
-			if (locked && ActionIndicator.action == null) {
+		if (pad.pressed(PadAction.AIM_ABILITY)) {
+			if (!shootsAgain(AbilityChoice.ABILITY)) {
 				useAbility(control);
-				return;
+				soon(AbilityChoice.ABILITY);
 			}
-			ability.press();
+		} else if (pad.pressed(PadAction.CHOOSE_ABILITY)) {
+			if (AbilityChoice.locked(Dungeon.hero)) classAbility();
+			else QuickSlots.chooseAbility();
+		} else if (pad.pressed(PadAction.MODE) && !putAway(PadAction.MODE, PadAction.AIM_ABILITY, AbilityChoice.ABILITY)) {
+			useAbility(control);
 		}
-		switch (ability.frame(pad.held(PadAction.MODE), Game.elapsed)) {
-			case TAP -> useAbility(control);
-			case HOLD -> {
-				if (locked) classAbility();
-				else QuickSlots.chooseAbility();
-			}
-			default -> {}
+	}
+
+	/** Fires what this button has taken in hand. False if there is nothing of the kind, and then nothing else is aimed either. */
+	private boolean shootsAgain(String button) {
+		if (!aiming()) return false;
+		if (button.equals(aimedBy)) {
+			shootAimed();
+			return true;
 		}
+		GameScene.cancel(); // something else is wanted
+		return false;
+	}
+
+	/** Pressed again while its item is aimed: fires if the button is for that as well, however long ago the first press was, and otherwise puts it away. */
+	private boolean putAway(PadAction a, PadAction aims, String button) {
+		if (aiming() && button.equals(aimedBy) && !Pads.map().same(a, aims)) {
+			GameScene.cancel();
+			return true;
+		}
+		return shootsAgain(button);
+	}
+
+	/** What this button is taking in hand is fired as soon as it can be aimed. Something that is not aimed is only used. */
+	private void soon(String button) {
+		Item item = ClassItem.onButton(Dungeon.hero, button);
+		boolean own = button.equals(AbilityChoice.ABILITY) && !AbilityChoice.made(Dungeon.hero) && ActionIndicator.action != null;
+		if (!own && (item == null || !ClassItem.aimed(item))) return;
+		fireSoon = true;
+		aimFor = AIM_WAITS;
 	}
 
 	private void useAbility(HeroControl control) {
 		boolean item = AbilityChoice.locked(Dungeon.hero) || AbilityChoice.made(Dungeon.hero);
 		if (item && useItem(control, AbilityChoice.ABILITY) || classAbility() || !item && useItem(control, AbilityChoice.ABILITY)) return;
-		GLog.i(AbilityChoice.locked(Dungeon.hero) ? "You need a weapon in hand for that." : "Nothing is on this button yet. Hold it to choose an item.");
+		if (AbilityChoice.locked(Dungeon.hero)) GLog.i("You need a weapon in hand for that.");
+		else nothing(PadAction.CHOOSE_ABILITY, QuickSlots::chooseAbility);
+	}
+
+	/** Says how to put an item there, or asks for one if no button does. */
+	private static void nothing(PadAction chooses, Runnable choose) {
+		String how = Pads.how(chooses);
+		if (how.isEmpty()) choose.run();
+		else GLog.i("Nothing is on this button yet. " + Character.toUpperCase(how.charAt(0)) + how.substring(1) + " to choose an item.");
 	}
 
 	private boolean classAbility() {
@@ -586,28 +629,26 @@ final class PadDriver {
 		return true;
 	}
 
-	/** The extra abilities: holding the button asks for an item, and from then on it uses that. */
+	/** The extra abilities, each with an item of its own. */
 	private void extraButtons(PadReader pad, HeroControl control) {
 		for (PadAction a : PadAction.EXTRAS) {
 			String button = a.name();
-			if (pad.pressed(a)) {
-				if (aiming() && button.equals(aimedBy)) {
-					shootAimed();
-					continue;
+			if (pad.pressed(a.aims())) {
+				if (!shootsAgain(button)) {
+					useExtra(control, a);
+					soon(button);
 				}
-				if (aiming()) GameScene.cancel(); // something else is wanted
-				extras.computeIfAbsent(a, b -> new TapHold()).press();
-			}
-			TapHold t = extras.get(a);
-			if (t != null) switch (t.frame(pad.held(a), Game.elapsed)) {
-				case TAP -> {
-					if (AbilityChoice.made(Dungeon.hero, button)) useItem(control, button);
-					else GLog.i("Nothing is on this button yet. Hold it to choose an item.");
-				}
-				case HOLD -> QuickSlots.choose(a);
-				default -> {}
+			} else if (pad.pressed(a.chooses())) {
+				QuickSlots.choose(a);
+			} else if (pad.pressed(a) && !putAway(a, a.aims(), button)) {
+				useExtra(control, a);
 			}
 		}
+	}
+
+	private void useExtra(HeroControl control, PadAction a) {
+		if (AbilityChoice.made(Dungeon.hero, a.name())) useItem(control, a.name());
+		else nothing(a.chooses(), () -> QuickSlots.choose(a));
 	}
 
 	/** Uses the item that is on the button. False if there is none. */
@@ -626,44 +667,32 @@ final class PadDriver {
 
 	private static void switchMode(HeroControl control) { control.attackMode(control.attackMode() == AttackMode.AUTO ? AttackMode.MANUAL : AttackMode.AUTO); }
 
-	private void healButton(PadReader pad, HeroControl control) {
-		if (pad.pressed(PadAction.HEAL)) heal.press();
-		switch (heal.frame(pad.held(PadAction.HEAL), Game.elapsed)) {
-			case TAP -> control.heal();
-			case HOLD -> {
-				wheelBy = PadAction.HEAL;
-				control.healWheel();
-			}
-			default -> {}
-		}
-	}
-
 	/**
-	 * A tap takes the current item in hand and locks on, holding it opens the wheel. While a throw is going on
-	 * it throws as it goes down.
+	 * Ranged takes the current item in hand and locks on, and auto-aim fires that or does both at once. While a throw is going
+	 * on either goes on throwing, as long as they are on the same button.
 	 */
 	private void rangedButton(PadReader pad, HeroControl control) {
-		if (pad.pressed(PadAction.RANGED)) {
-			if (aiming()) {
-				if (examining()) return;
-				shootAimed();
-			} else if (!control.rangedAgain()) {
-				ranged.press();
-			}
+		boolean aims = pad.pressed(PadAction.AIM_RANGED), takes = pad.pressed(PadAction.RANGED);
+		if (pad.pressed(PadAction.CHOOSE_RANGED)) {
+			wheelBy = PadAction.CHOOSE_RANGED;
+			leaveSlots();
+			control.rangedWheel();
+			return;
 		}
-		switch (ranged.frame(pad.held(PadAction.RANGED), Game.elapsed)) {
-			case TAP -> {
-				leaveSlots();
-				firstTarget();
-				control.ranged();
-			}
-			case HOLD -> {
-				wheelBy = PadAction.RANGED;
-				leaveSlots();
-				control.rangedWheel();
-			}
-			default -> {}
+		if (!aims && !takes) return;
+		if (examining()) return;
+		boolean again = aims || Pads.map().same(PadAction.RANGED, PadAction.AIM_RANGED);
+		sinceRanged = 0;
+		if (aiming()) {
+			if (again) shootAimed();
+			else GameScene.cancel();
+			return;
 		}
+		if (again && control.rangedAgain()) return;
+		leaveSlots();
+		firstTarget();
+		control.ranged();
+		if (aims) control.rangedAgain(); // fires as soon as it can be aimed
 	}
 
 	/** The button that took it in hand was pressed again. A cursor has to be moved first: it begins on the hero. */
@@ -792,9 +821,8 @@ final class PadDriver {
 	private static GameAction gameAction(PadAction a) {
 		return switch (a) {
 			case ATTACK -> SPDAction.TAG_ATTACK;
-			case MODE -> SPDAction.WAIT;
-			case ABILITY -> SPDAction.TAG_ACTION;
-			case JOURNAL -> SPDAction.JOURNAL;
+			case WAITING -> SPDAction.WAIT;
+			case RESTING -> SPDAction.REST;
 			case ZOOM_IN -> SPDAction.ZOOM_IN;
 			case ZOOM_OUT -> SPDAction.ZOOM_OUT;
 			default -> throw new IllegalArgumentException(a.name());
@@ -993,8 +1021,7 @@ final class PadDriver {
 		firingAt = null;
 	}
 
-	/** True if there was nothing to go back from. */
-	private boolean back() {
+	private void back() {
 		burst = false;
 		if (aiming()) {
 			GameScene.cancel();
@@ -1006,12 +1033,11 @@ final class PadDriver {
 			GameScene.cancel();
 		} else {
 			closePane(); // it may still be open from before
-			return true;
 		}
-		return false;
 	}
 
-	private static void chat() { if (Talk.open != null && Talk.company.getAsBoolean() && !GameScene.showingWindow()) Talk.open.run(); }
+	private static boolean chats() { return Talk.open != null && Talk.company.getAsBoolean() && !GameScene.showingWindow(); }
+	private static void chat() { if (chats()) Talk.open.run(); }
 
 	/** An item or ability waits for a cell (the usual listener asks for nothing). */
 	static boolean aiming() {
@@ -1049,18 +1075,6 @@ final class PadDriver {
 	}
 
 	// ---- the inventory
-
-	private void inventoryButton(PadReader pad, InventoryPane pane) {
-		if (pad.pressed(PadAction.INVENTORY)) {
-			if (inPane) inventory(pane);
-			else inventory.press();
-		}
-		switch (inventory.frame(pad.held(PadAction.INVENTORY), Game.elapsed)) {
-			case TAP -> inventory(pane);
-			case HOLD -> openWheel(PadAction.INVENTORY);
-			default -> {}
-		}
-	}
 
 	private void inventory(InventoryPane pane) {
 		if (SPDSettings.interfaceSize() < 2 || pane == null) {
@@ -1200,7 +1214,7 @@ final class PadDriver {
 			examine();
 			return true;
 		}
-		if (!selecting && pad.pressed(PadAction.MODE)) hold(PadAction.MODE);
+		for (PadAction a : new PadAction[] {PadAction.WAITING, PadAction.RESTING}) if (!selecting && pad.pressed(a)) hold(a);
 		PadReader mover = mover(pad);
 		int dx = stickSpent ? 0 : mover.step(PadAction.MOVE_LEFT, PadAction.MOVE_RIGHT), dy = stickSpent ? 0 : mover.step(PadAction.MOVE_UP, PadAction.MOVE_DOWN);
 		List<Button> all = slots(pane);

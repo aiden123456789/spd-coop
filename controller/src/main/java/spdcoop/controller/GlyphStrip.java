@@ -30,6 +30,7 @@ import spdcoop.api.HeroControl;
 import spdcoop.api.HeroControls;
 import spdcoop.api.RangedMenu;
 import spdcoop.controller.logic.PadAction;
+import spdcoop.controller.logic.PadMap;
 import spdcoop.controller.logic.PadNames;
 import spdcoop.controller.logic.PadTips;
 import spdcoop.controller.mixin.GameSceneAccess;
@@ -134,7 +135,8 @@ public final class GlyphStrip extends Group {
 		List<Row> out = new ArrayList<>();
 		int after = -1;
 		for (PadTips.Tip t : tips) {
-			out.add(new Row(t.label(), t.buttons().stream().map(Pads::input).toList(), t.off()));
+			PadAction.Kind kind = t.buttons().size() == 1 ? Pads.map().kind(t.buttons().get(0)) : PadAction.Kind.PRESS;
+			out.add(new Row((kind == PadAction.Kind.PRESS ? "" : kind.title + ": ") + t.label(), t.buttons().stream().map(Pads::input).toList(), t.off()));
 			if (t.buttons().contains(PadAction.MODE)) after = out.size();
 		}
 		PadTips.Place place = place();
@@ -144,7 +146,8 @@ public final class GlyphStrip extends Group {
 			String input = Pads.input(a);
 			if (input.isEmpty() || !AbilityChoice.made(Dungeon.hero, a.name())) continue;
 			Item item = AbilityChoice.item(Dungeon.hero, a.name());
-			out.add(after++, new Row(item == null ? "None left" : Messages.titleCase(item.name()), List.of(input), item == null));
+			PadAction.Kind kind = Pads.map().kind(a);
+			out.add(after++, new Row((kind == PadAction.Kind.PRESS ? "" : kind.title + ": ") + (item == null ? "None left" : Messages.titleCase(item.name())), List.of(input), item == null));
 		}
 		return out;
 	}
@@ -153,7 +156,7 @@ public final class GlyphStrip extends Group {
 		Char foe = Foes.best();
 		HeroControl control = HeroControls.get();
 		Boolean auto = control != null && control.realTime() ? control.attackMode() == AttackMode.AUTO : null;
-		List<PadTips.Tip> tips = PadTips.list(place(), foe != null, foe != null && Dungeon.hero.canAttack(foe), auto, ability(), Pads.driver().paneState());
+		List<PadTips.Tip> tips = PadTips.list(place(), foe != null, foe != null && Dungeon.hero.canAttack(foe), auto, ability(), Pads.driver().paneState(), Pads.map());
 		boolean others = control != null && control.watching();
 		// With the wheel only there is no row of slots to go along.
 		return tips.stream().filter(t -> (others || !t.label().equals(PadTips.OTHERS)) && !(PadSettings.wheel() && t.label().equals("Quickslots"))).toList();
@@ -162,10 +165,12 @@ public final class GlyphStrip extends Group {
 	private static String ability() {
 		Hero h = Dungeon.hero;
 		boolean own = ActionIndicator.action != null;
-		if (AbilityChoice.locked(h)) return ClassItem.of(h) == null ? own ? "Ability" : null : own ? "Weapon ability, hold: Class ability" : "Weapon ability";
-		if (!AbilityChoice.made(h)) return own || ClassItem.of(h) != null ? "Ability, hold: Change" : "Hold: Choose item";
+		PadMap map = Pads.map();
+		if (AbilityChoice.locked(h)) return ClassItem.of(h) == null ? own ? "Ability" : null : "Weapon ability" + (own ? PadTips.also(map, PadAction.MODE, "Class ability", PadAction.CHOOSE_ABILITY) : "");
+		String change = PadTips.also(map, PadAction.MODE, "Change", PadAction.CHOOSE_ABILITY);
+		if (!AbilityChoice.made(h)) return own || ClassItem.of(h) != null ? "Ability" + change : "Choose item";
 		Item item = AbilityChoice.item(h);
-		return (item == null ? "None left" : Messages.titleCase(item.name())) + ", hold: Change";
+		return (item == null ? "None left" : Messages.titleCase(item.name())) + change;
 	}
 
 	private static PadTips.Place place() {

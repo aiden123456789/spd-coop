@@ -2,6 +2,7 @@ package spdcoop.controller.logic;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /** What the buttons do right now, most useful first: the text of the row along the bottom of the screen. */
 public final class PadTips {
@@ -42,8 +43,9 @@ public final class PadTips {
 	 * @param auto whether the hero attacks by itself, or null in turn-based play
 	 * @param ability what the ability button does, or null
 	 * @param pane for the inventory
+	 * @param map what is on which button
 	 */
-	public static List<Tip> list(Place place, boolean foe, boolean near, Boolean auto, String ability, Pane pane) {
+	public static List<Tip> list(Place place, boolean foe, boolean near, Boolean auto, String ability, Pane pane, PadMap map) {
 		List<Tip> out = new ArrayList<>();
 		switch (place) {
 			case WINDOW, TABS -> {
@@ -88,7 +90,8 @@ public final class PadTips {
 				out.add(new Tip("Menu", PadAction.PAUSE));
 			}
 			case AIMING -> {
-				out.add(new Tip("Throw", PadAction.SELECT, PadAction.RANGED));
+				if (map.same(PadAction.RANGED, PadAction.AIM_RANGED)) out.add(new Tip("Throw", PadAction.SELECT, PadAction.RANGED));
+				else out.add(new Tip("Throw", PadAction.SELECT));
 				if (foe) out.add(new Tip("Target", PadAction.MOVE_LEFT, PadAction.MOVE_RIGHT));
 				out.add(new Tip("Aim by hand", PadAction.CURSOR_LEFT, PadAction.CURSOR_RIGHT));
 				out.add(new Tip("Cancel", PadAction.BACK));
@@ -99,7 +102,7 @@ public final class PadTips {
 				out.add(new Tip("Section", PadAction.BAG_LEFT, PadAction.BAG_RIGHT));
 				if (!pane.row()) out.add(new Tip("Bag", PadAction.SLOT_LEFT, PadAction.SLOT_RIGHT));
 				out.add(new Tip("Search", PadAction.SEARCH));
-				out.add(new Tip("Wait", List.of(PadAction.MODE), !pane.canWait()));
+				out.add(new Tip("Wait", List.of(PadAction.WAITING), !pane.canWait()));
 				out.add(new Tip("Back", PadAction.BACK));
 			}
 			case CHOOSING -> {
@@ -118,18 +121,25 @@ public final class PadTips {
 				if (foe) out.add(new Tip("Attack", PadAction.ATTACK));
 				String mode = auto == null ? null : auto ? "Set manual" : "Set auto";
 				if (ability != null) out.add(new Tip(ability, PadAction.MODE));
-				if (foe) out.add(new Tip("Enemy", PadAction.TARGET_LEFT, PadAction.TARGET_RIGHT));
-				out.add(new Tip("Ranged, hold: Choose", PadAction.RANGED));
-				out.add(new Tip("Heal, hold: Choose", PadAction.HEAL));
+				out.add(tip(map, "Ranged", PadAction.RANGED, "Choose", PadAction.CHOOSE_RANGED));
+				out.add(tip(map, "Heal", PadAction.HEAL, "Choose", PadAction.CHOOSE_HEAL));
 				out.add(new Tip("Quickslots", PadAction.SLOT_LEFT, PadAction.SLOT_RIGHT));
-				out.add(new Tip("Inventory, hold: Quick menu", PadAction.INVENTORY));
+				out.add(tip(map, "Inventory", PadAction.INVENTORY, "Quick menu", PadAction.QUICK));
 				out.add(new Tip("Search", PadAction.SEARCH));
-				out.add(new Tip("Quick menu", PadAction.QUICK));
-				out.add(new Tip("Hero, hold: Journal", PadAction.HERO));
-				out.add(new Tip(mode != null ? "Menu, hold: " + mode : "Menu", PadAction.PAUSE));
+				if (!map.same(PadAction.QUICK, PadAction.INVENTORY)) out.add(new Tip("Quick menu", PadAction.QUICK));
+				out.add(tip(map, "Hero", PadAction.HERO, "Journal", PadAction.JOURNAL));
+				out.add(mode != null ? tip(map, "Menu", PadAction.PAUSE, mode, PadAction.AUTO) : new Tip("Menu", PadAction.PAUSE));
 			}
 		}
 		return out;
+	}
+
+	/** With what else its button does when it is held or double tapped. */
+	private static Tip tip(PadMap map, String label, PadAction a, String more, PadAction second) { return new Tip(label + also(map, a, more, second), a); }
+
+	/** What to add to the words for an action if another one is on the same button. */
+	public static String also(PadMap map, PadAction a, String more, PadAction second) {
+		return map.same(a, second) && map.kind(second) != map.kind(a) ? ", " + map.kind(second).title.toLowerCase(Locale.ROOT) + ": " + more : "";
 	}
 
 	/** How many of these, from the first on, fit next to each other. */

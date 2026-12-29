@@ -150,7 +150,8 @@ public final class Pads {
 		Map<String, Float> inputs = d == null || !focused() && !(DEVELOPER && (d == givenDevice || LocalPads.mine >= PRETEND)) ? Map.of() : settled(d.inputs());
 		if (second >= 0 && (second -= Game.elapsed) < 0) light(0.6f, 50);
 		reader.speed(PadSettings.stepSpeed());
-		PadMap map = d == null ? map(PadDevice.GAMEPAD, true) : map(d.profile(), d.known());
+		PadMap map = map();
+		reader.live(driver::live);
 		reader.update(inputs, map, Game.elapsed);
 		MousePointer.MOVES.frame(Game.elapsed);
 		boolean pushed = false;
@@ -248,10 +249,20 @@ public final class Pads {
 	public static void aimed(int cell) { driver.shot(cell); }
 	static boolean inPane() { return driver.inPane(); }
 
-	/** The first input for this action on the controller in use, or "". */
-	static String input(PadAction a) {
+	/** The button map of the controller in use, or the usual one if there is none. */
+	static PadMap map() {
 		PadDevice d = device();
-		return d == null ? "" : map(d.profile(), d.known()).input(a, 0);
+		return d == null ? map(PadDevice.GAMEPAD, true) : map(d.profile(), d.known());
+	}
+
+	/** The first input for this action on the controller in use, or "". */
+	static String input(PadAction a) { return device() == null ? "" : map().input(a, 0); }
+
+	/** What to do for this action, like "hold X", or "" if it has no button. */
+	static String how(PadAction a) {
+		PadDevice d = device();
+		String input = input(a);
+		return input.isEmpty() ? "" : map().kind(a).how + PadNames.of(input, family(d), d.known());
 	}
 
 	// ---- what the buttons look like
@@ -287,15 +298,14 @@ public final class Pads {
 				: action == SPDAction.QUICKSLOT_SELECTOR ? PadAction.QUICK
 				: action == SPDAction.HERO_INFO ? PadAction.HERO
 				: action == SPDAction.TAG_ATTACK || action == SPDAction.RIGHT_CLICK ? PadAction.ATTACK
-				: action == SPDAction.TAG_ACTION ? input(PadAction.ABILITY).isEmpty() ? PadAction.MODE : PadAction.ABILITY
+				: action == SPDAction.TAG_ACTION ? PadAction.MODE
 				: action == SPDAction.JOURNAL ? PadAction.JOURNAL
 				: action == SPDAction.ZOOM_IN ? PadAction.ZOOM_IN
 				: action == SPDAction.ZOOM_OUT ? PadAction.ZOOM_OUT
 				: action == SPDAction.LEFT_CLICK || action == SPDAction.TAG_LOOT ? PadAction.SELECT
 				: action == SPDAction.BACK ? Game.scene() instanceof GameScene && !GameScene.showingWindow() ? PadAction.PAUSE : PadAction.BACK
 				: null;
-		boolean held = a == PadAction.JOURNAL && !input(PadAction.HERO).isEmpty();
-		return a == null || input(a).isEmpty() && !held ? 0 : NAMED + a.ordinal();
+		return a == null || input(a).isEmpty() ? 0 : NAMED + a.ordinal();
 	}
 
 	/** What is printed on that button, or null if the code is none of ours. */
@@ -303,9 +313,7 @@ public final class Pads {
 		int n = code - NAMED;
 		if (n < 0 || n >= PadAction.values().length) return null;
 		PadDevice d = device();
-		PadAction a = PadAction.values()[n];
-		boolean held = a == PadAction.JOURNAL && input(a).isEmpty();
-		return (held ? "hold " : "") + PadNames.of(input(held ? PadAction.HERO : a), family(d), d == null || d.known());
+		return d == null ? PadNames.of("", family(null), true) : how(PadAction.values()[n]);
 	}
 
 	// ---- input from elsewhere
