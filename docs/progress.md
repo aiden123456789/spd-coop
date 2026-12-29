@@ -931,6 +931,13 @@ Not checked: two computers, the firewall prompt.
   so that they sound as loud as the others: about -18.5 LUFS. The last hundredth of a second is laid over the first, against a click.
 - Not heard in the game yet.
 
+## Ambience out of the newer songs (2026-12-28)
+
+- Six pieces each of `boss_music_four`, `boss_music_five`, `after_final_boss` and `last_floor_piano` are overlays too (`boss_four_piece_one`
+  and so on), made with `corrupt.py piece` out of 3 to 4 s of the song each. Peaks of -12.3 dB, like the 18 there were.
+- Of 63 overlays 42 are now such pieces. Each still comes once before any comes again, so the other sounds are heard less often than before.
+- Not heard in the game yet.
+
 ## What is left
 
 - Phase 5: playable monsters, and five people playing a run to its end. Everything else in the phase is built.
