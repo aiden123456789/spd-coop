@@ -40,7 +40,7 @@ enum Clip {
 	BOSS_PIECE_4("boss_piece_four", 6f),
 	BOSS_PIECE_5("boss_piece_five", 6f),
 	BOSS_PIECE_6("boss_piece_six", 6f),
-	/** The same of the second and the third one. */
+	/** The same of the other bosses' music, and of the songs of the last two floors. */
 	BOSS_2_PIECE_1("boss_two_piece_one", 6f),
 	BOSS_2_PIECE_2("boss_two_piece_two", 6f),
 	BOSS_2_PIECE_3("boss_two_piece_three", 6f),
@@ -53,6 +53,30 @@ enum Clip {
 	BOSS_3_PIECE_4("boss_three_piece_four", 6f),
 	BOSS_3_PIECE_5("boss_three_piece_five", 6f),
 	BOSS_3_PIECE_6("boss_three_piece_six", 6f),
+	BOSS_4_PIECE_1("boss_four_piece_one", 6f),
+	BOSS_4_PIECE_2("boss_four_piece_two", 6f),
+	BOSS_4_PIECE_3("boss_four_piece_three", 6f),
+	BOSS_4_PIECE_4("boss_four_piece_four", 6f),
+	BOSS_4_PIECE_5("boss_four_piece_five", 6f),
+	BOSS_4_PIECE_6("boss_four_piece_six", 6f),
+	BOSS_5_PIECE_1("boss_five_piece_one", 6f),
+	BOSS_5_PIECE_2("boss_five_piece_two", 6f),
+	BOSS_5_PIECE_3("boss_five_piece_three", 6f),
+	BOSS_5_PIECE_4("boss_five_piece_four", 6f),
+	BOSS_5_PIECE_5("boss_five_piece_five", 6f),
+	BOSS_5_PIECE_6("boss_five_piece_six", 6f),
+	AFTER_BOSS_PIECE_1("after_boss_piece_one", 6f),
+	AFTER_BOSS_PIECE_2("after_boss_piece_two", 6f),
+	AFTER_BOSS_PIECE_3("after_boss_piece_three", 6f),
+	AFTER_BOSS_PIECE_4("after_boss_piece_four", 6f),
+	AFTER_BOSS_PIECE_5("after_boss_piece_five", 6f),
+	AFTER_BOSS_PIECE_6("after_boss_piece_six", 6f),
+	LAST_FLOOR_PIECE_1("last_floor_piece_one", 6f),
+	LAST_FLOOR_PIECE_2("last_floor_piece_two", 6f),
+	LAST_FLOOR_PIECE_3("last_floor_piece_three", 6f),
+	LAST_FLOOR_PIECE_4("last_floor_piece_four", 6f),
+	LAST_FLOOR_PIECE_5("last_floor_piece_five", 6f),
+	LAST_FLOOR_PIECE_6("last_floor_piece_six", 6f),
 	BUILD_UP("boss_build_up", 31.75f),
 	BOSS("boss_music", 103.33f),
 	BOSS_2("boss_music_two", 49.33f),
@@ -70,7 +94,11 @@ enum Clip {
 			SCRATCHY, NAPKINS, PIANO, DARK_BELLS, SAME_NOTE, CANT_PLAY_PIANO, PLAYING_WITH_MY_FOOT,
 			BOSS_PIECE_1, BOSS_PIECE_2, BOSS_PIECE_3, BOSS_PIECE_4, BOSS_PIECE_5, BOSS_PIECE_6,
 			BOSS_2_PIECE_1, BOSS_2_PIECE_2, BOSS_2_PIECE_3, BOSS_2_PIECE_4, BOSS_2_PIECE_5, BOSS_2_PIECE_6,
-			BOSS_3_PIECE_1, BOSS_3_PIECE_2, BOSS_3_PIECE_3, BOSS_3_PIECE_4, BOSS_3_PIECE_5, BOSS_3_PIECE_6);
+			BOSS_3_PIECE_1, BOSS_3_PIECE_2, BOSS_3_PIECE_3, BOSS_3_PIECE_4, BOSS_3_PIECE_5, BOSS_3_PIECE_6,
+			BOSS_4_PIECE_1, BOSS_4_PIECE_2, BOSS_4_PIECE_3, BOSS_4_PIECE_4, BOSS_4_PIECE_5, BOSS_4_PIECE_6,
+			BOSS_5_PIECE_1, BOSS_5_PIECE_2, BOSS_5_PIECE_3, BOSS_5_PIECE_4, BOSS_5_PIECE_5, BOSS_5_PIECE_6,
+			AFTER_BOSS_PIECE_1, AFTER_BOSS_PIECE_2, AFTER_BOSS_PIECE_3, AFTER_BOSS_PIECE_4, AFTER_BOSS_PIECE_5, AFTER_BOSS_PIECE_6,
+			LAST_FLOOR_PIECE_1, LAST_FLOOR_PIECE_2, LAST_FLOOR_PIECE_3, LAST_FLOOR_PIECE_4, LAST_FLOOR_PIECE_5, LAST_FLOOR_PIECE_6);
 
 	/** Every boss has their own. All sound equally loud: about -18.5 LUFS. */
 	static Clip boss(int depth) {
