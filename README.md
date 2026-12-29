@@ -28,14 +28,13 @@ do. The game's files are only read.
 
 ## Setup
 
-You need your own copy of Shattered Pixel Dungeon 4.0.4 (the desktop jar): this repo holds no
+The mods need Shattered Pixel Dungeon 4.0.4 (the desktop jar), which the first start can download from its maker: this repo holds no
 game code, art or sound, and the repo rules check fails if any of it leaks into a build.
 
 ### Playing
 
-Install [Java 17 or newer](https://adoptium.net), put `spd-coop-<version>.jar` beside the game (or anywhere) and open it. It is one file for
-Windows, macOS and Linux. The first start asks which mods you want, all of them ticked, and where the game is if it cannot find it. Later it
-starts at once. **Hold Shift** while it starts to choose again, or click "Mods Installed" on the title screen, where a change can restart the game.
+Install [Java 17 or newer](https://adoptium.net), and open `spd-coop-<version>.jar`. It is one file for Windows, macOS and Linux. The first start asks which mods you want, all of them
+ticked. If the game is not beside it, **Download** gets it from its official release page, and **Browse** takes a copy you have. Later it starts at once. **Hold Shift** while it starts to choose again, or click "Mods Installed" on the title screen, where a change can restart the game.
 
 A mod needs others sometimes: switching it on switches those on too, and switching one off takes along what needs it.
 Mods made by others go into the `mods` folder that "Open Mods Folder" shows. It is in `%APPDATA%\.spdcoop\launcher` on Windows,

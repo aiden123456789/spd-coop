@@ -868,7 +868,7 @@ Not checked: two computers, the firewall prompt.
 ## Menu sounds, Esc and the player setup (2026-12-27)
 
 - Better SFX: `button_press.ogg` is only for buttons that lead into the dungeon at once (`api/DungeonButton`): Start on the hero screen, Continue on a saved game, and Start Game or Enter The Dungeon in the lobby. Every other menu button has `hit_puncture.ogg`.
-- Esc never closes the game (`NoQuitMixin`, `ExitButtonMixin`): it used to press the exit button of the title. On a controller, Back does nothing there either. The exit button still asks first when a controller is in use.
+- Esc never closes the game (`NoQuitMixin`, `ExitButtonMixin`): it used to press the exit button of the title. On a controller, Back on the title asks whether to quit, as the exit button does (2026-12-28; for a day it did nothing). The exit button still asks first when a controller is in use.
 - Esc on the hero screen goes to the saved games if there are any, else to the title. Esc or Cancel while connecting, and Leave in the lobby, go back to the Multiplayer window.
 - The player setup and the "press A to join" of a running game take Select and Back from each controller's own settings (`LocalPads.meant`, `PadMeant`). Players 2 to 4 get player 1's button settings for controllers they have none for.
 - The "Press A To Join" box can be clicked. Whoever was added that way gets the next controller that joins (`Seats.bare`), or keyboard and mouse if nobody has those.
@@ -1428,6 +1428,15 @@ Measured in the same short run (title, standing, walking, ten rats, the bag) wit
 - Checks: `ModChoiceTest`, `UnpackTest`, `JavasTest`, `SdlLibraryTest`; headless parts `without` (each mod off, and all) and `sdl`; the jar under Java 8, 17, 21 and 25;
   in hidden windows the first start, switching by mouse and controller, Restart Now, saved runs, split-screen.
 - Java does not draw its windows off the screen, and does not hear posted clicks there. The buttons of `Picker` were pressed from inside.
+
+### The game can be downloaded, 2026-12-28 (branch `brandon`)
+
+- `Picker` has Download beside Browse as long as there is no game (`Download`). It gets the one official jar from its maker's release page, only when asked to,
+  and keeps it only if the SHA-256 is right. It goes beside the release jar, or into `game` in the launcher's folder where nobody may write there.
+- `Picker` looks for the game again every 1.5 seconds. It used to look once, before a download by hand had finished. A jar that cannot be read no longer ends the search.
+- Back on the title asks again on a controller. Esc still does nothing there.
+- Checks: `DownloadTest`, `GameLocatorTest`; the picker off the screen with a real download, a game that is put there later, and closing it halfway;
+  Back, Esc, Stay and Quit on the title in a hidden window. Not with a real controller.
 
 ### To try with a real controller
 

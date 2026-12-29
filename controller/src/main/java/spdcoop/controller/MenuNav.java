@@ -124,7 +124,7 @@ public final class MenuNav implements Signal.Listener<KeyEvent> {
 
 	/**
 	 * The title's buttons without the icon-only ones (exit, scroll chevron): a frame around an icon
-	 * there reads as noise. Back leaves the game too.
+	 * there reads as noise. Back asks to leave the game too.
 	 */
 	private static List<Spot> wide(List<Spot> all) { return some(all, s -> s.item().width() >= 40); }
 

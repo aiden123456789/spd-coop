@@ -10,6 +10,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.AlchemyScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.CellSelector;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.TitleScene;
 import com.shatteredpixel.shatteredpixeldungeon.ui.ActionIndicator;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Button;
 import com.shatteredpixel.shatteredpixeldungeon.ui.InventoryPane;
@@ -336,7 +337,8 @@ final class PadDriver {
 		steps(pad);
 		if (pad.pressed(PadAction.SELECT)) selectInMenu();
 		MenuNav.refresh();
-		if (pad.pressed(PadAction.BACK) && !MenuNav.letGo()) GameKeys.tap(SPDAction.BACK);
+		if (!pad.pressed(PadAction.BACK) || MenuNav.letGo()) return;
+		if (!(Game.scene() instanceof TitleScene) || !Quit.asks()) GameKeys.tap(SPDAction.BACK);
 	}
 
 	private void window(PadReader pad, Window w) {

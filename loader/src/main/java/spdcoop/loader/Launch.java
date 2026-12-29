@@ -21,6 +21,8 @@ public final class Launch {
 	private static final String QUIET = "--quiet";
 	private static final long SHIFT_MILLIS = 1000, WINDOW_SECONDS = 3;
 	private static final String LOG = "logs/start.log";
+	/** Where a downloaded game goes if it cannot be put beside the release jar. */
+	private static final String GAME = "game";
 
 	private Launch() {}
 
@@ -43,13 +45,15 @@ public final class Launch {
 
 		GameLocator.Game game = GameLocator.remembered(home);
 		if (game == null) game = GameLocator.beside(beside);
+		if (game == null) game = GameLocator.beside(home.resolve(GAME));
 		boolean first = !Files.exists(home.resolve(ModChoice.FILE));
 		if (!quiet && (first || game == null || shift.join())) {
 			window.close();
 			window = null;
 			List<Requirements.Mod> mods = new ArrayList<>(Requirements.read(home.resolve("mods")));
 			mods.addAll(Requirements.read(files.resolve("mods")));
-			game = Picker.ask(game, new ModChoice(mods, home.resolve(ModChoice.FILE), ModChoice.read(home.resolve(ModChoice.FILE))), home.resolve("mods"));
+			game = Picker.ask(game, new ModChoice(mods, home.resolve(ModChoice.FILE), ModChoice.read(home.resolve(ModChoice.FILE))), home.resolve("mods"),
+					List.of(beside, home.resolve(GAME)));
 			if (game == null) System.exit(0); // closed
 		}
 		if (game == null) {
