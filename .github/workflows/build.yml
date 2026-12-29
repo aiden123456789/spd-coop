@@ -1,5 +1,6 @@
-# Builds the jar that players download and makes an app of it for every system. The newest build of main is released like that.
-# Only for a version tag, or when started by hand, it also tries both on every system. A version tag then makes a draft of a release.
+# main: builds the jar that players download and an app of it for every system, releases them, and only then tests them on every system.
+# A version tag: builds the same, tests it on every system, and makes a draft of a release only if all of that passes.
+# A pull request is only built. Started by hand, it builds and tests, and releases nothing.
 # The game itself is downloaded from its own releases for this, and never uploaded.
 name: Build
 on:
@@ -20,6 +21,7 @@ env:
 
 jobs:
   build:
+    name: Build the jar
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -52,7 +54,7 @@ jobs:
           retention-days: 3
 
   app:
-    name: App for ${{ matrix.name }}
+    name: Build the app for ${{ matrix.name }}
     needs: build
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
@@ -86,14 +88,6 @@ jobs:
           [ "$sum" = "$GAME_JAR_SHA256" ]
           [ "$RUNNER_OS" = Windows ] && export SPD_GAME_JAR="$(cygpath -m "$RUNNER_TEMP/game.jar")" || export SPD_GAME_JAR="$RUNNER_TEMP/game.jar"
           ./gradlew releaseApp "-Preleased=$(ls "play here"/spd-coop-*-Java.jar)" --console=plain
-          case "$RUNNER_OS" in
-            Windows) powershell -NoProfile -Command "Expand-Archive (Get-Item dist/spd-coop-*.zip) 'play here'" ;;
-            macOS) ditto -x -k dist/spd-coop-*.zip "play here"
-              codesign --verify --deep --strict --verbose=2 "play here/spd-coop.app" ;;
-            *) unzip -q dist/spd-coop-*.zip -d "play here" ;;
-          esac
-          inside=$(find "play here" -path '*app/spd-coop-*-Java.jar')
-          cmp "$inside" "$(ls "play here"/spd-coop-*-Java.jar)"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: spd-coop for ${{ matrix.name }}
@@ -101,9 +95,12 @@ jobs:
           if-no-files-found: error
 
   try:
-    name: Try on ${{ matrix.name }}
-    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
-    needs: [build, app]
+    name: Test on ${{ matrix.name }}
+    # On main after the release. Otherwise there is none to wait for, and a job that was skipped would skip this one too without !cancelled().
+    if: >-
+      !cancelled() && needs.app.result == 'success' &&
+      (needs.preview.result == 'success' || github.ref_type == 'tag' || github.event_name == 'workflow_dispatch')
+    needs: [build, app, preview]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
     strategy:
@@ -143,9 +140,12 @@ jobs:
         run: |
           case "$RUNNER_OS" in
             Windows) powershell -NoProfile -Command "Expand-Archive (Get-Item app/spd-coop-*.zip) 'play here'" ;;
-            macOS) ditto -x -k app/spd-coop-*.zip "play here" ;;
+            macOS) ditto -x -k app/spd-coop-*.zip "play here"
+              codesign --verify --deep --strict --verbose=2 "play here/spd-coop.app" ;;
             *) unzip -q app/spd-coop-*.zip -d "play here" ;;
           esac
+          inside=$(find "play here" -path '*app/spd-coop-*-Java.jar')
+          cmp "$inside" "$(ls "play here"/spd-coop-*-Java.jar)"
       - name: Put the game beside it
         run: |
           case "$RUNNER_OS" in
@@ -176,7 +176,10 @@ jobs:
           retention-days: 14
 
   release:
-    if: github.ref_type == 'tag'
+    name: Draft the numbered release
+    if: >- # the preview is skipped for a tag, which would skip this too
+      !cancelled() && github.ref_type == 'tag' &&
+      needs.build.result == 'success' && needs.app.result == 'success' && needs.try.result == 'success'
     needs: [build, app, try]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -209,8 +212,9 @@ jobs:
           gh release create "$TAG" --draft --verify-tag --title "spd-coop ${TAG#v}" --notes-file notes.md
           bash ../packaging/release/upload.sh "$TAG" "${files[@]}"
 
-  # The newest build of main, as a normal release: what launchers offer to players. It is not tried on each system (brandoncamp16, 2026-12-29).
+  # The newest build of main, as a normal release: what launchers offer to players. It is tested on each system afterwards (brandoncamp16, 2026-12-29).
   preview:
+    name: Release the newest build
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [build, app]
     runs-on: ubuntu-24.04

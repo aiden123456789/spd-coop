@@ -109,8 +109,8 @@ set the version in `build.gradle`, push that, and push a tag of the same version
 Players see it, and the game tells them about it, once somebody publishes the draft.
 
 Each push to `main`, a merged pull request too, also replaces the release `preview`, which is the latest release for now. That needs only the build
-with its unit tests and the apps. Pull requests are not tried on each system either. To do that
-before a numbered release: `gh workflow run build.yml --ref main`. Launchers offer players what is new in the latest
+with its unit tests and the apps. The tests on each system come after that release, so look at
+them too. Pull requests are only built. To test before a numbered release: `gh workflow run build.yml --ref main`. Launchers offer players what is new in the latest
 release: see `docs/08-updates.md`.
 
 ## Changing the game
