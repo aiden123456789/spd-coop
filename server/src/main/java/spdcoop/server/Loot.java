@@ -363,6 +363,59 @@ public final class Loot {
 		return l.place(l.view(only), item, cell);
 	}
 
+	/** Something more to find lies here for this hero alone, somewhere in an ordinary room: loose, or several things in a chest. */
+	boolean add(Hero h, Heap.Type type, List<Item> items) {
+		View v = view(h);
+		int cell = cell(v);
+		if (cell < 0) return false;
+		Heap heap = null;
+		for (Item i : items) heap = place(v, i, cell);
+		if (heap != null) heap.type = type;
+		return true;
+	}
+
+	/** Somewhere in an ordinary room lies a key, for whoever finds it. */
+	void add(Hero h, Key key) {
+		int cell = cell(view(h));
+		if (cell >= 0) level.drop(key, cell);
+	}
+
+	/** Where the game would lay something for this hero. It tramples the grass there, so that it can be seen. -1 if there is no room. */
+	private int cell(View v) {
+		SparseArray<Heap> was = level.heaps;
+		level.heaps = v;
+		try {
+			int cell = ((DropCellAccess) level).spdcoop$dropCell();
+			if (cell >= 0 && (level.map[cell] == Terrain.HIGH_GRASS || level.map[cell] == Terrain.FURROWED_GRASS)) {
+				level.map[cell] = Terrain.GRASS;
+				level.losBlocking[cell] = false;
+			}
+			return cell;
+		} finally {
+			level.heaps = was;
+		}
+	}
+
+	/** How many things there are to find for this hero. A shop's goods are not for finding, and a chest is one, whatever is in it. */
+	int lying(Hero h) { return lying(view(h)); }
+
+	private static int lying(SparseArray<Heap> heaps) {
+		int n = 0;
+		for (Heap heap : heaps.valueList()) if (heap.type != Heap.Type.FOR_SALE) n++;
+		return n;
+	}
+
+	/** The same for the hero with the most, or for the first to come if nobody has been here. */
+	int lying() {
+		int most = 0;
+		for (View v : views.values()) most = Math.max(most, lying(v));
+		if (!views.isEmpty()) return most;
+		return lying(nobody) + (int) finds.stream().filter(f -> f.heap.type != Heap.Type.FOR_SALE).count();
+	}
+
+	/** This hero is lost for good, and so is what only they could find. */
+	void forget(Hero h) { views.remove(h.id()); }
+
 	private Heap place(View v, Item item, int cell) {
 		IntPredicate fits = c -> !level.pit[c] && (v.get(c) == null || !shared.contains(v.get(c)) && v.get(c).type == Heap.Type.HEAP);
 		if (!fits.test(cell)) cell = near(cell, fits);
@@ -376,11 +429,16 @@ public final class Loot {
 		return heap;
 	}
 
-	/** Where something shared lands. It never goes into a chest or among the goods that somebody else sees there. */
+	/**
+	 * Where something shared lands. It never goes into a chest or among the goods that somebody else sees there, and loose
+	 * things that are somebody's own move aside: added to them it would be theirs, and hidden from everyone else.
+	 */
 	public static int landing(Level level, int cell) {
 		Loot l = here();
 		if (l == null || level != l.level || level.pit[cell] || level.map[cell] == Terrain.CHASM) return cell;
-		return l.closed(cell) ? l.near(cell, c -> !level.pit[c] && !l.closed(c)) : cell;
+		int at = l.closed(cell) ? l.near(cell, c -> !level.pit[c] && !l.closed(c)) : cell;
+		l.makeRoom(at);
+		return at;
 	}
 
 	private boolean closed(int cell) {

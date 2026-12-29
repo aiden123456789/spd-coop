@@ -24,7 +24,7 @@ the other co-op rules come first, then people playing it; see the unchecked item
 | 3 | 2 controller | Pad-only menus and windows, stick click as the Auto/Manual switch, highlight nav | A full run needs no mouse in all three modes | Done; the 0.3.0 release was never cut |
 | 4 | 3 multiplayer | First connection: protocol, codec, transport, rooms, lobby, replica | **Two Windows players fight on one floor** | Done 2026-12-22; not released on its own |
 | 5 | 3 multiplayer | Full multiplayer: many floors, rejoin, saves, command checks, public dungeon, playable monsters, lobby/chat/party screens | Five players split up, drop, rejoin and finish | Screens and systems built, and of the co-op rules of `docs/01-gameplay.md` shared XP and loot scaling. Respawns and the reward and boss settings are not built, and playable monsters are deferred. Five players finishing a run has not been played — **Release 3** planned here (multiplayer + dedicated server, Windows) |
-| 6 | — | macOS and Linux: launch and runtime differences, controller drivers, packaging | All three systems share a room | macOS started 2026-12-27, not run on a real Mac yet; Linux not started |
+| 6 | — | macOS and Linux: launch and runtime differences, controller drivers, packaging | All three systems share a room | One jar for all systems, with SDL for Macs, tried on GitHub's machines. Not yet played by a person on a Mac or Linux |
 | 7 | 4 web | TeaVM build, browser graphics and sound, touch layout | A phone, a browser and a desktop finish a floor together | Not started — **Release 4** planned here |
 
 ## Phase 4, part by part
@@ -65,14 +65,14 @@ health, experience and a compass, and can be watched. A hero belongs to the play
 What one player can ask of the server is limited, and joining goes through a lobby with a chat. A kill's
 experience is shared with the heroes on the floor, and everyone finds loot of their own.
 
-Not yet: playing as a monster; the public dungeon of the other fork, whose items, chests and bosses
-come back; the co-op rules of `docs/01-gameplay.md` that are left — the faster co-op respawns, and the server settings for quest rewards (the Ghost and
-the Imp), mask and crown drops and boss scaling; rankings and badges for a run won together.
+Enemies come back within seconds once two play. Bosses and quests have a reward for every hero. The host or `server.txt` can have bosses that grow with the party, and a public dungeon where items, chests and bosses come back. A run won together is in
+everybody's rankings. `docs/07-multiplayer-scaling.md` has every rule and number.
+
+Not yet: a run played to its end by several people. Playing as a monster will be a mod of its own.
 
 ## After phase 4
 
-- **Phase 5** (Release 3): the rest of the co-op rules (respawn pacing, the reward and boss
-  settings), then playable monsters, then a run played by hand with several people.
+- **Phase 5** (Release 3): a run played by hand with several people. Playable monsters come later, as a mod of their own.
 - **Phase 6**: macOS and Linux launch and runtime differences, controller drivers, packaging
   scripts, Docker file, install guide.
 - **Phase 7** (Release 4): TeaVM build, browser graphics and sound, speed; touch layout,
@@ -83,6 +83,7 @@ the Imp), mask and crown drops and boss scaling; rankings and badges for a run w
 
 | Module | What is in it | State |
 |---|---|---|
+| `launcher/` | First part of the release jar: Java check, unpacking | Done |
 | `loader/` | Finds and checks the game, teaches Fabric Loader to start it, leaves out mods whose requirements are missing (`Requirements`), and runs the games of a dedicated server (`Dedicated`) | Done |
 | `api/` | Interfaces shared by the mods, incl. `HeroControl`; browser-safe | Done; grows with parts 3–4 |
 | `dropamount/` | Dropping a stack asks how many. `DropAmount.drop` needs no window, for the server to call. Checked headless in `DropCheck` | Rules done; the window has not been seen on screen, and the protocol has no drop message yet |
@@ -122,7 +123,8 @@ From `docs/progress.md`, still open:
   controller, never with a real one.
 - Winning together is checked headless and its window was seen; nobody has carried the Amulet up through a whole dungeon.
 - The dedicated server's first start, which asks for the game's folder, and closing its window have not been tried.
-- macOS has launchers and libraries but has never run on a real Mac, and Linux has never run (phase 6).
+- macOS and Linux have only run on GitHub's machines. Sound, controllers, split-screen and the warning about an unsigned jar need a person with a Mac.
+- Holding Shift at the start has not been tried with a real keyboard by a person.
 
 ## Gates
 
@@ -131,7 +133,7 @@ From `docs/progress.md`, still open:
 | `./gradlew verify` | Unit tests of every module, the headless play gate, and the no-game-files repo rules |
 | `./gradlew headlessCheck` | Bots play the real rules with no window (deeper soak: `-Pdeep=10`) |
 | `./gradlew runGame` | Starts the game with the mods |
-| `./gradlew distWindows` | Builds the player download in `dist/` |
+| `./gradlew releaseApp` | Builds the app for this system, with its own Java, in `dist/` |
 | `./gradlew distWindowsServer` | Builds the dedicated server's download |
 | `tools/try-windows.ps1 -Game <folder>` | Starts the player download and checks the window |
 | `tools/try-server.ps1 -Game <folder>` | Starts the server download with two games and types at it |

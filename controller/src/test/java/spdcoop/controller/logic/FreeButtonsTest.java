@@ -48,7 +48,7 @@ class FreeButtonsTest {
 		PadMap m = new PadMap(true);
 		m.clear(PadAction.JOURNAL, 0);
 		m.clear(PadAction.MOVE_LEFT, 1);
-		PadWords.Rules rules = new PadWords.Rules(false, false);
+		PadWords.Rules rules = new PadWords.Rules(false, false, false);
 		assertEquals("Your item", PadWords.label(PadWords.Page.DUNGEON, "b17", m, true, rules).get(0).text());
 		assertTrue(PadWords.label(PadWords.Page.INVENTORY, "b17", m, true, rules).isEmpty());
 		assertTrue(PadWords.label(PadWords.Page.DUNGEON, PadArt.PAD, m, true, rules).stream().anyMatch(l -> l.text().equals("left: Your item")));

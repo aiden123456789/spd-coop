@@ -475,7 +475,7 @@ final class ChoiceCheck {
 	}
 
 	/** Two heroes, so twice of everything a boss leaves. */
-	private void bosses(Room room, Hero ha, Hero hb) {
+	private void bosses(Room room, Hero ha, Hero hb) throws Exception {
 		calm(room);
 		int cell = free(room, ha, 1)[0];
 		int blobs = left(room, ha, new Goo(), cell, GooBlob.class), shards = left(room, ha, new DM300(), cell, MetalShard.class);
@@ -496,6 +496,7 @@ final class ChoiceCheck {
 		for (Hero h : room.heroes()) room.withHero(h, () -> {
 			for (Heap heap : room.level().heaps.valueList()) if (heap.pos == cell || room.level().adjacent(heap.pos, cell)) heap.destroy();
 		});
+		until(20, () -> false); // the players hear of it before the next check spoils a bag
 	}
 
 	/** The wandmaker's reward in multiplayer: one ember for every hero of the run, and a wand for every hero, which may be the same one. */

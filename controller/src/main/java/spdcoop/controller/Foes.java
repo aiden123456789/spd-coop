@@ -16,6 +16,7 @@ import spdcoop.api.HeroControls;
 import spdcoop.api.TargetStep;
 import spdcoop.controller.mixin.GameSceneAccess;
 import spdcoop.controller.logic.TargetCycle;
+import spdcoop.controller.mixin.ActorAccess;
 
 /** The enemies in sight, and which of them the player means. */
 public final class Foes {
@@ -28,7 +29,7 @@ public final class Foes {
 
 	static boolean inSight(Char c) {
 		return c != null && c.isAlive() && c.alignment == Char.Alignment.ENEMY && c.invisible <= 0
-				&& Actor.chars().contains(c) && Dungeon.level.heroFOV[c.pos];
+				&& ActorAccess.spdcoop$chars().contains(c) && Dungeon.level.heroFOV[c.pos];
 	}
 
 	/** Visible living enemies, as offsets from the hero. */

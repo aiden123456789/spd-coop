@@ -63,8 +63,11 @@ abstract class GameSceneMixin {
 	}
 	/** @author spd-coop @reason the players' windows show it */
 	@Overwrite public static void discoverTile(int pos, int oldValue) { Stage.fx(Fx.DISCOVER, pos, oldValue); }
-	/** @author spd-coop @reason the players' windows show it */
-	@Overwrite public static void bossSlain() { Stage.fx(Fx.SLAIN); }
+	/** @author spd-coop @reason the players' windows show it, and a public dungeon brings the boss back */
+	@Overwrite public static void bossSlain() {
+		if (Stage.slain != null) Stage.slain.run();
+		Stage.fx(Fx.SLAIN);
+	}
 	/** @author spd-coop @reason the player's window shows it */
 	@Overwrite public static void showlevelUpStars() { Stage.fx(Fx.STARS); }
 }

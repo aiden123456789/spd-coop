@@ -118,6 +118,16 @@ final class LootCheck {
 		room.withHero(b, () -> room.level().heaps.get(cell).pickUp());
 		check.check("what one drops is there for both, once, and nothing is lost under it", both && moved && at(room, a, cell) == null && at(room, b, cell) == null, both + " " + moved);
 
+		// Onto what is still lying there for whoever drops it.
+		int own = lies(room, a).keySet().stream().filter(c -> at(room, a, c).type == Heap.Type.HEAP && at(room, b, c) != at(room, a, c)).findFirst().orElseThrow();
+		List<Item> under = new ArrayList<>(at(room, a, own).items);
+		Item given = new WandOfFrost();
+		room.withHero(a, () -> room.level().drop(given, own));
+		boolean shared = at(room, b, own) != null && at(room, b, own).items.contains(given) && at(room, a, own) == at(room, b, own);
+		boolean kept = lies(room, a).entrySet().stream().anyMatch(e -> e.getKey() != own && e.getValue().containsAll(under));
+		room.withHero(b, () -> room.level().heaps.get(own).pickUp());
+		check.check("what somebody drops onto their own things is there for both too", shared && kept, shared + " " + kept);
+
 		// Into a chest that only the other one still sees.
 		int chest = lies(room, a).keySet().stream().filter(c -> at(room, b, c) != null && at(room, b, c) != at(room, a, c)).findFirst().orElseThrow();
 		at(room, b, chest).type = Heap.Type.LOCKED_CHEST;

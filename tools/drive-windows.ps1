@@ -5,7 +5,7 @@
 #   click X Y   fractions of the window's inner area      key NAME [ms]   hold a key (W, SPACE, F6...)
 #   wait MS     shot NAME   saves run/player/NAME.png
 #   ready       waits (up to 30 s) until the window shows a drawn screen, then 1.5 s more for buttons to settle
-# The game's output is in run/player/mod/spd-coop/logs/latest.log.
+# The game's output is in run/player/home/logs/latest.log.
 param([Parameter(Mandatory)][string]$Game, [Parameter(Mandatory)][string]$Steps)
 $ErrorActionPreference = 'Stop'
 $env:ALSOFT_DRIVERS = 'null' # nothing is heard, whatever the settings say
@@ -13,7 +13,7 @@ $Game = (Resolve-Path $Game).Path
 $root = Split-Path $PSScriptRoot
 $out = "$root\run\player"
 $mod = "$out\mod\spd-coop"
-if (-not (Test-Path "$mod\start.bat")) { 'Run try-windows.ps1 first.'; exit 1 }
+if (-not (Test-Path "$mod\spd-coop.exe")) { 'Run try-windows.ps1 first.'; exit 1 }
 Add-Type -AssemblyName System.Drawing
 Add-Type -TypeDefinition @'
 using System; using System.Text; using System.Runtime.InteropServices;
@@ -43,11 +43,14 @@ public class Drive {
 '@
 [void][Drive]::SetProcessDPIAware()  # real pixel sizes on scaled displays
 $vk = @{ SPACE = 0x20; ENTER = 0x0D; ESC = 0x1B; F6 = 0x75; LEFT = 0x25; UP = 0x26; RIGHT = 0x27; DOWN = 0x28 }
-Start-Process cmd.exe -WindowStyle Hidden -ArgumentList '/c', "`"`"$mod\start.bat`" --game `"$Game`"`""
+$env:JAVA_TOOL_OPTIONS = "-Dspdcoop.silent=true '-Dspdcoop.home=$out\home'"
+New-Item -ItemType Directory -Force "$out\home\config" | Out-Null
+[IO.File]::WriteAllText("$out\home\config\game-path.txt", $Game)
+Start-Process "$mod\spd-coop.exe" -WindowStyle Hidden -ArgumentList '--quiet'
 $java = "$mod\runtime\bin\javaw.exe"
 $p = $null; $end = (Get-Date).AddSeconds(15)
 while (-not $p -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 100; $p = Get-Process ([IO.Path]::GetFileNameWithoutExtension($java)) -ErrorAction SilentlyContinue | Where-Object Path -eq $java | Select-Object -First 1 }
-if (-not $p) { 'start.bat did not start the game'; exit 1 }
+if (-not $p) { 'spd-coop.exe did not start the game'; exit 1 }
 try {
     $h = [IntPtr]::Zero; $end = (Get-Date).AddSeconds(30)
     while ($h -eq [IntPtr]::Zero -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 200; $h = [Drive]::Find($p.Id) }

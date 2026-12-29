@@ -53,6 +53,7 @@ public final class ServerMain {
 		boolean open = !practice && Boolean.getBoolean("spdcoop.open");
 		StageLevel.only = practice;
 		Stage.boot();
+		if (!practice) Rules.use(Rules.parse(System.getProperty(Rules.PROPERTY)));
 		String difficulty = System.getProperty("spdcoop.difficulty");
 		if (difficulty != null) Settings.difficulty(Difficulty.valueOf(difficulty)); // and not what an earlier run may have left in the settings
 		try {
@@ -93,6 +94,7 @@ public final class ServerMain {
 			System.exit(0);
 		} catch (IOException e) {
 			boolean save = e.getMessage() != null && e.getMessage().startsWith("The saved game");
+			if (e.getCause() != null) e.getCause().printStackTrace(); // for the log: what the player reads does not say why
 			System.err.println(save ? e.getMessage() : FAILED + port + ": " + e.getMessage());
 			System.exit(3);
 		}

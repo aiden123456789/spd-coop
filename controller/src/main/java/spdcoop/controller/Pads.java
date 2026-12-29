@@ -156,7 +156,9 @@ public final class Pads {
 		reader.update(inputs, map, Game.elapsed);
 		free.update(inputs, map);
 		MousePointer.MOVES.frame(Game.elapsed);
-		if (inputs.values().stream().anyMatch(v -> v >= PadReader.DOWN)) {
+		boolean pushed = false;
+		for (float v : inputs.values()) pushed |= v >= PadReader.DOWN;
+		if (pushed) {
 			ControllerHandler.controllerActive = true;
 			MousePointer.MOVES.pad();
 		}

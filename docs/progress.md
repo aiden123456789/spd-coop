@@ -781,8 +781,7 @@ Not checked: two computers, the firewall prompt.
 - In a hosted run a boss leaves its rewards once for each hero of the run, fallen and AFK ones too: the Goo's blobs and the DM-300's shards
   (`MoreBossLootMixin`: the game rolls once, then times the party), the Tengu's masks (`MoreMasksMixin`, while anybody has no subclass) and the
   Dwarf King's crowns (`MoreCrownsMixin`). The key to the stairs stays one. Solo play is untouched.
-- Branch `brandon` has mixins of the same two names behind its rule `masks = each`, off at first. Same names on purpose: merging
-  asks which to keep, instead of adding both up.
+- 2026-12-26: these replaced the version of branch `brandon`, and its rule `masks` is gone (brandoncamp16). A `server.txt` that still has it works.
 - Checks: `ChoiceCheck` +2, played in a hosted game with two heroes. Not played in a real window yet.
 
 ## Branch `merging-branches`. Made 2026-12-25
@@ -852,6 +851,12 @@ Not checked: two computers, the firewall prompt.
 - One hook in `Potion.execute`, so it holds for the bag, the quickslots and the healing button. In a network game the host decides.
 - Checks: `QolCheck.sips`.
 
+## `main` into `brandon`, 2026-12-27
+
+- Both had an own `GameScene.bossSlain` for the host: it brings bosses of a public dungeon back, and tells the windows to show the banner. One does both now.
+- `Heal.best` keeps the cheaper loop and has the rule for potions of shielding.
+- Checks: all headless parts; in hidden windows the title, UI Scale in the settings, and a second player joining in splitscreen.
+
 ## One set of controls. Built 2026-12-27
 
 - The Classic preset is gone, and with it the preset button, the two buttons below the picture of the controller, and `Controls` in the api.
@@ -863,7 +868,7 @@ Not checked: two computers, the firewall prompt.
 ## Menu sounds, Esc and the player setup (2026-12-27)
 
 - Better SFX: `button_press.ogg` is only for buttons that lead into the dungeon at once (`api/DungeonButton`): Start on the hero screen, Continue on a saved game, and Start Game or Enter The Dungeon in the lobby. Every other menu button has `hit_puncture.ogg`.
-- Esc never closes the game (`NoQuitMixin`, `ExitButtonMixin`): it used to press the exit button of the title. On a controller, Back does nothing there either. The exit button still asks first when a controller is in use.
+- Esc never closes the game (`NoQuitMixin`, `ExitButtonMixin`): it used to press the exit button of the title. On a controller, Back on the title asks whether to quit, as the exit button does (2026-12-28; for a day it did nothing). The exit button still asks first when a controller is in use.
 - Esc on the hero screen goes to the saved games if there are any, else to the title. Esc or Cancel while connecting, and Leave in the lobby, go back to the Multiplayer window.
 - The player setup and the "press A to join" of a running game take Select and Back from each controller's own settings (`LocalPads.meant`, `PadMeant`). Players 2 to 4 get player 1's button settings for controllers they have none for.
 - The "Press A To Join" box can be clicked. Whoever was added that way gets the next controller that joins (`Seats.bare`), or keyboard and mouse if nobody has those.
@@ -938,6 +943,15 @@ Not checked: two computers, the firewall prompt.
 - Of 63 overlays 42 are now such pieces. Each still comes once before any comes again, so the other sounds are heard less often than before.
 - Not heard in the game yet.
 
+## `main` into `brandon` again, 2026-12-28
+
+- Quest rewards are those of `main` now, for every hero and always (brandoncamp16). The rule `rewards` is gone; a `server.txt` that still has it works.
+- One set of controls: holding Back still opens the chat.
+- Macs: the jar and `packaging/play` both start the game there. Splitscreen's windows come from `Child`, so they have the same mods.
+- The network test waited for a player to be in the lobby, not in the dungeon, and failed when a computer was slow in between. `stairs` failed one time in
+  six, because the test's own copy of a floor was read with the width of another floor. Both were only the tests.
+- Checks: all headless parts. Not looked at in a window yet.
+
 ## Everyone's own loot, and pickaxes (2026-12-29)
 
 - Every hero has loot of their own (`Loot`), and nothing grows in number with the party any more. Shared are keys and what players drop.
@@ -953,6 +967,25 @@ Not checked: two computers, the firewall prompt.
 - Whoever gets back up on Easy or Normal is told how many of their three extra lives are left.
 - Checks: `fall`, `hardcore`. Not tried in a window.
 
+## `main` into `brandon`, 2026-12-29
+
+- Everyone's own loot, pickaxes and Hardcore are in. The potions and scrolls that grew with the party are gone (`PartyLoot`).
+- Public dungeons had to fit: `Refill` counts and lays things for each hero, three in a wave, and a chest comes back for whoever opened it. A hero lost
+  for good takes along what only they could find. In a Hardcore public dungeon nobody returns to the stairs, and the dungeon goes on.
+- What fell onto a hero's own things was added to them, and nobody else saw it. That could take a friend's backpack when the Tengu's floor was put
+  back. Own things move aside first now (`Loot.landing`).
+- `net` and `fall` failed on `main` too, and only because of the checks: something shared lay where the enemy fell, and one hero's view of a floor was
+  compared with nobody's.
+- Checks: all headless parts. Not looked at in a window yet.
+
+## The launcher updates everything, 2026-12-29 (branch `brandon`)
+
+- The launcher, the game and each mod can be updated with a button, or all at once. With nothing new the game starts right away. `docs/08-updates.md`.
+- `preview` is a normal release for now (brandoncamp16), and what launchers follow.
+- Downloads from before this do not update themselves: they have to be replaced once.
+- Checks: `UpdatesTest`, `CurrentTest`, and three builds updated one to the next with the real launcher window: one mod, the rest, all with the launcher itself,
+  nothing new, offline, and a download that fails.
+
 ## Items on buttons that do nothing else (2026-12-29)
 
 - Any button of the controller that has nothing to do in the dungeon works like the ability button: holding it asks for an item, and pressing it
@@ -965,13 +998,15 @@ Not checked: two computers, the firewall prompt.
   controller, so back buttons of those stay unseen, unless the controller can be switched to another mode.
 - Checks: `FreeButtonsTest`, `ExtraButtonsTest`, `TurnCheck`. The first part worked on a real controller; the numbered buttons are not tried.
 
+## Releases come from `main`, 2026-12-29
+
+- What passes on `main` replaces the release `preview`, and launchers offer it to players. `brandon` is still built and tried, and no longer released.
+- The items on free buttons came in from `main`. Checks: all headless parts. Not tried with a controller together with this branch.
+
 ## What is left
 
-- Phase 5: playable monsters, and five people playing a run to its end. Everything else in the phase is built.
-- Co-op rules, one at a time: shared experience and the party's share of drops and of new floors are done; next are
-  faster respawns in co-op, and server settings for quest rewards and boss scaling.
-- Known gaps: the original's public dungeon, where
-  things come back, is not built. What has not been tried by hand is listed in `STATUS.md`.
+- Phase 5: five people playing a run to its end. Playable monsters become a mod of their own, later.
+- What has not been tried by hand is listed in `STATUS.md`.
 - Phases 6 (macOS and Linux) and 7 (web) are not started.
 
 ## UI rework (branch `ui-rework`). Started 2026-12-23
@@ -1381,7 +1416,6 @@ Not checked: two computers, the firewall prompt.
 - On a narrow screen the boxes for healing and throwing lay over the upper row of quickslots. They end before it now.
 
 Not checked: real controllers, vibration, sound by ear, slower computers with four players.
-With a controller, chat can only be written in the lobby.
 
 ### Mods that need others, and Enhanced Audio, 2026-12-24
 
@@ -1396,6 +1430,84 @@ With a controller, chat can only be written in the lobby.
 - "Ambient Volume" works, and is only there with that mod. It begins where the music's volume was, and Mute Music does not mute it.
 - Test windows play to no sound device (`ALSOFT_DRIVERS=null`), whatever their settings say.
 - Checks: `RequirementsTest`, `ModsTest`, all headless parts; in hidden windows without real time, controller, co-op and enhanced audio, three players, joining a run alone, and each switch. Not by ear.
+
+### Multiplayer finished (branch `finish-multiplayer`), 2026-12-25
+
+- `Rules`: what a host or `server.txt` can change. `Respawns`, `QuestRewards`, `BossHealth` and `Refill` carry them out. Every number is in
+  `docs/07-multiplayer-scaling.md`. The Rules button is on the Host page; a chat line says what is not as usual.
+- Two windows at the Ghost can no longer give the reward twice. Who has been rewarded is saved with the hero.
+- The public dungeon makes a boss's floor anew once everybody has left it, rather than put a boss back among the heroes: their fights change the floor.
+- A run won together is in each player's rankings and earns the badges for winning (`WonRun`). `Ended` brings the run's statistics.
+- Order 11 and 12: a window covers the dungeon there, or no longer. The host stands still for a player who is there alone.
+- Holding Back opens the chat with modern controls, with the keyboard for controllers. Classic is as before. "Chat" can be put on any button in both.
+- The game's congratulations after a first win were behind our Multiplayer button.
+- Protocol 10. **Everyone has to update together.**
+- Checks: `RulesTest`, the headless parts `scaling` and `public`, more in `end` and `alone`; in hidden windows the rules, a run won and its badges, and
+  the chat with a pretended controller. Not by hand: a public dungeon over a longer time, and whether the pace of enemies is right for a party.
+
+### What the mods cost (branch `performance`), 2026-12-25
+
+Measured in the same short run (title, standing, walking, ten rats, the bag) with the plain game, each mod alone and all of them. A frame at 60 a second has
+16.7 ms. No mod came near that all the time, but two made single frames long.
+
+| | plain game | all mods before | all mods now |
+|---|---|---|---|
+| the window's own work per frame, walking | 0.02 ms | 0.18 ms | 0.13 ms |
+| whole frame, walking (median) | 0.5 ms | 0.75 ms | 0.70 ms |
+| garbage per frame: standing / walking / bag | 1 / 2 / 2 KB | 22 / 48 / 38 KB | 7 / 12 / 7 KB |
+| longest frame, walking | 0.9 ms | 12.6 ms | 3.5 ms |
+| longest frame after the title, enhanced audio on | | 24 ms | 7 ms |
+
+- Real time: the plain game has its rules on a second thread, here they run with the picture, so part of the difference is the rules themselves. `WarmUp` loads
+  the classes of the first blow beforehand. `Glance`: who is in sight is looked up when somebody has moved, else once a turn and not five times. Key names,
+  names in the list of moves and the places of texts are only worked out again when they change.
+- Controller: nothing is copied any more to read the buttons. A mouse that rests on nothing looks ten times a second for something under it.
+- Enhanced audio: `Unpacker` gets the short sounds ready beside the game, and the drips are cut there too. **A new short sound has to be named in it**; a test says so.
+- Base, drop amount, quickslots, shopkeeper, server, client and splitscreen cost next to nothing. A server with players takes a few percent of one core.
+- Not measured: a slow computer, and several players' windows at once.
+
+### One jar for everyone (branch `brandon`), 2026-12-25
+
+- `./gradlew releaseJar` packs the `lib` and `mods` jars unchanged into one jar. `launcher` (Java 8, so that an old Java can say it is too old) finds a newer Java if there is one,
+  and unpacks into a folder named after the contents. A lock beside it says that it is in use, so an update never takes it from a running game.
+- `Launch` asks (`Picker`, `StartWindow`) and starts the game as a second process. A Mac needs that: the game wants the first thread, Java's own windows want it free. Exit code 75 starts it again.
+- `ModChoice` keeps what is **off** in `config/mods-off.txt`, so new mods start on. `api` and `base` cannot be off, or the original's saves would be used.
+- Hosts and further players' windows are started by `Child`, with the mods this game runs with and not those chosen for the next start.
+- The line with the number of mods is in `base` now (`ModsLineMixin`), since the co-op mod can be off.
+- A run saved with all mods loads with none. Only a shopkeeper who is fighting is gone then; the list says so before.
+- Found on the way: a run with an angry shopkeeper could not be opened to others, because `Region` asked a hero who was not there yet.
+- Checks: `ModChoiceTest`, `UnpackTest`, `JavasTest`, `SdlLibraryTest`; headless parts `without` (each mod off, and all) and `sdl`; the jar under Java 8, 17, 21 and 25;
+  in hidden windows the first start, switching by mouse and controller, Restart Now, saved runs, split-screen.
+- Java does not draw its windows off the screen, and does not hear posted clicks there. The buttons of `Picker` were pressed from inside.
+
+### The game can be downloaded, 2026-12-28 (branch `brandon`)
+
+- `Picker` has Download beside Browse as long as there is no game (`Download`). It gets the one official jar from its maker's release page, only when asked to,
+  and keeps it only if the SHA-256 is right. It goes beside the release jar, or into `game` in the launcher's folder where nobody may write there.
+- `Picker` looks for the game again every 1.5 seconds. It used to look once, before a download by hand had finished. A jar that cannot be read no longer ends the search.
+- Back on the title asks again on a controller. Esc still does nothing there.
+- Checks: `DownloadTest`, `GameLocatorTest`; the picker off the screen with a real download, a game that is put there later, and closing it halfway;
+  Back, Esc, Stay and Quit on the title in a hidden window. Not with a real controller.
+
+### Apps with their own Java, 2026-12-28 (branch `brandon`)
+
+- `./gradlew releaseApp` makes an app of the release jar with `jpackage`, as the original game does, for the system it runs on. GitHub makes all four
+  and tries them, beside the jar, which is now called `-Java.jar`. `distWindows` is gone.
+- Its Java keeps `bin/java`, unlike the original's: the launcher starts the game, hosts and split-screen with it.
+- `Places`: an app looks for the game in its own folder and the one around it, and downloads it into the launcher's folder, so that a newer app finds it.
+- The icon is drawn by `tools/Icon`, since the repo holds no pictures.
+- Each push to `brandon` that passes replaces the pre-release `preview` on GitHub. `UpdateCheck` asks for the latest full release, so it never sees that one.
+- The Mac's app is signed by nobody (`codesign --sign -`), but whole: a Mac calls it damaged otherwise. A Mac takes no version 0.x, so inside it is 1.0.
+
+### The Tengu, ankhs and AFK, 2026-12-28 (branch `brandon`)
+
+- The Tengu's traps are laid for the hero the rules are about, and that is the first of the floor when he jumps. If that one was AFK outside his cell,
+  the floor broke and everybody on it was sent out. Only somebody inside counts now (`TenguTrapsMixin`).
+- Who comes back from AFK and cannot walk to the boss any more is put beside a friend in the fight, or beside the boss if nobody is left there
+  (`Room.fightWithout`). It holds for every boss floor that is sealed. Nobody is put onto a trap.
+- Ankhs work at every stage of his fight, also when he rebuilds the floor while the window is open: `ankh` (alone) and `ankhs` (two heroes).
+- `net` looked at the cells of a search before a window had heard of them, which failed once on GitHub.
+- Checks: `afk`, `ankh`, `ankhs`.
 
 ### To try with a real controller
 

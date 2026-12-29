@@ -133,11 +133,14 @@ public final class Heal {
 		return out;
 	}
 
-	private static Item best(Hero h, List<Item> all, int missing) {
+	private static Item best(Hero h, List<Item> items, int missing) {
 		// Water is weighed against the shield as it is against a healing potion.
-		boolean heals = all.stream().anyMatch(i -> !(i instanceof PotionOfShielding || i instanceof Waterskin));
-		List<Item> items = heals ? all.stream().filter(i -> !(i instanceof PotionOfShielding)).toList() : all;
-		return items.get(HealChoice.pick(items.stream().mapToInt(i -> heals(h, i)).toArray(), missing));
+		boolean heals = false;
+		for (Item i : items) if (!(i instanceof PotionOfShielding || i instanceof Waterskin)) heals = true;
+		int[] amounts = new int[items.size()];
+		// What gives nothing is never picked.
+		for (int i = 0; i < amounts.length; i++) amounts[i] = heals && items.get(i) instanceof PotionOfShielding ? 0 : heals(h, items.get(i));
+		return items.get(HealChoice.pick(amounts, missing));
 	}
 
 	/** How much health using this gives back or keeps, 0 if none or if the player cannot know. */

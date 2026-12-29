@@ -4,7 +4,7 @@ import com.shatteredpixel.shatteredpixeldungeon.windows.WndOptions;
 import com.watabou.input.ControllerHandler;
 import com.watabou.noosa.Game;
 
-/** Buttons are pressed in a hurry on a controller, so the exit button asks before it closes the whole game. */
+/** Buttons are pressed in a hurry on a controller, so the exit button asks before it closes the whole game. Back on the title asks the same. */
 public final class Quit {
 	private Quit() {}
 

@@ -1,0 +1,205 @@
+# Builds the jar that players download, makes an app of it for every system, tries both there, and for a version tag makes a draft of a release.
+# The game itself is downloaded from its own releases for this, and never uploaded.
+name: Build
+on:
+  push:
+    branches: [main, brandon]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+env:
+  GAME: https://github.com/00-Evan/shattered-pixel-dungeon/releases/download/v4.0.4
+  GAME_JAR_SHA256: 1e98d7d7b15034c1853f83a177bb92fb2244810686fbfb259cc2f1197e0a8d7f
+  GAME_MAC_SHA256: 64234a9649ca697bd3040e3f73eb39f7f910fddd82b2cd3915d08cb4516a0b30
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Get the game
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/game.jar" "$GAME/ShatteredPD-v4.0.4-Java.jar"
+          echo "$GAME_JAR_SHA256  $RUNNER_TEMP/game.jar" | sha256sum -c
+          echo "SPD_GAME_JAR=$RUNNER_TEMP/game.jar" >> "$GITHUB_ENV"
+      - name: Tests, repo rules and the jar
+        run: ./gradlew test repoRules releaseJar updateList -Pbuild=${{ github.run_number }} --console=plain
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: spd-coop
+          path: |
+            dist/spd-coop-*-Java.jar
+            dist/updates.properties
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-kit
+          path: run/headless/mods/testkit-*.jar
+          if-no-files-found: error
+          retention-days: 3
+
+  try:
+    name: Try on ${{ matrix.name }}
+    needs: build
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows, os: windows-2025, parts: 'sdl without net coop', app: 'play here/spd-coop/spd-coop.exe' }
+          - { name: Apple Mac, os: macos-26, parts: 'sdl without net coop', app: 'play here/spd-coop.app/Contents/MacOS/spd-coop' }
+          - { name: Intel Mac, os: macos-15-intel, parts: 'sdl without net', app: 'play here/spd-coop.app/Contents/MacOS/spd-coop' }
+          - { name: Linux, os: ubuntu-24.04, parts: 'sdl without net floor choices', app: 'play here/spd-coop/bin/spd-coop' }
+    defaults:
+      run:
+        shell: bash
+    env:
+      ALSOFT_DRIVERS: 'null'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: spd-coop
+          path: play here
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: test-kit
+          path: test-kit
+      - name: Make the app from the same jar
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/game.jar" "$GAME/ShatteredPD-v4.0.4-Java.jar"
+          sum=$( (sha256sum "$RUNNER_TEMP/game.jar" 2>/dev/null || shasum -a 256 "$RUNNER_TEMP/game.jar") | tr -d '\\' | cut -d' ' -f1)
+          [ "$sum" = "$GAME_JAR_SHA256" ]
+          [ "$RUNNER_OS" = Windows ] && export SPD_GAME_JAR="$(cygpath -m "$RUNNER_TEMP/game.jar")" || export SPD_GAME_JAR="$RUNNER_TEMP/game.jar"
+          ./gradlew releaseApp "-Preleased=$(ls "play here"/spd-coop-*-Java.jar)" --console=plain
+          case "$RUNNER_OS" in
+            Windows) powershell -NoProfile -Command "Expand-Archive (Get-Item dist/spd-coop-*.zip) 'play here'" ;;
+            macOS) ditto -x -k dist/spd-coop-*.zip "play here"
+              codesign --verify --deep --strict --verbose=2 "play here/spd-coop.app" ;;
+            *) unzip -q dist/spd-coop-*.zip -d "play here" ;;
+          esac
+          inside=$(find "play here" -path '*app/spd-coop-*-Java.jar')
+          cmp "$inside" "$(ls "play here"/spd-coop-*-Java.jar)"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: spd-coop for ${{ matrix.name }}
+          path: dist/spd-coop-*.zip
+          if-no-files-found: error
+      - name: Put the game beside it
+        run: |
+          case "$RUNNER_OS" in
+            macOS)
+              curl -fsSL --retry 3 -o game.zip "$GAME/ShatteredPD-v4.0.4-macOS.zip"
+              echo "$GAME_MAC_SHA256  game.zip" | shasum -a 256 -c
+              ditto -x -k game.zip "play here"
+              find "play here" -maxdepth 4 -name '*.app' -o -name 'desktop-*.jar' | head
+              find "play here" -name 'desktop-*.jar' -exec shasum -a 256 {} + ;;
+            *)
+              curl -fsSL --retry 3 -o "play here/game.jar" "$GAME/ShatteredPD-v4.0.4-Java.jar"
+              echo "$GAME_JAR_SHA256 *play here/game.jar" | sha256sum -c ;;
+          esac
+      - name: Start the app without a window
+        run: env -u JAVA_HOME bash packaging/release/try.sh "$PWD/${{ matrix.app }}" test-kit ${{ matrix.parts }}
+      - name: Start the app with a window
+        run: bash packaging/release/try-window.sh "$PWD/${{ matrix.app }}"
+      - name: Start the jar without a window
+        run: bash packaging/release/try.sh "$(ls "play here"/spd-coop-*-Java.jar)" test-kit ${{ matrix.parts }}
+      - name: Start the jar with a window
+        run: bash packaging/release/try-window.sh "$(ls "play here"/spd-coop-*-Java.jar)"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: seen on ${{ matrix.name }}
+          path: seen
+          if-no-files-found: ignore
+          retention-days: 14
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [build, try]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: spd-coop*
+          merge-multiple: true
+          path: release
+      - name: Make a draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cd release
+          files=()
+          for end in Windows.zip macOS-Apple.zip macOS-Intel.zip Linux.zip Java.jar; do
+            f="spd-coop-${TAG#v}-$end"
+            [ -f "$f" ] || { echo "No $f. The tag is $TAG; is the version in build.gradle another? $(ls)"; exit 1; }
+            files+=("$f")
+          done
+          files+=(updates.properties)
+          { cat ../packaging/release/notes.md; echo; echo "SHA-256:"; echo '```'; sha256sum "${files[@]}"; echo '```'; } > notes.md
+          gh release create "$TAG" --draft --verify-tag --title "spd-coop ${TAG#v}" --notes-file notes.md
+          bash ../packaging/release/upload.sh "$TAG" "${files[@]}"
+
+  # The newest build of main, as a normal release: what launchers offer to players (brandoncamp16, 2026-12-29).
+  preview:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [build, try]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: spd-coop*
+          merge-multiple: true
+          path: release
+      - name: Replace the preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd release
+          files=()
+          for end in Windows.zip macOS-Apple.zip macOS-Intel.zip Linux.zip Java.jar; do files+=("$(ls spd-coop-*-$end)"); done
+          files+=(updates.properties) # for the launchers that are out there
+          { echo "**The newest build of \`main\`**, commit ${GITHUB_SHA::7}. Each new build that passes replaces it."; echo
+            cat ../packaging/release/notes.md; echo; echo "SHA-256:"; echo '```'; sha256sum "${files[@]}"; echo '```'; } > notes.md
+          # The old one stays until all of the new one is there.
+          gone() { while gh release view "$1" > /dev/null 2>&1; do gh release delete "$1" --yes; done; }
+          gone preview-next
+          gh release create preview-next --draft --target "$GITHUB_SHA" --title "Newest build" --notes-file notes.md
+          bash ../packaging/release/upload.sh preview-next "${files[@]}"
+          gone preview
+          gh api -X DELETE "repos/$GH_REPO/git/refs/tags/preview" > /dev/null 2>&1 || true
+          gh release edit preview-next --tag preview --target "$GITHUB_SHA" --draft=false --prerelease=false --latest

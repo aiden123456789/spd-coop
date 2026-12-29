@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.loader.impl.launch.knot.Knot;
+import net.fabricmc.loader.impl.util.SystemProperties;
 
 /** Finds the player's own copy of the game, then hands over to Fabric Loader. */
 public final class Main {
@@ -33,7 +34,14 @@ public final class Main {
 			if (!headless) GameLocator.showError(e.getMessage());
 			System.exit(2);
 		}
-		List<Requirements.Off> off = Requirements.apply(dir.resolve("mods"));
+		// The mods that came with the release are beside the libraries, and those of others in the folder the game runs in.
+		List<Requirements.Mod> mods = new ArrayList<>(Requirements.read(dir.resolve("mods")));
+		Path bundled = bundled(dir);
+		if (bundled != null) {
+			mods.addAll(Requirements.read(bundled));
+			System.setProperty(SystemProperties.ADD_MODS, bundled.toString());
+		}
+		List<Requirements.Off> off = Requirements.apply(mods, ModChoice.start(mods, dir).out());
 		if (Requirements.baseless(off)) {
 			System.err.println(Requirements.explain(off));
 			if (!headless) GameLocator.showError(Requirements.explain(off));
@@ -45,9 +53,19 @@ public final class Main {
 		Knot.launch(rest.toArray(String[]::new), EnvType.CLIENT);
 	}
 
+	/** The folder "mods" next to the one that this class is from, unless Fabric looks there anyway. */
+	private static Path bundled(Path dir) {
+		try {
+			Path mods = Path.of(Main.class.getProtectionDomain().getCodeSource().getLocation().toURI()).resolveSibling("../mods").normalize();
+			return java.nio.file.Files.isDirectory(mods) && !mods.equals(dir.resolve("mods")) ? mods : null;
+		} catch (java.net.URISyntaxException | RuntimeException e) {
+			return null;
+		}
+	}
+
 	/**
 	 * The packaged game runs without a console, so its output (including any crash) would be lost.
-	 * Copy everything it prints to a file next to start.bat, for bug reports.
+	 * Copy everything it prints to a file in the folder it runs in, for bug reports.
 	 */
 	private static void keepLog(Path file) {
 		try {

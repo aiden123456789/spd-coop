@@ -77,6 +77,8 @@ final class NetCheck {
 
 	static final class Client {
 		final WsConnection conn;
+		/** Waits in the lobby until told to go down. */
+		final boolean stays;
 		Messages.Welcome welcome;
 		Messages.Snapshot snapshot;
 		String refused;
@@ -126,7 +128,8 @@ final class NetCheck {
 		Client(int port, String name, String password, int proto, String cls, String token) throws IOException {
 			conn = WsConnection.connect("127.0.0.1", port, 5000);
 			send(new Messages.Hello(proto, "4.0.4", name, password, cls, token));
-			if (!List.of("gil", "hal", "ida").contains(name)) enter();
+			stays = List.of("gil", "hal", "ida").contains(name);
+			if (!stays) enter();
 		}
 
 		/** Everybody goes straight down, but for gil, hal and ida, who wait in the lobby first. */
@@ -187,10 +190,13 @@ final class NetCheck {
 		void floor(Read what) {
 			Level was = Dungeon.level;
 			Dungeon.level = level;
+			// Which cells are neighbours goes by the width of the floor. A window has only one; here the server's floors have theirs.
+			PathFinder.setMapSize(level.width(), level.height());
 			try {
 				mine(what);
 			} finally {
 				Dungeon.level = was;
+				if (was != null) PathFinder.setMapSize(was.width(), was.height());
 			}
 		}
 
@@ -350,7 +356,8 @@ final class NetCheck {
 	private Client join(String name, String password, int proto) throws IOException, InterruptedException {
 		Client c = new Client(server.port(), name, password, proto, name.equals("bob") ? "MAGE" : "WARRIOR");
 		clients.add(c);
-		until(2000, () -> c.refused != null || c.party > 0);
+		// The lobby counts them before they go down, which is a message of its own and can come a beat later.
+		until(2000, () -> c.refused != null || c.party > 0 && (c.stays || c.snapshot != null));
 		return c;
 	}
 
@@ -395,6 +402,8 @@ final class NetCheck {
 		// Long enough for the floor to be hunting ann, which bob's copy then has to cope with.
 		until(200, () -> false);
 		Client b = join("bob", "sesame", Protocol.VERSION);
+		// Bob has the floor already, and ann hears of him in a message of her own.
+		until(200, () -> a.world.containsKey(b.welcome.heroId()));
 		check.check("two players join one floor", server.lobby().rooms().size() == 1 && server.lobby().playerCount() == 2
 				&& a.world.containsKey(b.welcome.heroId()) && b.world.containsKey(a.welcome.heroId()),
 				"snapshot " + (a.snapshot.floor().length + a.snapshot.hero().length) + " bytes");
@@ -527,13 +536,16 @@ final class NetCheck {
 		Client dan = join("dan", "sesame", Protocol.VERSION);
 		boolean joined = until(2000, () -> room.heroes().stream().filter(Hero::isAlive).count() == 3);
 		GearRat rich = critter(room, hb, new GearRat());
-		int richCell = rich.pos;
 		Map<Hero, Integer> had = new java.util.HashMap<>();
-		for (Hero h : room.heroes()) had.put(h, drops(room, h, richCell, LeatherArmor.class));
+		for (Hero h : room.heroes()) had.put(h, had(room, h, LeatherArmor.class));
 		room.withHero(hb, () -> rich.die(null));
-		boolean each = room.heroes().stream().allMatch(h -> drops(room, h, richCell, LeatherArmor.class) == had.get(h) + 1);
+		// Beside the cell if something shared lies on it already.
+		int[] lies = {rich.pos};
+		room.withHero(hb, () -> { for (Heap heap : room.level().heaps.valueList()) if (heap.items.stream().anyMatch(LeatherArmor.class::isInstance)) lies[0] = heap.pos; });
+		int richCell = lies[0];
+		boolean each = room.heroes().stream().allMatch(h -> had(room, h, LeatherArmor.class) == had.get(h) + 1);
 		boolean told3 = until(2000, () -> b.heaps.getOrDefault(richCell, 0) > 0 && cal.heaps.getOrDefault(richCell, 0) > 0 && dan.heaps.getOrDefault(richCell, 0) > 0);
-		check.check("a slain enemy drops as much for everyone as alone", joined && each && told3, "before " + had.values() + ", each " + each + ", told " + told3);
+		check.check("a slain enemy drops as much for everyone as alone", joined && each && told3, "joined " + joined + ", before " + had.values() + ", each " + each + ", told " + told3);
 		Hero hd = room.heroes().stream().filter(h -> h.id() == dan.welcome.heroId()).findFirst().orElseThrow();
 		int danHas = drops(room, hd, richCell, LeatherArmor.class);
 		room.withHero(hb, () -> { while (room.level().heaps.get(richCell) != null) room.level().heaps.get(richCell).pickUp(); });
@@ -874,6 +886,7 @@ final class NetCheck {
 		a.send(new Messages.Order(Messages.Order.SEARCH, ""));
 		boolean busy = until(400, () -> ha.buff(Hunger.class).hunger() > hunger);
 		boolean done = until(2000, () -> ha.ready);
+		until(200, () -> a.searched.size() > 3 && b.searched.size() > 3); // each window hears of it in its own time
 		boolean lit = a.searched.size() > 3 && a.searched.get(0) == ha.pos && !a.searched.subList(1, a.searched.size()).contains(ha.pos) && b.searched.equals(a.searched);
 		check.check("the cells a hero searches light up in every window", lit, a.searched + " and " + b.searched + " around " + ha.pos);
 

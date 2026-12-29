@@ -94,18 +94,40 @@ tasks.register('headlessCheck', JavaExec) {
 }
 def rules = tasks.register('repoRules', JavaExec) {
     group = 'verification'; description = 'Fails if anything from the game is in the repo or our jars.'
-    dependsOn stageTest
+    dependsOn stageTest, 'releaseJar'
     javaLauncher = launcher17()
     classpath = configurations.toolbox
     mainClass = 'spdcoop.tools.RepoRules'
-    args gameJar, rootDir, file('run/headless')
+    args gameJar, rootDir, file('run/headless'), file("dist/spd-coop-${project.version}-Java.jar")
 }
 tasks.register('verify') {
     group = 'verification'
     dependsOn rules, 'headlessCheck', subprojects.collect { "${it.path}:test" }
 }
 
-// Player download: our code, Fabric's, and a small Java runtime. No game files.
+// What a release is: one jar for every system, see launcher, and apps made of it. The game is not in it.
+def releaseJar = tasks.register('releaseJar', Jar) {
+    group = 'distribution'; description = 'Builds the jar that players download, in dist/.'
+    destinationDirectory = file('dist'); archiveBaseName = 'spd-coop'; archiveVersion = project.version; archiveClassifier = 'Java'
+    manifest { attributes 'Main-Class': 'spdcoop.launcher.Start', 'Implementation-Version': project.version, 'Build': project.findProperty('build') ?: '0', 'Shell': '1', 'Enable-Native-Access': 'ALL-UNNAMED' }
+    from(project(':launcher').sourceSets.main.output)
+    from('LICENSE')
+    from(configurations.launch) { into 'bundle/lib' }
+    from(configurations.mods) { into 'bundle/mods' }
+}
+// What the launcher asks for: see docs/08-updates.md. GitHub gives each build a number with -Pbuild.
+tasks.register('updateList', JavaExec) {
+    group = 'distribution'; description = 'Lists what is in the release jar, for launchers that are there already.'
+    dependsOn releaseJar
+    def jar = file("dist/spd-coop-${project.version}-Java.jar"), out = file('dist/updates.properties')
+    inputs.file jar
+    outputs.file out
+    javaLauncher = launcher17()
+    classpath = configurations.toolbox
+    mainClass = 'spdcoop.tools.UpdateList'
+    args jar, out
+}
+// The Java of the apps and of the server's download.
 // Mods and Mixin may use any standard class, so the runtime holds all of Java SE.
 def runtime = tasks.register('runtimeImage', Exec) {
     def out = file('build/runtime')
@@ -116,16 +138,58 @@ def runtime = tasks.register('runtimeImage', Exec) {
     args '--add-modules', 'java.se,jdk.crypto.ec,jdk.unsupported,jdk.zipfs',
          '--strip-debug', '--no-man-pages', '--no-header-files', '--compress=2', '--output', out
 }
-tasks.register('distWindows', Zip) {
-    group = 'distribution'
-    destinationDirectory = file('dist'); archiveBaseName = 'spd-coop-windows'; archiveVersion = project.version
-    into 'spd-coop'
-    from(configurations.launch) { into 'lib' }
-    from(configurations.mods) { into 'mods' }
-    from(runtime) { into 'runtime' }
-    from('packaging/windows')
+// The same jar as an app with that Java in it, for the system this runs on. -Preleased=<jar> takes one that is built already.
+interface Runs { @javax.inject.Inject ExecOperations getExec() }
+def icon = tasks.register('icon', JavaExec) {
+    def out = file('build/icon')
+    outputs.dir out
+    javaLauncher = launcher17()
+    classpath = configurations.toolbox
+    mainClass = 'spdcoop.tools.Icon'
+    jvmArgs '-Djava.awt.headless=true'
+    args out
 }
-// The same without what only a player's window needs.
+tasks.register('releaseApp') {
+    group = 'distribution'; description = 'Builds the app for this system, with its own Java, in dist/.'
+    def ready = project.findProperty('released')
+    dependsOn runtime, icon
+    if (!ready) dependsOn releaseJar
+    def jar = ready ? file(ready) : file("dist/spd-coop-${project.version}-Java.jar")
+    def os = System.getProperty('os.name').toLowerCase(Locale.ROOT)
+    boolean mac = os.startsWith('mac'), windows = os.startsWith('windows')
+    def system = windows ? 'Windows' : !mac ? 'Linux' : System.getProperty('os.arch') == 'aarch64' ? 'macOS-Apple' : 'macOS-Intel'
+    def zip = file("dist/spd-coop-${project.version}-${system}.zip"), work = file('build/app'), java = file('build/runtime')
+    def picture = file("build/icon/spd-coop.${windows ? 'ico' : mac ? 'icns' : 'png'}"), shown = project.version
+    def home = launcher17().map { it.metadata.installationPath.asFile }
+    def runs = objects.newInstance(Runs).exec
+    outputs.upToDateWhen { false }
+    doLast {
+        delete work, zip
+        copy { from jar; into "$work/in" }
+        zip.parentFile.mkdirs()
+        runs.exec {
+            // Its Java keeps bin/java, which the launcher starts the game and its hosts with.
+            commandLine new File(home.get(), 'bin/jpackage').path, '--type', 'app-image', '--name', 'spd-coop', '--dest', "$work/out",
+                '--input', "$work/in", '--main-jar', jar.name, '--main-class', 'spdcoop.launcher.Start', '--runtime-image', java, '--icon', picture,
+                '--vendor', 'spd-coop', '--description', 'Mods for Shattered Pixel Dungeon', '--app-version', mac ? '1.0' : shown // a Mac takes no 0.x
+            if (mac) args '--mac-package-identifier', 'io.github.brandoncamp16.spdcoop'
+        }
+        if (mac) {
+            def app = "$work/out/spd-coop.app"
+            runs.exec { commandLine 'plutil', '-replace', 'CFBundleShortVersionString', '-string', shown, "$app/Contents/Info.plist" }
+            // Signed by nobody, but whole. A Mac calls an app that is not whole damaged, and offers no way to open it.
+            runs.exec { commandLine 'codesign', '--force', '--deep', '--sign', '-', app }
+            runs.exec { commandLine 'codesign', '--verify', '--deep', '--strict', app }
+            runs.exec { commandLine 'ditto', '-c', '-k', '--keepParent', app, zip }
+        } else if (windows) {
+            ant.zip(destfile: zip, basedir: "$work/out")
+        } else {
+            runs.exec { workingDir "$work/out"; commandLine 'zip', '-q', '-r', '-y', zip, 'spd-coop' }
+        }
+        println "$zip.name: ${zip.length().intdiv(1000000)} MB"
+    }
+}
+// For a computer nobody plays on: without what only a player's window needs.
 tasks.register('distWindowsServer', Zip) {
     group = 'distribution'
     destinationDirectory = file('dist'); archiveBaseName = 'spd-coop-server-windows'; archiveVersion = project.version

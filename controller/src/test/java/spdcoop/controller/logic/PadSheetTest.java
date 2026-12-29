@@ -16,7 +16,7 @@ import spdcoop.controller.logic.PadWords.Page;
 import spdcoop.controller.logic.PadWords.Rules;
 
 class PadSheetTest {
-	private static final Rules RULES = new Rules(false, false);
+	private static final Rules RULES = new Rules(false, false, false);
 	private static final float[] STILL = new float[4];
 
 	private static List<String> words(Page page, String key, PadMap map, boolean known, Rules rules) {
@@ -59,6 +59,8 @@ class PadSheetTest {
 		assertEquals(List.of("Cursor", "press: Ability"), words(Page.DUNGEON, PadArt.RIGHT, m, true, RULES));
 		assertEquals(List.of("Pause", "hold: Auto / Manual"), words(Page.DUNGEON, "b6", m, true, RULES));
 		assertEquals(List.of("Hero and talents", "hold: Journal"), words(Page.DUNGEON, "b4", m, true, RULES));
+		assertEquals(List.of("Back"), words(Page.DUNGEON, "b1", m, true, RULES));
+		assertEquals(List.of("Back", "hold: Chat"), words(Page.DUNGEON, "b1", m, true, new Rules(false, false, true)));
 	}
 
 	@Test

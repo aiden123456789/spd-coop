@@ -169,6 +169,7 @@ class WsTransportTest {
 	void severalClientsAreAcceptedOnOneThread() throws Exception {
 		try (Rig rig = new Rig()) {
 			Reply a = connect(rig.port(), upgradeHead(rig.port()));
+			await("the first", () -> rig.joined.size() == 1); // or they can join in the other order
 			Reply c = connect(rig.port(), upgradeHead(rig.port()));
 			await("two joins", () -> rig.joined.size() == 2);
 			assertEquals(2, rig.server.connections().size());

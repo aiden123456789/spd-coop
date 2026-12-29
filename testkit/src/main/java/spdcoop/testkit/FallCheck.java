@@ -29,6 +29,7 @@ import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.shatteredpixel.shatteredpixeldungeon.levels.PrisonBossLevel;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.InterlevelScene;
 import com.watabou.noosa.Game;
+import com.watabou.utils.SparseArray;
 import com.watabou.utils.PathFinder;
 import java.io.IOException;
 import java.net.InetAddress;
@@ -46,6 +47,7 @@ import spdcoop.realtime.RtActor;
 import spdcoop.realtime.Settings;
 import spdcoop.server.GameServer;
 import spdcoop.server.Lobby;
+import spdcoop.server.Loot;
 import spdcoop.server.Room;
 import spdcoop.server.RunSave;
 import spdcoop.server.headless.Stage;
@@ -747,8 +749,13 @@ final class FallCheck {
 
 	/** Everything about a floor that a save must bring back, with how long each creature still waits. */
 	private static String look(Room room) {
-		Map<String, Object> out = new TreeMap<>(FloorCheck.floor(room.level()));
+		Map<String, Object> out = new TreeMap<>();
 		room.withGlobals(() -> {
+			// What is only for one hero is not the same with nobody there. LootCheck looks at that.
+			SparseArray<Heap> all = room.level().heaps;
+			Loot.sharedOnly(true);
+			out.putAll(FloorCheck.floor(room.level()));
+			room.level().heaps = all;
 			Map<Integer, String> mobs = new TreeMap<>();
 			for (Mob m : room.level().mobs) {
 				List<String> buffs = new ArrayList<>();

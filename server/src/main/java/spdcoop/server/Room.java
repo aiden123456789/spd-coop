@@ -75,6 +75,9 @@ public final class Room {
 	/** What has changed about the floor since the last beat, for the windows on it. */
 	private final FloorNews news = new FloorNews();
 	private final Loot loot;
+	private final Refill refill;
+	/** The boss of this floor has fallen. */
+	private boolean slain;
 
 	/**
 	 * Builds a floor and puts {@code hero} on its entrance, with a stand-in for everything on it.
@@ -133,6 +136,7 @@ public final class Room {
 		this.sink = sink;
 		heroes = new ArrayList<>();
 		if (hero != null) heroes.add(hero);
+		refill = new Refill(loot);
 		clock = RealTime.Clock.room(() -> heroes, this::turnOf);
 		// Claimed last, so that it captures the actors Actor.init() has just registered.
 		globals = new Globals(depth, branch, level, hero);
@@ -183,6 +187,8 @@ public final class Room {
 	 */
 	void depart(Hero h, boolean alone) {
 		withHero(h, () -> {
+			// As in the game, how much of a floor was seen counts when somebody leaves it.
+			Dungeon.updateLevelExplored();
 			Mob.clearHeldAllies();
 			if (!alone) {
 				List<Mob> before = new ArrayList<>(level.mobs), stay = new ArrayList<>();
@@ -223,7 +229,7 @@ public final class Room {
 			Hero friend = null;
 			for (Hero x : heroes) if (x != h && x.isAlive()) friend = x;
 			// A boss closes the way in behind the first hero. Whoever comes later joins them inside.
-			int at = level.locked && friend != null ? friend.pos : trip.arrival(level);
+			int at = level.locked && friend != null ? friend.pos : guarded(trip) ? level.entrance() : trip.arrival(level);
 			h.pos = -1;
 			h.pos = freeCell(at);
 			AscensionChallenge ascent = h.buff(AscensionChallenge.class);
@@ -240,6 +246,13 @@ public final class Room {
 			settle(h);
 		});
 	}
+
+	/** In a public dungeon the boss may be back, and whoever comes up from below would stand behind the door that he holds shut. */
+	private boolean guarded(Trip trip) {
+		return Rules.now().open() && Dungeon.bossLevel() && !slain && (trip.stairs() == LevelTransition.Type.REGULAR_EXIT || trip.stairs() == null && trip.cell() == -2);
+	}
+
+	boolean slain() { return slain; }
 
 	/** Starts the current hero off where they stand now. */
 	private void settle(Hero h) {
@@ -340,6 +353,13 @@ public final class Room {
 	/** A floor can change under someone who lies there: a boss builds walls, the ground falls in. */
 	void rest(Hero h) { h.pos = Reviving.resting(level, h.pos); }
 
+	/** This hero is lost for good, and nobody will come for what is only theirs. */
+	void forget(Hero h) {
+		loot.forget(h);
+		refill.forget(h);
+		kept = null;
+	}
+
 	/** Whether this hero's backpack lies on this floor. */
 	boolean holdsPack(Hero h) {
 		for (Heap heap : level.heaps.valueList()) for (Item i : heap.items) if (i instanceof Backpack b && b.of(h)) return true;
@@ -349,7 +369,7 @@ public final class Room {
 
 	// ---- saving ----
 
-	private static final String FLOOR = "floor", LOOT = "loot", RARE = "rare", ARTIFACTS = "artifacts", GOLD = "gold", ENERGY = "energy";
+	private static final String FLOOR = "floor", LOOT = "loot", RARE = "rare", ARTIFACTS = "artifacts", GOLD = "gold", ENERGY = "energy", SLAIN = "slain";
 	/** The save of a floor nobody is on. It stays right until somebody comes. */
 	private byte[] kept;
 
@@ -361,6 +381,8 @@ public final class Room {
 			loot.showShared();
 			b.put(FLOOR, level);
 			b.put(LOOT, loot.store());
+			b.put(SLAIN, slain);
+			refill.store(b);
 			out[0] = Saves.bytes(b);
 		});
 		if (heroes.isEmpty()) kept = out[0];
@@ -420,6 +442,8 @@ public final class Room {
 		for (Mob m : level.mobs) m.restoreEnemy();
 		level.addRespawner();
 		Room room = new Room(depth, branch, level, loot, null, sink);
+		room.slain = b.getBoolean(SLAIN); // older saves do not say, and older than public dungeons they are
+		room.refill.restore(b);
 		room.withGlobals(() -> Stands.standIns(level));
 		return room;
 	}
@@ -527,7 +551,10 @@ public final class Room {
 			// A mob spawned or a gas created mid-fight arrives without a stand-in; see Stands.
 			Stands.standIns(level);
 			fallen();
+			// Whoever joins or leaves changes how soon the next enemy comes, also of the wait that has begun.
+			level.addRespawner();
 			RealTime.tick();
+			if (Rules.now().open()) refill.step(level, heroes);
 		});
 	}
 
@@ -543,6 +570,8 @@ public final class Room {
 		Stage.turn = this::turn;
 		Stage.party = this::heroes;
 		Stage.gather = this::gather;
+		Stage.looted = refill::looted;
+		Stage.slain = () -> slain = true;
 		try {
 			if (!heroes.isEmpty()) about(heroes.get(0));
 			what.run();
@@ -552,6 +581,8 @@ public final class Room {
 			Stage.turn = null;
 			Stage.party = null;
 			Stage.gather = null;
+			Stage.looted = null;
+			Stage.slain = null;
 			RealTime.use(before);
 			globals.harvest();
 		}
@@ -590,15 +621,45 @@ public final class Room {
 		}
 	}
 
-	/** A hero who is back may find somebody else standing where they stood. */
-	void back(Hero h) {
+	/**
+	 * A hero who is back may find somebody else standing where they stood, or that a boss fight has begun behind a shut door.
+	 *
+	 * @return whether they were put into that fight, away from where they were
+	 */
+	boolean back(Hero h) {
+		boolean[] joins = {false};
 		withHero(h, () -> {
-			int at = h.pos;
+			int at = h.pos, fight = fightWithout(h);
+			joins[0] = fight >= 0;
 			h.pos = -1;
-			h.pos = freeCell(at);
+			h.pos = freeCell(joins[0] ? fight : at);
+			if (joins[0]) {
+				if (h.sprite != null) h.sprite.place(h.pos);
+				h.interrupt();
+				((RtHero) h).spdcoop$tapped(-1);
+			}
 			if (h.pos != at) level.occupyCell(h);
 			Dungeon.observe();
 		});
+		return joins[0];
+	}
+
+	/** Where the fight is that has sealed this floor, if this hero cannot walk there: beside a friend in it, or else the boss. -1 if there is none. */
+	private int fightWithout(Hero h) {
+		if (!level.locked) return -1;
+		int boss = -1;
+		for (Mob m : level.mobs) if (boss < 0 && m.alignment == Char.Alignment.ENEMY && Char.hasProp(m, Char.Property.BOSS)) boss = m.pos;
+		int at = boss;
+		if (at < 0) for (Hero o : heroes) if (at < 0 && o != h && present(o)) at = o.pos; // the Tengu is gone for a while
+		if (at < 0) return -1;
+		PathFinder.buildDistanceMap(at, level.passable);
+		if (PathFinder.distance[h.pos] != Integer.MAX_VALUE) return -1;
+		Hero friend = null;
+		for (Hero o : heroes) {
+			if (o == h || PathFinder.distance[o.pos] == Integer.MAX_VALUE) continue;
+			if (friend == null || present(o) && !present(friend)) friend = o;
+		}
+		return friend != null ? friend.pos : at;
 	}
 
 	private Hero heroFor(Actor a) {
@@ -627,7 +688,7 @@ public final class Room {
 		PathFinder.buildDistanceMap(at, level.passable);
 		for (int cell = 0; cell < level.length(); cell++) {
 			if (PathFinder.distance[cell] == Integer.MAX_VALUE || !level.passable[cell] || level.avoid[cell]) continue;
-			if (cell == at || Actor.findChar(cell) != null) continue;
+			if (cell == at || level.traps.get(cell) != null || Actor.findChar(cell) != null) continue;
 			if (best < 0 || PathFinder.distance[cell] < PathFinder.distance[best]) best = cell;
 		}
 		if (best >= 0) return best;

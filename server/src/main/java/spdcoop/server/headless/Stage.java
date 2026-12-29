@@ -86,8 +86,16 @@ public final class Stage {
 	/** The floor was rebuilt: every hero who cannot walk to this cell any more is put near it. Null in solo play. */
 	public static java.util.function.IntConsumer gather;
 
+	/** Hears which hero opens what kind of heap on the floor being run. Null in solo play. */
+	public static java.util.function.BiConsumer<Hero, Heap.Type> looted;
+	/** Hears that the boss of the floor being run has fallen. Null in solo play. */
+	public static Runnable slain;
+
 	/** Told which screen the rules want to open in place of the dungeon, about the current hero. */
 	public static java.util.function.Consumer<Class<?>> door;
+
+	/** How many heroes of the whole run are up and at the keyboard, while a server rules. Null in solo play. */
+	public static java.util.function.IntSupplier playing;
 
 	/** Quest rewards, one per hero of the run, while a server rules. Null in solo play. */
 	public static spdcoop.server.QuestRewards rewards;

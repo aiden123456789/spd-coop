@@ -4,6 +4,7 @@ import spdcoop.api.AttackMode;
 import spdcoop.realtime.Pace;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.GamesInProgress;
+import com.shatteredpixel.shatteredpixeldungeon.Statistics;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
@@ -97,6 +98,8 @@ public final class GameServer implements AutoCloseable {
 	/** How long everyone looks at the end of a run that was won before the next one starts. */
 	static final long WON_MS = 30_000;
 	static final long SAVE_MS = 60_000;
+	/** How long a boss of a public dungeon stays dead, at least. */
+	static final long BOSS_MS = 30_000;
 	/** Least time between two looks at how everyone is. */
 	private static final long PARTY_MS = 200;
 	/** Heroes kept for players who left. The one who left first is forgotten first. */
@@ -120,6 +123,8 @@ public final class GameServer implements AutoCloseable {
 		boolean alone;
 		/** When they do, or 0 while that is not under way. */
 		long riseAt;
+		/** When they start over with a new hero, which happens only in a public dungeon, or 0. */
+		long anewAt;
 		/** The fallen friend this player is on the way to, to help them up, or null. */
 		Player helps;
 		/** What the player last asked for, or null. Carried out once the hero is free. */
@@ -133,6 +138,8 @@ public final class GameServer implements AutoCloseable {
 		boolean stale;
 		/** Whether the window may still show the floor the hero just left, so that a click in it means nothing. */
 		boolean away;
+		/** A window covers the dungeon there. */
+		boolean paused;
 		private final Allowance orders, lines;
 
 		Player(Session session, Seat seat, long now) {
@@ -219,6 +226,8 @@ public final class GameServer implements AutoCloseable {
 	/** Somebody has taken the Amulet's ending. The dungeon stands still until {@link #overAt}. */
 	private boolean won;
 	private boolean saveDue, saveFailed;
+	/** Since when the boss of a floor of a public dungeon has been dead. */
+	private final Map<Room, Long> slain = new HashMap<>();
 	private int beats, failures;
 	private LongConsumer after = now -> { };
 	private volatile boolean stopped;
@@ -332,6 +341,7 @@ public final class GameServer implements AutoCloseable {
 			Player p = player(h);
 			return p != null && p.helps != null || fallenAt(h.pos) != null;
 		};
+		Stage.playing = lobby::playing;
 	}
 
 	/**
@@ -412,6 +422,7 @@ public final class GameServer implements AutoCloseable {
 			Stage.mourner = null;
 			Stage.allInside = null;
 			Stage.rewards = null;
+			Stage.playing = null;
 		}
 	}
 
@@ -437,7 +448,7 @@ public final class GameServer implements AutoCloseable {
 						act(p);
 					}));
 				}
-				room.step();
+				if (!paused()) room.step();
 				report(slot);
 			} catch (RuntimeException e) {
 				// A rule broke on this floor. Its players hear about it; other floors play on.
@@ -451,6 +462,7 @@ public final class GameServer implements AutoCloseable {
 		if (!won) {
 			travel(now);
 			rise(now);
+			if (Rules.now().open()) bosses(now);
 		}
 		party(false);
 		broadcasters.keySet().retainAll(lobby.rooms());
@@ -618,6 +630,7 @@ public final class GameServer implements AutoCloseable {
 		if (saveFailed) say(p, GLog.WARNING + NOT_SAVED);
 		send(s, new Messages.Welcome(s.id(), Protocol.VERSION, p.hero.id()));
 		show(s, slot, now);
+		if (!Rules.now().words().isEmpty()) say(p, GLog.HIGHLIGHT + "In this game: " + String.join("; ", Rules.now().words()) + ".");
 		if (back) say(p, GLog.POSITIVE + "Welcome back, " + seat.name + ".");
 		if (hardcore()) say(p, lives(p));
 		// They left while they lay there, so they fall again, ankh and all.
@@ -709,9 +722,14 @@ public final class GameServer implements AutoCloseable {
 		won = true;
 		overAt = time + WON_MS;
 		forgetSave();
+		Dungeon.updateLevelExplored(); // the other floors were counted when somebody left them
+		Statistics.gameWon = true;
+		Bundle stats = new Bundle();
+		Statistics.storeInBundle(stats);
+		byte[] bytes = Saves.bytes(stats);
 		for (Player p : players.values()) {
 			questions.close(p.hero);
-			send(p.session, new Messages.Ended(by.seat.name, surface, WON_MS));
+			send(p.session, new Messages.Ended(by.seat.name, surface, WON_MS, bytes));
 		}
 	}
 
@@ -757,7 +775,7 @@ public final class GameServer implements AutoCloseable {
 	/** What somebody who is up again or has just come is told about their extra lives. */
 	private static String lives(Player p) {
 		int left = Seat.RESPAWNS - p.seat.respawns;
-		return hardcore() ? GLog.WARNING + "This is a Hardcore run. Nobody has extra lives, and when everyone has fallen it is over."
+		return hardcore() ? GLog.WARNING + "This is a Hardcore run. Nobody has extra lives" + (Rules.now().open() ? "." : ", and when everyone has fallen it is over.")
 				: (left > 0 ? GLog.HIGHLIGHT : GLog.WARNING) + "Extra lives left: " + left + " of " + Seat.RESPAWNS + ".";
 	}
 
@@ -803,7 +821,7 @@ public final class GameServer implements AutoCloseable {
 		p.dying = false;
 		p.wish = p.order = null;
 		p.helps = null;
-		p.riseAt = 0;
+		p.riseAt = p.anewAt = 0;
 		p.alone = !boss && !hardcore() && p.seat.respawns < Seat.RESPAWNS;
 		send(p.session, new Messages.Respawn(0));
 		say(p, GLog.NEGATIVE + "You have fallen. A friend can help you up." + (p.alone ? "" : hardcore() ? " There are no extra lives in Hardcore." : boss ? " Nobody gets up alone on a boss floor." : " You have no extra lives left."));
@@ -826,6 +844,11 @@ public final class GameServer implements AutoCloseable {
 				p.riseAt = now + RESPAWN_MS;
 				send(p.session, new Messages.Respawn(RESPAWN_MS));
 				say(p, GLog.WARNING + "Nobody on this floor can help you, so you will be back at the stairs soon. That takes one of your extra lives. You have " + (Seat.RESPAWNS - p.seat.respawns) + " left.");
+			} else if (p.anewAt > 0 && now >= p.anewAt) anew(p, now);
+			else if (Rules.now().open() && !p.alone && !p.dying && p.anewAt == 0 && !Reviving.friendStanding(slot.heroes(), p.hero)) {
+				p.anewAt = now + OVER_MS;
+				send(p.session, new Messages.Respawn(OVER_MS));
+				say(p, GLog.NEGATIVE + "Nobody on this floor can help you, and this hero is lost. A new one starts on the first floor in " + OVER_MS / 1000 + " seconds.");
 			}
 		}
 		risen.clear();
@@ -865,7 +888,7 @@ public final class GameServer implements AutoCloseable {
 	private void raise(Player p, Lobby.Slot slot, Room.Rise how, long now) {
 		questions.forget(p.hero);
 		p.down = p.dying = false;
-		p.riseAt = 0;
+		p.riseAt = p.anewAt = 0;
 		if (how == Room.Rise.STAIRS) p.seat.respawns++;
 		boolean easy = Settings.difficulty() == Difficulty.EASY;
 		boolean leaves = how == Room.Rise.ANKH || how == Room.Rise.STAIRS && !easy;
@@ -892,6 +915,7 @@ public final class GameServer implements AutoCloseable {
 
 	/** When nobody is left who could go on or help, the run is lost and the next one starts. */
 	private void over(long now) {
+		if (!won && Rules.now().open()) return; // it goes on, whoever falls
 		boolean lost = won || !players.isEmpty();
 		if (!won) {
 			for (Player p : players.values()) lost &= p.down && !p.dying && p.riseAt == 0;
@@ -919,6 +943,38 @@ public final class GameServer implements AutoCloseable {
 		}
 	}
 
+	/** Gives a player whose hero is lost another, in the same public dungeon. */
+	private void anew(Player p, long now) {
+		trips.remove(p.hero);
+		risen.remove(p.hero);
+		lobby.drop(p.session);
+		for (Room r : lobby.rooms()) r.forget(p.hero);
+		again(p, now);
+		party();
+		saveSoon();
+	}
+
+	/** Closes the floors of dead bosses a while after everybody has left them. The next to come finds them as they first were. */
+	private void bosses(long now) {
+		slain.keySet().retainAll(lobby.rooms());
+		for (Lobby.Slot slot : lobby.slots()) {
+			Room room = slot.room();
+			if (!room.slain()) continue;
+			long since = slain.computeIfAbsent(room, r -> now);
+			if (slot.size() > 0 || now - since < BOSS_MS || packs(room)) continue;
+			lobby.close(slot);
+			announce("Something stirs again on floor " + room.depth() + ".");
+			saveSoon();
+		}
+	}
+
+	/** Whether somebody's backpack still lies here. */
+	private boolean packs(Room room) {
+		for (Player p : players.values()) if (room.holdsPack(p.hero)) return true;
+		for (Seat s : away.values()) if (room.holdsPack(s.hero)) return true;
+		return false;
+	}
+
 	/** Gives a player of the last run a new hero of the same class in the next one. */
 	private void again(Player p, long now) {
 		questions.forget(p.hero);
@@ -929,7 +985,7 @@ public final class GameServer implements AutoCloseable {
 		startOver(again);
 		players.put(p.session, again);
 		show(p.session, slot, now);
-		say(again, GLog.POSITIVE + "A new run begins.");
+		say(again, GLog.POSITIVE + (Rules.now().open() ? "A new hero sets out." : "A new run begins."));
 		if (hardcore()) say(again, lives(again));
 	}
 
@@ -1114,6 +1170,10 @@ public final class GameServer implements AutoCloseable {
 		Lobby.Slot slot = lobby.slotOf(p.session);
 		Room room = slot.room();
 		for (Message m : in) {
+			if (m instanceof Messages.Order o && (o.what() == Messages.Order.PAUSE || o.what() == Messages.Order.GO_ON)) {
+				p.paused = o.what() == Messages.Order.PAUSE; // never one too many, or time would stay as it is
+				continue;
+			}
 			if (!p.orders.take(now)) continue;
 			if (m instanceof Messages.Ping x) send(p.session, new Messages.Pong(now, x.clientTime()));
 			else if (m instanceof Messages.Chat x) chat(p.session, p.seat.owner, p.lines, x.text());
@@ -1134,6 +1194,9 @@ public final class GameServer implements AutoCloseable {
 		}
 	}
 
+	/** Whoever has the dungeon to themselves may stop time by opening a window, as in solo play. */
+	private boolean paused() { return players.size() == 1 && players.values().iterator().next().paused; }
+
 	/** Orders lost to a broken rule so far. */
 	public int failures() { return failures; }
 
@@ -1147,8 +1210,8 @@ public final class GameServer implements AutoCloseable {
 		if (p.away && (m instanceof Messages.Move || m instanceof Messages.Act)) return;
 		if (p.afk && (m instanceof Messages.Move || m instanceof Messages.Act || m instanceof Messages.UseItem
 				|| m instanceof Messages.Attack a && a.pressed() || m instanceof Messages.Order o && o.what() != Messages.Order.TALENT)) {
-			back(p);
-			if (m instanceof Messages.Order o && o.what() == Messages.Order.AFK) return;
+			boolean elsewhere = back(p); // and what they asked for was about where they were
+			if (elsewhere || m instanceof Messages.Order o && o.what() == Messages.Order.AFK) return;
 		}
 		if (m instanceof Messages.Move x) {
 			p.wish = new Messages.Act(h.pos % w + Integer.signum(x.dx()), h.pos / w + Integer.signum(x.dy()));
@@ -1192,12 +1255,15 @@ public final class GameServer implements AutoCloseable {
 		party();
 	}
 
-	private void back(Player p) {
+	/** True if they are somewhere else now, in a fight that began without them. */
+	private boolean back(Player p) {
 		p.afk = false;
 		((RtHero) p.hero).spdcoop$afk(false);
-		lobby.slotOf(p.session).room().back(p.hero);
+		boolean joins = lobby.slotOf(p.session).room().back(p.hero);
 		everyone(new Messages.Event(new Messages.Text(GLog.POSITIVE + capital(p.seat.name) + " is back.")));
+		if (joins) say(p, GLog.WARNING + "The boss fight began without you, and you join it.");
 		party();
+		return joins;
 	}
 
 	private static String capital(String name) { return name.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + name.substring(1); }

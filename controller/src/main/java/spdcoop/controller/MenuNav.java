@@ -124,7 +124,7 @@ public final class MenuNav implements Signal.Listener<KeyEvent> {
 
 	/**
 	 * The title's buttons without the icon-only ones (exit, scroll chevron): a frame around an icon
-	 * there reads as noise. Back leaves the game too.
+	 * there reads as noise. Back asks to leave the game too.
 	 */
 	private static List<Spot> wide(List<Spot> all) { return some(all, s -> s.item().width() >= 40); }
 
@@ -164,7 +164,8 @@ public final class MenuNav implements Signal.Listener<KeyEvent> {
 		if (depth > 2) return false;
 		ArrayList<Gizmo> members = ((GroupAccess) g).spdcoop$members();
 		if (members == null) return false;
-		for (Gizmo m : new ArrayList<>(members)) {
+		for (int i = 0; i < members.size(); i++) {
+			Gizmo m = members.get(i);
 			if (m instanceof Window) return true;
 			if (m instanceof Group child && hasWindow(child, depth + 1)) return true;
 		}

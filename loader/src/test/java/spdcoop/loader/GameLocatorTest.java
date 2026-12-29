@@ -2,6 +2,7 @@ package spdcoop.loader;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -79,5 +80,40 @@ class GameLocatorTest {
 		Files.writeString(config, dir.resolve("gone.jar").toString());
 		GameLocator.NotFound e = assertThrows(GameLocator.NotFound.class, () -> GameLocator.locate(null, dir, false));
 		assertTrue(e.getMessage().contains("no longer works"), "unexpected message: " + e.getMessage());
+	}
+
+	@Test
+	void theMacAppIsFoundByItselfAndInItsFolder() throws IOException {
+		Path app = Files.createDirectories(dir.resolve("Shattered Pixel Dungeon.app/Contents/app"));
+		Files.writeString(app.resolve("desktop-9.9.9.jar"), "fake jar");
+		for (Path chosen : new Path[] {dir, dir.resolve("Shattered Pixel Dungeon.app")})
+			assertTrue(assertThrows(GameLocator.NotFound.class, () -> GameLocator.check(chosen)).getMessage().contains("desktop-9.9.9.jar"));
+	}
+
+	@Test
+	void theLinuxDownloadIsFound() throws IOException {
+		Files.writeString(Files.createDirectories(dir.resolve("lib/app")).resolve("desktop-9.9.9.jar"), "fake jar");
+		for (Path chosen : new Path[] {dir, dir.resolve("lib")})
+			assertTrue(assertThrows(GameLocator.NotFound.class, () -> GameLocator.check(chosen)).getMessage().contains("desktop-9.9.9.jar"));
+	}
+
+	@Test
+	void nothingBesideThatWorksIsNull() throws IOException {
+		Files.writeString(dir.resolve("small.jar"), "not the game");
+		Files.writeString(Files.createDirectories(dir.resolve("old/app")).resolve("desktop-1.0.jar"), "another version");
+		assertNull(GameLocator.beside(dir, new java.util.HashSet<>()));
+		assertNull(GameLocator.beside(dir.resolve("gone"), new java.util.HashSet<>()));
+		java.util.Set<String> refused = new java.util.HashSet<>();
+		assertNull(GameLocator.beside(dir, refused));
+		assertEquals(1, refused.size());
+		assertNull(GameLocator.beside(dir, refused));
+		assertEquals(1, refused.size());
+	}
+
+	@Test
+	void aRememberedGameThatIsGoneIsNull() {
+		assertNull(GameLocator.remembered(dir));
+		GameLocator.remember(new GameLocator.Game(dir.resolve("gone.jar"), "4.0.4"), dir);
+		assertNull(GameLocator.remembered(dir));
 	}
 }

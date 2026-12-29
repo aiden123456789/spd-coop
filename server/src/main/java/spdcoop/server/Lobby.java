@@ -4,6 +4,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import java.util.ArrayList;
 import java.util.List;
+import spdcoop.realtime.RtHero;
 
 /**
  * Puts players on floors. A {@link Slot} is one room and the sessions in it. Everyone plays one run:
@@ -73,7 +74,8 @@ public final class Lobby {
 		if (s == null) throw new IllegalArgumentException("session");
 		if (cls == null) throw new IllegalArgumentException("hero class");
 		Slot slot = null;
-		for (Slot each : slots) {
+		// Whoever comes to a public dungeon, or starts over in it, begins at the top like everybody before them.
+		if (!Rules.now().open()) for (Slot each : slots) {
 			if (each.size() > 0 && (slot == null || each.room.depth() < slot.room.depth())) slot = each;
 		}
 		// With nobody else playing, a new hero starts at the top of the run.
@@ -115,6 +117,13 @@ public final class Lobby {
 		to.players.add(s);
 		to.heroes.add(h);
 		return to;
+	}
+
+	/** How many heroes of the run are up and at the keyboard, on any floor. */
+	int playing() {
+		int n = 0;
+		for (Slot each : slots) for (Hero h : each.heroes) if (h.isAlive() && !((RtHero) h).spdcoop$afk()) n++;
+		return n;
 	}
 
 	private Slot at(int depth, int branch) {

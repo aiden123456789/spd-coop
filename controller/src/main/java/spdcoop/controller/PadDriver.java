@@ -10,6 +10,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.AlchemyScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.CellSelector;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.TitleScene;
 import com.shatteredpixel.shatteredpixeldungeon.ui.ActionIndicator;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Button;
 import com.shatteredpixel.shatteredpixeldungeon.ui.InventoryPane;
@@ -44,6 +45,7 @@ import spdcoop.api.ClassItem;
 import spdcoop.api.HeroControl;
 import spdcoop.api.HeroControls;
 import spdcoop.api.LockOn;
+import spdcoop.api.Talk;
 import spdcoop.base.Refill;
 import spdcoop.controller.logic.FreeButtons;
 import spdcoop.controller.logic.HighlightNav;
@@ -131,7 +133,7 @@ final class PadDriver {
 	/** What is aimed came from this button, so the button also fires it. Null for none of these. */
 	private String aimedBy;
 	/** The hero's window or the journal, and the pause menu or the attack mode. */
-	private final TapHold hero = new TapHold(), pause = new TapHold();
+	private final TapHold hero = new TapHold(), pause = new TapHold(), talk = new TapHold();
 	/** Where the left stick pointed last, and how long ago in seconds. */
 	private float wayX, wayY, sinceWay = WAY;
 	/** How long the cursor's stick has been pushed without a cursor, and how long the cursor has been left alone, in seconds. */
@@ -169,7 +171,7 @@ final class PadDriver {
 			putting = null;
 			paneAfter = null;
 			places.clear();
-			for (TapHold b : new TapHold[] {inventory, heal, ranged, ability, hero, pause}) b.forget();
+			for (TapHold b : new TapHold[] {inventory, heal, ranged, ability, hero, pause, talk}) b.forget();
 			items.clear();
 			sinceWay = WAY;
 			searchFor = aimFor = 0;
@@ -200,6 +202,7 @@ final class PadDriver {
 		ended(s, dungeon, window == null);
 		if (window != null) pause.forget();
 		if (window != null || inPane) {
+			talk.forget();
 			heal.forget();
 			ranged.forget();
 			ability.forget();
@@ -343,7 +346,8 @@ final class PadDriver {
 		steps(pad);
 		if (pad.pressed(PadAction.SELECT)) selectInMenu();
 		MenuNav.refresh();
-		if (pad.pressed(PadAction.BACK) && !MenuNav.letGo()) GameKeys.tap(SPDAction.BACK);
+		if (!pad.pressed(PadAction.BACK) || MenuNav.letGo()) return;
+		if (!(Game.scene() instanceof TitleScene) || !Quit.asks()) GameKeys.tap(SPDAction.BACK);
 	}
 
 	private void window(PadReader pad, Window w) {
@@ -483,8 +487,10 @@ final class PadDriver {
 		int slots = pressed(pad, PadAction.SLOT_LEFT, PadAction.SLOT_RIGHT);
 		if (slots != 0 && Dungeon.hero.isAlive()) alongTools(slots);
 		inventoryButton(pad, pane);
-		if (pad.pressed(PadAction.BACK)) back();
-		else if (pad.pressed(PadAction.SELECT)) select();
+		if (pad.pressed(PadAction.BACK)) {
+			if (back()) talk.press();
+		} else if (pad.pressed(PadAction.SELECT)) select();
+		if (talk.frame(pad.held(PadAction.BACK), Game.elapsed) == TapHold.Did.HOLD || pad.pressed(PadAction.CHAT)) chat(); // the fallen may write too
 		HeroControl control = HeroControls.get();
 		pauseButton(pad, control);
 		if (inPane) return;
@@ -988,7 +994,8 @@ final class PadDriver {
 		firingAt = null;
 	}
 
-	private void back() {
+	/** True if there was nothing to go back from. */
+	private boolean back() {
 		burst = false;
 		if (aiming()) {
 			GameScene.cancel();
@@ -1000,8 +1007,12 @@ final class PadDriver {
 			GameScene.cancel();
 		} else {
 			closePane(); // it may still be open from before
+			return true;
 		}
+		return false;
 	}
+
+	private static void chat() { if (Talk.open != null && Talk.company.getAsBoolean() && !GameScene.showingWindow()) Talk.open.run(); }
 
 	/** An item or ability waits for a cell (the usual listener asks for nothing). */
 	static boolean aiming() {
