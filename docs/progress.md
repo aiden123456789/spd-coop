@@ -815,6 +815,13 @@ Not checked: two computers, the firewall prompt.
 - Since 2026-12-27 his spells do 10 more (`EXTRA_SPELL`), so fire, frost and blindness do 10. His fists still do 5 more.
 - Checks: `UiScaleTest`, `ShopkeeperCheck` +4 and all of it passed. The setting has not been seen in a window yet.
 
+## A tougher shopkeeper (2026-12-29)
+
+- An angry shopkeeper has 10% more health and armor and 20% more dodge than the best of his region (`AngryShopkeeper.HEALTH`, `ARMOR`,
+  `DODGE`), and the game's boss health bar while he fights. A window in a network game puts the bar up when it reads him, as it does
+  for the game's own bosses. A fight that is already in a save keeps the health it had.
+- Checks: `ShopkeeperCheck`. The bar has not been seen in a window.
+
 ## Effects in multiplayer, and the cursed wand that holds its user. Built 2026-12-27
 
 - The host only told of bolts, thrown items, sprites, text and sounds. Whatever else the rules draw was lost: beams (disintegration),

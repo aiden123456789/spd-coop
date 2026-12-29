@@ -77,10 +77,10 @@ final class ShopkeeperCheck {
 			speed = Math.max(speed, m.speed());
 			names.add(m.getClass().getSimpleName());
 		}
-		r.check("floor " + depth + " shopkeeper has his region's best stats",
-				k.HT == hp && k.HP == hp && k.attackSkill(null) == acc && k.defenseSkill == dodge && k.speed() == speed
+		r.check("floor " + depth + " shopkeeper has his region's best stats, with a tenth more health and a fifth more dodge",
+				k.HT == Math.round(hp * 1.1f) && k.HP == k.HT && k.attackSkill(null) == acc && k.defenseSkill == Math.round(dodge * 1.2f) && k.speed() == speed
 						&& g.firstFloor == (depth == 20 ? 16 : depth) && !g.spells.isEmpty(),
-				"HP " + k.HT + ", accuracy " + acc + ", dodge " + dodge + ", speed " + speed + ", hits like " + g.strongest.getClass().getSimpleName()
+				"HP " + k.HT + " of " + hp + ", accuracy " + acc + ", dodge " + k.defenseSkill + " of " + dodge + ", speed " + speed + ", hits like " + g.strongest.getClass().getSimpleName()
 						+ ", armor like " + g.toughest.getClass().getSimpleName() + ", casts " + g.spells + "; from " + names);
 		int[] his = {999, 0}, theirs = {999, 0};
 		for (int i = 0; i < 20_000; i++) {
@@ -90,6 +90,12 @@ final class ShopkeeperCheck {
 			theirs[0] = Math.min(theirs[0], y);
 			theirs[1] = Math.max(theirs[1], y);
 		}
+		long own = 0, best = 0;
+		for (int i = 0; i < 200_000; i++) {
+			own += k.drRoll();
+			best += g.toughest.drRoll();
+		}
+		r.check("floor " + depth + " shopkeeper has a tenth more armor", best == 0 ? own == 0 : Math.abs(own / (float) best - 1.1f) < 0.02f, own / 200_000f + " for " + best / 200_000f);
 		r.check("floor " + depth + " shopkeeper hits for 5 more", his[0] == theirs[0] + 5 && his[1] == theirs[1] + 5,
 				his[0] + " to " + his[1] + ", " + g.strongest.getClass().getSimpleName() + " " + theirs[0] + " to " + theirs[1]);
 	}
