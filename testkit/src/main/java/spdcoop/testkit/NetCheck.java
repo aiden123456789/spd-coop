@@ -75,6 +75,8 @@ final class NetCheck {
 
 	static final class Client {
 		final WsConnection conn;
+		/** Waits in the lobby until told to go down. */
+		final boolean stays;
 		Messages.Welcome welcome;
 		Messages.Snapshot snapshot;
 		String refused;
@@ -124,7 +126,8 @@ final class NetCheck {
 		Client(int port, String name, String password, int proto, String cls, String token) throws IOException {
 			conn = WsConnection.connect("127.0.0.1", port, 5000);
 			send(new Messages.Hello(proto, "4.0.4", name, password, cls, token));
-			if (!List.of("gil", "hal", "ida").contains(name)) enter();
+			stays = List.of("gil", "hal", "ida").contains(name);
+			if (!stays) enter();
 		}
 
 		/** Everybody goes straight down, but for gil, hal and ida, who wait in the lobby first. */
@@ -339,7 +342,8 @@ final class NetCheck {
 	private Client join(String name, String password, int proto) throws IOException, InterruptedException {
 		Client c = new Client(server.port(), name, password, proto, name.equals("bob") ? "MAGE" : "WARRIOR");
 		clients.add(c);
-		until(2000, () -> c.refused != null || c.party > 0);
+		// The lobby counts them before they go down, which is a message of its own and can come a beat later.
+		until(2000, () -> c.refused != null || c.party > 0 && (c.stays || c.snapshot != null));
 		return c;
 	}
 
