@@ -125,6 +125,23 @@ class AttackGateTest {
         assertTrue(other.ready(0f));
     }
 
+    // Rule 7: being provoked ends a wind-up, and never a cooldown.
+    @Test
+    void rule7ProvokedEndsOnlyTheWindup() {
+        AttackGate gate = new AttackGate();
+        assertFalse(gate.provoke(1f));
+        gate.engage(5f, 2f);
+        assertTrue(gate.provoke(5.5f));
+        assertTrue(gate.ready(5.5f));
+        gate.attacked(5.5f, 1f);
+        assertFalse(gate.provoke(6f));
+        assertFalse(gate.ready(6f));
+        gate.disengage();
+        gate.engage(6f, 0f);
+        assertFalse(gate.provoke(6f));
+        assertEquals(6.5f, gate.readyAt(), EPS);
+    }
+
     private static float gate(AttackGate gate) {
         return gate.readyAt();
     }

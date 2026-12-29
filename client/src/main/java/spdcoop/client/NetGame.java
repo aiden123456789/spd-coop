@@ -87,6 +87,7 @@ import spdcoop.realtime.logic.Move;
 import spdcoop.realtime.mixin.ActorStatics;
 import spdcoop.realtime.ui.TurnList;
 import spdcoop.realtime.ui.TurnTrack;
+import spdcoop.realtime.ui.WalkMark;
 import spdcoop.server.Carried;
 import spdcoop.server.FloorNews;
 import spdcoop.server.Fx;
@@ -367,6 +368,7 @@ public final class NetGame {
 		if (current.lookedAway()) return;
 		current.send(new Messages.Act(cell % w, cell / w));
 		current.steps.asked(RealTime.replicaTime);
+		WalkMark.to(cell);
 	}
 
 	/**

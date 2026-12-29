@@ -22,6 +22,12 @@ public interface RtMob {
 	int spdcoop$steppedFrom();
 	float spdcoop$steppedAt();
 	void spdcoop$stepped(int from, float at);
+	/** Its turn begins. */
+	void spdcoop$turnBegins();
+	/** A hero has just struck at it. */
+	void spdcoop$provoke();
+	/** Whether it strikes without a wind-up this turn: its last turn was a step, or it has been struck at since. */
+	boolean spdcoop$strikesAtOnce();
 	/** A hero's chance to surprise this enemy, by the hero's actor id. */
 	Ambush spdcoop$ambush(int hero);
 	/** Leftover fraction of a whole-number turn counter. */

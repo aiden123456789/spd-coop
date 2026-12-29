@@ -1,5 +1,6 @@
 package spdcoop.realtime.mixin;
 
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroAction;
@@ -32,6 +33,7 @@ import spdcoop.realtime.logic.Glance;
 import spdcoop.realtime.logic.PressBuffer;
 import spdcoop.realtime.logic.RestRegen;
 import spdcoop.realtime.logic.TurnMeter;
+import spdcoop.realtime.ui.WalkMark;
 
 @Mixin(Hero.class)
 public abstract class HeroMixin implements RtHero {
@@ -205,6 +207,7 @@ public abstract class HeroMixin implements RtHero {
 	private void spdcoop$otherWish(int cell, CallbackInfoReturnable<Boolean> cir) {
 		Acts.forget((Hero) (Object) this);
 		Veins.wanted((Hero) (Object) this, cell);
+		if ((Object) this == Dungeon.hero && !RealTime.inRoom()) WalkMark.to(cell);
 	}
 
 	/** What the player asked for begins now, and from here on goes by the usual rules. */
@@ -215,7 +218,9 @@ public abstract class HeroMixin implements RtHero {
 	@Inject(method = "interrupt", at = @At("HEAD"), cancellable = true)
 	private void spdcoop$keepStep(CallbackInfo ci) {
 		Hero self = (Hero) (Object) this;
-		if (RealTime.active() && self.curAction != null && (self.curAction == spdcoop$asked || Beats.waits(self) || RealTime.world() <= spdcoop$heldUntil + 2 * RealTime.DT)) ci.cancel();
+		// An enemy strikes as soon as it has walked up. Who was told to strike it still does.
+		if (RealTime.active() && self.curAction instanceof HeroAction.Attack a && a.target != null && a.target.isAlive() && self.canAttack(a.target)) ci.cancel();
+		else if (RealTime.active() && self.curAction != null && (self.curAction == spdcoop$asked || Beats.waits(self) || RealTime.world() <= spdcoop$heldUntil + 2 * RealTime.DT)) ci.cancel();
 	}
 
 	/** Every step ends the fight, unless it was a step towards the enemy, and picks up what is there. */

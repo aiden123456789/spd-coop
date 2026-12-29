@@ -51,6 +51,7 @@ import spdcoop.realtime.ui.RangedBox;
 import spdcoop.realtime.ui.TurnCircle;
 import spdcoop.realtime.ui.TurnList;
 import spdcoop.realtime.ui.TurnTrack;
+import spdcoop.realtime.ui.WalkMark;
 
 @Mixin(GameScene.class)
 public abstract class GameSceneMixin extends PixelScene {
@@ -59,6 +60,7 @@ public abstract class GameSceneMixin extends PixelScene {
 	@Shadow private InventoryPane inventory;
 	@Shadow private static Thread actorThread;
 	@Shadow private Group overFogEffects;
+	@Shadow private Group terrain;
 
 	@Unique private AttackModeButton spdcoop$modeButton;
 	@Unique private Signal.Listener<KeyEvent> spdcoop$keys;
@@ -161,6 +163,7 @@ public abstract class GameSceneMixin extends PixelScene {
 		add(border);
 		overFogEffects.add(new TurnCircle());
 		overFogEffects.add(new LockMark());
+		terrain.add(new WalkMark()); // on the floor, under everything that lies or stands there
 		add(new TargetView(status, inventory, menu));
 		QuickKeys.clear();
 		HoldKey.HEAL.forget();

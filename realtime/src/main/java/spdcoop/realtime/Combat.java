@@ -227,14 +227,19 @@ public final class Combat {
 
 	// ---- enemies ----
 
-	/** Wraps every place an enemy starts an attack: wind-up on contact, then its own attack delay. */
+	/**
+	 * Wraps every place an enemy starts an attack: wind-up on contact, then its own attack delay. In a fight that goes by turns,
+	 * an enemy that has just walked up needs no wind-up, since its step took a turn already, and neither does one that has been
+	 * struck at. Both are as in the original. With a wind-up a hero could strike, step back, let it follow and strike again for
+	 * ever without being hit.
+	 */
 	public static boolean enemyAttack(Mob m, Char enemy, java.util.function.BooleanSupplier attack) {
 		if (!RealTime.active()) return attack.getAsBoolean();
 		AttackGate gate = ((RtMob) m).spdcoop$gate();
 		float world = RealTime.world();
 		boolean beat = Beats.keeps(m);
-		float windup = Balance.get().enemyWindup();
-		gate.engage(world, beat ? ((RtMob) m).spdcoop$beat().end(world, windup) - world : windup);
+		float windup = beat && ((RtMob) m).spdcoop$strikesAtOnce() ? 0 : Balance.get().enemyWindup();
+		gate.engage(world, beat && windup > 0 ? ((RtMob) m).spdcoop$beat().end(world, windup) - world : windup);
 		if (!gate.ready(world)) {
 			if (beat) { // nobody walks off between two beats
 				((RtActor) m).spdcoop$rtTime(gate.readyAt());
@@ -250,6 +255,13 @@ public final class Combat {
 		float cooldown = enemyCooldown(m);
 		gate.attacked(world, beat ? ((RtMob) m).spdcoop$beat().end(world, cooldown) - world : cooldown);
 		return result;
+	}
+
+	/** A hero has struck at this enemy. In a fight that goes by turns it answers in the same turn, even if it was still winding up. */
+	public static void provoked(Mob m) {
+		RtMob x = (RtMob) m;
+		x.spdcoop$provoke();
+		if (Beats.keeps(m) && x.spdcoop$gate().provoke(RealTime.world())) ((RtActor) m).spdcoop$rtTime(RealTime.world());
 	}
 
 	/** Whether a once-per-turn random roll should happen on this (possibly short) turn. */
