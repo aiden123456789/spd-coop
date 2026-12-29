@@ -56,10 +56,10 @@ public final class SpellPages {
 	}
 
 	/**
-	 * Places everything from {@code top} down, and shows the page of this kind, or the first one for null. {@code words} go on every page
+	 * Places everything from {@code top} down, and shows the first page. {@code words} go on every page
 	 * with spells, and {@code last} below the kinds. Either may be null.
 	 */
-	public void open(float top, RenderedTextBlock words, Component last, SpellKind first) {
+	public void open(float top, RenderedTextBlock words, Component last) {
 		List<Gizmo> page = page(null);
 		float y = top;
 		int half = (WIDTH - GAP) / 2, i = 0;
@@ -88,7 +88,7 @@ public final class SpellPages {
 		ends.put(null, y - GAP);
 		if (words != null) words.maxWidth(WIDTH);
 		for (SpellKind k : spells.keySet()) lay(k, top, words);
-		show(spells.containsKey(first) ? first : null);
+		turn(null);
 	}
 
 	private void lay(SpellKind k, float top, RenderedTextBlock words) {
@@ -136,9 +136,6 @@ public final class SpellPages {
 		ends.put(k, y + BUTTON + LABEL + 1);
 	}
 
-	/** Turns to this page, or back to the first one for null. */
-	private void turn(SpellKind to) { show(to); }
-
 	/** Back to the kinds. False if they are on the screen already. */
 	public boolean back() {
 		if (now == null) return false;
@@ -146,10 +143,8 @@ public final class SpellPages {
 		return true;
 	}
 
-	/** The kind whose spells are on the screen, or null. */
-	public SpellKind now() { return now; }
-
-	private void show(SpellKind to) {
+	/** Turns to this page, or back to the first one for null. */
+	private void turn(SpellKind to) {
 		now = to;
 		// Some parts are on several pages.
 		for (List<Gizmo> page : pages.values()) for (Gizmo g : page) g.visible = g.active = false;

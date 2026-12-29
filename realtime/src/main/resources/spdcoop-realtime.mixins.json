@@ -67,6 +67,7 @@
     "TransfuseMixin",
     "StasisSpellMixin",
     "SpellAccess",
+    "SpellTipMixin",
     "SpellbookMixin"
   ],
   "client": [

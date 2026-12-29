@@ -1,6 +1,7 @@
 package spdcoop.controller;
 
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
+import com.shatteredpixel.shatteredpixeldungeon.ui.Button;
 import com.shatteredpixel.shatteredpixeldungeon.ui.OptionSlider;
 import com.shatteredpixel.shatteredpixeldungeon.ui.ScrollPane;
 import com.watabou.input.PointerEvent;
@@ -13,8 +14,11 @@ import com.watabou.utils.PointF;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
+import spdcoop.api.Tipped;
 import spdcoop.api.MainButton;
 import spdcoop.controller.logic.HighlightNav;
+import spdcoop.controller.mixin.ButtonAccess;
+import spdcoop.controller.mixin.HoverAccess;
 import spdcoop.controller.mixin.SliderAccess;
 
 /**
@@ -51,7 +55,24 @@ final class Focus {
 	Group root() { return root; }
 	Spot current() { return current; }
 	List<Spot> spots() { return usable.apply(Spot.in(root)); }
-	void hide() { frame.hide(); }
+	void hide() {
+		tip(null);
+		frame.hide();
+	}
+
+	/** The button whose tooltip this has brought up. */
+	private Button tipped;
+
+	/** Brings up the tooltip of what the controller has marked, for those that have a lot to say, and takes away the one before. */
+	private void tip(Spot on) {
+		Button b = on != null && on.item() instanceof Tipped && on.item() instanceof Button x ? x : null;
+		if (b == tipped) return;
+		if (tipped != null) tipped.killTooltip();
+		tipped = b;
+		if (b == null) return;
+		b.killTooltip(); // a mouse may have left one
+		((HoverAccess) ((ButtonAccess) b).spdcoop$area()).spdcoop$hover(null);
+	}
 
 	/** Begins anew the next time, as after another tab was opened. */
 	void forget() {
@@ -67,7 +88,7 @@ final class Focus {
 		if (all.isEmpty()) {
 			current = null;
 			holding = false;
-			frame.hide();
+			hide();
 			return;
 		}
 		if (away != null && all.contains(away)) {
@@ -94,6 +115,7 @@ final class Focus {
 	/** The mouse is what is used: the frame goes where that is, or away. False if it is on nothing a controller can go to. */
 	boolean hover() {
 		letGo();
+		tip(null);
 		PointF mouse = PointerEvent.currentHoverPos();
 		if ((look -= Game.elapsed) > 0 && mouse.x == restX && mouse.y == restY) return false; // most of the time, over the dungeon
 		look = 0;
@@ -101,7 +123,7 @@ final class Focus {
 		for (Spot s : Spot.in(root)) if (s.under(mouse)) on = s; // the last one is on top
 		if (on != null) {
 			current = on;
-			draw();
+			draw(false); // the mouse brings up its own tooltips
 			return true;
 		}
 		for (PointerArea a : Spot.areas(root)) {
@@ -140,11 +162,14 @@ final class Focus {
 		return best;
 	}
 
-	private void draw() {
+	private void draw() { draw(true); }
+
+	private void draw(boolean tips) {
 		look = 0;
 		last = current.box();
 		if (current.inView()) frame.show(last, current.camera(), holding);
 		else frame.hide();
+		if (tips) tip(current.inView() ? current : null);
 	}
 
 	/** One step in a direction. */

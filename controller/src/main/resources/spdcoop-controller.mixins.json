@@ -23,6 +23,7 @@
     "StickMixin",
     "WindowNavMixin",
     "ButtonAccess",
+    "HoverAccess",
     "PadFrameMixin",
     "PadHintsMixin",
     "KeyNamesMixin",

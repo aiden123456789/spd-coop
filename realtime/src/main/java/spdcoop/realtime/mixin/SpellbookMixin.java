@@ -22,9 +22,6 @@ import spdcoop.realtime.ui.SpellPages;
 @Mixin(WndClericSpells.class)
 abstract class SpellbookMixin extends Window {
 	@Unique private SpellPages spdcoop$pages;
-	/** The book that was opened last. Its other side is a window of its own, and opens at the same page. */
-	@Unique private static Window spdcoop$last;
-	@Unique private static SpellPages spdcoop$lastPages;
 
 	@Inject(method = "<init>", at = @At("TAIL"))
 	private void spdcoop$sort(HolyTome tome, Hero cleric, boolean info, CallbackInfo ci) {
@@ -41,11 +38,11 @@ abstract class SpellbookMixin extends Window {
 			else if (g instanceof RenderedTextBlock t) words = t;
 		}
 		if (words == null || corner == null || title == null) return;
-		corner.setRect(pages.width() - 16, 0, 16, 16);
-		pages.open(title.bottom() + 4, words, null, spdcoop$last != null && spdcoop$last.parent != null ? spdcoop$lastPages.now() : null);
+		// It turned the book to a side that explains the spells. Their tooltips do that.
+		remove(corner);
+		corner.destroy();
+		pages.open(title.bottom() + 4, words, null);
 		spdcoop$pages = pages;
-		spdcoop$last = this;
-		spdcoop$lastPages = pages;
 	}
 
 	/** From the spells of a kind this goes back to the kinds, and from there it closes the book. */

@@ -14,6 +14,7 @@ import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
 import com.shatteredpixel.shatteredpixeldungeon.windows.IconTitle;
 import com.watabou.noosa.NinePatch;
 import spdcoop.api.SpellSlots;
+import spdcoop.api.Tipped;
 
 /** The tome was picked for a quickslot: asks which of its spells goes there, or the whole book. */
 public final class WndSpellSlot extends Window {
@@ -47,12 +48,12 @@ public final class WndSpellSlot extends Window {
 			}
 		};
 		add(all);
-		pages.open(title.bottom() + 4, null, all, null);
+		pages.open(title.bottom() + 4, null, all);
 	}
 
 	@Override public void onBackPressed() { if (!pages.back()) super.onBackPressed(); }
 
-	private final class Pick extends IconButton {
+	private final class Pick extends IconButton implements Tipped {
 		private final int slot;
 		private final ClericSpell spell;
 		private NinePatch back;
