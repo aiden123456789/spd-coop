@@ -1,4 +1,5 @@
-# Builds the jar that players download, makes an app of it for every system, tries both there, and for a version tag makes a draft of a release.
+# Builds the jar that players download, makes an app of it for every system, and tries both there.
+# The newest build of main is released without waiting for the tries. A version tag makes a draft of a release, and only if all of them pass.
 # The game itself is downloaded from its own releases for this, and never uploaded.
 name: Build
 on:
@@ -50,9 +51,58 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+  app:
+    name: App for ${{ matrix.name }}
+    needs: build
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows, os: windows-2025 }
+          - { name: Apple Mac, os: macos-26 }
+          - { name: Intel Mac, os: macos-15-intel }
+          - { name: Linux, os: ubuntu-24.04 }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: spd-coop
+          path: play here
+      - name: Make the app from the same jar
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/game.jar" "$GAME/ShatteredPD-v4.0.4-Java.jar"
+          sum=$( (sha256sum "$RUNNER_TEMP/game.jar" 2>/dev/null || shasum -a 256 "$RUNNER_TEMP/game.jar") | tr -d '\\' | cut -d' ' -f1)
+          [ "$sum" = "$GAME_JAR_SHA256" ]
+          [ "$RUNNER_OS" = Windows ] && export SPD_GAME_JAR="$(cygpath -m "$RUNNER_TEMP/game.jar")" || export SPD_GAME_JAR="$RUNNER_TEMP/game.jar"
+          ./gradlew releaseApp "-Preleased=$(ls "play here"/spd-coop-*-Java.jar)" --console=plain
+          case "$RUNNER_OS" in
+            Windows) powershell -NoProfile -Command "Expand-Archive (Get-Item dist/spd-coop-*.zip) 'play here'" ;;
+            macOS) ditto -x -k dist/spd-coop-*.zip "play here"
+              codesign --verify --deep --strict --verbose=2 "play here/spd-coop.app" ;;
+            *) unzip -q dist/spd-coop-*.zip -d "play here" ;;
+          esac
+          inside=$(find "play here" -path '*app/spd-coop-*-Java.jar')
+          cmp "$inside" "$(ls "play here"/spd-coop-*-Java.jar)"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: spd-coop for ${{ matrix.name }}
+          path: dist/spd-coop-*.zip
+          if-no-files-found: error
+
   try:
     name: Try on ${{ matrix.name }}
-    needs: build
+    needs: [build, app]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
     strategy:
@@ -84,26 +134,17 @@ jobs:
         with:
           name: test-kit
           path: test-kit
-      - name: Make the app from the same jar
-        run: |
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/game.jar" "$GAME/ShatteredPD-v4.0.4-Java.jar"
-          sum=$( (sha256sum "$RUNNER_TEMP/game.jar" 2>/dev/null || shasum -a 256 "$RUNNER_TEMP/game.jar") | tr -d '\\' | cut -d' ' -f1)
-          [ "$sum" = "$GAME_JAR_SHA256" ]
-          [ "$RUNNER_OS" = Windows ] && export SPD_GAME_JAR="$(cygpath -m "$RUNNER_TEMP/game.jar")" || export SPD_GAME_JAR="$RUNNER_TEMP/game.jar"
-          ./gradlew releaseApp "-Preleased=$(ls "play here"/spd-coop-*-Java.jar)" --console=plain
-          case "$RUNNER_OS" in
-            Windows) powershell -NoProfile -Command "Expand-Archive (Get-Item dist/spd-coop-*.zip) 'play here'" ;;
-            macOS) ditto -x -k dist/spd-coop-*.zip "play here"
-              codesign --verify --deep --strict --verbose=2 "play here/spd-coop.app" ;;
-            *) unzip -q dist/spd-coop-*.zip -d "play here" ;;
-          esac
-          inside=$(find "play here" -path '*app/spd-coop-*-Java.jar')
-          cmp "$inside" "$(ls "play here"/spd-coop-*-Java.jar)"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: spd-coop for ${{ matrix.name }}
-          path: dist/spd-coop-*.zip
-          if-no-files-found: error
+          path: app
+      - name: Unpack the app
+        run: |
+          case "$RUNNER_OS" in
+            Windows) powershell -NoProfile -Command "Expand-Archive (Get-Item app/spd-coop-*.zip) 'play here'" ;;
+            macOS) ditto -x -k app/spd-coop-*.zip "play here" ;;
+            *) unzip -q app/spd-coop-*.zip -d "play here" ;;
+          esac
       - name: Put the game beside it
         run: |
           case "$RUNNER_OS" in
@@ -135,7 +176,7 @@ jobs:
 
   release:
     if: github.ref_type == 'tag'
-    needs: [build, try]
+    needs: [build, app, try]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -167,10 +208,10 @@ jobs:
           gh release create "$TAG" --draft --verify-tag --title "spd-coop ${TAG#v}" --notes-file notes.md
           bash ../packaging/release/upload.sh "$TAG" "${files[@]}"
 
-  # The newest build of main, as a normal release: what launchers offer to players (brandoncamp16, 2026-12-29).
+  # The newest build of main, as a normal release: what launchers offer to players. It does not wait for the tries (brandoncamp16, 2026-12-29).
   preview:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [build, try]
+    needs: [build, app]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:

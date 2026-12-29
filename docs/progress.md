@@ -1000,7 +1000,8 @@ Not checked: two computers, the firewall prompt.
 
 ## Releases come from `main`, 2026-12-29
 
-- What passes on `main` replaces the release `preview`, and launchers offer it to players. `brandon` is still built and tried, and no longer released.
+- What builds on `main` replaces the release `preview`, and launchers offer it to players. The tries on each system still run, and only a numbered
+  release waits for them. `brandon` is still built and tried, and no longer released.
 - The items on free buttons came in from `main`. Checks: all headless parts. Not tried with a controller together with this branch.
 
 ## What is left
