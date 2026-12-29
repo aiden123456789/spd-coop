@@ -7,6 +7,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Frost;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Paralysis;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.TimeStasis;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.CrystalGuardian;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.TimekeepersHourglass;
 import java.util.List;
@@ -103,8 +104,14 @@ public final class Pace {
 
 	/** An enemy, asleep or not, but no statue or other thing that only stands there. */
 	private static boolean threat(Mob m) {
-		return m.isAlive() && m.alignment == Char.Alignment.ENEMY && m.state != m.PASSIVE;
+		return m.isAlive() && m.alignment == Char.Alignment.ENEMY && m.state != m.PASSIVE && !resting(m);
 	}
+
+	/**
+	 * A guardian of the crystal cavern that sleeps, or lies in pieces. The cavern is open and full of them, so with one in
+	 * sight nearly always, all the mining there would go at the pace of a fight.
+	 */
+	private static boolean resting(Mob m) { return m instanceof CrystalGuardian g && (g.state == g.SLEEPING || g.recovering()); }
 
 	private static boolean after(Mob m, Hero h) {
 		return threat(m) && m.state == m.HUNTING && m.isTargeting(h);

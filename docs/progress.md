@@ -1034,6 +1034,22 @@ Not checked: two computers, the firewall prompt.
 - Hosts still tell of the damage that is dealt (`KIND_HIT`), as the protocol has not changed, but no window shows it.
 - Checks: `TurnLogTest`, `PadReaderTest`, `PadSheetTest`. The settings have not been seen on a screen.
 
+## Bugs from playing together (2026-12-29)
+
+- The red flash and the low-health sounds go only to the player who was hurt (`Stage.privately`, `OwnPainMixin`).
+- The altar: a window that took a slain, marked creature away ran the game's own end of its effects, which fed the window's
+  copy of the sacrificial fire a second time. That copy was used up before the host's and laid down a prize that nobody could pick
+  up. Windows now take effects off without their rules (`Carried.strip`). The host gives each hero a prize of their own.
+- Creatures standing in the wrong place on one screen, three causes: a push still on the screen put its creature back after a
+  teleport (`FxPlayer.flying`); one change that failed lost all others in the same message (`NetGame`); and nothing ever put it
+  right. The host now repeats where everyone is every 80 beats, and `Astray` moves a sprite that stands still in another cell.
+- An effect that was updated lost its hold on its own sparkles, so they stayed for ever (Aura of Protection). `Carried.copy`
+  keeps what a window made itself.
+- Lay on Hands is aimed like Bless, but only at who stands beside the cleric (`Friends.ask(l, true)`, `usable` is `[2]`).
+- Mining takes 0.3 s (`hero.mine` in `balance.json`) instead of 1 s outside a fight, for as much food. Guardians of the crystal
+  cavern that sleep or lie in pieces no longer count as a fight. In a fight mining is still a turn.
+- Not tried in a real window: the push, the sprites put right and the sparkles.
+
 ## What is left
 
 - Phase 5: five people playing a run to its end. Playable monsters become a mod of their own, later.

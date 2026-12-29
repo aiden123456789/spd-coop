@@ -273,6 +273,27 @@ public final class Stage {
 		fx(Fx.BLOOD, out);
 	}
 
+	/** While something is only for one player to see and hear, their hero. */
+	private static Hero only;
+
+	/** The hero whose player alone is shown what the rules do now, or null. */
+	public static Hero only() { return only; }
+
+	/** Runs something that nobody but this hero's player sees and hears. */
+	public static void privately(Hero h, Runnable what) {
+		Runnable r = () -> {
+			Hero before = only;
+			only = h;
+			try {
+				what.run();
+			} finally {
+				only = before;
+			}
+		};
+		if (turn == null || Dungeon.hero == h) r.run();
+		else turn.accept(h, r);
+	}
+
 	/** Whether what the rules do now is to be seen by more than the hero it is about. A flash from a scroll is not. */
 	public static int forAll() { return spdcoop.realtime.RealTime.acting() instanceof Hero ? 0 : 1; }
 

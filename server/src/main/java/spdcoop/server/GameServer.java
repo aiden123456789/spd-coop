@@ -191,8 +191,8 @@ public final class GameServer implements AutoCloseable {
 	private Listing listing = new Listing();
 	private final WsServer socket;
 	private final Server server = new Server();
-	/** Something to show or play, the floor it happened on and the hero whose turn it was about. */
-	private record Shown(Messages.GameEvent event, Level floor, Hero about) {}
+	/** Something to show or play, the floor it happened on, the hero whose turn it was about, and the only hero it is for, or null. */
+	private record Shown(Messages.GameEvent event, Level floor, Hero about, Hero only) {}
 	/** What happened since the last report. Orders and answers cause some of it before a floor's own step. */
 	private final List<Shown> events = new ArrayList<>();
 	private final Lobby lobby;
@@ -1349,6 +1349,7 @@ public final class GameServer implements AutoCloseable {
 		});
 		for (Session s : slot.players()) {
 			for (Shown e : events) {
+				if (e.only() != null && e.only() != slot.heroOf(s)) continue;
 				if (e.floor() != room.level() || e.event() instanceof Messages.Sound && !sees(slot.heroOf(s), e.about())) continue;
 				send(s, new Messages.Event(e.event()));
 			}
@@ -1360,7 +1361,7 @@ public final class GameServer implements AutoCloseable {
 		}
 	}
 
-	private void show(Messages.GameEvent e) { events.add(new Shown(e, Dungeon.level, Dungeon.hero)); }
+	private void show(Messages.GameEvent e) { events.add(new Shown(e, Dungeon.level, Dungeon.hero, Stage.only())); }
 
 	private static boolean sees(Hero h, Hero about) {
 		return h == about || about == null || h.fieldOfView != null && about.pos < h.fieldOfView.length && h.fieldOfView[about.pos];

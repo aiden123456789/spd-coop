@@ -2,6 +2,7 @@
  "hero": {
   "step": 0.15,
   "attack": 1.0,
+  "mine": 0.3,
   "combatTurn": 0.75
  },
  "enemy": {

@@ -38,6 +38,10 @@ final class Broadcaster {
 
 	private static final Beat NONE = new Beat(-1, 0);
 
+	/** Every so many looks the windows are told where everybody is, moved or not, so that no mistake in one lasts. */
+	private static final int REPEAT = 80;
+	private int looks;
+
 	private Map<Integer, Seen> last = new HashMap<>();
 	/** For every hero, cell to what tells one heap from another, cheap enough to look at on every beat. */
 	private final Map<Integer, Map<Integer, List<Object>>> heaps = new HashMap<>();
@@ -47,6 +51,7 @@ final class Broadcaster {
 		int w = room.level().width();
 		Map<Integer, Seen> now = new HashMap<>();
 		List<Delta.Change> out = new ArrayList<>();
+		boolean all = ++looks % REPEAT == 0;
 		for (Char c : creatures(room)) {
 			int id = c.id();
 			Mob foe = c instanceof Hero h ? Pace.foe(h) : null;
@@ -58,7 +63,7 @@ final class Broadcaster {
 				now.put(id, new Seen(c.pos, c.HP, 0, NONE, 0, is.sig())); // an arrival says nothing about its status; the next look does
 				continue;
 			}
-			if (was.pos != is.pos) out.add(new Delta.Change(id, Delta.KIND_MOVE, Deltas.move(c.pos % w, c.pos / w)));
+			if (all || was.pos != is.pos) out.add(new Delta.Change(id, Delta.KIND_MOVE, Deltas.move(c.pos % w, c.pos / w)));
 			if (was.hp != is.hp) out.add(new Delta.Change(id, Delta.KIND_HP, Deltas.hp(c.HP)));
 			if (was.state != is.state) out.add(new Delta.Change(id, Delta.KIND_STATE, new byte[] {(byte) is.state}));
 			if (!was.sig().equals(is.sig())) out.add(new Delta.Change(id, Delta.KIND_CHANGED, Saves.actor(c, Carried.fields(c))));

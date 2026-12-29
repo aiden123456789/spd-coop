@@ -76,6 +76,7 @@ import spdcoop.realtime.Ranged;
 import spdcoop.realtime.RangedWheel;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.RtHero;
+import spdcoop.realtime.Veins;
 import spdcoop.realtime.Settings;
 import spdcoop.realtime.logic.Move;
 import spdcoop.realtime.mixin.ActorStatics;
@@ -123,6 +124,7 @@ public final class NetGame {
 	private final StepHold steps = new StepHold();
 	/** The creatures seen walking, and when their last step was still going on. */
 	private final Map<Char, Float> walking = new HashMap<>();
+	private final Astray astray = new Astray();
 	private Carried.Known known = new Carried.Known();
 	/** What the host said that this window has not acted on yet. */
 	private final Deque<byte[]> inbox = new ArrayDeque<>();
@@ -259,6 +261,7 @@ public final class NetGame {
 		Hero h = Dungeon.hero;
 		creatures.clear();
 		walking.clear();
+		astray.clear();
 		fx.clear();
 		watched = -1;
 		ownView = null;
@@ -549,6 +552,7 @@ public final class NetGame {
 		// A friend who is away is in nobody's way here either.
 		for (Messages.Party.Member m : members) if (creatures.get(m.heroId()) instanceof RtHero r && r != h) r.spdcoop$afk(m.afk());
 		stand();
+		if (GameSceneParts.showing()) astray.check(creatures.values(), RealTime.replicaTime);
 		fallen(h);
 		AttackMode mode = Settings.attackMode();
 		for (int i = 0; i < slots.length; i++) {
@@ -696,7 +700,15 @@ public final class NetGame {
 	/** Returns whether the floor looks different now. */
 	private boolean apply(Message m) throws IOException {
 		if (m instanceof Delta d) {
-			for (Delta.Change c : d.changes()) change(c);
+			RuntimeException wrong = null;
+			for (Delta.Change c : d.changes()) {
+				try {
+					change(c);
+				} catch (RuntimeException e) {
+					if (wrong == null) wrong = e; // the others still have to hear where they are
+				}
+			}
+			if (wrong != null) throw wrong;
 			return true;
 		}
 		if (m instanceof Messages.Floor f) {
@@ -776,8 +788,10 @@ public final class NetGame {
 		if (c != null && c.sprite != null && c.isAlive()) {
 			CharSprite sprite = c.sprite;
 			// With a callback the sprite only animates; without one it would run the attack itself.
-			sprite.attack(s.x() + s.y() * Dungeon.level.width(), sprite::idle);
-			if (c == Dungeon.hero) turn(Dungeon.hero.attackDelay());
+			int cell = s.x() + s.y() * Dungeon.level.width();
+			sprite.attack(cell, sprite::idle);
+			if (c == Dungeon.hero && !RealTime.replicaFighting && Veins.rock(cell)) turn(Balance.get().heroMine() / Balance.get().combatTurn());
+			else if (c == Dungeon.hero) turn(Dungeon.hero.attackDelay());
 		}
 	}
 
@@ -863,7 +877,7 @@ public final class NetGame {
 				@Override public void onSelect(Integer cell) { answer(q, cell == null ? -1 : cell); }
 				@Override public String prompt() { return q.prompt(); }
 			};
-			GameScene.selectCell(q.usable().isEmpty() ? l : Friends.ask(l));
+			GameScene.selectCell(q.usable().isEmpty() ? l : Friends.ask(l, q.usable().contains(2)));
 		} else if (q.kind() == Messages.Question.KIND_ITEM) {
 			asking = GameScene.selectItem(new WndBag.ItemSelector() {
 				@Override public String textPrompt() { return q.prompt(); }
@@ -995,6 +1009,7 @@ public final class NetGame {
 
 	private void move(Char c, int to) {
 		int from = c.pos;
+		if (from == to) return; // the host says it again now and then
 		boolean step = Dungeon.level.adjacent(from, to);
 		// What walking changes on the floor - doors, tall grass - arrives in Floor messages, not here.
 		c.pos = to;
@@ -1028,6 +1043,7 @@ public final class NetGame {
 			Dungeon.level.mobs.remove(m);
 			m.HP = 0; // the host has no more to say about it, and its health bar would stay with the body
 		}
+		Carried.strip(c);
 		Actor.remove(c);
 		// Some bosses count as alive here even so, and the bar over whoever was aimed at would stay where they died.
 		TargetHealthIndicator bar = TargetHealthIndicator.instance;
