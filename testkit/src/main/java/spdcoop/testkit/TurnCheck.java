@@ -240,7 +240,7 @@ final class TurnCheck {
 		boolean ok = true;
 		for (Difficulty d : Difficulty.values()) {
 			Settings.chooseDifficulty(d);
-			boolean fight = d == Difficulty.NORMAL;
+			boolean fight = d != Difficulty.EASY;
 			open();
 			GameSettings.put("spdcoop_slow_combat", false);
 			GameSettings.put("spdcoop_slow_combat_" + GamesInProgress.curSlot, false);
