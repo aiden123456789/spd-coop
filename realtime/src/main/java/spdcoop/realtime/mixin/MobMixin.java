@@ -47,6 +47,15 @@ public abstract class MobMixin implements RtMob {
 	@Override public void spdcoop$stepped(int from, float at) {
 		spdcoop$steppedFrom = from;
 		spdcoop$steppedAt = at;
+		spdcoop$soon = true;
+	}
+
+	@Unique private boolean spdcoop$soon, spdcoop$atOnce;
+	@Override public void spdcoop$provoke() { spdcoop$soon = true; }
+	@Override public boolean spdcoop$strikesAtOnce() { return spdcoop$atOnce; }
+	@Override public void spdcoop$turnBegins() {
+		spdcoop$atOnce = spdcoop$soon;
+		spdcoop$soon = false;
 	}
 
 	@Unique private java.util.Map<Integer, Ambush> spdcoop$ambushes;

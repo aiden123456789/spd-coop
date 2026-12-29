@@ -70,6 +70,7 @@ final class TurnCheck {
 		c.rhythm();
 		c.lasher();
 		c.together();
+		c.hitAndRun();
 		c.steps();
 		c.keys();
 		c.inputs();
@@ -600,6 +601,47 @@ final class TurnCheck {
 		}
 		Settings.chooseDifficulty(Difficulty.NORMAL);
 		r.check("a held key goes on to the next enemy, or walks on", ok, seen.toString());
+	}
+
+	/** As in the original: whoever is struck strikes back in the same turn, and a hero who only walks off is not hit. */
+	private void hitAndRun() {
+		int hits = 0, blows = 0, unanswered = 0, chased = 0;
+		for (int n = 0; n < 12; n++) {
+			int row = open();
+			hero.belongings.weapon = new Dagger();
+			hero.belongings.weapon.identify();
+			hero.pos = row + 4;
+			Dungeon.observe();
+			Rat rat = rat(row + 5);
+			rat.aggro(hero);
+			rat.state = rat.HUNTING;
+			run(0.3f + n / 13f);
+			if (Beat.phase(RealTime.world()) < 0.3f) run(0.3f); // the turn that has just begun is lost to the stun
+			rat.paralysed = 0;
+			for (int back = 0; back < 4; back++) {
+				int before = Stage.attacks(hero), its = Stage.attacks(rat), at = hero.pos;
+				if (hero.handle(rat.pos)) hero.next();
+				for (int t = 0; t < 120 && Stage.attacks(hero) == before; t++) RealTime.tick();
+				if (hero.handle(at - 1)) NextInput.begin(hero); // away at once
+				for (int t = 0; t < 120 && hero.pos == at; t++) RealTime.tick();
+				hits += Stage.attacks(hero) - before;
+				blows += Stage.attacks(rat) - its;
+				if (Stage.attacks(rat) == its) unanswered++;
+				for (int t = 0; t < 120 && !level.adjacent(rat.pos, hero.pos); t++) RealTime.tick();
+			}
+			// From here on only walking: back to the start, past nobody.
+			rat.pos = row + 1;
+			hero.pos = row + 2;
+			run(1.5f);
+			for (int to = row + 3; to <= row + 5; to++) {
+				if (hero.handle(to)) NextInput.begin(hero);
+				for (int t = 0; t < 200 && hero.pos != to; t++) RealTime.tick();
+				if (to == row + 3) chased -= Stage.attacks(rat); // it may strike before the first step
+			}
+			chased += Stage.attacks(rat);
+		}
+		r.check("an enemy that is struck strikes back before the hero can step away", hits >= 48 && unanswered == 0 && blows <= hits + 12, hits + " hits, " + blows + " blows back, " + unanswered + " without an answer");
+		r.check("a hero who only walks away is not hit on the way", chased == 0, chased + " blows in 12 walks");
 	}
 
 	// ---- the stage

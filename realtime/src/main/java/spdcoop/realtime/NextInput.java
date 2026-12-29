@@ -2,6 +2,7 @@ package spdcoop.realtime;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import spdcoop.realtime.ui.WalkMark;
 
 /**
  * The player's latest wish counts, and takes the place of the one before it. The original takes no
@@ -41,6 +42,7 @@ public final class NextInput {
 		} else {
 			cell = to;
 			left = REMEMBER;
+			WalkMark.to(to);
 		}
 	}
 
@@ -53,6 +55,9 @@ public final class NextInput {
 	}
 
 	public static void clear() { cell = -1; }
+
+	/** The cell of a click that has to wait for something to end by itself, or -1. */
+	public static int pending() { return cell; }
 
 	/** Called every frame. */
 	public static void frame(float elapsed) {

@@ -1097,6 +1097,21 @@ Not checked: two computers, the firewall prompt.
   (`Friends.place`, `Aim.OTHERS_OR_PLACE`, `Aim.SEND`, `PadDriver.pickPlace`), and the question says what an empty tile is for.
 - Checks: `PartyCheck`. The windows and the slots have not been seen on a screen.
 
+## Hit and run, and the tile the hero walks to. Built 2026-12-29
+
+- Hitting an enemy, stepping back, letting it follow and hitting it again kept a hero from ever being hit: the wind-up of a turn began
+  anew after each of the enemy's steps. In a fight that goes by turns an enemy that has just walked up now strikes at its next turn, and
+  one that is struck at answers in the same turn, both as in the original (`Combat.enemyAttack`, `Combat.provoked`, `AttackGate.provoke`).
+  Whoever only walks off in time is still not hit.
+- A wind-up is left for one case, which the original does not have: a hero who walks up to an enemy that stands still, and does not
+  strike, has a turn before it strikes. Easy, which never goes by turns, is as it was.
+- A hero told to strike somebody in reach still does when hit before that (`HeroMixin.spdcoop$keepStep`). An enemy that strikes as it
+  arrives would otherwise call the order off.
+- The tile the player's hero is on the way to is light blue (`WalkMark`), for clicks, keys and sticks. It lies under items and creatures,
+  tells nothing about tiles never seen, and goes when the hero arrives or stops. A window in a network game is not told when the hero
+  stops, so there it goes after a moment without a step.
+- Checks: `TurnCheck.hitAndRun`. The mark has not been seen on a screen.
+
 ## What is left
 
 - Phase 5: five people playing a run to its end. Playable monsters become a mod of their own, later.

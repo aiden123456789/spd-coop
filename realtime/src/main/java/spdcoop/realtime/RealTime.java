@@ -307,6 +307,7 @@ public final class RealTime {
 		acting = a;
 		r.spdcoop$nextCalled(false);
 		float before = r.spdcoop$rtTime();
+		if (a instanceof RtMob m) m.spdcoop$turnBegins();
 		boolean keepGoing = a instanceof Mob m ? TurnCounters.act(m, r.spdcoop$rtTime(), r::spdcoop$rtAct) : r.spdcoop$rtAct();
 		if (a instanceof Mob m) {
 			Beats.ended(m, before);

@@ -12,6 +12,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import spdcoop.realtime.Acts;
+import spdcoop.realtime.Combat;
 import spdcoop.realtime.Hits;
 import spdcoop.realtime.Pace;
 import spdcoop.realtime.RealTime;
@@ -55,7 +56,10 @@ public abstract class CharMixin implements RtChar {
 	@Inject(method = "attack(Lcom/shatteredpixel/shatteredpixeldungeon/actors/Char;FFF)Z", at = @At("RETURN"))
 	private void spdcoop$struck(Char enemy, float multiplier, float bonus, float accuracy, CallbackInfoReturnable<Boolean> cir) {
 		if (enemy != null) Acts.struck((Char) (Object) this, enemy, cir.getReturnValueZ());
-		if (RealTime.active() && (Object) this instanceof Hero h && enemy instanceof RtMob m) m.spdcoop$ambush(h.id()).strike();
+		if (RealTime.active() && (Object) this instanceof Hero h && enemy instanceof RtMob m) {
+			m.spdcoop$ambush(h.id()).strike();
+			Combat.provoked((Mob) enemy);
+		}
 	}
 
 	/**
