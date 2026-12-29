@@ -85,6 +85,7 @@ public final class PadNames {
 		}
 		if (!known) return "Button " + (n + 1);
 		if (n < 4) return faces(family)[n];
+		if (n >= ExtraButtons.FIRST) return "Button " + (n - ExtraButtons.FIRST + 1);
 		if (n == 15) switch (family) {
 			case XBOX: return "Share";
 			case PS5: return "Mute";
