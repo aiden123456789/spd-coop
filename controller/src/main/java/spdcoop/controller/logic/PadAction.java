@@ -73,7 +73,7 @@ public enum PadAction {
 	/** Without these the player could not get back to the button settings. */
 	public boolean essential() { return this == SELECT || this == BACK || name().startsWith("MOVE_"); }
 
-	private boolean inventoryOnly() { return this == BAG_LEFT || this == BAG_RIGHT || this == QUICKSWAP; }
+	boolean inventoryOnly() { return this == BAG_LEFT || this == BAG_RIGHT || this == QUICKSWAP; }
 	private boolean dungeonOnly() { return this == TARGET_LEFT || this == TARGET_RIGHT || this == HEAL || this == RANGED || this == ATTACK; }
 
 	/** Whether one input can do both, because the two are never wanted at the same time. */

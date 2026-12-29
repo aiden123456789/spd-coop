@@ -49,17 +49,22 @@ final class QuickSlots {
 	}
 
 	/** Lets the player pick an item for the ability button. The one that is there already gives the button back its usual work. */
-	static void chooseAbility() {
-		Item now = AbilityChoice.item(Dungeon.hero);
-		boolean made = AbilityChoice.made(Dungeon.hero);
+	static void chooseAbility() { choose(AbilityChoice.ABILITY, "The ability button", "does what it usually does again"); }
+
+	/** The same for a button that does nothing else. */
+	static void choose(String button) { choose(button, Pads.name(button), "has nothing on it any more"); }
+
+	private static void choose(String button, String name, String without) {
+		Item now = AbilityChoice.item(Dungeon.hero, button);
+		boolean made = AbilityChoice.made(Dungeon.hero, button);
 		GameScene.selectItem(new WndBag.ItemSelector() {
 			@Override public String textPrompt() { return now != null ? "Pick an item, or the same to reset" : "Pick an item for this button"; }
 			@Override public boolean itemSelectable(Item item) { return item.defaultAction() != null; }
 			@Override public void onSelect(Item item) {
 				if (item == null) return;
 				boolean same = made && now != null && item.getClass() == now.getClass();
-				AbilityChoice.choose(Dungeon.hero, same ? null : item);
-				GLog.i(same ? "The ability button does what it usually does again." : "The ability button now uses: " + item.name() + ".");
+				AbilityChoice.choose(Dungeon.hero, button, same ? null : item);
+				GLog.i(same ? name + " " + without + "." : name + " now uses: " + item.name() + ".");
 			}
 		});
 	}

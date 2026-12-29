@@ -12,11 +12,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import spdcoop.api.LocalPads;
+import spdcoop.controller.logic.ExtraButtons;
 import spdcoop.controller.logic.PadNames;
 
 /**
  * Every controller plugged in, read with SDL 3. Known gamepads (Xbox, PlayStation, Nintendo and hundreds
- * more) report by the place of each button. Any other joystick is read by number. The one used last is
+ * more) report by the place of each button, and what else they have by number. Any other joystick is read by number. The one used last is
  * the one that counts. Call it from one thread only.
  */
 public final class SdlPads {
@@ -35,6 +36,9 @@ public final class SdlPads {
 		boolean nintendo;
 		/** Where each axis of an unknown joystick rests. Not every one rests in the middle. */
 		float[] rest;
+		/** What a known one has besides, and the joystick to ask. */
+		ExtraButtons extra;
+		Pointer joystick;
 	}
 
 	private final Sdl3 sdl;
@@ -170,8 +174,12 @@ public final class SdlPads {
 			o.family = PadNames.detect(sdl.SDL_GetGamepadType(o.handle), sdl.SDL_GetRealGamepadType(o.handle),
 					sdl.SDL_GetGamepadVendor(o.handle) & 0xFFFF, sdl.SDL_GetGamepadProduct(o.handle) & 0xFFFF, o.name, sdl.SDL_GetGamepadButtonLabel(o.handle, 0));
 			Pointer mapping = sdl.SDL_GetGamepadMapping(o.handle);
-			System.out.printf("Controller: %s (%04x:%04x), shown as %s, read as %s%n", o.name, sdl.SDL_GetGamepadVendor(o.handle) & 0xFFFF,
-					sdl.SDL_GetGamepadProduct(o.handle) & 0xFFFF, o.family.title, mapping == null ? "?" : mapping.getString(0, "UTF-8"));
+			String how = mapping == null ? null : mapping.getString(0, "UTF-8");
+			o.joystick = sdl.SDL_GetGamepadJoystick(o.handle);
+			o.buttons = o.joystick == null ? 0 : Math.max(0, sdl.SDL_GetNumJoystickButtons(o.joystick));
+			o.extra = new ExtraButtons(how, o.buttons);
+			System.out.printf("Controller: %s (%04x:%04x), shown as %s, %d buttons, of which without a name %s, read as %s%n", o.name, sdl.SDL_GetGamepadVendor(o.handle) & 0xFFFF,
+					sdl.SDL_GetGamepadProduct(o.handle) & 0xFFFF, o.family.title, o.buttons, o.extra.all(), how == null ? "?" : how);
 			if (mapping != null) sdl.SDL_free(mapping);
 			o.profile = PadDevice.GAMEPAD;
 		} else {
@@ -213,6 +221,7 @@ public final class SdlPads {
 		if (o.known) {
 			for (int b = 0; b < Sdl3.BUTTONS; b++) if (sdl.SDL_GetGamepadButton(o.handle, b) != 0) m.put("b" + b, 1f);
 			for (int a = 0; a < Sdl3.AXES; a++) axis(m, a, part(sdl.SDL_GetGamepadAxis(o.handle, a)));
+			o.extra.read(b -> sdl.SDL_GetJoystickButton(o.joystick, b) != 0, m);
 			return m;
 		}
 		for (int b = 0; b < o.buttons; b++) if (sdl.SDL_GetJoystickButton(o.handle, b) != 0) m.put("b" + (o.nintendo ? PadNames.fromSwitch(b) : b), 1f);

@@ -20,6 +20,7 @@ import spdcoop.api.Buttons;
 import spdcoop.api.Feel;
 import spdcoop.api.LocalPads;
 import spdcoop.api.Typing;
+import spdcoop.controller.logic.FreeButtons;
 import spdcoop.controller.logic.PadAction;
 import spdcoop.controller.logic.PadMap;
 import spdcoop.controller.logic.PadMeant;
@@ -45,6 +46,7 @@ public final class Pads {
 
 	private static final Map<String, PadMap> maps = new HashMap<>();
 	private static final PadReader reader = new PadReader();
+	private static final FreeButtons free = new FreeButtons();
 	private static final StickFilter[] sticks = {new StickFilter(), new StickFilter()};
 	/** The keyboard stands in for a controller. Such keys also reach a window that is not in front. */
 	public static final boolean DEVELOPER = "1".equals(System.getenv("SPDCOOP_KEYS_AS_PAD"));
@@ -150,7 +152,9 @@ public final class Pads {
 		Map<String, Float> inputs = d == null || !focused() && !(DEVELOPER && (d == givenDevice || LocalPads.mine >= PRETEND)) ? Map.of() : settled(d.inputs());
 		if (second >= 0 && (second -= Game.elapsed) < 0) light(0.6f, 50);
 		reader.speed(PadSettings.stepSpeed());
-		reader.update(inputs, d == null ? map(PadDevice.GAMEPAD, true) : map(d.profile(), d.known()), Game.elapsed);
+		PadMap map = d == null ? map(PadDevice.GAMEPAD, true) : map(d.profile(), d.known());
+		reader.update(inputs, map, Game.elapsed);
+		free.update(inputs, map);
 		MousePointer.MOVES.frame(Game.elapsed);
 		boolean pushed = false;
 		for (float v : inputs.values()) pushed |= v >= PadReader.DOWN;
@@ -175,7 +179,7 @@ public final class Pads {
 			driver.rest();
 			return;
 		}
-		driver.frame(reader);
+		driver.frame(reader, free);
 	}
 
 	/** What is pushed, without the sticks springing back. */
@@ -251,6 +255,18 @@ public final class Pads {
 	static String input(PadAction a) {
 		PadDevice d = device();
 		return d == null ? "" : map(d.profile(), d.known()).input(a, 0);
+	}
+
+	/** Whether this input of the controller in use does nothing else in the dungeon. */
+	static boolean free(String input) {
+		PadDevice d = device();
+		return d != null && map(d.profile(), d.known()).free(input);
+	}
+
+	/** What is printed on this button of the controller in use. */
+	static String name(String input) {
+		PadDevice d = device();
+		return PadNames.of(input, family(d), d == null || d.known());
 	}
 
 	// ---- what the buttons look like

@@ -45,7 +45,7 @@ public final class WndPadButtons extends Window {
 		float y = title.bottom() + 2;
 		RenderedTextBlock text = PixelScene.renderTextBlock(note != null ? note : d == null ? "No controller found. Plug one in, or press a button on it."
 				: family == null ? "This controller doesn't say what is printed on it. Pick what it looks like at the bottom."
-				: "Pick a button to change it. The second one is a spare.", 5);
+				: "Pick a button to change it. The second one is a spare. A button that does nothing can have an item: hold it in the dungeon.", 5);
 		text.maxWidth(w);
 		text.setPos(0, y);
 		add(text);
@@ -181,9 +181,10 @@ public final class WndPadButtons extends Window {
 			RedButton clear = new RedButton("Clear", 7) {
 				@Override protected void onClick() {
 					PadMap m = Pads.map(profile, known);
+					String was = m.input(action, place);
 					boolean ok = m.clear(action, place);
 					Pads.save(profile, m);
-					finish(ok ? null : action.title + " needs at least one button.");
+					finish(!ok ? was.isEmpty() ? null : action.title + " needs at least one button." : m.free(was) ? PadNames.of(was, Pads.family(Pads.device()), known) + " is free now. Hold it in the dungeon to put an item on it." : null);
 				}
 			};
 			clear.setRect(0, text.bottom() + 4, w / 2f - GAP, TAB);
