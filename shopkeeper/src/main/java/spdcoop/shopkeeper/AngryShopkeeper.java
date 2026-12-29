@@ -18,6 +18,7 @@ import com.shatteredpixel.shatteredpixeldungeon.mechanics.Ballistica;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
+import com.shatteredpixel.shatteredpixeldungeon.ui.BossHealthBar;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.watabou.noosa.Game;
 import com.watabou.utils.Bundlable;
@@ -30,7 +31,7 @@ import spdcoop.api.Goods;
 
 /**
  * A shopkeeper who has had enough. He takes the best value of each stat, dodge included, from
- * the creatures of his region (see {@link Region}).
+ * the creatures of his region (see {@link Region}), and a little more. His health is shown like a boss's.
  *
  * <p>Beside his enemy he always uses his fists. At range he takes turns: one spell, one step
  * closer. The casting goes through canAttack and doAttack, the same way the game's own casters
@@ -41,6 +42,9 @@ public final class AngryShopkeeper extends Mob {
 
 	/** His fists and his spells do this much more than those of whoever he has them from. */
 	public static final int EXTRA = 5, EXTRA_SPELL = 10;
+
+	/** He lasts longer than any of them too: this many times their health, armor and dodge. */
+	public static final float HEALTH = 1.1f, ARMOR = 1.1f, DODGE = 1.2f;
 
 	/** Things the player sold him and has not bought back. */
 	public final ArrayList<Item> stock = new ArrayList<>();
@@ -61,7 +65,7 @@ public final class AngryShopkeeper extends Mob {
 
 	public AngryShopkeeper(int floor, boolean imp) {
 		learn(floor, imp);
-		HP = HT = region.health;
+		HP = HT = Math.round(region.health * HEALTH);
 	}
 
 	private void learn(int floor, boolean imp) {
@@ -69,7 +73,7 @@ public final class AngryShopkeeper extends Mob {
 		this.imp = imp;
 		region = Region.of(floor);
 		spriteClass = imp ? KeeperSprites.Imp.class : KeeperSprites.Human.class;
-		defenseSkill = region.dodge;
+		defenseSkill = Math.round(region.dodge * DODGE);
 		baseSpeed = region.speed;
 		EXP = region.exp;
 		maxLvl = region.maxLevel;
@@ -82,6 +86,7 @@ public final class AngryShopkeeper extends Mob {
 		aggro(foe);
 		target = foe.pos;
 		enemySeen = true;
+		BossHealthBar.assignBoss(this);
 		yell("Thieves pay in blood!");
 	}
 
@@ -89,7 +94,15 @@ public final class AngryShopkeeper extends Mob {
 
 	@Override public int damageRoll() { return region.strongest.damageRoll() + EXTRA; }
 	@Override public int attackSkill(Char target) { return region.accuracy; }
-	@Override public int drRoll() { return super.drRoll() + region.toughest.drRoll(); }
+	@Override public int drRoll() { return super.drRoll() + armor(region.toughest.drRoll()); }
+
+	/** The part left over is a chance of one more, since a tenth of a small number would come to nothing. */
+	private static int armor(int roll) {
+		float more = roll * ARMOR;
+		int sure = (int) more;
+		return Random.Float() < more - sure ? sure + 1 : sure;
+	}
+
 	/** He does not use up one of the floor's monster places. */
 	@Override public float spawningWeight() { return 0; }
 	/** Like the peaceful shopkeeper, he stays when a floor is repopulated. */
@@ -104,7 +117,7 @@ public final class AngryShopkeeper extends Mob {
 
 	@Override
 	public String description() {
-		return "The shopkeeper has closed for the day and is coming for you. He hits harder than anything in this part of the dungeon, takes as much, dodges as well and knows as much magic.";
+		return "The shopkeeper has closed for the day and is coming for you. He hits harder than anything in this part of the dungeon, takes more, dodges better and knows as much magic.";
 	}
 
 	private Class<? extends Shopkeeper> keeperClass() { return imp ? ImpShopkeeper.class : Shopkeeper.class; }
@@ -113,6 +126,7 @@ public final class AngryShopkeeper extends Mob {
 
 	@Override
 	protected boolean act() {
+		if (!BossHealthBar.isAssigned()) BossHealthBar.assignBoss(this);
 		castThisTurn = false;
 		boolean result = super.act();
 		// A step, or a turn spent stuck, is followed by a spell.
@@ -264,5 +278,7 @@ public final class AngryShopkeeper extends Mob {
 		for (Bundlable i : b.getCollection(STOCK)) if (i != null) stock.add((Item) i);
 		castNext = b.getBoolean(CAST_NEXT);
 		minion = b.getInt(MINION);
+		// Also what a player's window goes by in a network game, where his turns are taken elsewhere.
+		if (HP > 0) BossHealthBar.assignBoss(this);
 	}
 }
