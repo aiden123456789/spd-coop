@@ -167,9 +167,9 @@ jobs:
           gh release create "$TAG" --draft --verify-tag --title "spd-coop ${TAG#v}" --notes-file notes.md
           bash ../packaging/release/upload.sh "$TAG" "${files[@]}"
 
-  # The newest build of the branch, as a normal release for now (brandoncamp16, 2026-12-29).
+  # The newest build of main, as a normal release: what launchers offer to players (brandoncamp16, 2026-12-29).
   preview:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/brandon'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [build, try]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -193,12 +193,12 @@ jobs:
           files=()
           for end in Windows.zip macOS-Apple.zip macOS-Intel.zip Linux.zip Java.jar; do files+=("$(ls spd-coop-*-$end)"); done
           files+=(updates.properties) # for the launchers that are out there
-          { echo "**A test build of the branch \`brandon\`**, commit ${GITHUB_SHA::7}. Each new build that passes replaces it."; echo
+          { echo "**The newest build of \`main\`**, commit ${GITHUB_SHA::7}. Each new build that passes replaces it."; echo
             cat ../packaging/release/notes.md; echo; echo "SHA-256:"; echo '```'; sha256sum "${files[@]}"; echo '```'; } > notes.md
           # The old one stays until all of the new one is there.
           gone() { while gh release view "$1" > /dev/null 2>&1; do gh release delete "$1" --yes; done; }
           gone preview-next
-          gh release create preview-next --draft --target "$GITHUB_SHA" --title "Preview (brandon)" --notes-file notes.md
+          gh release create preview-next --draft --target "$GITHUB_SHA" --title "Newest build" --notes-file notes.md
           bash ../packaging/release/upload.sh preview-next "${files[@]}"
           gone preview
           gh api -X DELETE "repos/$GH_REPO/git/refs/tags/preview" > /dev/null 2>&1 || true

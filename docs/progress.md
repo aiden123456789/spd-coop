@@ -998,6 +998,11 @@ Not checked: two computers, the firewall prompt.
   controller, so back buttons of those stay unseen, unless the controller can be switched to another mode.
 - Checks: `FreeButtonsTest`, `ExtraButtonsTest`, `TurnCheck`. The first part worked on a real controller; the numbered buttons are not tried.
 
+## Releases come from `main`, 2026-12-29
+
+- What passes on `main` replaces the release `preview`, and launchers offer it to players. `brandon` is still built and tried, and no longer released.
+- The items on free buttons came in from `main`. Checks: all headless parts. Not tried with a controller together with this branch.
+
 ## What is left
 
 - Phase 5: five people playing a run to its end. Playable monsters become a mod of their own, later.

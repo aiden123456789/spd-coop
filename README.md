@@ -108,7 +108,7 @@ GitHub builds and tries every push to `main` and `brandon` on Windows, Linux and
 set the version in `build.gradle`, push that, and push a tag of the same version with a v, like `v0.4.0`. GitHub makes a **draft** with the apps and the jar.
 Players see it, and the game tells them about it, once somebody publishes the draft.
 
-Each push to `brandon` that passes also replaces the release `preview`, which is the latest release for now. Launchers offer players what is new in the latest
+Each push to `main` that passes, a merged pull request too, also replaces the release `preview`, which is the latest release for now. Launchers offer players what is new in the latest
 release: see `docs/08-updates.md`.
 
 ## Changing the game
