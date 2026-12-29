@@ -41,7 +41,7 @@ Its main flaw is that there is **one clock for the whole room**:
 | Vision | Fog and explored map are per hero | `engine/game/visited_cells.py` |
 | XP | Killer gets full XP. Other living heroes on that floor get half, rounded up | `engine/game/mob_death.py`, `_award_kill_xp` |
 | Gold | Per hero | `engine/game/npc_economy.py` |
-| Floor loot | First to pick it up owns it. In this mod a thrown weapon stays its thrower's | `engine/game/items.py` |
+| Floor loot | First to pick it up owns it. In this mod everyone finds their own, and a thrown weapon stays its thrower's | `engine/game/items.py` |
 | Friendly fire | Direct attacks cannot hit allies. **Bombs can** | `engine/game/bombs.py`, `_explosion_victims` |
 | Enemy targeting | Current aggro target, else the nearest visible hostile | `engine/game/ai_spd_common.py` |
 | Boss entry | Party vote for Tengu and Dwarf King only | `tengu_arena.py`, `ai_dwarf_king.py` |
@@ -108,41 +108,28 @@ Section 2 lists flaws. Until decided otherwise:
   identification (3), loot rolled for living heroes (6), unscaled bosses (7). Each gets a
   server setting, defaulting to the fork's behaviour.
 
-### How finds scale
+### Everyone finds their own loot
 
-Built 2026-12-22, for everything since 2026-12-28. All of it is in `server/.../PartyLoot.java`; solo play never runs it.
+Built 2026-12-29 in `server/.../Loot.java`. It takes the place of the earlier rule, by which finds grew in number with the party.
 
-| Living heroes | 1 | 2 | 3 | 4 | 5 |
-|---|---|---|---|---|---|
-| Everything but weapons and armor | 1x | 2.25x | 3.5x | 4.75x | 6x |
+**Decision (aiden123456789, 2026-12-28):** the number of items does not depend on the number of players. Enemies and items are as many
+as in solo play, and every player finds loot of their own, which the others do not see. Shared are only what a player drops, and keys.
 
-**Decision (brandoncamp16, 2026-12-23):** healing and food must be easier to come by in a party, not harder, as
-the difficulty grows in other ways. Each hero finds as much as alone and a bit more.
-
-**Decision (aiden123456789, 2026-12-28):** every other item goes by the same rule, except weapons and armor. That
-takes in Potions of Strength and Scrolls of Upgrade, which used to stay at the solo number, and gold, wands,
-rings, artifacts, seeds, stones and bombs.
-
-A part left over is a chance of one more. It applies in two places:
-
-| | A new floor | What an enemy drops |
-|---|---|---|
-| Heroes counted | Living heroes of the whole run, on any floor | Living heroes on the enemy's floor who are not away |
-| When | Once, when the first hero arrives. Later joiners and deaths change nothing | At each kill |
-| What is counted | What lies open and what chests, skeletons, tombs and mimics hold | What the enemy dropped, if it dropped something |
-| What is added | Free to take, in ordinary rooms | On the same cell |
-
-- **Kinds:** the extras of potions, scrolls, food, seeds, stones, bombs, wands, rings and artifacts found on a floor are any of that kind.
-  Healing, strength, upgrades and Stones of Enchantment stay what they are. An enemy's extras are what it dropped, but other artifacts.
-- **Gold, energy crystals and liquid metal** come in piles.
-- **Not scaled:** weapons (thrown ones too), armor, keys, quest items, journal pages, bags, a shop's stock, the remains of an earlier
-  hero, quest areas (the mine and the vault), boss floors, and extra finds from a Ring of Wealth or a lucky weapon.
-- **Crystal chests:** of a vault only one can be opened, so half of the crystal chests of a floor count.
-- **The rest of the dungeon stays as the seed has it.** The extras are laid after the floor is
-  made, from random numbers of their own, and do not use up the game's supply of kinds.
-- **People starting together** wait for each other before the first floor is made, so it is made for all
-  of them. The first who came starts the game once the others are ready. Who joins later is not counted on
-  floors that are there already. When a lost run starts over, its first floor is made for everyone.
+- **A floor:** the first hero there finds what the game made. Everyone else finds things in the same places, of the same kind and as good:
+  another potion for a potion, another weapon of the same tier and level for a weapon. What a floor has to have is the same for all:
+  strength, upgrades, food, and the potion that opens a room. What has no kind, such as gold, is the same too.
+- **An enemy** is searched once for each hero on its floor, by the game's own odds for that hero. So is high grass.
+- **What a boss, a statue, a mimic, the sacrificial fire or a freed spirit leaves** is there for every hero of the run, also for those on other floors.
+- **Shops** have goods for everyone.
+- **Keys** are the party's: there is one, and a door is open to all. A locked chest that somebody opens is open to all as well, and everyone
+  has their own thing in it. In a vault where one chest of several can be opened, the party opens the same one.
+- **What a player drops, throws or loses to a thief** is there for everyone, once. Loose things of somebody's own under it move aside.
+- **Also shared:** the Amulet, and what the imp's vault is about. Dark gold belongs to whoever picks it up, and the blacksmith counts it all together.
+- **Fire, frost and blasts** hit what lies there for everyone.
+- **Who joins later** finds their own things on floors that others have been on, but not what enemies dropped there before.
+- **Floors from older saves:** what already lies there is shared.
+- **How it works:** the host has a map of heaps for each hero and puts the right one into `level.heaps` when the rules turn to that hero
+  (`Room.about`). Each window is told only of its own (`Broadcaster.heaps`).
 
 ### The blacksmith's mine
 

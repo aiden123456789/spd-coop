@@ -3,7 +3,6 @@ package spdcoop.server;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
-import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroSubClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Blacksmith;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Ghost;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Imp;
@@ -65,7 +64,8 @@ public class QuestRewards {
 		this.tell = tell;
 	}
 
-	private List<Hero> heroes() {
+	/** The heroes of the run, on whichever floor. */
+	public List<Hero> heroes() {
 		List<Hero> all = new ArrayList<>();
 		for (Lobby.Slot slot : lobby.slots()) all.addAll(slot.heroes());
 		return all;
@@ -73,12 +73,6 @@ public class QuestRewards {
 
 	/** How many heroes the run has. */
 	public int party() { return heroes().size(); }
-
-	/** Whether anybody in the run has no subclass yet. */
-	public boolean maskNeeded() {
-		for (Hero h : heroes()) if (h.subClass == HeroSubClass.NONE) return true;
-		return false;
-	}
 
 	// ---- the Wandmaker and the Ghost
 

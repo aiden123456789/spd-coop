@@ -26,6 +26,7 @@ import com.watabou.utils.PathFinder;
 import com.watabou.utils.Random;
 import java.util.ArrayList;
 import java.util.List;
+import spdcoop.api.Goods;
 
 /**
  * A shopkeeper who has had enough. He takes the best value of each stat, dodge included, from
@@ -232,7 +233,7 @@ public final class AngryShopkeeper extends Mob {
 	}
 
 	private void freeStock() {
-		for (Heap h : Dungeon.level.heaps.valueList()) {
+		for (Heap h : Goods.everywhere.get()) {
 			if (h.type != Heap.Type.FOR_SALE) continue;
 			h.type = Heap.Type.HEAP;
 			if (h.sprite != null) h.sprite.view(h);

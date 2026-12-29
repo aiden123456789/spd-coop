@@ -938,13 +938,13 @@ Not checked: two computers, the firewall prompt.
 - Of 63 overlays 42 are now such pieces. Each still comes once before any comes again, so the other sounds are heard less often than before.
 - Not heard in the game yet.
 
-## Finds for the whole party, and pickaxes (2026-12-28)
+## Everyone's own loot, and pickaxes (2026-12-29)
 
-- Everything but weapons and armor now grows in number like healing and food (`PartyLoot`), strength and upgrades too. `LootCheck` makes
-  the first 25 floors for one, two, three, five and seven heroes and compares them.
+- Every hero has loot of their own (`Loot`), and nothing grows in number with the party any more. Shared are keys and what players drop.
+  `LootCheck` makes the first 25 floors for two heroes and compares what each finds, and tries drops, chests, bosses, grass, fire and a save.
 - The blacksmith has a pickaxe for everyone, and his mine is done when the last one leaves it (`QuestRewards`, `MineEndsMixin`,
   `MineExitMixin`). Before, the first one out ended it, and only their own gold was paid for.
-- Checks: `PartyCheck`, `LootCheck`. Not tried in a window.
+- Checks: `PartyCheck`, `LootCheck`, `NetCheck`. Not tried in a window.
 
 ## What is left
 

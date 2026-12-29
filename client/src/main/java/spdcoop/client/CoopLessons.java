@@ -64,8 +64,8 @@ final class CoopLessons {
 					default -> "Now you got all of it, and the bots half each. Nobody loses anything by letting a friend strike last.";
 				}),
 				new Scene(103, "coop-loot", "Loot", Director.LOOT, step -> switch (step) {
-					case 1 -> "There is more to find the more you are, but everything lies there only _once_. Mira goes for the potion.";
-					case 2 -> "Mira has it now, and it is gone for everyone else. What is still there belongs to whoever takes it first.";
+					case 1 -> "What you find in the dungeon and on enemies is _yours alone_, and your friends find things of their own. But what a player _drops_ is there for everyone. Mira goes for this potion.";
+					case 2 -> "Mira has it now, and it is gone for everyone else. What was dropped belongs to whoever takes it first.";
 					case 5 -> "You were faster! Now it is yours, and gone for everyone else.";
 					case 3 -> "To give something away, drop it. Mira left a healing potion for you: walk onto it.";
 					default -> "Share what your friends need more than you do.";
