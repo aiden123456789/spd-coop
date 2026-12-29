@@ -7,14 +7,9 @@ public final class PadSettings {
 	private static final String DEAD_ZONE = "spdcoop_pad_dead_zone";
 	private static final String VIBRATION = "spdcoop_pad_vibration";
 	private static final String GLYPHS = "spdcoop_pad_glyphs";
-	private static final String WHEEL = "spdcoop_wheel";
-	private static final String STAY = "spdcoop_pad_stay_in_section";
-	private static final String DPAD_ONLY = "spdcoop_pad_dpad_inventory";
-
-	private static final String NEXT = "spdcoop_pad_next_alike";
-
+	/** The first is from when there was only the D-pad to choose. */
+	private static final String DPAD_ONLY = "spdcoop_pad_dpad_inventory", INVENTORY = "spdcoop_pad_inventory_movement";
 	private static final String STICKY = "spdcoop_pad_sticky_cursor";
-	private static final String STEPS = "spdcoop_pad_step_speed";
 
 	private PadSettings() {}
 
@@ -29,27 +24,26 @@ public final class PadSettings {
 	public static boolean glyphs() { return GameSettings.getBoolean(GLYPHS, true); }
 	public static void glyphs(boolean on) { GameSettings.put(GLYPHS, on); }
 
-	/** One button for a wheel of the quick items, and not the row of six. */
-	public static boolean wheel() { return GameSettings.getBoolean(WHEEL, false); }
-	public static void wheel(boolean on) { GameSettings.put(WHEEL, on); }
+	/** What moves through the inventory. With one of the two, the other one walks while it is open. */
+	public enum Movement {
+		BOTH("Off"), DPAD("D-Pad"), STICK("Left Stick");
 
-	/** In the inventory, moving stays in the section the cursor is in, and only L2 and R2 go to another. */
-	public static boolean stay() { return GameSettings.getBoolean(STAY, false); }
-	public static void stay(boolean on) { GameSettings.put(STAY, on); }
+		public final String label;
+		Movement(String label) { this.label = label; }
+	}
 
-	/** Only the D-pad moves through the inventory, and the left stick walks while it is open. */
-	public static boolean dpadOnly() { return GameSettings.getBoolean(DPAD_ONLY, false); }
-	public static void dpadOnly(boolean on) { GameSettings.put(DPAD_ONLY, on); }
+	public static Movement inventory() {
+		Movement old = GameSettings.getBoolean(DPAD_ONLY, false) ? Movement.DPAD : Movement.BOTH;
+		try {
+			return Movement.valueOf(GameSettings.getString(INVENTORY, old.name()));
+		} catch (IllegalArgumentException e) {
+			return old;
+		}
+	}
+
+	public static void inventory(Movement m) { GameSettings.put(INVENTORY, m.name()); }
 
 	/** The cursor goes slower over an enemy while something is aimed. */
 	public static boolean sticky() { return GameSettings.getBoolean(STICKY, true); }
 	public static void sticky(boolean on) { GameSettings.put(STICKY, on); }
-
-	/** How fast a held stick or D-pad goes from one thing to the next, from 1 to 5. */
-	public static int stepSpeed() { return GameSettings.getInt(STEPS, 3, 1, 5); }
-	public static void stepSpeed(int level) { GameSettings.put(STEPS, level); }
-
-	/** When the item of the marked quickslot is used up, the next one of its kind is marked. */
-	public static boolean nextAlike() { return GameSettings.getBoolean(NEXT, true); }
-	public static void nextAlike(boolean on) { GameSettings.put(NEXT, on); }
 }

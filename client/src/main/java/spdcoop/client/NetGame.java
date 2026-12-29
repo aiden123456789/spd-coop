@@ -968,7 +968,7 @@ public final class NetGame {
 				Move what = Move.of(a.what());
 				if (what != null) TurnList.add(new Acts.Act(c, what, creatures.get(a.target()), a.damage(), a.icon() < TEXT_ICONS ? a.icon() : -1, a.item()));
 			}
-			case Delta.KIND_HIT -> TurnTrack.LOG.hit(d.entityId(), RealTime.replicaTime, Deltas.readHp(d.payload()));
+			case Delta.KIND_HIT -> {} // nothing shows these
 			case Delta.KIND_HP -> health(c, Deltas.readHp(d.payload()));
 			case Delta.KIND_CHANGED -> {
 				// The local hero's own fields arrive through the Self message instead.

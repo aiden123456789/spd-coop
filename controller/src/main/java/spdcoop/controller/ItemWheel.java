@@ -24,7 +24,7 @@ import spdcoop.base.ui.SlotBar;
 import spdcoop.controller.mixin.WheelAccess;
 
 /**
- * The quickslots as a wheel, for playing without the row of them. Unlike the original's wheel it opens at
+ * The quickslots as a wheel. Unlike the original's wheel it opens at
  * once, also while the hero is busy, and holding its key, pointing and letting go uses the item.
  */
 public final class ItemWheel extends RadialMenu {
@@ -111,7 +111,7 @@ public final class ItemWheel extends RadialMenu {
 		return Dungeon.quickslot.isPlaceholder(slot) ? "(none left)" : "(in your backpack)";
 	}
 
-	/** With how many there are, or the charges: there is no row of slots to read that from. */
+	/** With how many there are, or the charges. */
 	private static String name(Item item) {
 		String charges = item.quantity() == 1 ? item.status() : null;
 		return Messages.titleCase(item.title()) + (charges == null ? "" : " " + charges);

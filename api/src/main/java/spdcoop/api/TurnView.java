@@ -4,8 +4,6 @@ package spdcoop.api;
 public enum TurnView {
 	/** A list of what was done and who is next. */
 	TEXT("Text"),
-	/** A row for each fighter, with how long their turns take. */
-	BARS("Timing Bars"),
 	NONE("None");
 
 	public final String label;

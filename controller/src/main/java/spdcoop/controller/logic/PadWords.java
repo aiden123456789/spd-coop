@@ -16,8 +16,8 @@ public final class PadWords {
 		Page(String title) { this.title = title; }
 	}
 
-	/** The settings that change what buttons do. {@code chat}: there is a mod to play with others. */
-	public record Rules(boolean dpadOnly, boolean wheelOnly, boolean chat) {}
+	/** The settings that change what buttons do. The first two: only that moves through the inventory, and the other walks. {@code chat}: there is a mod to play with others. */
+	public record Rules(boolean dpadOnly, boolean stickOnly, boolean chat) {}
 
 	/**
 	 * One line of a label.
@@ -69,8 +69,8 @@ public final class PadWords {
 			case SELECT -> List.of(dungeon ? "Select, pick up" : "Throw");
 			case BACK -> List.of(dungeon ? "Back" : "Cancel");
 			case CHAT -> dungeon && r.chat() ? List.of(a.title) : List.of();
-			case SLOT_LEFT -> r.wheelOnly() ? List.of() : List.of("Previous quickslot");
-			case SLOT_RIGHT -> r.wheelOnly() ? List.of() : List.of("Next quickslot");
+			case SLOT_LEFT -> List.of("Previous quickslot");
+			case SLOT_RIGHT -> List.of("Next quickslot");
 			case INVENTORY -> List.of("Inventory");
 			case HERO -> List.of("Hero and talents");
 			case SEARCH -> List.of("Search");
@@ -93,7 +93,10 @@ public final class PadWords {
 		switch (key) {
 			case PadArt.LEFT -> stick(out, page, map, known, rules, "a0", "a1", "b7");
 			case PadArt.RIGHT -> stick(out, page, map, known, rules, "a2", "a3", "b8");
-			case PadArt.PAD -> add(out, page, map, known, rules, List.of("b11", "b12", "b13", "b14"), "");
+			case PadArt.PAD -> {
+				add(out, page, map, known, rules, List.of("b11", "b12", "b13", "b14"), "");
+				if (page == Page.INVENTORY && rules.stickOnly()) walks(out, 0);
+			}
 			default -> add(out, page, map, known, rules, List.of(key), "");
 		}
 		return out;
@@ -104,11 +107,16 @@ public final class PadWords {
 		boolean walks = page == Page.INVENTORY && rules.dpadOnly();
 		int before = out.size();
 		add(out, page, map, known, rules, List.of(down + "-", down + "+", across + "-", across + "+"), "");
-		if (walks) for (int i = before; i < out.size(); i++) {
+		if (walks) walks(out, before);
+		add(out, page, map, known, rules, List.of(press), "press: ");
+	}
+
+	/** What would move through the inventory walks instead. */
+	private static void walks(List<Line> out, int from) {
+		for (int i = from; i < out.size(); i++) {
 			Line l = out.get(i);
 			if (l.text().equals("Move")) out.set(i, new Line("Walk", l.extra(), l.action(), l.place(), l.changed()));
 		}
-		add(out, page, map, known, rules, List.of(press), "press: ");
 	}
 
 	private static void add(List<Line> out, Page page, PadMap map, boolean known, Rules rules, List<String> inputs, String how) {

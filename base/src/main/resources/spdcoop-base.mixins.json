@@ -6,7 +6,7 @@
   "mixins": ["HeroClassMixin", "IntroMixin", "EntranceDoorsMixin", "NoTraceMixin", "PracticeRulesMixin", "PracticeHeroMixin", "PracticeBadgesMixin"],
   "client": [
     "DesktopLauncherMixin", "LostSlotsMixin", "PixelScaleMixin", "UiRoomMixin", "BackArrowMixin", "NoQuitMixin", "ExitButtonMixin", "HeroSelectBackMixin", "OldTutorialMixin", "ChromeMixin", "IconTabMixin", "LabeledTabMixin",
-    "TabAccess", "OptionSliderAccess", "VolumeMixin", "DisplayTabMixin", "UiTabMixin", "RefillMixin", "RefillTabMixin",
+    "TabAccess", "OptionSliderAccess", "VolumeMixin", "DisplayTabMixin", "UiTabMixin", "FlipTagsMixin", "ToolbarSettingsMixin",
     "InputTabMixin", "DataTabMixin", "AudioTabMixin", "WndSettingsMixin",
     "InventoryOpenAccess", "InventoryClosedMixin", "PracticeSceneMixin", "PracticeWayMixin", "PracticeMenuMixin", "ModsLineMixin", "TutorialOfferMixin", "GuideTabMixin"
   ],

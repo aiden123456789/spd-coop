@@ -19,7 +19,7 @@ import spdcoop.controller.logic.PadAction.Kind;
 public final class PadReader {
 	/** Down from here on, and up again only below the second, so that a worn trigger doesn't flicker. */
 	public static final float DOWN = 0.5f, UP = 0.35f;
-	/** Seconds until a held direction repeats in a menu, and between repeats, at the usual speed. */
+	/** Seconds until a held direction repeats in a menu, and between repeats. */
 	private static final float FIRST = 0.35f, NEXT = 0.11f;
 
 	/** Seconds until a button counts as held, and the longest time between two taps that belong together. */
@@ -47,14 +47,15 @@ public final class PadReader {
 	private final Set<PadAction> down = EnumSet.noneOf(PadAction.class), pressed = EnumSet.noneOf(PadAction.class), released = EnumSet.noneOf(PadAction.class);
 	private final Map<PadAction, Float> wait = new EnumMap<>(PadAction.class);
 	private final Set<PadAction> repeats = EnumSet.noneOf(PadAction.class);
-	/** The same for everything that is not a stick or a trigger, and null in that one itself. */
-	private final PadReader buttons;
-	/** How much longer or shorter than usual those times are. */
-	private float slower = 1;
+	/** The same for everything that is not a stick or a trigger, and for only those. Null in these two themselves. */
+	private final PadReader buttons, sticks;
 
 	public PadReader() { this(true); }
 
-	private PadReader(boolean whole) { buttons = whole ? new PadReader(false) : null; }
+	private PadReader(boolean whole) {
+		buttons = whole ? new PadReader(false) : null;
+		sticks = whole ? new PadReader(false) : null;
+	}
 
 	/** Which of the actions that are held or double tapped would do something now. The others do not make a press wait. */
 	public void live(Predicate<PadAction> live) { this.live = live; }
@@ -121,23 +122,20 @@ public final class PadReader {
 		return true;
 	}
 
-	/** How fast a held direction repeats, from 1 to 5. 3 is the usual speed. */
-	public void speed(int level) {
-		slower = new float[] {1.8f, 1.35f, 1, 0.75f, 0.55f}[Math.max(1, Math.min(5, level)) - 1];
-		if (buttons != null) buttons.speed(level);
-	}
-
 	/** {@code inputs}: how far each input is pushed, from 0 to 1. What is missing is at rest. */
 	public void update(Map<String, Float> inputs, PadMap map, float seconds) {
 		if (buttons != null) {
-			Map<String, Float> some = inputs;
+			Map<String, Float> some = inputs, others = inputs;
 			if (!inputs.isEmpty()) {
 				some = new HashMap<>(inputs);
+				others = new HashMap<>(inputs);
 				some.keySet().removeIf(i -> i.startsWith("a"));
+				others.keySet().retainAll(inputs.keySet().stream().filter(i -> i.startsWith("a")).toList());
 			}
 			buttons.update(some, map, seconds);
+			sticks.update(others, map, seconds);
 		}
-		// The other one is only for directions.
+		// The other two are only for directions.
 		Set<PadAction> on = buttons == null ? Set.of() : buttons(inputs, map, seconds);
 		pressed.clear();
 		released.clear();
@@ -150,7 +148,7 @@ public final class PadReader {
 				down.add(a);
 				pressed.add(a);
 				repeats.add(a);
-				wait.put(a, FIRST * slower);
+				wait.put(a, FIRST);
 			} else if (!is && was) {
 				down.remove(a);
 				released.add(a);
@@ -158,7 +156,7 @@ public final class PadReader {
 				float left = wait.get(a) - seconds;
 				if (left <= 0) {
 					repeats.add(a);
-					left = NEXT * slower;
+					left = NEXT;
 				}
 				wait.put(a, left);
 			}
@@ -174,6 +172,8 @@ public final class PadReader {
 
 	/** What only the buttons say, the D-pad among them. */
 	public PadReader buttons() { return buttons == null ? this : buttons; }
+	/** What only the sticks say. */
+	public PadReader sticks() { return sticks == null ? this : sticks; }
 	/** Like {@link #axis}, without the buttons. */
 	public float stick(PadAction less, PadAction more) { return buttons().axis(less, more) != 0 ? 0 : axis(less, more); }
 

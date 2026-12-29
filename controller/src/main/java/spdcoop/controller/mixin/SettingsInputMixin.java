@@ -28,7 +28,7 @@ abstract class SettingsInputMixin extends Component {
 	@Inject(method = "createChildren", at = @At("TAIL"))
 	private void spdcoop$padBuild(CallbackInfo ci) {
 		spdcoop$pad = new PadSettingsUi(this);
-		Rows.name(optControlSens, Rows.words("Controller Pointer Sensitivity", "Pointer Sensitivity"));
+		Rows.name(optControlSens, Rows.words("Controller Pointer Sensitivity", "Cursor Sensitivity"));
 		if (btnControllerBindings != null) btnControllerBindings.visible = btnControllerBindings.active = false;
 	}
 

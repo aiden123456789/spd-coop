@@ -145,11 +145,7 @@ public abstract class GameSceneMixin extends PixelScene {
 		spdcoop$modeButton.visible = spdcoop$modeButton.active = on;
 		add(spdcoop$modeButton);
 
-		TurnTrack track = new TurnTrack();
-		track.camera = uiCamera;
-		// Below the enemy count, which is 16 high.
-		track.setRect(menu.left() + AttackModeButton.WIDTH - TurnTrack.WIDTH, menu.top() + 21 + AttackModeButton.HEIGHT + 1 + 16 + 2, TurnTrack.WIDTH, 0);
-		add(track);
+		add(new TurnTrack());
 
 		TurnList list = new TurnList();
 		list.camera = uiCamera;

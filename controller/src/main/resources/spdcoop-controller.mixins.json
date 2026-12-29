@@ -19,7 +19,6 @@
     "CursorMixin",
     "WndBagAccess",
     "WheelKeysMixin",
-    "ToolbarWheelMixin",
     "SettingsInputMixin",
     "StickMixin",
     "WindowNavMixin",

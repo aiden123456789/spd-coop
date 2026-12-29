@@ -98,11 +98,8 @@ public enum PadAction {
 	PadAction(String title, Page page, Kind usual) { this(title, page, usual, 0, "", ""); }
 
 	PadAction(int number, Kind usual) {
-		this(switch (usual) {
-			case PRESS -> "Extra ability (" + number + ")";
-			case HOLD -> "Choose extra item (" + number + ")";
-			case DOUBLE -> "Auto-aim extra (" + number + ")";
-		}, Page.MORE, usual, number, "", "");
+		// No switch: Java 17 looks up all the actions for the first one in here, and in a constructor there are none yet.
+		this((usual == Kind.PRESS ? "Extra ability (" : usual == Kind.HOLD ? "Choose extra item (" : "Auto-aim extra (") + number + ")", Page.MORE, usual, number, "", "");
 	}
 
 	PadAction(String title, Page page, Kind usual, int number, String gamepad, String other) {

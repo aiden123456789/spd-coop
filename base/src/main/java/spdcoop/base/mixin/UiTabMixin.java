@@ -38,12 +38,13 @@ abstract class UiTabMixin extends Component {
 		}
 		add(spdcoop$scale = UiScale.control(Rows.words(Messages.get(this, "scale"), "UI Scale")));
 		sep2.visible = false;
+		if (chkFlipTags != null) chkFlipTags.visible = chkFlipTags.active = false; // see FlipTagsMixin
 		if (DeviceCompat.isDesktop()) chkVibrate.visible = chkVibrate.active = false;
 	}
 
 	@Inject(method = "layout", at = @At("TAIL"))
 	private void spdcoop$rows(CallbackInfo ci) {
 		height = new Rows(width).title(title, sep1).row(optUIMode, spdcoop$scale).row(btnToolbarSettings)
-				.row(chkFlipTags, chkFont).row(chkVibrate.visible ? chkVibrate : null).bottom();
+				.row(chkFont).row(chkVibrate.visible ? chkVibrate : null).bottom();
 	}
 }

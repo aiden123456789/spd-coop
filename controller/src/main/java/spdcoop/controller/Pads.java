@@ -149,7 +149,6 @@ public final class Pads {
 		// Another window is in front: the controller is not for us.
 		Map<String, Float> inputs = d == null || !focused() && !(DEVELOPER && (d == givenDevice || LocalPads.mine >= PRETEND)) ? Map.of() : settled(d.inputs());
 		if (second >= 0 && (second -= Game.elapsed) < 0) light(0.6f, 50);
-		reader.speed(PadSettings.stepSpeed());
 		PadMap map = map();
 		reader.live(driver::live);
 		reader.update(inputs, map, Game.elapsed);
