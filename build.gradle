@@ -109,11 +109,23 @@ tasks.register('verify') {
 def releaseJar = tasks.register('releaseJar', Jar) {
     group = 'distribution'; description = 'Builds the jar that players download, in dist/.'
     destinationDirectory = file('dist'); archiveBaseName = 'spd-coop'; archiveVersion = project.version; archiveClassifier = 'Java'
-    manifest { attributes 'Main-Class': 'spdcoop.launcher.Start', 'Implementation-Version': project.version, 'Enable-Native-Access': 'ALL-UNNAMED' }
+    manifest { attributes 'Main-Class': 'spdcoop.launcher.Start', 'Implementation-Version': project.version, 'Build': project.findProperty('build') ?: '0', 'Shell': '1', 'Enable-Native-Access': 'ALL-UNNAMED' }
     from(project(':launcher').sourceSets.main.output)
     from('LICENSE')
     from(configurations.launch) { into 'bundle/lib' }
     from(configurations.mods) { into 'bundle/mods' }
+}
+// What the launcher asks for: see docs/08-updates.md. GitHub gives each build a number with -Pbuild.
+tasks.register('updateList', JavaExec) {
+    group = 'distribution'; description = 'Lists what is in the release jar, for launchers that are there already.'
+    dependsOn releaseJar
+    def jar = file("dist/spd-coop-${project.version}-Java.jar"), out = file('dist/updates.properties')
+    inputs.file jar
+    outputs.file out
+    javaLauncher = launcher17()
+    classpath = configurations.toolbox
+    mainClass = 'spdcoop.tools.UpdateList'
+    args jar, out
 }
 // The Java of the apps and of the server's download.
 // Mods and Mixin may use any standard class, so the runtime holds all of Java SE.

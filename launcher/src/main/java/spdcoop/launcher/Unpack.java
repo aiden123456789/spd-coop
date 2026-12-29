@@ -28,13 +28,24 @@ final class Unpack {
 
 	private Unpack() {}
 
+	/** What the folder for this release is called. */
+	static String name(File jar) throws IOException {
+		try (JarFile in = new JarFile(jar)) {
+			return name(inside(in));
+		}
+	}
+
+	/** An update's folder with everything in it. */
+	static File ready(Current update, File bundles) throws IOException {
+		hold(new File(bundles, update.name + USED));
+		clean(bundles, update.name);
+		return new File(bundles, update.name);
+	}
+
 	/** The folder with everything in it. */
 	static File ready(File jar, File bundles) throws IOException {
 		Files.createDirectories(bundles.toPath());
-		String name;
-		try (JarFile in = new JarFile(jar)) {
-			name = name(inside(in));
-		}
+		String name = name(jar);
 		hold(new File(bundles, name + USED));
 		File to = fresh(jar, bundles);
 		clean(bundles, name);

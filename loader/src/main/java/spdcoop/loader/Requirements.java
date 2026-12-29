@@ -121,19 +121,23 @@ final class Requirements {
 		if (!Files.isDirectory(folder)) return out;
 		try (DirectoryStream<Path> jars = Files.newDirectoryStream(folder, "*.jar")) {
 			for (Path jar : jars) {
-				Mod m;
-				try (InputStream in = Files.newInputStream(jar)) {
-					m = read(in, jar.toString());
-				} catch (IOException | ParseMetadataException | RuntimeException e) {
-					System.err.println("Could not read " + jar + ": " + e);
-					continue;
-				}
+				Mod m = one(jar);
 				if (m != null) out.add(m);
 			}
 		} catch (IOException e) {
 			System.err.println("Could not read " + folder + ": " + e);
 		}
 		return out;
+	}
+
+	/** Null if it is not a mod. */
+	static Mod one(Path jar) {
+		try (InputStream in = Files.newInputStream(jar)) {
+			return read(in, jar.toString());
+		} catch (IOException | ParseMetadataException | RuntimeException e) {
+			System.err.println("Could not read " + jar + ": " + e);
+			return null;
+		}
 	}
 
 	/** Null if there is no mod in it. A mod may have others inside, and brings them along. */

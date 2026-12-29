@@ -978,6 +978,14 @@ Not checked: two computers, the firewall prompt.
   compared with nobody's.
 - Checks: all headless parts. Not looked at in a window yet.
 
+## The launcher updates everything, 2026-12-29 (branch `brandon`)
+
+- The launcher, the game and each mod can be updated with a button, or all at once. With nothing new the game starts right away. `docs/08-updates.md`.
+- `preview` is a normal release for now (brandoncamp16), and what launchers follow.
+- Downloads from before this do not update themselves: they have to be replaced once.
+- Checks: `UpdatesTest`, `CurrentTest`, and three builds updated one to the next with the real launcher window: one mod, the rest, all with the launcher itself,
+  nothing new, offline, and a download that fails.
+
 ## What is left
 
 - Phase 5: five people playing a run to its end. Playable monsters become a mod of their own, later.

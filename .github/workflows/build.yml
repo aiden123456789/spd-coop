@@ -35,11 +35,13 @@ jobs:
           echo "$GAME_JAR_SHA256  $RUNNER_TEMP/game.jar" | sha256sum -c
           echo "SPD_GAME_JAR=$RUNNER_TEMP/game.jar" >> "$GITHUB_ENV"
       - name: Tests, repo rules and the jar
-        run: ./gradlew test repoRules releaseJar --console=plain
+        run: ./gradlew test repoRules releaseJar updateList -Pbuild=${{ github.run_number }} --console=plain
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: spd-coop
-          path: dist/spd-coop-*-Java.jar
+          path: |
+            dist/spd-coop-*-Java.jar
+            dist/updates.properties
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -160,11 +162,12 @@ jobs:
             [ -f "$f" ] || { echo "No $f. The tag is $TAG; is the version in build.gradle another? $(ls)"; exit 1; }
             files+=("$f")
           done
+          files+=(updates.properties)
           { cat ../packaging/release/notes.md; echo; echo "SHA-256:"; echo '```'; sha256sum "${files[@]}"; echo '```'; } > notes.md
           gh release create "$TAG" --draft --verify-tag --title "spd-coop ${TAG#v}" --notes-file notes.md
           bash ../packaging/release/upload.sh "$TAG" "${files[@]}"
 
-  # The newest build of the branch, for whoever wants to try it. The game tells nobody about a pre-release.
+  # The newest build of the branch, as a normal release for now (brandoncamp16, 2026-12-29).
   preview:
     if: github.event_name == 'push' && github.ref == 'refs/heads/brandon'
     needs: [build, try]
@@ -189,13 +192,14 @@ jobs:
           cd release
           files=()
           for end in Windows.zip macOS-Apple.zip macOS-Intel.zip Linux.zip Java.jar; do files+=("$(ls spd-coop-*-$end)"); done
+          files+=(updates.properties) # for the launchers that are out there
           { echo "**A test build of the branch \`brandon\`**, commit ${GITHUB_SHA::7}. Each new build that passes replaces it."; echo
             cat ../packaging/release/notes.md; echo; echo "SHA-256:"; echo '```'; sha256sum "${files[@]}"; echo '```'; } > notes.md
           # The old one stays until all of the new one is there.
           gone() { while gh release view "$1" > /dev/null 2>&1; do gh release delete "$1" --yes; done; }
           gone preview-next
-          gh release create preview-next --draft --target "$GITHUB_SHA" --prerelease --title "Preview (brandon)" --notes-file notes.md
+          gh release create preview-next --draft --target "$GITHUB_SHA" --title "Preview (brandon)" --notes-file notes.md
           bash ../packaging/release/upload.sh preview-next "${files[@]}"
           gone preview
           gh api -X DELETE "repos/$GH_REPO/git/refs/tags/preview" > /dev/null 2>&1 || true
-          gh release edit preview-next --tag preview --target "$GITHUB_SHA" --draft=false --prerelease --latest=false
+          gh release edit preview-next --tag preview --target "$GITHUB_SHA" --draft=false --prerelease=false --latest

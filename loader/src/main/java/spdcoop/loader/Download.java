@@ -12,28 +12,39 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.util.List;
+import java.util.Properties;
 import java.util.function.DoubleConsumer;
 
 /** Gets the game from its maker's own release page. Nothing but the very file the mods were written for is kept. */
 final class Download {
-	static final String NAME = "ShatteredPD-v4.0.4-Java.jar";
-	static final String PAGE = "https://github.com/00-Evan/shattered-pixel-dungeon/releases/tag/v4.0.4";
-	private static final URI FROM = URI.create("https://github.com/00-Evan/shattered-pixel-dungeon/releases/download/v4.0.4/" + NAME);
-	private static final String SHA256 = "1e98d7d7b15034c1853f83a177bb92fb2244810686fbfb259cc2f1197e0a8d7f";
-	static final long SIZE = 54_851_727;
+	private static final Properties GAME = read();
+	static final String NAME = GAME.getProperty("name"), PAGE = GAME.getProperty("page"), VERSION = GAME.getProperty("version");
 
+	private final String name;
 	private final URI from;
 	private final String sha256;
 	private final long size;
 	private volatile boolean stopped;
 	private volatile InputStream open;
 
-	Download() { this(FROM, SHA256, SIZE); }
+	/** The one these mods are for. */
+	Download() { this(NAME, URI.create(GAME.getProperty("from")), GAME.getProperty("sha256"), Long.parseLong(GAME.getProperty("size"))); }
 
-	Download(URI from, String sha256, long size) {
+	Download(String name, URI from, String sha256, long size) {
+		this.name = name;
 		this.from = from;
 		this.sha256 = sha256;
 		this.size = size;
+	}
+
+	private static Properties read() {
+		Properties p = new Properties();
+		try (InputStream in = Download.class.getResourceAsStream("/game.properties")) {
+			p.load(in);
+		} catch (IOException e) {
+			throw new IllegalStateException(e);
+		}
+		return p;
 	}
 
 	/**
@@ -44,18 +55,18 @@ final class Download {
 		Path part = null, to = null;
 		IOException why = null;
 		for (Path f : folders) {
-			if (Files.exists(f.resolve(NAME))) continue;
+			if (Files.exists(f.resolve(name))) continue;
 			try {
 				Files.createDirectories(f);
-				part = Files.createTempFile(f, NAME, ".part");
+				part = Files.createTempFile(f, name, ".part");
 				part.toFile().deleteOnExit(); // the window can be closed in the middle of it
-				to = f.resolve(NAME);
+				to = f.resolve(name);
 				break;
 			} catch (IOException e) { // the mods' jar can lie where nobody may write
 				why = e;
 			}
 		}
-		if (part == null) throw why != null ? why : new IOException(NAME + " is there already, but it is not the right one.");
+		if (part == null) throw why != null ? why : new IOException(name + " is there already, but it is not the right one.");
 		try {
 			fetch(part, progress);
 			if (stopped) throw new IOException("Stopped");

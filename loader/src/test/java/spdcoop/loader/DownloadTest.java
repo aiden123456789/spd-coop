@@ -56,7 +56,7 @@ class DownloadTest {
 
 	@Test void itArrivesWhole() throws Exception {
 		double[] last = {0};
-		Path to = new Download(page, hash, GAME.length).into(List.of(dir.resolve("a")), d -> last[0] = d);
+		Path to = new Download(Download.NAME, page, hash, GAME.length).into(List.of(dir.resolve("a")), d -> last[0] = d);
 		assertEquals(dir.resolve("a").resolve(Download.NAME), to);
 		assertArrayEquals(GAME, Files.readAllBytes(to));
 		assertEquals(1, last[0]);
@@ -65,10 +65,10 @@ class DownloadTest {
 
 	@Test void anythingElseIsThrownAway() throws Exception {
 		Path a = dir.resolve("a");
-		assertThrows(IOException.class, () -> new Download(page, "00", GAME.length).into(List.of(a), d -> {}));
-		assertThrows(IOException.class, () -> new Download(page, hash, 1000).into(List.of(a), d -> {}));
-		assertThrows(IOException.class, () -> new Download(page.resolve("/none"), hash, GAME.length).into(List.of(a), d -> {}));
-		Download stopped = new Download(page, hash, GAME.length);
+		assertThrows(IOException.class, () -> new Download(Download.NAME, page, "00", GAME.length).into(List.of(a), d -> {}));
+		assertThrows(IOException.class, () -> new Download(Download.NAME, page, hash, 1000).into(List.of(a), d -> {}));
+		assertThrows(IOException.class, () -> new Download(Download.NAME, page.resolve("/none"), hash, GAME.length).into(List.of(a), d -> {}));
+		Download stopped = new Download(Download.NAME, page, hash, GAME.length);
 		assertThrows(IOException.class, () -> stopped.into(List.of(a), d -> stopped.stop()));
 		assertEquals(List.of(), in(a));
 	}
@@ -76,18 +76,18 @@ class DownloadTest {
 	@Test void whatIsThereIsLeftAlone() throws Exception {
 		Path a = Files.createDirectories(dir.resolve("a")), b = dir.resolve("b");
 		Files.writeString(a.resolve(Download.NAME), "of the player");
-		assertEquals(b.resolve(Download.NAME), new Download(page, hash, GAME.length).into(List.of(a, b), d -> {}));
+		assertEquals(b.resolve(Download.NAME), new Download(Download.NAME, page, hash, GAME.length).into(List.of(a, b), d -> {}));
 		assertEquals("of the player", Files.readString(a.resolve(Download.NAME)));
 	}
 
 	@Test void theNextFolderIsTakenWhereNobodyMayWrite() throws Exception {
 		Path file = Files.writeString(dir.resolve("file"), "not a folder"), b = dir.resolve("b");
-		assertEquals(b.resolve(Download.NAME), new Download(page, hash, GAME.length).into(List.of(file, b), d -> {}));
+		assertEquals(b.resolve(Download.NAME), new Download(Download.NAME, page, hash, GAME.length).into(List.of(file, b), d -> {}));
 	}
 
 	@Test void theRealOneIsAGameThatWorks() throws Exception {
-		var f = Download.class.getDeclaredField("SHA256");
-		f.setAccessible(true);
-		assertTrue(GameLocator.supported().containsKey(f.get(null)));
+		var game = new java.util.Properties();
+		try (var in = Download.class.getResourceAsStream("/game.properties")) { game.load(in); }
+		assertEquals(Download.VERSION, GameLocator.supported().getProperty(game.getProperty("sha256")));
 	}
 }

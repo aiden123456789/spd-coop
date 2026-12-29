@@ -8,6 +8,8 @@ Mods for Shattered Pixel Dungeon 4.0.4, for Windows, macOS and Linux. There are 
 2. The first start asks which mods you want.
 3. If it does not find Shattered Pixel Dungeon 4.0.4 beside it, click Download to get it from [its official releases](https://github.com/00-Evan/shattered-pixel-dungeon/releases/tag/v4.0.4), or Browse to the copy you have.
 
+When there is something new, the launcher opens and offers to update itself, the game and each mod. Otherwise the game starts right away.
+
 Hold Shift while it starts to choose again, or click "Mods Installed" on the title screen.
 
 **On Windows** the first start may be stopped, because the program is not signed. Click More info, then Run anyway.

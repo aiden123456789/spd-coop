@@ -20,14 +20,14 @@ import javax.swing.UIManager;
 public final class Launch {
 	/** For tests: nothing is asked, and the rest of the arguments goes to {@link Main}. */
 	private static final String QUIET = "--quiet";
-	private static final long SHIFT_MILLIS = 1000, WINDOW_SECONDS = 3;
+	private static final long SHIFT_MILLIS = 1000, WINDOW_SECONDS = 3, NEWS_SECONDS = 5;
 	private static final String LOG = "logs/start.log";
 
 	private Launch() {}
 
 	/** {@code args}: the folder to run in, the folder with lib and mods, the folder the release jar is in, and then the player's own. */
 	public static void main(String[] args) throws Exception {
-		Path home = Path.of(args[0]), files = Path.of(args[1]), beside = Path.of(args[2]);
+		Path home = Path.of(args[0]), given = Path.of(args[1]), beside = Path.of(args[2]);
 		List<String> rest = new ArrayList<>(List.of(args).subList(3, args.length));
 		boolean quiet = rest.remove(QUIET);
 		for (String d : List.of("config", "logs", "mods")) Files.createDirectories(home.resolve(d));
@@ -45,15 +45,22 @@ public final class Launch {
 		GameLocator.Game game = GameLocator.remembered(home);
 		Places places = Places.of(System.getProperty(Places.APP), System.getProperty("os.name"), beside, home);
 		if (game == null) game = places.find(new HashSet<>());
+		// The page has as long as Shift has, and a little more. Whoever is offline plays right away.
+		Path files = given;
+		GameLocator.Game known = game;
+		CompletableFuture<Updates> asked = quiet ? CompletableFuture.completedFuture(null) : CompletableFuture.supplyAsync(() -> Updates.find(given, known));
 		boolean first = !Files.exists(home.resolve(ModChoice.FILE));
-		if (!quiet && (first || game == null || shift.join())) {
+		Updates updates = asked.completeOnTimeout(null, NEWS_SECONDS, TimeUnit.SECONDS).join();
+		if (!quiet && (first || game == null || shift.join() || updates != null)) {
 			window.close();
 			window = null;
 			List<Requirements.Mod> mods = new ArrayList<>(Requirements.read(home.resolve("mods")));
 			mods.addAll(Requirements.read(files.resolve("mods")));
-			game = Picker.ask(game, new ModChoice(mods, home.resolve(ModChoice.FILE), ModChoice.read(home.resolve(ModChoice.FILE))), home.resolve("mods"),
+			Updates.Done chosen = Picker.ask(game, files, updates, new ModChoice(mods, home.resolve(ModChoice.FILE), ModChoice.read(home.resolve(ModChoice.FILE))), home.resolve("mods"),
 					places);
-			if (game == null) System.exit(0); // closed
+			if (chosen == null) System.exit(0); // closed
+			game = chosen.game();
+			files = chosen.files();
 		}
 		if (game == null) {
 			System.err.println("No game found in " + places.look());

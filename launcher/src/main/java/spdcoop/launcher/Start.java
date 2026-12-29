@@ -8,6 +8,7 @@ import java.net.URLClassLoader;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.jar.JarFile;
 import javax.swing.JOptionPane;
 
 /** Starts the release jar: finds a Java that is new enough, unpacks the rest and hands over to it. Written for Java 8, see build.gradle. */
@@ -15,6 +16,8 @@ public final class Start {
 	private static final int NEEDED = 17;
 	/** Set for the second try, so that there is never a third. */
 	private static final String AGAIN = "spdcoop.newer";
+	/** What this program can do for the parts it starts. They replace themselves, but not this. Goes up when they need more of it. */
+	static final int SHELL = 1;
 
 	private Start() {}
 
@@ -26,7 +29,13 @@ public final class Start {
 				return;
 			}
 			File home = Folders.home();
-			File files = Unpack.ready(jar, new File(home, "bundles"));
+			File bundles = new File(home, "bundles");
+			String base = Unpack.name(jar);
+			Current update = Current.of(bundles, base);
+			File files = update != null ? Unpack.ready(update, bundles) : Unpack.ready(jar, bundles);
+			System.setProperty("spdcoop.base", base);
+			System.setProperty("spdcoop.shell", "" + SHELL);
+			System.setProperty("spdcoop.build", "" + (update != null ? update.build : build(jar)));
 			List<URL> lib = new ArrayList<URL>();
 			for (File f : new File(files, "lib").listFiles()) lib.add(f.toURI().toURL());
 			ClassLoader loader = new URLClassLoader(lib.toArray(new URL[0]), Start.class.getClassLoader());
@@ -39,6 +48,14 @@ public final class Start {
 			Throwable why = t.getCause() != null ? t.getCause() : t;
 			say("spd-coop could not start.\n" + why);
 			System.exit(1);
+		}
+	}
+
+	/** The number GitHub gave the build, or 0 for one that somebody made for themselves. */
+	private static int build(File jar) throws IOException {
+		try (JarFile in = new JarFile(jar)) {
+			String n = in.getManifest().getMainAttributes().getValue("Build");
+			return n == null ? 0 : Integer.parseInt(n);
 		}
 	}
 

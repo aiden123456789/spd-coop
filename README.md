@@ -92,6 +92,7 @@ desktop jar:
 | `./gradlew runGame` | Starts the game with the mods |
 | `./gradlew headlessCheck` | Bot soaks on the real rules, no window (`-Pdeep=10` for a longer run) |
 | `./gradlew releaseJar` | Builds the jar that players with Java download, in `dist/` |
+| `./gradlew updateList` | Lists what is in that jar, for the launchers that players have already |
 | `./gradlew releaseApp` | Builds the app for the system it runs on, with its own Java, in `dist/` |
 | `./gradlew distWindowsServer` | Builds the dedicated server's download |
 | `tools/try-windows.ps1 -Game <folder>` | Starts the player download and checks the window |
@@ -107,7 +108,8 @@ GitHub builds and tries every push to `main` and `brandon` on Windows, Linux and
 set the version in `build.gradle`, push that, and push a tag of the same version with a v, like `v0.4.0`. GitHub makes a **draft** with the apps and the jar.
 Players see it, and the game tells them about it, once somebody publishes the draft.
 
-Each push to `brandon` that passes also replaces the pre-release `preview`. The game does not tell players about that one.
+Each push to `brandon` that passes also replaces the release `preview`, which is the latest release for now. Launchers offer players what is new in the latest
+release: see `docs/08-updates.md`.
 
 ## Changing the game
 
