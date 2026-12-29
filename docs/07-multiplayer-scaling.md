@@ -118,7 +118,7 @@ Code: `GameServer.fall`, `rise`, `Room.raise`.
 | On a boss floor, or with none left | They lie there until a friend helps |
 | Ankh | As in the game, for its owner |
 | Everybody has fallen | The run is lost, and a new one starts after 10 s |
-| Hardcore | Nobody gets up at the stairs. A friend or an ankh still helps |
+| Extra lives off | Nobody gets up at the stairs. A friend or an ankh still helps |
 
 - Each hero has three returns, however many heroes there are.
 - On Normal the hero comes back with weapon and armour, and the rest lies in a backpack where they fell, which only they can pick up. On Easy they keep it all.
@@ -127,13 +127,13 @@ Code: `GameServer.fall`, `rise`, `Room.raise`.
 
 The difficulty does not depend on the number of heroes, and comes on top of everything here.
 
-| | Easy | Normal | Hardcore |
-|---|---|---|---|
-| Time between an enemy's attacks | 3 s | 1 s | 1 s |
-| A turn in a fight | 1 s | 0.75 s | 0.75 s |
-| After a return to the stairs | Everything is kept | A backpack to fetch | There are no returns |
+| | Easy | Normal |
+|---|---|---|
+| Time between an enemy's attacks | 3 s | 1 s |
+| A turn in a fight | 1 s | 0.75 s |
+| After a return to the stairs | Everything is kept | A backpack to fetch |
 
-Hardcore is chosen before a run begins and stays to its end.
+Extra lives are a choice of their own, on either difficulty: on (three for each hero) or off. It is made before a run begins and stays to its end.
 
 ## Rules a host can change
 
@@ -160,7 +160,7 @@ The amounts of loot and experience cannot be changed.
 - Items and chests come back only while somebody is on the floor, and not on boss floors or in quest areas.
 - **Bosses** come back 30 s after they died at the earliest, once everybody has left the floor and no backpack lies there. Everybody is told. Who comes up from below
   to such a floor starts at its entrance.
-- In **Hardcore** there are no returns here either, but the dungeon goes on.
+- With **extra lives off** there are no returns here either, but the dungeon goes on.
 - **Heroes who are lost for good** are replaced by a new one of the same class on floor 1, 10 s after nobody on their floor can help. The dungeon does not end.
   Only winning with the Amulet ends it.
 - New players start on floor 1.

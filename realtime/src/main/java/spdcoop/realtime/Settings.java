@@ -12,6 +12,9 @@ public final class Settings {
 	private static final String REAL_TIME = "spdcoop_real_time";
 	private static final String ATTACK_MODE = "spdcoop_attack_mode";
 	private static final String DIFFICULTY = "spdcoop_difficulty";
+	private static final String EXTRA_LIVES = "spdcoop_extra_lives";
+	/** Once a third difficulty: Normal without extra lives. Saved games may still have it. */
+	private static final String HARDCORE = "HARDCORE";
 	private static final String PAUSE_IN_MENUS = "spdcoop_pause_in_menus";
 	private static final String TURN_CIRCLE = "spdcoop_turn_circle";
 	/** From before there was a choice of three. Off then is off now. */
@@ -49,17 +52,37 @@ public final class Settings {
 	/** Changes the current game, and what the next new game starts with. */
 	public static void difficulty(Difficulty d) {
 		chooseDifficulty(d);
-		newGame();
+		if (!extraLives()) GameSettings.put(livesKey(), false); // or a game that was Hardcore would forget it
+		GameSettings.put(difficultyKey(), d.name());
 	}
 
 	/** What the next new game starts with. Normal by default. */
 	public static Difficulty chosenDifficulty() { return read(DIFFICULTY, Difficulty.NORMAL); }
-	public static void chooseDifficulty(Difficulty d) { GameSettings.put(DIFFICULTY, d.name()); }
+	public static void chooseDifficulty(Difficulty d) {
+		if (!chosenExtraLives()) chooseExtraLives(false); // the same as in {@link #difficulty(Difficulty)}
+		GameSettings.put(DIFFICULTY, d.name());
+	}
 
 	/** A new game begins in the current slot: it keeps what was picked for it. */
 	public static void newGame() {
 		GameSettings.put(difficultyKey(), chosenDifficulty().name());
+		GameSettings.put(livesKey(), chosenExtraLives());
 	}
+
+	/** Whether this saved game has extra lives, alone and with friends. */
+	public static boolean extraLives() {
+		return GameSettings.getBoolean(livesKey(), !GameSettings.getString(difficultyKey(), "").equals(HARDCORE) && chosenExtraLives());
+	}
+
+	/** Settles it for the current game, and for the next new one. */
+	public static void extraLives(boolean on) {
+		chooseExtraLives(on);
+		GameSettings.put(livesKey(), on);
+	}
+
+	/** Whether the next new game has them. */
+	public static boolean chosenExtraLives() { return GameSettings.getBoolean(EXTRA_LIVES, !GameSettings.getString(DIFFICULTY, "").equals(HARDCORE)); }
+	public static void chooseExtraLives(boolean on) { GameSettings.put(EXTRA_LIVES, on); }
 
 	private record Slot(int number, String key) {}
 	private static Slot slot = new Slot(-1, DIFFICULTY + "_-1");
@@ -71,9 +94,12 @@ public final class Settings {
 		return s.key;
 	}
 
+	private static String livesKey() { return EXTRA_LIVES + "_" + GamesInProgress.curSlot; }
+
 	private static Difficulty read(String key, Difficulty otherwise) {
 		try {
-			return Difficulty.valueOf(GameSettings.getString(key, otherwise.name()));
+			String saved = GameSettings.getString(key, otherwise.name());
+			return saved.equals(HARDCORE) ? Difficulty.NORMAL : Difficulty.valueOf(saved);
 		} catch (IllegalArgumentException e) {
 			return otherwise;
 		}

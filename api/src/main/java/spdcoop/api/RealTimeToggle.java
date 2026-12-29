@@ -15,6 +15,14 @@ public interface RealTimeToggle {
 
 	void setDifficulty(Difficulty d);
 
+	/** Whether the run on the screen has extra lives. That is settled when it begins. */
+	boolean extraLives();
+
+	/** The same for the next new run. */
+	boolean nextExtraLives();
+
+	void setNextExtraLives(boolean on);
+
 	/** The turns of a fight show as a circle over the hero instead of a bar. */
 	boolean turnCircle();
 

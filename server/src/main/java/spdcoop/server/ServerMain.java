@@ -56,6 +56,9 @@ public final class ServerMain {
 		if (!practice) Rules.use(Rules.parse(System.getProperty(Rules.PROPERTY)));
 		String difficulty = System.getProperty("spdcoop.difficulty");
 		if (difficulty != null) Settings.difficulty(Difficulty.valueOf(difficulty)); // and not what an earlier run may have left in the settings
+		String lives = System.getProperty("spdcoop.lives");
+		if (practice) Settings.extraLives(true); // the bots show how to use one
+		else if (lives != null) Settings.extraLives(Boolean.parseBoolean(lives)); // a run that goes on has the last word
 		try {
 			GameServer server = new GameServer(port, open ? null : InetAddress.getLoopbackAddress(),
 					System.getenv(PASSWORD), Long.getLong("spdcoop.seed", DungeonSeed.randomSeed()),

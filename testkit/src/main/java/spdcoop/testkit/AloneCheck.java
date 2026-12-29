@@ -21,6 +21,7 @@ import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
 import spdcoop.net.Messages;
 import spdcoop.net.Protocol;
+import spdcoop.realtime.Lives;
 import spdcoop.realtime.RtActor;
 import spdcoop.server.GameServer;
 import spdcoop.server.Room;
@@ -57,6 +58,8 @@ final class AloneCheck {
 
 	private void play() throws Exception {
 		solo();
+		Lives.used = 2;
+		save();
 		String had = state(), floors = files().keySet().toString();
 		Map<String, byte[]> before = files();
 
@@ -73,6 +76,9 @@ final class AloneCheck {
 		String is = state(room, a);
 		check.check("friends join a run that was played alone", is.equals(had) && room == room(bob) && b.heroClass == HeroClass.MAGE && server.lobby().rooms().size() == 2 && server.failures() == 0,
 				"was " + had + "\nis  " + is + ", " + server.lobby().rooms().size() + " floors");
+		NetCheck.Client one = ann;
+		until(40, () -> false);
+		check.check("the extra lives used up alone count with friends too", one.lines.stream().anyMatch(x -> x.contains(Lives.words(1))), "" + one.lines);
 		until(400, () -> false);
 		room.withHero(a, () -> {
 			Dungeon.gold += 50;
@@ -83,7 +89,9 @@ final class AloneCheck {
 		until(5, () -> false);
 		String left = state(room, a);
 		leave();
+		Lives.used = 0;
 		load();
+		check.check("and alone again", Lives.used == 2, "" + Lives.used);
 		String alone = state();
 		float slowest = 0;
 		for (Mob m : Dungeon.level.mobs) slowest = Math.max(slowest, ((RtActor) m).spdcoop$rtTime() - ((RtActor) Dungeon.hero).spdcoop$rtTime());

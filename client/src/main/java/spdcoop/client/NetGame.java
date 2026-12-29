@@ -76,6 +76,7 @@ import spdcoop.realtime.ClassButton;
 import spdcoop.realtime.Combat;
 import spdcoop.realtime.Heal;
 import spdcoop.realtime.HealWheel;
+import spdcoop.realtime.Lives;
 import spdcoop.realtime.Pace;
 import spdcoop.realtime.Ranged;
 import spdcoop.realtime.RangedWheel;
@@ -785,8 +786,10 @@ public final class NetGame {
 	}
 
 	private void event(Messages.GameEvent e) {
-		if (e instanceof Messages.Text t) GLog.i("%s", t.text());
-		else if (e instanceof Messages.Swing s) swing(s);
+		if (e instanceof Messages.Text t) {
+			GLog.i("%s", t.text());
+			Lives.told(t.text());
+		} else if (e instanceof Messages.Swing s) swing(s);
 		else if (e instanceof Messages.Bolt b) bolt(b);
 		else if (e instanceof Messages.Sound snd) Sample.INSTANCE.play(snd.name(), snd.volume() / 100f, snd.pitch() / 100f);
 		else if (e instanceof Messages.Status st) status(st);

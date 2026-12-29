@@ -75,6 +75,8 @@ final class FallCheck {
 
 	static void run(NetCheck.Check check, Story story) {
 		Difficulty before = Settings.difficulty();
+		boolean lives = Settings.extraLives();
+		Settings.extraLives(true);
 		try {
 			FallCheck f = new FallCheck(check);
 			try {
@@ -89,6 +91,7 @@ final class FallCheck {
 			check.check("heroes fall and get up", false, e.toString());
 		} finally {
 			Settings.difficulty(before);
+			Settings.extraLives(lives);
 		}
 	}
 
@@ -601,8 +604,9 @@ final class FallCheck {
 	}
 
 	/** Nobody gets up alone, a friend can still help, and when both have fallen it is over. */
-	void hardcore() throws Exception {
-		Settings.difficulty(Difficulty.HARDCORE);
+	void withoutLives() throws Exception {
+		Settings.difficulty(Difficulty.EASY);
+		Settings.extraLives(false);
 		NetCheck.Client a = join("ann", "WARRIOR"), b = join("bob", "MAGE");
 		Hero h1 = hero(a), h2 = hero(b);
 		Room first = room(h1.id());
@@ -615,23 +619,24 @@ final class FallCheck {
 		boolean lies = !until(500, () -> a.floors > at) && a.respawn == 0 && !h1.isAlive();
 		server.help("ann");
 		boolean helped = until(100, h1::isAlive);
-		check.check("in hardcore nobody gets up at the stairs, and a friend can still help", lies && helped, lies + ", " + helped);
-		server.difficulty(Difficulty.EASY);
+		check.check("without extra lives nobody gets up at the stairs, and a friend can still help", lies && helped, lies + ", " + helped);
+		server.difficulty(Difficulty.NORMAL);
 		until(20, () -> false);
-		boolean stays = Settings.difficulty() == Difficulty.HARDCORE;
+		boolean stays = Settings.difficulty() == Difficulty.NORMAL && !Settings.extraLives();
 		for (NetCheck.Client c : clients) c.conn.close(1000, "");
 		clients.clear();
 		server.close();
-		Settings.difficulty(Difficulty.NORMAL);
+		Settings.extraLives(true);
 		server = open(true);
-		check.check("a hardcore run stays one, also from its save", stays && Settings.difficulty() == Difficulty.HARDCORE, "" + stays);
+		check.check("a run without extra lives stays one, whatever the difficulty, also from its save", stays && !Settings.extraLives(), "" + stays);
 		NetCheck.Client a3 = join("ann", "WARRIOR"), b3 = join("bob", "MAGE");
 		Hero g1 = hero(a3), g2 = hero(b3);
 		room(g1.id()).withHero(g1, () -> g1.damage(5000, new Gold()));
 		room(g2.id()).withHero(g2, () -> g2.damage(5000, new Gold()));
 		boolean said = until(40, () -> a3.lines.stream().anyMatch(l -> l.contains("Game over")));
 		boolean over = !Files.exists(SAVE) && until(500, () -> hero(a3) != g1 && hero(b3) != g2 && b3.snapshot.depth() == 1);
-		check.check("when everyone has fallen in hardcore the game is over", said && over, said + ", " + over + " " + a3.lines);
+		check.check("when everyone has fallen without extra lives the game is over", said && over, said + ", " + over + " " + a3.lines);
+		Settings.extraLives(true);
 		Settings.difficulty(Difficulty.NORMAL);
 	}
 

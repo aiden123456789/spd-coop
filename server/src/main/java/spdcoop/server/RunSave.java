@@ -21,7 +21,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.stream.Collectors;
-import spdcoop.api.Difficulty;
 import spdcoop.realtime.Settings;
 
 /**
@@ -34,7 +33,7 @@ public final class RunSave {
 	/** A folder for the game's own save code to work in. Only ever holds a file for a moment. */
 	private static final int SCRATCH = 90;
 	private static final int MAX_PART = 64 << 20;
-	private static final String NAME = "name", CLASS = "class", RESPAWNS = "respawns", DEPTH = "depth", BRANCH = "branch", OWNER = "owner", HARDCORE = "spdcoop_hardcore";
+	private static final String NAME = "name", CLASS = "class", RESPAWNS = "respawns", DEPTH = "depth", BRANCH = "branch", OWNER = "owner", NO_LIVES = "spdcoop_hardcore";
 
 	private RunSave() {}
 
@@ -71,7 +70,7 @@ public final class RunSave {
 		out.writeUTF(seats.stream().map(s -> s.name).collect(Collectors.joining(", ")) + " - floor "
 				+ seats.stream().mapToInt(s -> s.depth).max().orElse(1));
 		Bundle run = shared();
-		run.put(HARDCORE, Settings.difficulty() == Difficulty.HARDCORE);
+		run.put(NO_LIVES, !Settings.extraLives());
 		part(out, Saves.bytes(run));
 		out.writeInt(rooms.size());
 		for (Room r : rooms) {
@@ -110,7 +109,7 @@ public final class RunSave {
 			in.readUTF();
 			Bundle run = Saves.read(part(in));
 			shared(run);
-			if (run.getBoolean(HARDCORE)) Settings.difficulty(Difficulty.HARDCORE); // whatever the host has picked since
+			if (run.contains(NO_LIVES)) Settings.extraLives(!run.getBoolean(NO_LIVES)); // whatever the host has picked since
 			for (int n = in.readInt(); n > 0; n--) {
 				int depth = in.readInt(), branch = in.readInt();
 				float now = in.readFloat();

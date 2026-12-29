@@ -42,7 +42,9 @@ public final class TogetherScene extends PixelScene {
 		Game.scene().onPause(); // which saves everything
 		Path folder = folder(slot);
 		backup(folder);
+		boolean lives = Settings.extraLives();
 		Settings.chooseDifficulty(Settings.difficulty());
+		Settings.chooseExtraLives(lives);
 		asked = false;
 		String name = WndMultiplayer.name();
 		arrival = new Arrival(() -> {

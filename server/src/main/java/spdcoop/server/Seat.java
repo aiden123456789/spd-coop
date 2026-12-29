@@ -6,11 +6,12 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import spdcoop.realtime.Lives;
 
 /** A player's place in the run. It outlives their connection, and waits for them under its name. */
 final class Seat {
 	/** How often a fallen hero gets back up by themselves. */
-	static final int RESPAWNS = 3;
+	static final int RESPAWNS = Lives.EXTRA;
 
 	final String name;
 	final HeroClass cls;

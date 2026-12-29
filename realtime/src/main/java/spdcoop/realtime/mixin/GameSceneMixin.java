@@ -1,5 +1,8 @@
 package spdcoop.realtime.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.shatteredpixel.shatteredpixeldungeon.GamesInProgress;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.SPDAction;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
@@ -35,6 +38,7 @@ import spdcoop.realtime.Combat;
 import spdcoop.realtime.Heal;
 import spdcoop.realtime.HoldKey;
 import spdcoop.realtime.Lock;
+import spdcoop.realtime.Lives;
 import spdcoop.realtime.NextInput;
 import spdcoop.realtime.QuickKeys;
 import spdcoop.realtime.Ranged;
@@ -46,12 +50,14 @@ import spdcoop.realtime.WarmUp;
 import spdcoop.realtime.ui.AttackModeButton;
 import spdcoop.realtime.ui.CombatBorder;
 import spdcoop.realtime.ui.HealBox;
+import spdcoop.realtime.ui.LivesNote;
 import spdcoop.realtime.ui.LockMark;
 import spdcoop.realtime.ui.RangedBox;
 import spdcoop.realtime.ui.TurnCircle;
 import spdcoop.realtime.ui.TurnList;
 import spdcoop.realtime.ui.TurnTrack;
 import spdcoop.realtime.ui.WalkMark;
+import spdcoop.realtime.ui.WndFallen;
 
 @Mixin(GameScene.class)
 public abstract class GameSceneMixin extends PixelScene {
@@ -135,8 +141,17 @@ public abstract class GameSceneMixin extends PixelScene {
 		return -1;
 	}
 
+	/** A run that was left while its hero lay there. */
+	@WrapOperation(method = "create", at = @At(value = "INVOKE", target = "Lcom/shatteredpixel/shatteredpixeldungeon/scenes/GameScene;gameOver()V"))
+	private void spdcoop$fallen(Operation<Void> over) {
+		if (Lives.offers() && GamesInProgress.gameExists(GamesInProgress.curSlot)) add(new WndFallen());
+		else over.call();
+	}
+
 	@Inject(method = "create", at = @At("TAIL"))
 	private void spdcoop$start(CallbackInfo ci) {
+		add(new LivesNote());
+		Lives.shown();
 		boolean on = Settings.realTime() || RealTime.replica != null;
 		if (on && actorThread != null && actorThread.isAlive()) GameScene.endActorThread();
 		RealTime.start(on);

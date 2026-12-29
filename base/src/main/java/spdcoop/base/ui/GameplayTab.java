@@ -1,6 +1,7 @@
 package spdcoop.base.ui;
 
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.ui.CheckBox;
 import com.shatteredpixel.shatteredpixeldungeon.ui.OptionSlider;
@@ -8,6 +9,7 @@ import com.shatteredpixel.shatteredpixeldungeon.ui.RedButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
 import com.watabou.noosa.ColorBlock;
+import com.watabou.noosa.Game;
 import com.watabou.noosa.ui.Component;
 import com.watabou.utils.GameSettings;
 import java.util.function.Consumer;
@@ -32,7 +34,7 @@ public final class GameplayTab extends Component {
 	private RenderedTextBlock title, note;
 	private ColorBlock line;
 	private CheckBox realTime, pause;
-	private Choice difficulty, turns, timer;
+	private Choice difficulty, lives, turns, timer;
 	private OptionSlider opacity;
 	private Heading fight, mods;
 	private RedButton modsButton, tutorial;
@@ -70,15 +72,18 @@ public final class GameplayTab extends Component {
 			add(note = PixelScene.renderTextBlock("The host sets the game's rules.", 6));
 			note.hardlight(0x888888);
 		} else {
-			// With others, Hardcore is for a whole run: it cannot be left, and is chosen before the run begins.
-			boolean hosting = rules.role() == GameRules.Role.HOSTING, hardcore = t.difficulty() == Difficulty.HARDCORE;
-			add(difficulty = new Choice("Difficulty", () -> t.difficulty().ordinal(), i -> {
+			add(difficulty = new Choice(6, "Difficulty", () -> t.difficulty().ordinal(), i -> {
 				Difficulty d = Difficulty.values()[i];
 				if (d == t.difficulty()) return;
 				t.setDifficulty(d);
 				rules.difficulty(d);
-			}, Difficulty.labels(hosting && !hardcore ? 2 : 3)));
-			if (hosting && hardcore) difficulty.enable(false);
+			}, Difficulty.labels()));
+		}
+		if (alone) {
+			// They are settled when a run begins. In a network game the host's page has them, and the log says so.
+			boolean run = Game.scene() instanceof GameScene;
+			add(lives = new Choice(6, "Extra Lives", () -> (run ? t.extraLives() : t.nextExtraLives()) ? 0 : 1, i -> t.setNextExtraLives(i == 0), "On", "Off"));
+			if (run) lives.enable(false);
 		}
 		add(fight = new Heading("In A Fight"));
 		TurnView[] views = TurnView.values();
@@ -123,7 +128,7 @@ public final class GameplayTab extends Component {
 			PixelScene.align(note);
 			r.space(note.height() + 4);
 		}
-		r.row(realTime, pause).row(difficulty).row(fight).row(turns).row(timer).row(opacity).row(mods).row(modsButton, checkUpdates).row(tutorial, tips);
+		r.row(realTime, pause).row(difficulty, lives).row(fight).row(turns).row(timer).row(opacity).row(mods).row(modsButton, checkUpdates).row(tutorial, tips);
 		height = r.bottom();
 	}
 }
