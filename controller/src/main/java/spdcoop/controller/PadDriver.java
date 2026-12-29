@@ -36,7 +36,6 @@ import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumMap;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import spdcoop.api.AbilityChoice;
@@ -47,7 +46,6 @@ import spdcoop.api.HeroControls;
 import spdcoop.api.LockOn;
 import spdcoop.api.Talk;
 import spdcoop.base.Refill;
-import spdcoop.controller.logic.FreeButtons;
 import spdcoop.controller.logic.HighlightNav;
 import spdcoop.controller.logic.PadAction;
 import spdcoop.controller.logic.PadReader;
@@ -128,9 +126,9 @@ final class PadDriver {
 	private final TapHold inventory = new TapHold(), heal = new TapHold(), ranged = new TapHold();
 	/** Uses the ability, or what is there instead, or asks for an item to put there. */
 	private final TapHold ability = new TapHold();
-	/** The same for every button that does nothing else, by its name in the button map. */
-	private final Map<String, TapHold> items = new HashMap<>();
-	/** What is aimed came from this button, so the button also fires it. Null for none of these. */
+	/** The same for each extra ability. */
+	private final Map<PadAction, TapHold> extras = new EnumMap<>(PadAction.class);
+	/** What is aimed came from this button of {@link AbilityChoice}, so the button also fires it. Null for none of these. */
 	private String aimedBy;
 	/** The hero's window or the journal, and the pause menu or the attack mode. */
 	private final TapHold hero = new TapHold(), pause = new TapHold(), talk = new TapHold();
@@ -157,7 +155,7 @@ final class PadDriver {
 		ControllerHandler.rightStickPosition.set(0, 0);
 	}
 
-	void frame(PadReader pad, FreeButtons free) {
+	void frame(PadReader pad) {
 		Scene s = Game.scene();
 		if (s == null) return;
 		if (s != scene) { // whatever was held belongs to the scene that is gone
@@ -172,7 +170,7 @@ final class PadDriver {
 			paneAfter = null;
 			places.clear();
 			for (TapHold b : new TapHold[] {inventory, heal, ranged, ability, hero, pause, talk}) b.forget();
-			items.clear();
+			extras.clear();
 			sinceWay = WAY;
 			searchFor = aimFor = 0;
 			onRow = aimed = fireSoon = burst = again = false;
@@ -206,7 +204,7 @@ final class PadDriver {
 			heal.forget();
 			ranged.forget();
 			ability.forget();
-			items.clear();
+			extras.clear();
 			hero.forget();
 		}
 		LockOn.byHand = dungeon && ControllerHandler.controllerActive && PadCursor.shown() && ToolRow.under() == null;
@@ -219,7 +217,7 @@ final class PadDriver {
 		if (window != null) window(pad, window);
 		else if (dungeon) {
 			dungeon(pad);
-			if (!inPane && Dungeon.hero.isAlive() && topWindow(s) == null) itemButtons(free, HeroControls.get());
+			if (!inPane && Dungeon.hero.isAlive() && topWindow(s) == null) extraButtons(pad, HeroControls.get());
 		}
 		else menu(pad);
 	}
@@ -588,24 +586,25 @@ final class PadDriver {
 		return true;
 	}
 
-	/** Buttons that do nothing else work like the ability button: holding one asks for an item, and from then on it uses that. */
-	private void itemButtons(FreeButtons free, HeroControl control) {
-		for (String button : free.pressed()) {
-			if (aiming() && button.equals(aimedBy)) {
-				shootAimed();
-				continue;
+	/** The extra abilities: holding the button asks for an item, and from then on it uses that. */
+	private void extraButtons(PadReader pad, HeroControl control) {
+		for (PadAction a : PadAction.EXTRAS) {
+			String button = a.name();
+			if (pad.pressed(a)) {
+				if (aiming() && button.equals(aimedBy)) {
+					shootAimed();
+					continue;
+				}
+				if (aiming()) GameScene.cancel(); // something else is wanted
+				extras.computeIfAbsent(a, b -> new TapHold()).press();
 			}
-			if (aiming()) GameScene.cancel(); // something else is wanted
-			items.computeIfAbsent(button, b -> new TapHold()).press();
-		}
-		for (Map.Entry<String, TapHold> e : new ArrayList<>(items.entrySet())) {
-			String button = e.getKey();
-			switch (e.getValue().frame(free.held(button), Game.elapsed)) {
+			TapHold t = extras.get(a);
+			if (t != null) switch (t.frame(pad.held(a), Game.elapsed)) {
 				case TAP -> {
 					if (AbilityChoice.made(Dungeon.hero, button)) useItem(control, button);
 					else GLog.i("Nothing is on this button yet. Hold it to choose an item.");
 				}
-				case HOLD -> QuickSlots.choose(button);
+				case HOLD -> QuickSlots.choose(a);
 				default -> {}
 			}
 		}

@@ -129,7 +129,7 @@ public final class GlyphStrip extends Group {
 	/** What some buttons do, by their names in the button map. */
 	private record Row(String label, List<String> inputs, boolean off) {}
 
-	/** With the items that the player has put on other buttons, after the ability button. */
+	/** With the items on the extra abilities, after the ability button. */
 	private static List<Row> rows(List<PadTips.Tip> tips) {
 		List<Row> out = new ArrayList<>();
 		int after = -1;
@@ -140,10 +140,11 @@ public final class GlyphStrip extends Group {
 		PadTips.Place place = place();
 		if (place != PadTips.Place.WALKING && place != PadTips.Place.CURSOR && place != PadTips.Place.SLOT) return out;
 		if (after < 0) after = Math.min(1, out.size());
-		for (String button : AbilityChoice.buttons(Dungeon.hero)) {
-			if (!Pads.free(button)) continue;
-			Item item = AbilityChoice.item(Dungeon.hero, button);
-			out.add(after++, new Row(item == null ? "None left" : Messages.titleCase(item.name()), List.of(button), item == null));
+		for (PadAction a : PadAction.EXTRAS) {
+			String input = Pads.input(a);
+			if (input.isEmpty() || !AbilityChoice.made(Dungeon.hero, a.name())) continue;
+			Item item = AbilityChoice.item(Dungeon.hero, a.name());
+			out.add(after++, new Row(item == null ? "None left" : Messages.titleCase(item.name()), List.of(input), item == null));
 		}
 		return out;
 	}

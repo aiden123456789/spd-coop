@@ -3,8 +3,12 @@ package spdcoop.controller;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RedButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
+import com.shatteredpixel.shatteredpixeldungeon.ui.ScrollPane;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
 import com.watabou.noosa.Game;
+import com.watabou.noosa.Group;
+import com.watabou.noosa.PointerArea;
+import com.watabou.noosa.ui.Component;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -23,6 +27,9 @@ public final class WndPadButtons extends Window {
 	private final boolean known;
 	private final PadNames.Family family;
 	private final PadAction.Page page;
+	/** What the rows are in, and whether that scrolls. */
+	private Group list;
+	private boolean scrolls;
 
 	public WndPadButtons() { this(Pads.device(), PadAction.Page.BUTTONS, null); }
 
@@ -45,7 +52,7 @@ public final class WndPadButtons extends Window {
 		float y = title.bottom() + 2;
 		RenderedTextBlock text = PixelScene.renderTextBlock(note != null ? note : d == null ? "No controller found. Plug one in, or press a button on it."
 				: family == null ? "This controller doesn't say what is printed on it. Pick what it looks like at the bottom."
-				: "Pick a button to change it. The second one is a spare. A button that does nothing can have an item: hold it in the dungeon.", 5);
+				: "Pick a button to change it. The second one is a spare." + (page == PadAction.Page.MORE ? " Hold an extra ability in the dungeon to choose its item." : ""), 5);
 		text.maxWidth(w);
 		text.setPos(0, y);
 		add(text);
@@ -64,11 +71,28 @@ public final class WndPadButtons extends Window {
 		y += TAB + 2;
 
 		List<PadAction> actions = new ArrayList<>();
-		for (PadAction a : PadAction.values()) if (a.page == page) actions.add(a);
+		for (PadAction a : PadAction.values()) if (a.page == page && map().shown(a)) actions.add(a);
 		int rows = (actions.size() + columns - 1) / columns;
 		float column = (w - (columns - 1) * 4f) / columns;
-		for (int i = 0; i < actions.size(); i++) row(actions.get(i), i / rows * (column + 4), y + i % rows * (ROW + GAP), column);
-		y += rows * (ROW + GAP) + 2;
+		// The extra abilities can become more than fit on the screen. Then the list scrolls.
+		float tall = rows * (ROW + GAP), room = Math.max(3 * (ROW + GAP), PixelScene.uiCamera.height - 20 - y - 2 - TAB);
+		scrolls = tall > room;
+		if (scrolls) {
+			column -= 2; // the bar at the side
+			resize(w, (int) Math.ceil(y + room + 2 + TAB)); // a pane goes by where its window is
+			Component content = new Component();
+			ScrollPane pane = new ScrollPane(content);
+			add(pane);
+			list = content;
+			for (int i = 0; i < actions.size(); i++) row(actions.get(i), 3 + i * PadAction.INPUTS, i / rows * (column + 4), i % rows * (ROW + GAP), column);
+			content.setSize(w, tall);
+			pane.setRect(0, y, w, room);
+			y += room + 2;
+		} else {
+			list = this;
+			for (int i = 0; i < actions.size(); i++) row(actions.get(i), 3 + i * PadAction.INPUTS, i / rows * (column + 4), y + i % rows * (ROW + GAP), column);
+			y += tall + 2;
+		}
 
 		RedButton reset = new RedButton("Reset all", 7) {
 			@Override protected void onClick() {
@@ -104,21 +128,23 @@ public final class WndPadButtons extends Window {
 
 	private PadMap map() { return Pads.map(profile, known); }
 
-	private void row(PadAction a, float x, float y, float width) {
+	/** {@code spot}: where its first button is among all of the window's, in order. */
+	private void row(PadAction a, int spot, float x, float y, float width) {
 		RenderedTextBlock label = PixelScene.renderTextBlock(a.title, 6);
 		float buttons = width * 0.6f, each = buttons / PadAction.INPUTS;
 		label.setPos(x, y + (ROW - label.height()) / 2);
 		PixelScene.align(label);
-		add(label);
-		int first = 0;
-		for (PadAction o : PadAction.values()) if (o.page.ordinal() < a.page.ordinal()) first += PadAction.INPUTS;
-		int before = first;
+		list.add(label);
 		for (int i = 0; i < PadAction.INPUTS; i++) {
 			int place = i;
 			PadGlyph picture = PadGlyph.of(map().input(a, i), family, known);
 			RedButton b = new RedButton(picture == null ? "-" : "", 5) {
+				@Override protected void createChildren() {
+					super.createChildren();
+					if (scrolls) hotArea.blockLevel = PointerArea.NEVER_BLOCK; // the list can be dragged by them
+				}
 				@Override protected void onClick() {
-					asked = 3 + a.ordinal() * PadAction.INPUTS + place - before;
+					asked = spot + place;
 					Game.scene().addToFront(new WndPress(a, place, profile, known, note -> {
 						WindowNav.startOn(asked); // back where the player was
 						reopen(page, note);
@@ -127,7 +153,7 @@ public final class WndPadButtons extends Window {
 			};
 			if (picture != null) b.icon(picture);
 			b.setRect(x + width - buttons + i * each, y, each - GAP, ROW);
-			add(b);
+			list.add(b);
 		}
 	}
 
@@ -184,7 +210,7 @@ public final class WndPadButtons extends Window {
 					String was = m.input(action, place);
 					boolean ok = m.clear(action, place);
 					Pads.save(profile, m);
-					finish(!ok ? was.isEmpty() ? null : action.title + " needs at least one button." : m.free(was) ? PadNames.of(was, Pads.family(Pads.device()), known) + " is free now. Hold it in the dungeon to put an item on it." : null);
+					finish(!ok ? was.isEmpty() ? null : action.title + " needs at least one button." : null);
 				}
 			};
 			clear.setRect(0, text.bottom() + 4, w / 2f - GAP, TAB);

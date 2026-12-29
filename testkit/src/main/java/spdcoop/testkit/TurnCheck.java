@@ -419,23 +419,23 @@ final class TurnCheck {
 		Dungeon.seed++;
 		boolean runs = !AbilityChoice.made(hero);
 		Dungeon.seed--;
-		// Any other button has one of its own, and nothing to begin with.
-		boolean empty = !ClassButton.press("b17") && ClassItem.onButton(hero, "b17") == null;
+		// An extra ability has one of its own, and nothing to begin with.
+		boolean empty = !ClassButton.press("EXTRA_1") && ClassItem.onButton(hero, "EXTRA_1") == null;
 		PotionOfMindVision sight = new PotionOfMindVision();
 		sight.identify();
 		sight.collect();
-		AbilityChoice.choose(hero, "b17", sight);
-		boolean apart = ClassItem.onButton(hero) == more && ClassItem.onButton(hero, "b17") == sight && ClassItem.onButton(hero, "b1") == null && AbilityChoice.buttons(hero).equals(java.util.List.of("b17"));
+		AbilityChoice.choose(hero, "EXTRA_1", sight);
+		boolean apart = ClassItem.onButton(hero) == more && ClassItem.onButton(hero, "EXTRA_1") == sight && ClassItem.onButton(hero, "EXTRA_2") == null;
 		hero.spendAndNext(1); // busy: it has to wait
 		RealTime.tick();
-		ClassButton.press("b17");
+		ClassButton.press("EXTRA_1");
 		for (int i = 0; i < 80; i++) {
 			RealTime.tick();
 			QuickKeys.frame(RealTime.DT, n -> { if (n == QuickKeys.CLASS_ITEM) ClassButton.again(); });
 		}
-		boolean seen = hero.buff(MindVision.class) != null && ClassItem.onButton(hero, "b17") == null && more.quantity() == 1;
-		AbilityChoice.choose(hero, "b17", null);
-		r.check("a button that does nothing else can have an item of its own", empty && apart && seen && AbilityChoice.buttons(hero).isEmpty(), empty + " " + apart + " " + seen);
+		boolean seen = hero.buff(MindVision.class) != null && ClassItem.onButton(hero, "EXTRA_1") == null && more.quantity() == 1;
+		AbilityChoice.choose(hero, "EXTRA_1", null);
+		r.check("an extra ability has an item of its own", empty && apart && seen && !AbilityChoice.made(hero, "EXTRA_1"), empty + " " + apart + " " + seen);
 		AbilityChoice.choose(hero, null);
 		boolean back = ClassItem.onButton(hero) == cloak;
 		hero.heroClass = HeroClass.WARRIOR;

@@ -15,8 +15,8 @@ import java.util.Map;
  * The item a player has put on the ability button in place of the usual. Each hero of each run has their own, and none to
  * begin with. A duelist cannot choose: without the button there is no other quick way to the ability of her weapon.
  *
- * <p>Buttons of a controller that have nothing else to do can each have an item as well, a duelist's too. Those go by their
- * name in the button map, and the ability button is {@link #ABILITY}.
+ * <p>The extra abilities of a controller can each have an item as well, a duelist's too. Those go by a name of their own, and
+ * the ability button is {@link #ABILITY}.
  */
 public final class AbilityChoice {
 	/** Hero and item of the last runs, the newest at the end. */
@@ -60,13 +60,6 @@ public final class AbilityChoice {
 		all.removeIf(s -> s.startsWith(key(h, button)));
 		if (item != null) all.add(key(h, button) + item.getClass().getName());
 		GameSettings.put(SETTING, String.join(";", all.subList(Math.max(0, all.size() - KEPT), all.size())));
-	}
-
-	/** The buttons besides the ability button that this hero has something on. */
-	public static List<String> buttons(Hero h) {
-		if (h == null || h.heroClass == null) return List.of();
-		String start = Dungeon.seed + " " + h.heroClass + "@";
-		return all().stream().filter(s -> s.startsWith(start)).map(s -> s.substring(start.length(), s.lastIndexOf(' '))).sorted().toList();
 	}
 
 	private static String name(Hero h, String button) {
