@@ -53,6 +53,11 @@ public final class ControllerTutorial implements TutorialPart {
 	}
 
 	private static String press(PadAction a) { return "_" + called(a) + "_"; }
+	/** What to do for it, like "Hold _X_". */
+	private static String toDo(PadAction a) { return (Pads.map().kind(a) == PadAction.Kind.PRESS ? "Press" : Pads.map().kind(a).title) + " " + press(a); }
+	private static String toDo(PadAction a, String what) { return has(a) ? toDo(a) + " " + what + ". " : ""; }
+	/** The same within a sentence. */
+	private static String does(PadAction a) { return Character.toLowerCase(toDo(a).charAt(0)) + toDo(a).substring(1); }
 	private static boolean has(PadAction a) { return !Pads.input(a).isEmpty(); }
 
 	private static String stick(PadAction a) {
@@ -66,24 +71,22 @@ public final class ControllerTutorial implements TutorialPart {
 		return switch (what) {
 			case MOVE -> stick(PadAction.MOVE_LEFT);
 			case CURSOR -> stick(PadAction.CURSOR_LEFT);
-			case SELECT -> button(PadAction.SELECT, "");
-			case BACK -> button(PadAction.BACK, "");
-			case ATTACK -> button(PadAction.ATTACK, "");
-			case HEAL -> button(PadAction.HEAL, "");
-			case RANGED -> button(PadAction.RANGED, "");
-			case INVENTORY -> button(PadAction.INVENTORY, "");
-			case PAUSE -> button(PadAction.PAUSE, "");
-			case MODE -> button(PadAction.PAUSE, "hold ");
-			case ABILITY -> has(PadAction.ABILITY) ? button(PadAction.ABILITY, "") : button(PadAction.MODE, "");
-			case JOURNAL -> has(PadAction.JOURNAL) ? button(PadAction.JOURNAL, "") : button(PadAction.HERO, "hold ");
-			case WAIT -> button(PadAction.MODE, "");
-			case CHAT -> has(PadAction.CHAT) ? button(PadAction.CHAT, "") : button(PadAction.BACK, "hold ");
-			case QUICK_MENU -> has(PadAction.QUICK) ? button(PadAction.QUICK, "") : button(PadAction.INVENTORY, "hold ");
+			case SELECT -> Pads.how(PadAction.SELECT);
+			case BACK -> Pads.how(PadAction.BACK);
+			case ATTACK -> Pads.how(PadAction.ATTACK);
+			case HEAL -> Pads.how(PadAction.HEAL);
+			case RANGED -> Pads.how(PadAction.RANGED);
+			case INVENTORY -> Pads.how(PadAction.INVENTORY);
+			case PAUSE -> Pads.how(PadAction.PAUSE);
+			case MODE -> Pads.how(PadAction.AUTO);
+			case ABILITY -> Pads.how(PadAction.MODE);
+			case JOURNAL -> Pads.how(PadAction.JOURNAL);
+			case WAIT -> Pads.how(PadAction.WAITING);
+			case CHAT -> Pads.how(PadAction.CHAT);
+			case QUICK_MENU -> Pads.how(PadAction.QUICK);
 			case QUICKSLOT -> has(PadAction.SLOT_LEFT) && has(PadAction.SLOT_RIGHT) ? called(PadAction.SLOT_LEFT) + " and " + called(PadAction.SLOT_RIGHT) : "";
 		};
 	}
-
-	private static String button(PadAction a, String how) { return has(a) ? how + called(a) : ""; }
 
 	private static boolean real() {
 		RealTimeToggle t = RealTimeToggles.get();
@@ -142,7 +145,7 @@ public final class ControllerTutorial implements TutorialPart {
 		Fight() { super(30, "controller-fight", "Fighting", PadAction.ATTACK); }
 
 		@Override public boolean offered() { return super.offered() && !real(); }
-		@Override public String text() { return "Go up to the rat and press " + press(PadAction.ATTACK) + " to strike."; }
+		@Override public String text() { return "Go up to the rat and " + does(PadAction.ATTACK) + " to strike."; }
 		@Override public void begin(Room room) { rat = room.rat(4, 12, false); }
 		@Override public boolean done(Room room) { return !rat.isAlive(); }
 	}
@@ -162,7 +165,7 @@ public final class ControllerTutorial implements TutorialPart {
 			if (PadDriver.topWindow(Game.scene()) instanceof WndCombo) return "These are the moves of your combo. Pick one that is lit with " + press(PadAction.SELECT) + ".";
 			if (PadDriver.aiming()) return "Now press " + press(PadAction.SELECT) + " to use it on the rat.";
 			if (!Dungeon.level.adjacent(Dungeon.hero.pos, rat.pos)) return "Go back to the rat first.";
-			return "Later on your class gets an ability, and its symbol shows when it is ready. For now you are a gladiator with a combo: press " + press(PadAction.MODE) + ", and use a move on the rat.";
+			return "Later on your class gets an ability, and its symbol shows when it is ready. For now you are a gladiator with a combo: " + does(PadAction.MODE) + ", and use a move on the rat.";
 		}
 
 		@Override
@@ -200,7 +203,7 @@ public final class ControllerTutorial implements TutorialPart {
 
 		@Override
 		public String text() {
-			return "You were given a potion of mind vision. Open the inventory with " + press(PadAction.INVENTORY) + ", go to the potion and press " + press(PadAction.QUICKSWAP) + " to put it in a quickslot.";
+			return "You were given a potion of mind vision. " + toDo(PadAction.INVENTORY) + " to open the inventory, go to the potion and " + does(PadAction.QUICKSWAP) + " to put it in a quickslot.";
 		}
 
 		@Override
@@ -221,11 +224,11 @@ public final class ControllerTutorial implements TutorialPart {
 
 	private static final class QuickMenu extends PadLesson {
 		private boolean seen;
-		QuickMenu() { super(90, "controller-wheel", "The Quick Menu", PadAction.INVENTORY); }
+		QuickMenu() { super(90, "controller-wheel", "The Quick Menu", PadAction.QUICK); }
 
 		@Override
 		public String text() {
-			return (has(PadAction.QUICK) ? "Press " + press(PadAction.QUICK) : "Hold " + press(PadAction.INVENTORY)) + " for a wheel with your quickslots. Point at one with a stick and let go to use it, or press "
+			return toDo(PadAction.QUICK) + " for a wheel with your quickslots. Point at one with a stick and let go to use it, or press "
 					+ press(PadAction.BACK) + " to close it.";
 		}
 
@@ -236,9 +239,9 @@ public final class ControllerTutorial implements TutorialPart {
 
 	private static final class Journal extends PadLesson {
 		private boolean seen;
-		Journal() { super(97, "controller-journal", "The Journal", PadAction.HERO); }
+		Journal() { super(97, "controller-journal", "The Journal", PadAction.JOURNAL); }
 
-		@Override public String text() { return "Hold " + press(PadAction.HERO) + " to open the journal. Its _Guide_ has pages about all of this, below the game's own. A tap shows your hero and talents."; }
+		@Override public String text() { return toDo(PadAction.JOURNAL) + " to open the journal. Its _Guide_ has pages about all of this, below the game's own. " + toDo(PadAction.HERO, "for your hero and talents"); }
 		@Override public void begin(Room room) { seen = false; }
 		@Override public void frame(Room room) { seen |= PadDriver.topWindow(Game.scene()) instanceof WndJournal; }
 		@Override public boolean done(Room room) { return seen && !GameScene.showingWindow(); }
@@ -252,11 +255,12 @@ public final class ControllerTutorial implements TutorialPart {
 				new GuidePage("Your Controller", ItemSpriteSheet.KIT, () -> "_Show Controller_ in the _Control Settings_ shows your controller with what each button does, and lights up what you press. Click on a label there to change its button."),
 				new GuidePage("Moving And Selecting", ItemSpriteSheet.ARTIFACT_BOOTS, () -> "Walk with the _" + stick(PadAction.MOVE_LEFT) + "_. " + press(PadAction.SELECT) + (real() ? " opens and attacks what is beside you. Things on the floor are picked up as you walk over them. " : " picks up, opens and attacks what is beside you. ")
 						+ press(PadAction.BACK) + " goes back. The _" + stick(PadAction.CURSOR_LEFT) + "_ moves a cursor for everything further away.\n\n"
-						+ "Hold " + press(PadAction.HERO) + " for the journal" + (real() ? " and " + press(PadAction.PAUSE) + " for Auto / Manual" : "") + ". " + press(PadAction.MODE) + " uses your class ability. While you have none, it uses the item of your class: the cloak, the holy tome, the staff or the bow. Hold it to put any other item there, for this hero only, and pick the same item again to undo that. For a duelist it is always the ability of her weapon, and holding it uses that of her subclass.\n\n"
-						+ "For more buttons like that, give one to _Extra ability (1)_ in the _Control Settings_, under _More_. Hold it in the dungeon to choose an item, and press it to use that. Each one you set adds another."),
+						+ toDo(PadAction.JOURNAL, "for the journal") + (real() ? toDo(PadAction.AUTO, "for Auto / Manual") : "") + toDo(PadAction.MODE, "for your class ability. While you have none, that uses the item of your class: the cloak, the holy tome, the staff or the bow")
+						+ toDo(PadAction.CHOOSE_ABILITY, "to put any other item there, for this hero only, and pick the same item again to undo that. For a duelist it is always the ability of her weapon, and this uses that of her subclass")
+						+ "\n\nFor more buttons like that, give one to _Extra ability (1)_ in the _Control Settings_, under _More_. Each one you set adds another."),
 				new GuidePage("Aiming", ItemSpriteSheet.THROWING_KNIFE, () -> "While something is aimed, the _" + stick(PadAction.MOVE_LEFT) + "_ goes from enemy to enemy and " + press(PadAction.SELECT) + " throws. "
-						+ "To aim at any other place, move the cursor with the _" + stick(PadAction.CURSOR_LEFT) + "_. " + press(PadAction.BACK) + " cancels."),
-				new GuidePage("Inventory And Quick Menu", ItemSpriteSheet.BACKPACK, () -> "Tap " + press(PadAction.INVENTORY) + " for the inventory, and hold it for the quick menu. In the inventory "
+						+ "To aim at any other place, move the cursor with the _" + stick(PadAction.CURSOR_LEFT) + "_. " + press(PadAction.BACK) + " cancels. " + toDo(PadAction.AIM_RANGED, "to take your ranged item and fire it at the nearest enemy at once")),
+				new GuidePage("Inventory And Quick Menu", ItemSpriteSheet.BACKPACK, () -> toDo(PadAction.INVENTORY, "for the inventory") + toDo(PadAction.QUICK, "for the quick menu") + "In the inventory "
 						+ press(PadAction.BAG_LEFT) + " and " + press(PadAction.BAG_RIGHT) + " go between its parts, " + press(PadAction.SLOT_LEFT) + " and " + press(PadAction.SLOT_RIGHT) + " between bags, and "
 						+ press(PadAction.QUICKSWAP) + " puts an item in a quickslot or takes it out."));
 	}
@@ -264,9 +268,9 @@ public final class ControllerTutorial implements TutorialPart {
 	@Override
 	public List<Tip> tips() {
 		return List.of(
-				new Tip("controller-ability", () -> playing() && ActionIndicator.action != null && has(PadAction.MODE) && !AbilityChoice.made(Dungeon.hero), () -> "Your ability is ready. " + (AbilityChoice.locked(Dungeon.hero) ? "Hold " : "Press ") + press(PadAction.MODE) + " to use it."),
-				new Tip("controller-wheel", () -> playing() && Dungeon.hero.lvl >= 2 && has(PadAction.INVENTORY), () -> "Hold " + press(PadAction.INVENTORY) + " for a wheel with your quickslots."),
-				new Tip("controller-journal", () -> playing() && Dungeon.hero.lvl >= 3 && has(PadAction.HERO), () -> "Hold " + press(PadAction.HERO) + " for the journal."));
+				new Tip("controller-ability", () -> playing() && ActionIndicator.action != null && has(AbilityChoice.locked(Dungeon.hero) ? PadAction.CHOOSE_ABILITY : PadAction.MODE) && !AbilityChoice.made(Dungeon.hero), () -> "Your ability is ready. " + toDo(AbilityChoice.locked(Dungeon.hero) ? PadAction.CHOOSE_ABILITY : PadAction.MODE) + " to use it."),
+				new Tip("controller-wheel", () -> playing() && Dungeon.hero.lvl >= 2 && has(PadAction.QUICK), () -> toDo(PadAction.QUICK) + " for a wheel with your quickslots."),
+				new Tip("controller-journal", () -> playing() && Dungeon.hero.lvl >= 3 && has(PadAction.JOURNAL), () -> toDo(PadAction.JOURNAL) + " for the journal."));
 	}
 
 	private static boolean playing() { return there() && ControllerHandler.controllerActive; }

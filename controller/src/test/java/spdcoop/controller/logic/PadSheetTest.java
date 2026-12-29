@@ -56,7 +56,7 @@ class PadSheetTest {
 	@Test
 	void buttonsSayWhatHoldingDoes() {
 		PadMap m = new PadMap(true);
-		assertEquals(List.of("Cursor", "press: Ability"), words(Page.DUNGEON, PadArt.RIGHT, m, true, RULES));
+		assertEquals(List.of("Cursor", "press: Ability", "hold: Choose", "double tap: Auto-aim"), words(Page.DUNGEON, PadArt.RIGHT, m, true, RULES));
 		assertEquals(List.of("Pause", "hold: Auto / Manual"), words(Page.DUNGEON, "b6", m, true, RULES));
 		assertEquals(List.of("Hero and talents", "hold: Journal"), words(Page.DUNGEON, "b4", m, true, RULES));
 		assertEquals(List.of("Back"), words(Page.DUNGEON, "b1", m, true, RULES));
@@ -67,21 +67,21 @@ class PadSheetTest {
 	void aChangedButtonShowsWhatItDoesNow() {
 		PadMap m = new PadMap(true);
 		assertFalse(PadWords.label(Page.DUNGEON, "b2", m, true, RULES).get(0).changed());
-		m.assign(PadAction.HERO, 0, "b2");
+		m.assign(PadAction.HERO, PadAction.Kind.PRESS, 0, "b2");
 		Line now = PadWords.label(Page.DUNGEON, "b2", m, true, RULES).get(0);
 		assertEquals("Hero and talents", now.text());
 		assertTrue(now.changed());
 		m.clear(PadAction.HERO, 0);
 		assertEquals(List.of(), words(Page.DUNGEON, "b2", m, true, RULES));
-		m.assign(PadAction.EXTRA_1, 0, "b2");
-		assertEquals(List.of("Extra ability (1)", "hold: Choose"), words(Page.DUNGEON, "b2", m, true, RULES));
+		m.assign(PadAction.EXTRA_1, PadAction.Kind.PRESS, 0, "b2");
+		assertEquals(List.of("Extra ability (1)", "hold: Choose", "double tap: Auto-aim"), words(Page.DUNGEON, "b2", m, true, RULES));
 	}
 
 	@Test
 	void oneDirectionCanDoSomethingElse() {
 		PadMap m = new PadMap(true);
-		m.assign(PadAction.HERO, 0, "b11");
-		assertEquals(List.of("Walk", "up: Hero and talents", "hold: Journal"), words(Page.DUNGEON, PadArt.PAD, m, true, RULES));
+		m.assign(PadAction.HERO, PadAction.Kind.PRESS, 0, "b11");
+		assertEquals(List.of("Walk", "up: Hero and talents", "up: hold: Journal"), words(Page.DUNGEON, PadArt.PAD, m, true, RULES));
 	}
 
 	@Test
@@ -97,7 +97,7 @@ class PadSheetTest {
 		Map<Place, Page> pages = Map.of(Place.WALKING, Page.DUNGEON, Place.AIMING, Page.AIMING, Place.PANE, Page.INVENTORY, Place.WHEEL, Page.WHEELS, Place.HEALING, Page.WHEELS,
 				Place.RANGED, Page.WHEELS);
 		pages.forEach((place, page) -> {
-			for (PadTips.Tip t : PadTips.list(place, true, true, true, "Ability", PadTips.Pane.NONE))
+			for (PadTips.Tip t : PadTips.list(place, true, true, true, "Ability", PadTips.Pane.NONE, new PadMap(true)))
 				for (PadAction a : t.buttons()) assertFalse(PadWords.of(page, a, RULES).isEmpty(), place + ": " + t.label());
 		});
 	}

@@ -89,10 +89,10 @@ final class CoopLessons {
 				new Chat());
 	}
 
-	private static String strike() { return Buttons.onPad() ? "go up to it and press " + Buttons.name(What.ATTACK, "") : "click on it"; }
+	private static String strike() { return Buttons.onPad() ? "go up to it and " + Buttons.press(What.ATTACK, "") : "click on it"; }
 
 	private static String waiting() {
-		return Buttons.onPad() ? "open the inventory with " + Buttons.name(What.INVENTORY, "") + " and press " + Buttons.name(What.WAIT, "") : "press " + Buttons.name(What.WAIT, Buttons.key(SPDAction.WAIT_OR_PICKUP)) + " or click on the _Wait_ button";
+		return Buttons.onPad() ? "open the inventory with " + Buttons.name(What.INVENTORY, "") + " and " + Buttons.press(What.WAIT, "") : "press " + Buttons.name(What.WAIT, Buttons.key(SPDAction.WAIT_OR_PICKUP)) + " or click on the _Wait_ button";
 	}
 
 	/** The lobby, with everything that comes before it. */

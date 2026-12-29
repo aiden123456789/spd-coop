@@ -9,9 +9,9 @@ import java.util.function.Function;
 public final class Buttons {
 	public enum What { MOVE, CURSOR, SELECT, BACK, ATTACK, HEAL, RANGED, MODE, ABILITY, INVENTORY, QUICK_MENU, QUICKSLOT, PAUSE, JOURNAL, WAIT, CHAT }
 
-	private static final String HOLD = "hold ";
+	private static final String HOLD = "hold ", TWICE = "double tap ";
 
-	/** Set by the controller mod: the name on the controller, after "hold " if a tap does something else. Null while none is in use, and empty if no button does it. */
+	/** Set by the controller mod: the name on the controller, after "hold " or "double tap " if that is how it is done. Null while none is in use, and empty if no button does it. */
 	public static Function<What, String> pad = what -> null;
 
 	private Buttons() {}
@@ -19,17 +19,20 @@ public final class Buttons {
 	/** Whether a controller is in use. */
 	public static boolean onPad() { return pad.apply(What.SELECT) != null; }
 
+	/** How its text begins, or "". */
+	private static String how(String its) { return its == null ? "" : its.startsWith(HOLD) ? HOLD : its.startsWith(TWICE) ? TWICE : ""; }
+
 	/** The button on the controller, or else the key, in the colour for names. */
 	public static String name(What what, String key) {
 		String its = pad.apply(what);
 		if (its == null || its.isEmpty()) its = key;
-		return "_" + (its.startsWith(HOLD) ? its.substring(HOLD.length()) : its) + "_";
+		return "_" + its.substring(how(its).length()) + "_";
 	}
 
-	/** The same as something to do: "press A" or "hold Menu". */
+	/** The same as something to do: "press A", "hold Menu" or "double tap X". */
 	public static String press(What what, String key) {
-		String its = pad.apply(what);
-		return (its != null && its.startsWith(HOLD) ? HOLD : "press ") + name(what, key);
+		String how = how(pad.apply(what));
+		return (how.isEmpty() ? "press " : how) + name(what, key);
 	}
 
 	public static String key(GameAction action) { return KeyBindings.getKeyName(KeyBindings.getFirstKeyForAction(action, false)); }

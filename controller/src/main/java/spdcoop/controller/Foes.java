@@ -15,7 +15,6 @@ import spdcoop.api.HeroControl;
 import spdcoop.api.HeroControls;
 import spdcoop.api.TargetStep;
 import spdcoop.controller.mixin.GameSceneAccess;
-import spdcoop.controller.logic.TargetCycle;
 import spdcoop.controller.mixin.ActorAccess;
 
 /** The enemies in sight, and which of them the player means. */
@@ -74,9 +73,6 @@ public final class Foes {
 			if (inSight(m) && (near == null || Dungeon.level.distance(m.pos, Dungeon.hero.pos) < Dungeon.level.distance(near.pos, Dungeon.hero.pos))) near = m;
 		return near;
 	}
-
-	/** Picks the next enemy in that direction, or returns null if there is none. */
-	static Char next(int dir) { return friendly() ? friend(Friends.next(dir)) : pick(TargetCycle.step(all(), picked, dir)); }
 
 	/** Picks the nearest enemy that way from the hero. */
 	static Char first(float x, float y) { return pick(TargetStep.first(all(), x, y)); }

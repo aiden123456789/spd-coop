@@ -17,7 +17,7 @@ class ExtraButtonsTest {
 		Map<String, Float> m = new HashMap<>(Map.of("b0", 1f));
 		e.read(b -> b == 2 || b == 1, m);
 		assertEquals(Map.of("b0", 1f, "b102", 1f), m);
-		assertTrue(new PadMap(true).assign(PadAction.EXTRA_1, 0, "b102").done());
+		assertTrue(new PadMap(true).assign(PadAction.EXTRA_1, PadAction.Kind.PRESS, 0, "b102").done());
 		assertEquals("Button 3", PadNames.of("b102", PadNames.Family.XBOX, true));
 		assertEquals(List.of("b102"), PadMap.read("JOURNAL=b102", true).inputs(PadAction.JOURNAL));
 	}

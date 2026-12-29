@@ -3,6 +3,7 @@ package spdcoop.controller.logic;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 /** What every button does in each place, for the picture of the controller: whatever the player has set, and not a fixed text. */
@@ -31,20 +32,21 @@ public final class PadWords {
 
 	private PadWords() {}
 
-	/** What an action does there, and then what holding it does. Empty if it does nothing. */
+	/** What an action does there, and then what letting go of its button does. Empty if it does nothing. */
 	static List<String> of(Page page, PadAction a, Rules r) {
 		boolean dungeon = page == Page.DUNGEON;
 		if (page == Page.WHEELS) return switch (a) {
 			case SELECT -> List.of("Use");
 			case BACK, PAUSE -> List.of("Cancel");
 			case ATTACK -> List.of("Replace, or make first");
-			case HEAL -> List.of("Healing wheel", "let go: Use");
-			case RANGED -> List.of("Ranged wheel", "let go: Aim");
-			case INVENTORY, QUICK -> List.of("Quick menu", "let go: Use");
+			case CHOOSE_HEAL -> List.of("Healing wheel", "let go: Use");
+			case CHOOSE_RANGED -> List.of("Ranged wheel", "let go: Aim");
+			case QUICK -> List.of("Quick menu", "let go: Use");
 			case MOVE_UP, MOVE_DOWN, MOVE_LEFT, MOVE_RIGHT, CURSOR_UP, CURSOR_DOWN, CURSOR_LEFT, CURSOR_RIGHT -> List.of("Point at an item");
 			default -> List.of();
 		};
-		if (a == PadAction.PAUSE) return List.of("Pause", "hold: Auto / Manual");
+		if (a == PadAction.PAUSE) return List.of("Pause");
+		if (a == PadAction.AUTO) return List.of("Auto / Manual");
 		if (page == Page.INVENTORY) return switch (a) {
 			case SELECT -> List.of("Use");
 			case BACK -> List.of("Back");
@@ -55,26 +57,30 @@ public final class PadWords {
 			case BAG_RIGHT -> List.of("Next section");
 			case QUICKSWAP -> List.of("Quick slot on / off");
 			case SEARCH -> List.of("Examine");
-			case MODE -> List.of("Wait", "hold: Rest");
+			case WAITING -> List.of("Wait");
+			case RESTING -> List.of("Rest");
 			case MOVE_UP, MOVE_DOWN, MOVE_LEFT, MOVE_RIGHT -> List.of("Move");
 			case CURSOR_UP, CURSOR_DOWN, CURSOR_LEFT, CURSOR_RIGHT -> List.of("Cursor");
 			default -> List.of();
 		};
-		if (a.extra()) return dungeon ? List.of(a.title, "hold: Choose") : List.of();
+		if (a.extra()) return dungeon ? List.of(a.title) : List.of();
+		if (a.with() != null && a.with().extra()) return dungeon ? List.of(a == a.with().chooses() ? "Choose" : "Auto-aim") : List.of();
 		return switch (a) {
 			case SELECT -> List.of(dungeon ? "Select, pick up" : "Throw");
-			case BACK -> !dungeon ? List.of("Cancel") : r.chat() ? List.of("Back", "hold: Chat") : List.of("Back");
+			case BACK -> List.of(dungeon ? "Back" : "Cancel");
 			case CHAT -> dungeon && r.chat() ? List.of(a.title) : List.of();
 			case SLOT_LEFT -> r.wheelOnly() ? List.of() : List.of("Previous quickslot");
 			case SLOT_RIGHT -> r.wheelOnly() ? List.of() : List.of("Next quickslot");
-			case INVENTORY -> List.of("Inventory", "hold: Quick menu");
-			case HERO -> List.of("Hero and talents", "hold: Journal");
+			case INVENTORY -> List.of("Inventory");
+			case HERO -> List.of("Hero and talents");
 			case SEARCH -> List.of("Search");
 			case ATTACK -> dungeon ? List.of("Attack") : List.of();
-			case HEAL -> List.of("Heal", "hold: Choose");
-			case RANGED -> dungeon ? List.of("Ranged", "hold: Choose") : List.of("Throw");
+			case HEAL -> List.of("Heal");
+			case RANGED -> List.of(dungeon ? "Ranged" : "Throw");
+			case CHOOSE_HEAL, CHOOSE_RANGED, CHOOSE_ABILITY -> dungeon ? List.of("Choose") : List.of();
+			case AIM_RANGED, AIM_ABILITY -> dungeon ? List.of("Auto-aim") : List.of();
 			case MODE -> List.of("Ability");
-			case QUICK, ABILITY, JOURNAL, TARGET_LEFT, TARGET_RIGHT, ZOOM_IN, ZOOM_OUT -> List.of(a.title);
+			case QUICK, JOURNAL, ZOOM_IN, ZOOM_OUT -> List.of(a.title);
 			case MOVE_UP, MOVE_DOWN, MOVE_LEFT, MOVE_RIGHT -> List.of(dungeon ? "Walk" : "Enemy that way");
 			case CURSOR_UP, CURSOR_DOWN, CURSOR_LEFT, CURSOR_RIGHT -> List.of(dungeon ? "Cursor" : "Aim by hand");
 			default -> List.of();
@@ -108,15 +114,19 @@ public final class PadWords {
 	private static void add(List<Line> out, Page page, PadMap map, boolean known, Rules rules, List<String> inputs, String how) {
 		Set<String> said = new LinkedHashSet<>();
 		// What the whole stick or D-pad is for comes first, then what the player has put on one direction of it.
-		for (boolean whole : new boolean[] {true, false}) for (String input : inputs) for (PadAction a : PadAction.values()) {
+		for (boolean whole : new boolean[] {true, false}) for (String input : inputs) for (PadAction.Kind kind : PadAction.Kind.values()) for (PadAction a : map.on(input, kind, known)) {
 			List<String> words = of(page, a, rules);
 			if (words.isEmpty() || whole != (a.page == PadAction.Page.STICKS)) continue;
-			String first = whole || inputs.size() == 1 ? how : WAYS[inputs.indexOf(input)] + ": ";
-			for (int place = 0; place < PadAction.INPUTS; place++) {
+			// Holding a stick can only mean pressing it in.
+			String first = kind != PadAction.Kind.PRESS && inputs.size() == 1 ? "" : whole || inputs.size() == 1 ? how : WAYS[inputs.indexOf(input)] + ": ";
+			// On a button of its own "Choose" would not say what.
+			String says = a.with() != null && !map.same(a, a.with()) && List.of("Choose", "Auto-aim").contains(words.get(0)) ? a.title : words.get(0);
+			String does = first + (map.kind(a) == PadAction.Kind.PRESS ? "" : map.kind(a).title.toLowerCase(Locale.ROOT) + ": ") + says;
+			for (int place = 0; place < map.kind(a).inputs; place++) {
 				String its = map.input(a, place);
-				if (its.isEmpty() || !input.equals(plain(its, known, null)) || !said.add(first + words.get(0))) continue;
-				boolean changed = !a.defaults(known).contains(its);
-				for (int i = 0; i < words.size(); i++) out.add(new Line(i == 0 ? first + words.get(i) : words.get(i), i > 0 || !how.isEmpty(), a, place, changed));
+				if (its.isEmpty() || !input.equals(plain(its, known, null)) || !said.add(does)) continue;
+				boolean changed = !a.defaults(known).contains(its) || map.kind(a) != a.usual;
+				for (int i = 0; i < words.size(); i++) out.add(new Line(i == 0 ? does : words.get(i), i > 0 || !how.isEmpty() || map.kind(a) != PadAction.Kind.PRESS, a, place, changed));
 			}
 		}
 	}

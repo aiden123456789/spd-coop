@@ -1005,6 +1005,24 @@ Not checked: two computers, the firewall prompt.
 - No app for Macs with an Intel chip any more: those take the jar.
 - The items on free buttons came in from `main`. Checks: all headless parts. Not tried with a controller together with this branch.
 
+## One list for all controller buttons (2026-12-29)
+
+- _Controller Buttons_ is one list that scrolls, with "Move & cursor", "Buttons" and "More" as titles in it (`WndPadButtons`). Each row is one action
+  with two places for a press, one for holding and one for double tapping. The titles of these columns stay in sight.
+- An action goes by one of the three only (`PadAction.Kind`, `PadMap`): giving it a button in another column empties the rest. One button can still
+  do different things when it is pressed, held and double tapped.
+- What was built in before is on the list and can be changed: Auto / manual, Quick menu, Journal, Chat, resting, choosing the item to heal with, to
+  throw or for an ability, and auto-aim, which is the second tap that fires. Each extra ability has rows of its own for these.
+- Previous enemy, Next enemy and Class ability are gone. While something is aimed the left stick still goes from enemy to enemy.
+- `PadReader` tells the three apart. A press waits until the button is let go if holding it does something at that moment (`PadDriver.live`), and
+  0.3 s if a double tap does. It does not wait where the double tap goes on with the press, as auto-aim does.
+- Directions, Select and Back can only be pressed. A direction cannot be held for something else either.
+- What is held or double tapped on the button of its action moves along when that gets another button, unless the player has put it elsewhere.
+- Settings of older versions are read as they were. Going back to an older version loses what was set for holding and double tapping.
+- In the list the triggers or L1 and R1 go to the next title.
+- Checks: `PadMapTest`, `PadReaderTest`, `ExtraAbilitiesTest`, and the window and the dungeon buttons driven without a screen. Not tried with a
+  controller, nor seen.
+
 ## What is left
 
 - Phase 5: five people playing a run to its end. Playable monsters become a mod of their own, later.

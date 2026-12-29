@@ -160,9 +160,9 @@ public final class WndPadLayout extends Window {
 	private void change(PadWords.Line l) {
 		if (l.action().page == PadAction.Page.STICKS) {
 			hide();
-			Game.scene().addToFront(new WndPadButtons(PadAction.Page.STICKS));
+			Game.scene().addToFront(WndPadButtons.at(PadAction.Page.STICKS));
 		} else {
-			Game.scene().addToFront(new WndPadButtons.WndPress(l.action(), l.place(), profile, known, note -> reopen(page, note)));
+			Game.scene().addToFront(new WndPadButtons.WndPress(l.action(), Pads.map(profile, known).kind(l.action()), l.place(), profile, known, note -> reopen(page, note)));
 		}
 	}
 

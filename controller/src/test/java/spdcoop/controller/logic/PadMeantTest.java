@@ -18,7 +18,7 @@ class PadMeantTest {
 	void swappedButtonsStaySwapped() {
 		for (boolean known : new boolean[] {true, false}) {
 			PadMap m = new PadMap(known);
-			m.assign(PadAction.SELECT, 0, "b1");
+			m.assign(PadAction.SELECT, PadAction.Kind.PRESS, 0, "b1");
 			assertEquals("b0", of(m, known, "b1"));
 			assertEquals("b1", of(m, known, "b0"));
 			assertEquals("b1", PadMeant.button(m, known, Family.XBOX, "b0"));
@@ -30,10 +30,10 @@ class PadMeantTest {
 	@Test
 	void whatIsNoLongerSelectDoesNotSelect() {
 		PadMap m = new PadMap(true);
-		m.assign(PadAction.SELECT, 0, "b3");
+		m.assign(PadAction.SELECT, PadAction.Kind.PRESS, 0, "b3");
 		assertEquals("b0", of(m, true, "b3"));
 		assertEquals("", of(m, true, "b0"));
-		m.assign(PadAction.SELECT, 1, "b0");
+		m.assign(PadAction.SELECT, PadAction.Kind.PRESS, 1, "b0");
 		assertEquals("b0", of(m, true, "b0"));
 	}
 

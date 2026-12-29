@@ -45,7 +45,7 @@ public final class RealTimeTutorial implements TutorialPart {
 	private static String modeKey() { return Buttons.press(What.MODE, "F6"); }
 	private static String healKey() { return Buttons.name(What.HEAL, Buttons.key(Heal.ACTION)); }
 	private static String rangedKey() { return Buttons.name(What.RANGED, Buttons.key(Ranged.ACTION)); }
-	private static String attack() { return Buttons.onPad() ? "press " + Buttons.name(What.ATTACK, "") : "click on it"; }
+	private static String attack() { return Buttons.onPad() ? Buttons.press(What.ATTACK, "") : "click on it"; }
 
 	private static int steps(Char c) { return Dungeon.level.distance(Dungeon.hero.pos, c.pos); }
 
