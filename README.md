@@ -107,6 +107,8 @@ GitHub builds and tries every push to `main` and `brandon` on Windows, Linux and
 set the version in `build.gradle`, push that, and push a tag of the same version with a v, like `v0.4.0`. GitHub makes a **draft** with the apps and the jar.
 Players see it, and the game tells them about it, once somebody publishes the draft.
 
+Each push to `brandon` that passes also replaces the pre-release `preview`. The game does not tell players about that one.
+
 ## Changing the game
 
 Write a mixin in a mod module and list it in that module's `*.mixins.json`. Prefer small

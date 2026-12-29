@@ -161,3 +161,33 @@ jobs:
           done
           { cat ../packaging/release/notes.md; echo; echo "SHA-256:"; echo '```'; sha256sum "${files[@]}"; echo '```'; } > notes.md
           gh release create "$TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "spd-coop ${TAG#v}" --notes-file notes.md
+
+  # The newest build of the branch, for whoever wants to try it. The game tells nobody about a pre-release.
+  preview:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/brandon'
+    needs: [build, try]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: spd-coop*
+          merge-multiple: true
+          path: release
+      - name: Replace the preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd release
+          files=()
+          for end in Windows.zip macOS-Apple.zip macOS-Intel.zip Linux.zip Java.jar; do files+=("$(ls spd-coop-*-$end)"); done
+          { echo "**A test build of the branch \`brandon\`**, commit ${GITHUB_SHA::7}. Each new build that passes replaces it."; echo
+            cat ../packaging/release/notes.md; echo; echo "SHA-256:"; echo '```'; sha256sum "${files[@]}"; echo '```'; } > notes.md
+          if gh release view preview > /dev/null 2>&1; then gh release delete preview --cleanup-tag --yes; fi
+          gh release create preview "${files[@]}" --target "$GITHUB_SHA" --prerelease --latest=false --title "Preview (brandon)" --notes-file notes.md

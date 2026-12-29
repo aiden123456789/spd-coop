@@ -1445,6 +1445,7 @@ Measured in the same short run (title, standing, walking, ten rats, the bag) wit
 - Its Java keeps `bin/java`, unlike the original's: the launcher starts the game, hosts and split-screen with it.
 - `Places`: an app looks for the game in its own folder and the one around it, and downloads it into the launcher's folder, so that a newer app finds it.
 - The icon is drawn by `tools/Icon`, since the repo holds no pictures.
+- Each push to `brandon` that passes replaces the pre-release `preview` on GitHub. `UpdateCheck` asks for the latest full release, so it never sees that one.
 - The Mac's app is signed by nobody (`codesign --sign -`), but whole: a Mac calls it damaged otherwise. A Mac takes no version 0.x, so inside it is 1.0.
 
 ### To try with a real controller
