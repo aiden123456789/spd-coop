@@ -28,6 +28,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import spdcoop.api.SpellSlots;
 import spdcoop.api.HeroControls;
 import spdcoop.realtime.ClassButton;
 import spdcoop.realtime.Combat;
@@ -69,6 +70,7 @@ public abstract class GameSceneMixin extends PixelScene {
 		HoldKey.HEAL.frame(Game.elapsed);
 		HoldKey.RANGED.frame(Game.elapsed);
 		Ranged.frame(Game.elapsed);
+		SpellSlots.frame();
 		if (RealTime.replica != null) {
 			RealTime.replicaTime += Game.elapsed;
 			RealTime.replica.run();
@@ -217,7 +219,7 @@ public abstract class GameSceneMixin extends PixelScene {
 	@Unique
 	private boolean spdcoop$gives(GameAction a) {
 		int slot = spdcoop$slotFor(a);
-		return a == SPDAction.TAG_ACTION || a == SPDAction.TAG_ATTACK || slot >= 0 && Dungeon.quickslot.getItem(slot) instanceof HolyTome;
+		return a == SPDAction.TAG_ACTION || a == SPDAction.TAG_ATTACK || slot >= 0 && (Dungeon.quickslot.getItem(slot) instanceof HolyTome || Lock.begun(Dungeon.quickslot.getItem(slot)));
 	}
 
 	/** Where a movement key points, or null for any other. */

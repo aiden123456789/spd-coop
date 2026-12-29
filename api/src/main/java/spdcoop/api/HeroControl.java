@@ -1,5 +1,8 @@
 package spdcoop.api;
 
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.ClericSpell;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome;
+
 /**
  * The only way player input reaches the rules. Mouse, touch and controller all call this.
  * Solo play acts on it directly; multiplayer turns each call into a message.
@@ -40,6 +43,9 @@ public interface HeroControl {
 
 	/** Uses what is on this button by {@link ClassItem#onButton}, or takes it in hand if it has to be aimed. False if nothing is on the button. */
 	default boolean classItem(String button) { return false; }
+
+	/** Casts one spell of this tome, if somebody else has to do that. False if the rules here do. */
+	default boolean cast(HolyTome tome, ClericSpell spell) { return false; }
 
 	void attackMode(AttackMode mode);
 

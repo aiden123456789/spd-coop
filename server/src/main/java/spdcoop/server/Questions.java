@@ -50,7 +50,7 @@ final class Questions implements Stage.Asker {
 	// ---- asked by the rules, about Dungeon.hero ----
 
 	@Override public void cell(CellSelector.Listener l) {
-		ask(Messages.Question.KIND_CELL, l, l.prompt(), List.of(), !Friends.wants(l) ? List.of() : List.of(Friends.beside() ? 2 : 1));
+		ask(Messages.Question.KIND_CELL, l, l.prompt(), List.of(), !Friends.wants(l) ? List.of() : List.of(Friends.aim().code()));
 	}
 
 	@Override public void item(WndBag.ItemSelector s) {
@@ -81,7 +81,7 @@ final class Questions implements Stage.Asker {
 
 	private void show(Window w) {
 		WindowText t = new WindowText(w);
-		ask(Messages.Question.KIND_BUTTON, t, t.text(), t.labels(), t.usable());
+		ask(Messages.Question.KIND_BUTTON, t, t.text() + Spellbook.names(w), t.labels(), t.usable());
 	}
 
 	private void ask(int kind, Object listener, String prompt, List<String> choices, List<Integer> usable) {
@@ -157,7 +157,8 @@ final class Questions implements Stage.Asker {
 				s.onSelect(item != null && s.itemSelectable(item) ? item : null);
 			} else if (q.listener instanceof WindowText t) {
 				List<Window> all = windows.getOrDefault(h, List.of());
-				if (choice >= 0) t.press(choice);
+				if (choice >= Spellbook.QUICK) t.hold(choice - Spellbook.QUICK);
+				else if (choice >= 0) t.press(choice);
 				else if (!all.isEmpty()) all.get(all.size() - 1).onBackPressed();
 			}
 		} finally {

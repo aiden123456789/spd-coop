@@ -59,7 +59,15 @@
     "HolyImageMixin",
     "HolyBonesMixin",
     "HolyPrickMixin",
-    "BlessAimMixin"
+    "BlessAimMixin",
+    "PowerAimMixin",
+    "WandAimMixin",
+    "DartAimMixin",
+    "KindDartMixin",
+    "TransfuseMixin",
+    "StasisSpellMixin",
+    "SpellAccess",
+    "SpellbookMixin"
   ],
   "client": [
     "HeroSelectMixin",
@@ -84,7 +92,10 @@
     "CrossAccess",
     "CameraMixin",
     "InfoBuffMixin",
-    "AbilityTagMixin"
+    "AbilityTagMixin",
+    "SpellSlotIconMixin",
+    "SpellSlotSetMixin",
+    "SlotPressMixin"
   ],
   "injectors": {
     "defaultRequire": 1

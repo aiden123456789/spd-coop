@@ -34,11 +34,18 @@ public final class Lock {
 	/** It is meant for a friend, so that it goes for no enemy. */
 	public static boolean friendly() { return asks() && Friends.asks(SelectorAccess.spdcoop$selector()); }
 
+	/** What was used from a quickslot last. */
+	private static Item began;
+	public static void begin(Item item) { began = item; }
+	/** Whether what is being aimed at a friend came from the slot with this item. */
+	public static boolean begun(Item item) { return item != null && item == began && friendly(); }
+
 	/** Gives what is meant for a friend to the one it is locked on to. False if nothing of the kind is being aimed. */
 	public static boolean give() {
 		Char c = friendly() ? target() : null;
 		if (c == null) return false;
-		GameScene.handleCell(c.pos);
+		int cell = cell(c, item());
+		GameScene.handleCell(cell >= 0 ? cell : c.pos);
 		return true;
 	}
 
@@ -102,5 +109,5 @@ public final class Lock {
 	}
 
 	/** Where to aim so that this creature is hit, or -1 if something is in the way. Slow. */
-	public static int cell(Char c, Item item) { return friendly() ? c.pos : item == null ? QuickSlotButton.autoAim(c) : QuickSlotButton.autoAim(c, item); }
+	public static int cell(Char c, Item item) { return friendly() && (item == null || c.alignment == Char.Alignment.ALLY) ? c.pos : item == null ? QuickSlotButton.autoAim(c) : QuickSlotButton.autoAim(c, item); }
 }

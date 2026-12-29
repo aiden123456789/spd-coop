@@ -10,32 +10,60 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * Whom something that is meant for a friend goes to, such as a blessing: the player's own hero to begin with,
- * then the other heroes in sight and then the allies, the nearest first. What only works at arm's length goes no further than that. Any cell can still be picked by hand.
+ * Whom something that is meant for a friend goes to, such as a blessing: the other players in sight to begin with, then
+ * the allies, the nearest first, and then the player's own hero. Any cell can still be picked by hand.
  */
 public final class Friends {
+	/** Whom it can go to. A host sends the number of one of these, so new ones go to the end. */
+	public enum Aim {
+		/** A friend, or the hero. */
+		ANYONE,
+		/** The same, but only somebody within arm's reach. */
+		BESIDE,
+		/** A friend, and never the hero. */
+		OTHERS,
+		/** A friend or the hero, and after them the enemies, to whom it does something else. */
+		ANYONE_OR_FOE,
+		/** A friend, and after them the enemies. */
+		OTHERS_OR_FOE,
+		/** A friend who is hurt, or else an enemy, or else a friend all the same. */
+		HURT_OR_FOE;
+
+		private boolean self() { return this == ANYONE || this == BESIDE || this == ANYONE_OR_FOE; }
+		private boolean foes() { return this == ANYONE_OR_FOE || this == OTHERS_OR_FOE || this == HURT_OR_FOE; }
+
+		/** What a host says of this. */
+		public int code() { return ordinal() + 1; }
+		/** What a host has said. One this version does not know is for anyone. */
+		public static Aim of(int code) { return code < 1 || code > values().length ? ANYONE : values()[code - 1]; }
+	}
+
 	private static CellSelector.Listener asking;
+	private static Aim aim = Aim.ANYONE;
 	private static int picked;
-	/** Only who stands beside the hero can be picked. */
-	private static boolean near;
 
 	private Friends() {}
 
-	/** What asks here is for a friend. It begins with the hero again. */
-	public static CellSelector.Listener ask(CellSelector.Listener l) { return ask(l, false); }
+	/** What asks here is for a friend. It begins with the first of them again. */
+	public static CellSelector.Listener ask(CellSelector.Listener l) { return ask(l, Aim.ANYONE); }
 
-	/** The same, for what may only reach somebody beside the hero. */
-	public static CellSelector.Listener ask(CellSelector.Listener l, boolean beside) {
-		near = beside;
+	public static CellSelector.Listener ask(CellSelector.Listener l, Aim whom) {
+		aim = whom;
 		asking = l;
 		picked = -1;
 		return l;
 	}
 
+	/** What asks here is for enemies, or for a place. The game uses one listener for all wands, and one for all that is thrown. */
+	public static CellSelector.Listener plain(CellSelector.Listener l) {
+		if (asking == l) asking = null;
+		return l;
+	}
+
 	public static boolean wants(CellSelector.Listener l) { return l != null && l == asking; }
 
-	/** Whether what was asked last only reaches who stands beside the hero. */
-	public static boolean beside() { return near; }
+	/** Whom the last thing that asked can go to. */
+	public static Aim aim() { return aim; }
 
 	/** Whether that is what the player is being asked for now. */
 	public static boolean asks(CellSelector s) { return s != null && wants(s.listener); }
@@ -45,18 +73,39 @@ public final class Friends {
 		List<Char> out = new ArrayList<>();
 		Hero me = Dungeon.hero;
 		if (me == null || Dungeon.level == null || !me.isAlive()) return out;
-		for (Char c : Actor.chars()) if (c != me && inSight(c) && (!near || Dungeon.level.adjacent(me.pos, c.pos))) out.add(c);
-		out.sort(Comparator.<Char>comparingInt(c -> c instanceof Hero ? 0 : 1).thenComparingInt(c -> Dungeon.level.distance(me.pos, c.pos)).thenComparingInt(Char::id));
-		out.add(0, me);
+		List<Char> foes = new ArrayList<>();
+		for (Char c : Actor.chars()) {
+			if (c == me || !c.isAlive() || c.pos < 0 || !Dungeon.level.heroFOV[c.pos] || aim == Aim.BESIDE && !Dungeon.level.adjacent(me.pos, c.pos)) continue;
+			if (c.alignment == Char.Alignment.ALLY) out.add(c);
+			else if (aim.foes() && c.alignment == Char.Alignment.ENEMY && c.invisible <= 0) foes.add(c);
+		}
+		Comparator<Char> near = Comparator.<Char>comparingInt(c -> Dungeon.level.distance(me.pos, c.pos)).thenComparingInt(Char::id);
+		out.sort(Comparator.<Char>comparingInt(Friends::rank).thenComparing(near));
+		if (aim.self()) {
+			int at = 0;
+			while (at < out.size() && rank(out.get(at)) < 2) at++;
+			out.add(at, me);
+		}
+		foes.sort(near);
+		out.addAll(foes);
 		return out;
 	}
 
-	private static boolean inSight(Char c) { return c.isAlive() && c.alignment == Char.Alignment.ALLY && c.pos >= 0 && Dungeon.level.heroFOV[c.pos]; }
+	/** Players come first. A ward or a log is an ally too, but the last to need a blessing. */
+	private static int rank(Char c) { return c instanceof Hero ? 0 : Char.hasProp(c, Char.Property.IMMOVABLE) ? 2 : 1; }
 
-	/** Who is picked now. Null only without a hero. */
+	/** Who is picked now. Null if there is nobody. */
 	public static Char target() {
 		List<Char> all = all();
 		for (Char c : all) if (c.id() == picked) return c;
+		return first(all);
+	}
+
+	private static Char first(List<Char> all) {
+		if (aim == Aim.HURT_OR_FOE) {
+			for (Char c : all) if (c.alignment == Char.Alignment.ALLY && c.HP < c.HT) return c;
+			for (Char c : all) if (c.alignment == Char.Alignment.ENEMY) return c;
+		}
 		return all.isEmpty() ? null : all.get(0);
 	}
 

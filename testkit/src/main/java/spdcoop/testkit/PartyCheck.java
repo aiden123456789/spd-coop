@@ -12,9 +12,13 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Poison;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroAction;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.cleric.PowerOfMany;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.BlessSpell;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.ClericSpell;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.GuidingLight;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.HolyWard;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.LayOnHands;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.Stasis;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Blacksmith;
@@ -33,9 +37,12 @@ import com.shatteredpixel.shatteredpixeldungeon.items.quest.DarkGold;
 import com.shatteredpixel.shatteredpixeldungeon.items.quest.EscapeCrystal;
 import com.shatteredpixel.shatteredpixeldungeon.items.quest.ImpStatue;
 import com.shatteredpixel.shatteredpixeldungeon.items.quest.Pickaxe;
+import com.shatteredpixel.shatteredpixeldungeon.items.wands.Wand;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfBlastWave;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfFireblast;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfFrost;
+import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfTransfusion;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.darts.HealingDart;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Greatsword;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Sword;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
@@ -49,11 +56,14 @@ import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
 import spdcoop.api.Friends;
+import spdcoop.api.SpellKind;
+import spdcoop.api.SpellSlot;
 import spdcoop.net.Messages;
 import spdcoop.server.Carried;
 import spdcoop.server.Fx;
 import spdcoop.server.QuestRewards;
 import spdcoop.server.Room;
+import spdcoop.server.Spellbook;
 import spdcoop.server.headless.Stage;
 
 /** What a party shares: a clean start after a fall, quest rewards, the way down in a fight, and a blessing. */
@@ -83,6 +93,8 @@ final class PartyCheck {
 		hands();
 		pain();
 		altar();
+		helps();
+		spells();
 		thrown();
 		crystals();
 		wands();
@@ -187,8 +199,8 @@ final class PartyCheck {
 				m.destroy();
 			}
 		});
-		f.check("a blessing begins with the cleric, then goes to the others and then to allies, and back", seen.get(0).equals(List.of(hb, ha, image, hb)), names(seen.get(0)));
-		f.check("it can be sent any way from there", seen.get(1).equals(List.of(ha, hb, image, hb)), names(seen.get(1)));
+		f.check("a blessing begins with the other players, then goes to allies and then to the cleric, and back", seen.get(0).equals(List.of(ha, image, hb, ha)), names(seen.get(0)));
+		f.check("it can be sent any way from there", seen.get(1).equals(java.util.Arrays.asList(null, hb, image, hb)), names(seen.get(1)));
 		f.check("a player is told that a blessing is for friends, and a light is not", friend && blessed && foe, friend + " " + blessed + " " + foe);
 	}
 
@@ -213,7 +225,7 @@ final class PartyCheck {
 		if (asked) b.answer(ha.pos);
 		boolean healed = f.until(100, () -> ha.HP > 5);
 		wait(40);
-		f.check("laying on hands goes to friends, and only to those beside the cleric", reach.get(0).equals(List.of(hb, ha)) && reach.get(1).equals(List.of(hb)), names(reach.get(0)) + " and " + names(reach.get(1)));
+		f.check("laying on hands goes to friends, and only to those beside the cleric", reach.get(0).equals(List.of(ha, hb)) && reach.get(1).equals(List.of(hb)), names(reach.get(0)) + " and " + names(reach.get(1)));
 		f.check("a player is told so, and it heals the friend", beside && healed, beside + " " + healed);
 	}
 
@@ -258,6 +270,101 @@ final class PartyCheck {
 			l.blobs.remove(SacrificialFire.class);
 		});
 		f.check("no window finishes a sacrifice by itself", left[0] == 1 && left[1] == 1 && !lies[0], left[0] + " then " + left[1] + (lies[0] ? ", with a prize" : ""));
+	}
+
+	/** What helps an ally locks on to friends, and works on them. */
+	private void helps() throws Exception {
+		together();
+		HealingDart dart = new HealingDart();
+		WandOfTransfusion wand = new WandOfTransfusion();
+		Rat rat = new Rat();
+		room.withHero(hb, () -> {
+			dart.collect();
+			wand.identify().collect();
+			rat.pos = hb.pos + room.level().width();
+			rat.HP = rat.HT = 500;
+			rat.state = rat.PASSIVE;
+			GameScene.add(rat);
+			Dungeon.observe();
+			ha.HP = 1;
+			dart.execute(hb, Item.AC_THROW);
+		});
+		boolean asked = f.until(100, () -> b.question != null) && b.question.usable().equals(List.of(Friends.Aim.OTHERS.code()));
+		if (b.question != null) b.answer(ha.pos);
+		boolean healed = f.until(200, () -> ha.HP > 3);
+		f.check("a healing dart is for friends, and heals one", asked && healed, asked + " " + ha.HP);
+		wait(60);
+
+		List<Char> aims = new ArrayList<>();
+		room.withHero(hb, () -> {
+			for (Buff x : ha.buffs(com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Healing.class)) x.detach();
+			ha.HP = 1;
+			wand.execute(hb, Wand.AC_ZAP);
+			aims.add(Friends.target());
+			ha.HP = ha.HT;
+			aims.add(Friends.target());
+			ha.HP = 1;
+		});
+		boolean both = f.until(100, () -> b.question != null) && b.question.usable().equals(List.of(Friends.Aim.HURT_OR_FOE.code()));
+		if (b.question != null) b.answer(ha.pos);
+		boolean fed = f.until(200, () -> ha.HP > 1);
+		f.check("transfusion goes to a friend who is hurt, or else to an enemy, and heals a player", both && fed && aims.equals(List.of(ha, rat)), both + " " + ha.HP + " " + names(aims));
+		wait(60);
+		room.withHero(hb, () -> new WandOfFrost().identify().execute(hb, Wand.AC_ZAP));
+		boolean plain = f.until(100, () -> b.question != null) && b.question.usable().isEmpty();
+		if (b.question != null) b.answer(-1);
+		wait(20);
+
+		List<Char> many = new ArrayList<>();
+		boolean[] can = {true, false};
+		room.withHero(hb, () -> {
+			hb.talents.get(3).put(Talent.STASIS, 1);
+			new PowerOfMany().use(null, hb);
+			many.addAll(Friends.all());
+			Buff.affect(ha, PowerOfMany.PowerBuff.class, 5);
+			can[0] = Stasis.INSTANCE.canCast(hb);
+			Buff.detach(ha, PowerOfMany.PowerBuff.class);
+			hb.talents.get(3).remove(Talent.STASIS);
+			rat.destroy();
+			ha.HP = ha.HT;
+		});
+		boolean power = f.until(100, () -> b.question != null) && b.question.usable().equals(List.of(Friends.Aim.OTHERS.code()));
+		if (b.question != null) b.answer(-1);
+		wait(20);
+		f.check("the wand after it is for enemies again, and the power of many is for others only", plain && power && many.equals(List.of(ha)), plain + " " + power + " " + names(many));
+		f.check("a player cannot be put into stasis", !can[0], "");
+	}
+
+	/** The book says which spells it has, and a spell can be cast from outside it. */
+	private void spells() throws Exception {
+		List<String> lost = new ArrayList<>();
+		for (ClericSpell s : ClericSpell.getAllSpells()) if (!SpellKind.knows(s)) lost.add(s.name());
+		f.check("every spell has its place in the book", lost.isEmpty(), lost.toString());
+		together();
+		HolyTome tome = hb.belongings.getItem(HolyTome.class);
+		room.withHero(hb, () -> {
+			tome.directCharge(9);
+			tome.execute(hb, HolyTome.AC_CAST);
+		});
+		boolean open = f.until(100, () -> b.question != null);
+		List<String> names = open ? Spellbook.read(b.question.prompt()) : List.of();
+		int ward = names == null ? -1 : names.indexOf("HolyWard");
+		boolean same = ward >= 0 && names.size() == b.question.choices().size() && b.question.choices().get(ward).toLowerCase().contains("ward");
+		if (open) b.answer(Spellbook.QUICK + Math.max(0, ward));
+		wait(20);
+		boolean[] quick = {false};
+		room.withHero(hb, () -> {
+			var bundle = new com.watabou.utils.Bundle();
+			tome.storeInBundle(bundle);
+			quick[0] = bundle.toString().contains("HolyWard");
+		});
+		f.check("a player's window learns which spells are in the book, and can make one the quick one", same && quick[0] && hb.buff(HolyWard.HolyArmBuff.class) == null, names + " " + same + " " + quick[0]);
+		b.send(new Messages.UseItem(Carried.id(tome), SpellSlot.ACTION + "HolyWard", 0));
+		boolean cast = f.until(200, () -> hb.buff(HolyWard.HolyArmBuff.class) != null);
+		b.send(new Messages.UseItem(Carried.id(tome), SpellSlot.ACTION + "Judgement", 0));
+		b.send(new Messages.UseItem(Carried.id(tome), SpellSlot.ACTION + "Nonsense", 0));
+		wait(40);
+		f.check("a spell from a quickslot is cast by the host", cast, "");
 	}
 
 	/** Whoever is knocked back is there for the host too, not only on the screens. */

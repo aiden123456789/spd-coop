@@ -37,11 +37,16 @@ final class WindowText {
 	/** The numbers of the buttons that can be pressed. */
 	List<Integer> usable() { return usable; }
 
-	void press(int i) {
+	void press(int i) { call(i, "onClick"); }
+
+	/** Holds the button down, for those where that means something. */
+	void hold(int i) { call(i, "onLongClick"); }
+
+	private void call(int i, String what) {
 		if (!usable.contains(i)) return;
 		Group b = buttons.get(i);
 		try {
-			click(b.getClass()).invoke(b);
+			method(b.getClass(), what).invoke(b);
 		} catch (InvocationTargetException e) {
 			if (e.getCause() instanceof RuntimeException r) throw r;
 			throw new IllegalStateException(e.getCause());
@@ -105,10 +110,10 @@ final class WindowText {
 		return null;
 	}
 
-	private static Method click(Class<?> c) {
+	private static Method method(Class<?> c, String name) {
 		for (Class<?> k = c; k != null; k = k.getSuperclass()) {
 			try {
-				Method m = k.getDeclaredMethod("onClick");
+				Method m = k.getDeclaredMethod(name);
 				m.setAccessible(true);
 				return m;
 			} catch (NoSuchMethodException e) {
