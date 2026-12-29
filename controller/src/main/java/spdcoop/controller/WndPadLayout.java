@@ -146,7 +146,10 @@ public final class WndPadLayout extends Window {
 
 	/** Asks for another button. The sticks are set one direction at a time, in the list. */
 	private void change(PadWords.Line l) {
-		if (l.action().page == PadAction.Page.STICKS) {
+		if (l.action() == null) { // it has an item now, and could have something else to do
+			hide();
+			Game.scene().addToFront(new WndPadButtons());
+		} else if (l.action().page == PadAction.Page.STICKS) {
 			hide();
 			Game.scene().addToFront(new WndPadButtons(PadAction.Page.STICKS));
 		} else {

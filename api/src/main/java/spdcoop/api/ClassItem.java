@@ -35,7 +35,12 @@ public final class ClassItem {
 	private static boolean ability(Item i) { return i instanceof MeleeWeapon && MeleeWeapon.AC_ABILITY.equals(i.defaultAction()); }
 
 	/** What the ability button uses: the player's {@link AbilityChoice}, or else the item of the class. */
-	public static Item onButton(Hero h) { return AbilityChoice.made(h) ? AbilityChoice.item(h) : of(h); }
+	public static Item onButton(Hero h) { return onButton(h, AbilityChoice.ABILITY); }
+
+	/** The same for any other button, which has nothing on it until the player puts something there. */
+	public static Item onButton(Hero h, String button) {
+		return AbilityChoice.made(h, button) || !button.equals(AbilityChoice.ABILITY) ? AbilityChoice.item(h, button) : of(h);
+	}
 
 	/** Whether using it asks where to. */
 	public static boolean aimed(Item i) {

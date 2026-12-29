@@ -953,6 +953,15 @@ Not checked: two computers, the firewall prompt.
 - Whoever gets back up on Easy or Normal is told how many of their three extra lives are left.
 - Checks: `fall`, `hardcore`. Not tried in a window.
 
+## Items on buttons that do nothing else (2026-12-29)
+
+- Any button of the controller that has nothing to do in the dungeon works like the ability button: holding it asks for an item, and pressing it
+  uses that (`PadMap.free`, `FreeButtons`, `AbilityChoice`). Each hero of each run has their own, and a duelist can use them too.
+- Free from the start are the left upper paddle, the share button and the touchpad. Any other is once it is cleared in the button settings, the
+  D-pad too, as the stick still walks. Not the button with the maker's sign, which Windows and Steam use.
+- The row along the bottom shows them with their items, and the picture of the controller says "Your item".
+- Checks: `FreeButtonsTest`, `TurnCheck`. Not tried with a controller.
+
 ## What is left
 
 - Phase 5: playable monsters, and five people playing a run to its end. Everything else in the phase is built.

@@ -38,8 +38,8 @@ public interface HeroControl {
 	/** False while an item is aimed that is not meant for enemies. */
 	default boolean locksOn() { return true; }
 
-	/** Uses {@link ClassItem#onButton}, or takes it in hand if it has to be aimed. False if nothing is on the button. */
-	default boolean classItem() { return false; }
+	/** Uses what is on this button by {@link ClassItem#onButton}, or takes it in hand if it has to be aimed. False if nothing is on the button. */
+	default boolean classItem(String button) { return false; }
 
 	void attackMode(AttackMode mode);
 

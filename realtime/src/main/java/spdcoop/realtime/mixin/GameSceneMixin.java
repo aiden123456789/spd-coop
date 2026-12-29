@@ -97,7 +97,7 @@ public abstract class GameSceneMixin extends PixelScene {
 			return;
 		}
 		if (n == QuickKeys.CLASS_ITEM) {
-			ClassButton.press();
+			ClassButton.again();
 			return;
 		}
 		QuickSlotButton b = QuickSlotButtonAccess.spdcoop$quickslots()[n];
