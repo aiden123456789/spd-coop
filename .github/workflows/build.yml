@@ -135,7 +135,7 @@ jobs:
     if: github.ref_type == 'tag'
     needs: [build, try]
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 30
     permissions:
       contents: write
     steps:
@@ -150,6 +150,7 @@ jobs:
       - name: Make a draft
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
           cd release
@@ -160,14 +161,15 @@ jobs:
             files+=("$f")
           done
           { cat ../packaging/release/notes.md; echo; echo "SHA-256:"; echo '```'; sha256sum "${files[@]}"; echo '```'; } > notes.md
-          gh release create "$TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "spd-coop ${TAG#v}" --notes-file notes.md
+          gh release create "$TAG" --draft --verify-tag --title "spd-coop ${TAG#v}" --notes-file notes.md
+          bash ../packaging/release/upload.sh "$TAG" "${files[@]}"
 
   # The newest build of the branch, for whoever wants to try it. The game tells nobody about a pre-release.
   preview:
     if: github.event_name == 'push' && github.ref == 'refs/heads/brandon'
     needs: [build, try]
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 30
     permissions:
       contents: write
     steps:
@@ -189,5 +191,11 @@ jobs:
           for end in Windows.zip macOS-Apple.zip macOS-Intel.zip Linux.zip Java.jar; do files+=("$(ls spd-coop-*-$end)"); done
           { echo "**A test build of the branch \`brandon\`**, commit ${GITHUB_SHA::7}. Each new build that passes replaces it."; echo
             cat ../packaging/release/notes.md; echo; echo "SHA-256:"; echo '```'; sha256sum "${files[@]}"; echo '```'; } > notes.md
-          if gh release view preview > /dev/null 2>&1; then gh release delete preview --cleanup-tag --yes; fi
-          gh release create preview "${files[@]}" --target "$GITHUB_SHA" --prerelease --latest=false --title "Preview (brandon)" --notes-file notes.md
+          # The old one stays until all of the new one is there.
+          gone() { while gh release view "$1" > /dev/null 2>&1; do gh release delete "$1" --yes; done; }
+          gone preview-next
+          gh release create preview-next --draft --target "$GITHUB_SHA" --prerelease --title "Preview (brandon)" --notes-file notes.md
+          bash ../packaging/release/upload.sh preview-next "${files[@]}"
+          gone preview
+          gh api -X DELETE "repos/$GH_REPO/git/refs/tags/preview" > /dev/null 2>&1 || true
+          gh release edit preview-next --tag preview --target "$GITHUB_SHA" --draft=false --prerelease --latest=false
