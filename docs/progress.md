@@ -1084,6 +1084,10 @@ Not checked: two computers, the firewall prompt.
   goes to a friend who is hurt, else to an enemy. Where a thing also works on enemies, those come after the friends.
 - Transfusion heals other players as well (`TransfuseMixin`), a dart that helps cannot be dodged by an ally (`KindDartMixin`), and Stasis
   cannot be cast on a player, whom it would take off the floor for good (`StasisSpellMixin`).
+- The Power of Many summons an ally of light on an empty tile. A controller could hardly do that: with nobody in sight a press put the
+  ability away. Now a free tile beside the hero is marked then, and the left stick goes to a friend that way, or else from tile to tile.
+  A second press of its quickslot does the same with a mouse. The ally is sent at the enemy that is locked on, or back to the hero
+  (`Friends.place`, `Aim.OTHERS_OR_PLACE`, `Aim.SEND`, `PadDriver.pickPlace`), and the question says what an empty tile is for.
 - Checks: `PartyCheck`. The windows and the slots have not been seen on a screen.
 
 ## What is left

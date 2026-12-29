@@ -61,6 +61,7 @@
     "HolyPrickMixin",
     "BlessAimMixin",
     "PowerAimMixin",
+    "PowerPromptMixin",
     "WandAimMixin",
     "DartAimMixin",
     "KindDartMixin",

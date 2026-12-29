@@ -26,6 +26,9 @@ public final class Foes {
 	/** What is being aimed is meant for a friend: then all of this is about friends. */
 	static boolean friendly() { return Friends.asks(GameSceneAccess.spdcoop$cellSelector()); }
 
+	/** What is being aimed can also go to a place. */
+	static boolean places() { return friendly() && Friends.places(); }
+
 	static boolean inSight(Char c) {
 		return c != null && c.isAlive() && c.alignment == Char.Alignment.ENEMY && c.invisible <= 0
 				&& ActorAccess.spdcoop$chars().contains(c) && Dungeon.level.heroFOV[c.pos];

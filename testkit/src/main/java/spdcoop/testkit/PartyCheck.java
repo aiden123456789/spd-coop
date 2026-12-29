@@ -29,6 +29,8 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.NPC;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Wandmaker;
 import com.shatteredpixel.shatteredpixeldungeon.items.Gold;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.items.armor.ClassArmor;
+import com.shatteredpixel.shatteredpixeldungeon.items.armor.ClericArmor;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.LeatherArmor;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.PlateArmor;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome;
@@ -42,9 +44,9 @@ import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfBlastWave;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfFireblast;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfFrost;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfTransfusion;
-import com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.darts.HealingDart;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Greatsword;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Sword;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.darts.HealingDart;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.shatteredpixel.shatteredpixeldungeon.levels.features.LevelTransition;
@@ -328,11 +330,57 @@ final class PartyCheck {
 			rat.destroy();
 			ha.HP = ha.HT;
 		});
-		boolean power = f.until(100, () -> b.question != null) && b.question.usable().equals(List.of(Friends.Aim.OTHERS.code()));
+		boolean power = f.until(100, () -> b.question != null) && b.question.usable().equals(List.of(Friends.Aim.OTHERS_OR_PLACE.code()));
 		if (b.question != null) b.answer(-1);
 		wait(20);
 		f.check("the wand after it is for enemies again, and the power of many is for others only", plain && power && many.equals(List.of(ha)), plain + " " + power + " " + names(many));
 		f.check("a player cannot be put into stasis", !can[0], "");
+		summons();
+	}
+
+	/** An empty tile makes an ally of light, which then goes where it is sent. */
+	private void summons() throws Exception {
+		ClassArmor armor = new ClericArmor();
+		int[] place = {-1};
+		room.withHero(hb, () -> {
+			armor.charge = 100;
+			Dungeon.observe();
+			new PowerOfMany().use(armor, hb);
+			place[0] = Friends.place();
+		});
+		boolean asked = f.until(100, () -> b.question != null);
+		if (asked) b.answer(place[0]);
+		Char[] made = {null};
+		boolean there = f.until(100, () -> {
+			room.withHero(hb, () -> made[0] = PowerOfMany.getPoweredAlly());
+			return made[0] instanceof PowerOfMany.LightAlly && a.world.get(made[0].id()) != null && b.world.get(made[0].id()) != null;
+		});
+		f.check("the power of many summons an ally on an empty tile, and both players see it", asked && there && armor.charge < 100, place[0] + " " + made[0] + " " + armor.charge);
+		if (!there) return;
+		wait(60);
+
+		float charge = armor.charge;
+		Rat rat = new Rat();
+		List<Char> aims = new ArrayList<>();
+		room.withHero(hb, () -> {
+			for (int c : PathFinder.NEIGHBOURS8) if (room.level().passable[made[0].pos + c] && Actor.findChar(made[0].pos + c) == null) rat.pos = made[0].pos + c;
+			rat.HP = rat.HT = 500;
+			rat.state = rat.PASSIVE;
+			GameScene.add(rat);
+			Dungeon.observe();
+			new PowerOfMany().use(armor, hb);
+			aims.addAll(Friends.all());
+		});
+		boolean sends = f.until(100, () -> b.question != null) && b.question.usable().equals(List.of(Friends.Aim.SEND.code()));
+		if (b.question != null) b.answer(rat.pos);
+		boolean bitten = f.until(300, () -> rat.HP < 500);
+		f.check("it is sent at an enemy for nothing", sends && bitten && armor.charge >= charge && aims.equals(List.of(rat, hb)), sends + " " + rat.HP + " " + names(aims));
+		room.withHero(hb, () -> {
+			rat.destroy();
+			Buff.detach(made[0], PowerOfMany.PowerBuff.class);
+			((PowerOfMany.LightAlly) made[0]).destroy();
+		});
+		wait(90); // long enough that the players say they are still there
 	}
 
 	/** The book says which spells it has, and a spell can be cast from outside it. */
