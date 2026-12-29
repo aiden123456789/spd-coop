@@ -1196,8 +1196,8 @@ public final class GameServer implements AutoCloseable {
 		if (p.away && (m instanceof Messages.Move || m instanceof Messages.Act)) return;
 		if (p.afk && (m instanceof Messages.Move || m instanceof Messages.Act || m instanceof Messages.UseItem
 				|| m instanceof Messages.Attack a && a.pressed() || m instanceof Messages.Order o && o.what() != Messages.Order.TALENT)) {
-			back(p);
-			if (m instanceof Messages.Order o && o.what() == Messages.Order.AFK) return;
+			boolean elsewhere = back(p); // and what they asked for was about where they were
+			if (elsewhere || m instanceof Messages.Order o && o.what() == Messages.Order.AFK) return;
 		}
 		if (m instanceof Messages.Move x) {
 			p.wish = new Messages.Act(h.pos % w + Integer.signum(x.dx()), h.pos / w + Integer.signum(x.dy()));
@@ -1241,12 +1241,15 @@ public final class GameServer implements AutoCloseable {
 		party();
 	}
 
-	private void back(Player p) {
+	/** True if they are somewhere else now, in a fight that began without them. */
+	private boolean back(Player p) {
 		p.afk = false;
 		((RtHero) p.hero).spdcoop$afk(false);
-		lobby.slotOf(p.session).room().back(p.hero);
+		boolean joins = lobby.slotOf(p.session).room().back(p.hero);
 		everyone(new Messages.Event(new Messages.Text(GLog.POSITIVE + capital(p.seat.name) + " is back.")));
+		if (joins) say(p, GLog.WARNING + "The boss fight began without you, and you join it.");
 		party();
+		return joins;
 	}
 
 	private static String capital(String name) { return name.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + name.substring(1); }

@@ -596,15 +596,45 @@ public final class Room {
 		}
 	}
 
-	/** A hero who is back may find somebody else standing where they stood. */
-	void back(Hero h) {
+	/**
+	 * A hero who is back may find somebody else standing where they stood, or that a boss fight has begun behind a shut door.
+	 *
+	 * @return whether they were put into that fight, away from where they were
+	 */
+	boolean back(Hero h) {
+		boolean[] joins = {false};
 		withHero(h, () -> {
-			int at = h.pos;
+			int at = h.pos, fight = fightWithout(h);
+			joins[0] = fight >= 0;
 			h.pos = -1;
-			h.pos = freeCell(at);
+			h.pos = freeCell(joins[0] ? fight : at);
+			if (joins[0]) {
+				if (h.sprite != null) h.sprite.place(h.pos);
+				h.interrupt();
+				((RtHero) h).spdcoop$tapped(-1);
+			}
 			if (h.pos != at) level.occupyCell(h);
 			Dungeon.observe();
 		});
+		return joins[0];
+	}
+
+	/** Where the fight is that has sealed this floor, if this hero cannot walk there: beside a friend in it, or else the boss. -1 if there is none. */
+	private int fightWithout(Hero h) {
+		if (!level.locked) return -1;
+		int boss = -1;
+		for (Mob m : level.mobs) if (boss < 0 && m.alignment == Char.Alignment.ENEMY && Char.hasProp(m, Char.Property.BOSS)) boss = m.pos;
+		int at = boss;
+		if (at < 0) for (Hero o : heroes) if (at < 0 && o != h && present(o)) at = o.pos; // the Tengu is gone for a while
+		if (at < 0) return -1;
+		PathFinder.buildDistanceMap(at, level.passable);
+		if (PathFinder.distance[h.pos] != Integer.MAX_VALUE) return -1;
+		Hero friend = null;
+		for (Hero o : heroes) {
+			if (o == h || PathFinder.distance[o.pos] == Integer.MAX_VALUE) continue;
+			if (friend == null || present(o) && !present(friend)) friend = o;
+		}
+		return friend != null ? friend.pos : at;
 	}
 
 	private Hero heroFor(Actor a) {
@@ -633,7 +663,7 @@ public final class Room {
 		PathFinder.buildDistanceMap(at, level.passable);
 		for (int cell = 0; cell < level.length(); cell++) {
 			if (PathFinder.distance[cell] == Integer.MAX_VALUE || !level.passable[cell] || level.avoid[cell]) continue;
-			if (cell == at || Actor.findChar(cell) != null) continue;
+			if (cell == at || level.traps.get(cell) != null || Actor.findChar(cell) != null) continue;
 			if (best < 0 || PathFinder.distance[cell] < PathFinder.distance[best]) best = cell;
 		}
 		if (best >= 0) return best;

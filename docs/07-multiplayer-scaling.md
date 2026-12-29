@@ -119,7 +119,8 @@ Code: `server/BossHealth`, `MoreBossLootMixin`, `MoreMasksMixin`, `MoreCrownsMix
 - It holds for the boss alone, on boss floors: not for who the boss calls, and not for the part of the Dwarf King's fight in which his servants have to fall.
 - It follows the heroes: when one falls, the next blow takes more again.
 - What a boss does to heroes never grows.
-- The doors to Tengu and the Dwarf King close once every hero on the floor who is up is inside.
+- The doors to Tengu and the Dwarf King close once every hero on the floor who is up and not AFK is inside.
+- Whoever is AFK outside when a boss's fight begins is put into it, beside a friend, as soon as they are back.
 - Bosses leave their rewards for every hero of the run. The Tengu leaves a mask for each while anybody has no subclass, and none after that. The Dwarf King
   leaves a crown for each. The Goo's blobs and the DM-300's shards are rolled once, as alone, and then times the number of heroes. The key stays one.
 

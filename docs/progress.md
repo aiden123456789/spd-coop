@@ -1448,6 +1448,16 @@ Measured in the same short run (title, standing, walking, ten rats, the bag) wit
 - Each push to `brandon` that passes replaces the pre-release `preview` on GitHub. `UpdateCheck` asks for the latest full release, so it never sees that one.
 - The Mac's app is signed by nobody (`codesign --sign -`), but whole: a Mac calls it damaged otherwise. A Mac takes no version 0.x, so inside it is 1.0.
 
+### The Tengu, ankhs and AFK, 2026-12-28 (branch `brandon`)
+
+- The Tengu's traps are laid for the hero the rules are about, and that is the first of the floor when he jumps. If that one was AFK outside his cell,
+  the floor broke and everybody on it was sent out. Only somebody inside counts now (`TenguTrapsMixin`).
+- Who comes back from AFK and cannot walk to the boss any more is put beside a friend in the fight, or beside the boss if nobody is left there
+  (`Room.fightWithout`). It holds for every boss floor that is sealed. Nobody is put onto a trap.
+- Ankhs work at every stage of his fight, also when he rebuilds the floor while the window is open: `ankh` (alone) and `ankhs` (two heroes).
+- `net` looked at the cells of a search before a window had heard of them, which failed once on GitHub.
+- Checks: `afk`, `ankh`, `ankhs`.
+
 ### To try with a real controller
 
 1. Inventory: L2 and R2 go between quick items, worn and bag; L1 and R1 change the bag.

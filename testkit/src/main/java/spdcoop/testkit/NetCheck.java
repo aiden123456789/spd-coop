@@ -901,6 +901,7 @@ final class NetCheck {
 		a.send(new Messages.Order(Messages.Order.SEARCH, ""));
 		boolean busy = until(400, () -> ha.buff(Hunger.class).hunger() > hunger);
 		boolean done = until(2000, () -> ha.ready);
+		until(200, () -> a.searched.size() > 3 && b.searched.size() > 3); // each window hears of it in its own time
 		boolean lit = a.searched.size() > 3 && a.searched.get(0) == ha.pos && !a.searched.subList(1, a.searched.size()).contains(ha.pos) && b.searched.equals(a.searched);
 		check.check("the cells a hero searches light up in every window", lit, a.searched + " and " + b.searched + " around " + ha.pos);
 

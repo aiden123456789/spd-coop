@@ -51,6 +51,7 @@
     "SpawnerMixin",
     "TenguDoorMixin",
     "TenguFightMixin",
+    "TenguTrapsMixin",
     "ToughBossMixin",
     "VaultLeftMixin",
     "VaultOpenMixin",
