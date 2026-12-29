@@ -4,14 +4,14 @@
 name: Build
 on:
   push:
-    branches: [main, brandon]
+    branches: [main]
     tags: ['v*']
   pull_request:
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: build-${{ github.ref }}
+  group: build-${{ github.event_name }}-${{ github.ref }} # a run by hand does not stop a release
   cancel-in-progress: ${{ github.ref_type != 'tag' }}
 env:
   GAME: https://github.com/00-Evan/shattered-pixel-dungeon/releases/download/v4.0.4

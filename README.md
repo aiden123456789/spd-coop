@@ -104,7 +104,7 @@ the per-phase log.
 
 ### Releasing
 
-GitHub builds every push to `main` and `brandon`, with the apps for Windows, Linux and both kinds of Mac (`.github/workflows/build.yml`). To release:
+GitHub builds every push to `main`, with the apps for Windows, Linux and both kinds of Mac (`.github/workflows/build.yml`). To release:
 set the version in `build.gradle`, push that, and push a tag of the same version with a v, like `v0.4.0`. GitHub makes a **draft** with the apps and the jar, but only if they pass when tried on all of these systems.
 Players see it, and the game tells them about it, once somebody publishes the draft.
 
