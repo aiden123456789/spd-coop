@@ -4,18 +4,21 @@ import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.TitleScene;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RedButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndMessage;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndTabbed;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndTextInput;
 import com.watabou.noosa.ColorBlock;
+import com.watabou.noosa.Game;
 import com.watabou.noosa.ui.Component;
 import com.watabou.utils.GameSettings;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import spdcoop.api.Difficulty;
+import spdcoop.base.tutorial.Practice;
 import spdcoop.base.tutorial.Tutorials;
 import spdcoop.base.ui.Choice;
 import spdcoop.base.ui.Heading;
@@ -336,6 +339,11 @@ public final class WndMultiplayer extends WndTabbed {
 
 	private void edit(RememberedGames.Game g) {
 		ShatteredPixelDungeon.scene().addToFront(new WndEditGame(g, this::reopen));
+	}
+
+	/** The player gave up on a game before it began, and is back where they chose it. Not in the tutorial, and not in another player's part of the screen. */
+	static void back() {
+		if (!Practice.on() && Game.scene() instanceof TitleScene && LocalPlayers.mod.token() == null) ShatteredPixelDungeon.scene().addToFront(new WndMultiplayer());
 	}
 
 	/** The list has changed under the window; open it again so the change is seen. */

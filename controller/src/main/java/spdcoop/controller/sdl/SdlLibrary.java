@@ -32,16 +32,19 @@ final class SdlLibrary {
 	}
 
 	private static Path unpack() throws IOException {
-		String os = System.getProperty("os.name").toLowerCase(Locale.ROOT), arch = System.getProperty("os.arch").toLowerCase(Locale.ROOT);
-		return copy(name(os, arch));
+		String os = System.getProperty("os.name"), arch = System.getProperty("os.arch"), name = name(os, arch);
+		if (name == null) throw new IOException("no SDL for " + os + " on " + arch);
+		return copy(name);
 	}
 
-	static String name(String os, String arch) throws IOException {
+	/** Which of ours is for this computer, or null. */
+	static String name(String os, String arch) {
+		os = os.toLowerCase(Locale.ROOT);
+		arch = arch.toLowerCase(Locale.ROOT);
 		boolean intel = arch.equals("amd64") || arch.equals("x86_64");
-		if (os.startsWith("mac") && (intel || arch.equals("aarch64"))) return intel ? "mac-x64/libSDL3.dylib" : "mac-arm64/libSDL3.dylib";
-		if (intel && os.startsWith("windows")) return "windows-x64/SDL3.dll";
-		if (intel && os.startsWith("linux")) return "linux-x64/libSDL3.so";
-		throw new IOException("no SDL for " + os + " on " + arch);
+		if (os.startsWith("mac")) return intel ? "macos-x64/libSDL3.dylib" : arch.equals("aarch64") ? "macos-arm64/libSDL3.dylib" : null;
+		if (!intel) return null;
+		return os.startsWith("windows") ? "windows-x64/SDL3.dll" : os.startsWith("linux") ? "linux-x64/libSDL3.so" : null;
 	}
 
 	private static Path copy(String name) throws IOException {

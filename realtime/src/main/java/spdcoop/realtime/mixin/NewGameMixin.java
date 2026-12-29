@@ -5,6 +5,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import spdcoop.api.AbilityChoice;
 import spdcoop.realtime.Ranged;
 import spdcoop.realtime.Settings;
 
@@ -15,5 +16,6 @@ abstract class NewGameMixin {
 	private static void spdcoop$difficulty(CallbackInfo ci) {
 		Settings.newGame();
 		Ranged.newGame();
+		AbilityChoice.choose(Dungeon.hero, null); // the same seed again
 	}
 }

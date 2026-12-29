@@ -90,7 +90,7 @@ abstract class CellSelectorMixin {
 	/** While an enemy is locked on, the stick and the keys pick another one. In the original they call the shot off. */
 	@Inject(method = "moveFromActions", at = @At("HEAD"), cancellable = true)
 	private void spdcoop$holdStill(GameAction[] actions, CallbackInfoReturnable<Boolean> cir) {
-		if ((Ranged.aims() || ControllerHandler.controllerActive) && Lock.target() != null) cir.setReturnValue(false);
+		if ((Ranged.aims() || Lock.friendly() || ControllerHandler.controllerActive) && Lock.target() != null) cir.setReturnValue(false);
 	}
 
 	@Inject(method = "moveFromActions", at = @At("RETURN"))

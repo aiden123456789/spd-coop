@@ -125,17 +125,19 @@ Code: `server/BossHealth`, `MoreBossLootMixin`, `MoreMasksMixin`, `MoreCrownsMix
 
 ## Quests
 
-Code: `server/QuestRewards`.
+Code: `server/QuestRewards`, `RewardChoice`.
 
-| Quest | Usually | With `rewards = each` |
-|---|---|---|
-| Ghost | One reward for one hero | Every hero may choose one, the same two to choose from. The Ghost leaves when all have |
-| Wandmaker | Two wands, for the first two heroes who bring an offering | Every hero may choose one wand, and one offering is enough for all |
-| Imp | Everybody who is in the vault takes one thing out. Once the first comes out nobody else can go in | It stays open until every hero has been in. The statue counts for all, and what one cannot take stays for the next |
-| Blacksmith | As alone: one favour, shared | The same |
+A quest is done once, by whoever does it, and then every hero of the run gets a reward. Two may choose the same thing.
 
-- Nobody is rewarded twice for one quest. That is saved with the hero.
-- The newborn elemental leaves an ember for each hero, under either rule.
+| Quest | What each hero gets |
+|---|---|
+| Ghost | One of the two things on offer. The Ghost leaves when all have chosen |
+| Wandmaker | One of the two wands, and one offering is enough for all |
+| Imp | One thing out of the vault, which stays open until everybody has been through it. The statue counts for all; what stands on the pedestals is there once |
+| Blacksmith | Their own favour to spend. There is one pickaxe to buy back |
+
+- Who has not chosen yet is told. Nobody is rewarded twice for one quest. That is saved with the run.
+- The newborn elemental leaves an ember for each hero.
 
 ## Falling and getting up
 
@@ -164,13 +166,12 @@ Easy or Normal does not depend on the number of heroes, and comes on top of ever
 
 ## Rules a host can change
 
-On the Host page: "Rules". On a server: `server.txt`, for all of its games or, as in `2.rewards = each`, for one. They hold from the start of the server.
+On the Host page: "Rules". On a server: `server.txt`, for all of its games or, as in `2.bosses = party`, for one. They hold from the start of the server.
 What is not as usual is said in the chat to everybody who joins, and `/rules` says it again.
 
 | `server.txt` | Usual | Other |
 |---|---|---|
 | `respawns` | `fast` | `normal`: 50 turns, whatever the party |
-| `rewards` | `one` | `each` |
 | `bosses` | `normal` | `party` |
 | `public` | `no` | `yes` |
 
@@ -212,7 +213,7 @@ for winning. All other badges, and the journal, belong to solo play.
 | Helping a friend up | Broken | Works |
 | Easy | Loses more than Normal | Keeps everything |
 | Bosses with the party | Never | A rule, off at first; the factor is ours |
-| Quest rewards for each hero | Never | A rule, off at first |
+| Quest rewards for each hero | Never | Always |
 | Boss rewards for each hero | Never | Always |
 | Bosses of a public dungeon | Come back while heroes are there | Only once the floor is empty, as the floor is made anew |
 | Enemies on floor 1 of a public dungeon | None come back | Up to 8 |

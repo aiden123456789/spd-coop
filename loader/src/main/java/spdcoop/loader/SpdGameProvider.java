@@ -46,7 +46,7 @@ public final class SpdGameProvider implements GameProvider {
 	@Override public GameTransformer getEntrypointTransformer() { return transformer; }
 	@Override public Arguments getArguments() { return arguments; }
 	@Override public String[] getLaunchArguments(boolean sanitize) { return arguments.toArray(); }
-	@Override public boolean canOpenErrorGui() { return entrypoint == null; }
+	@Override public boolean canOpenErrorGui() { return entrypoint == null && !java.awt.GraphicsEnvironment.isHeadless(); }
 
 	@Override
 	public Collection<BuiltinMod> getBuiltinMods() {

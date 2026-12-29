@@ -3,6 +3,9 @@ package spdcoop.controller;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.ui.ActionIndicator;
@@ -20,9 +23,9 @@ import com.watabou.noosa.Group;
 import com.watabou.noosa.ui.Component;
 import java.util.ArrayList;
 import java.util.List;
+import spdcoop.api.AbilityChoice;
 import spdcoop.api.AttackMode;
 import spdcoop.api.ClassItem;
-import spdcoop.api.Controls;
 import spdcoop.api.HeroControl;
 import spdcoop.api.HeroControls;
 import spdcoop.api.RangedMenu;
@@ -130,10 +133,19 @@ public final class GlyphStrip extends Group {
 		Char foe = Foes.best();
 		HeroControl control = HeroControls.get();
 		Boolean auto = control != null && control.realTime() ? control.attackMode() == AttackMode.AUTO : null;
-		List<PadTips.Tip> tips = PadTips.list(place(), foe != null, foe != null && Dungeon.hero.canAttack(foe), auto, ActionIndicator.action != null || ClassItem.of(Dungeon.hero) != null, Controls.modern, Pads.driver().paneState());
+		List<PadTips.Tip> tips = PadTips.list(place(), foe != null, foe != null && Dungeon.hero.canAttack(foe), auto, ability(), Pads.driver().paneState());
 		boolean others = control != null && control.watching();
 		// With the wheel only there is no row of slots to go along.
 		return tips.stream().filter(t -> (others || !t.label().equals(PadTips.OTHERS)) && !(PadSettings.wheel() && t.label().equals("Quickslots"))).toList();
+	}
+
+	private static String ability() {
+		Hero h = Dungeon.hero;
+		boolean own = ActionIndicator.action != null;
+		if (AbilityChoice.locked(h)) return ClassItem.of(h) == null ? own ? "Ability" : null : own ? "Weapon ability, hold: Class ability" : "Weapon ability";
+		if (!AbilityChoice.made(h)) return own || ClassItem.of(h) != null ? "Ability, hold: Change" : "Hold: Choose item";
+		Item item = AbilityChoice.item(h);
+		return (item == null ? "None left" : Messages.titleCase(item.name())) + ", hold: Change";
 	}
 
 	private static PadTips.Place place() {

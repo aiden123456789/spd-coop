@@ -41,8 +41,7 @@
     "AskToTypeMixin",
     "MouseMovedMixin",
     "TextFocusMixin", "TextInputAccess",
-    "QuitButtonMixin",
-    "QuitBackMixin"
+    "QuitButtonMixin"
   ],
   "injectors": {
     "defaultRequire": 1

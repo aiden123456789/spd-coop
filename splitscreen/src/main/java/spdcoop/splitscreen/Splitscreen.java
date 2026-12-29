@@ -356,6 +356,13 @@ public final class Splitscreen {
 			Files.createDirectories(theirs.getParent());
 			Files.copy(keys, theirs.resolveSibling("keybinds.dat"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
 		}
+		if (!fresh && Files.isRegularFile(mine)) { // a controller set up here since then has the same buttons there, unless they have changed it themselves
+			Properties now = new Properties();
+			try (InputStream in = Files.newInputStream(mine)) {
+				now.loadFromXML(in);
+			}
+			for (String key : now.stringPropertyNames()) if (key.startsWith("spdcoop_pad_") && key.contains("map_")) p.putIfAbsent(key, now.getProperty(key));
+		}
 		p.setProperty("music", "false");
 		for (String better : new String[] {"soundtrack", "sfx", "ambience", "music"}) p.setProperty("spdcoop_better_" + better, "false");
 		p.setProperty("fullscreen", "false");

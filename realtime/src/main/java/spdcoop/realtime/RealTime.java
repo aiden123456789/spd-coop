@@ -241,12 +241,19 @@ public final class RealTime {
 			c.hero(h);
 			Combat.beforeStep(h, c.world, c.real);
 		}
+		if (inRoom()) HolyShare.frame(all);
 		runActors(frozen, all);
 
 		ActorStatics.spdcoop$rtNow(c.world);
 		ActorStatics.spdcoop$rtCurrent(null);
 		acting = null;
 		c.lastNow = Actor.now();
+	}
+
+	/** Runs this as if it were the hero's turn. */
+	static void about(Hero h, Runnable what) {
+		clock.hero(h);
+		what.run();
 	}
 
 	private static void runActors(boolean frozen, List<Hero> all) {

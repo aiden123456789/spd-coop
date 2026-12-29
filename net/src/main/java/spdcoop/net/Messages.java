@@ -201,7 +201,7 @@ public final class Messages {
 	 */
 	public record Question(int questionId, int kind, String prompt, List<String> choices, List<Integer> usable, long timeoutMs) implements Message {
 		public static final int TYPE = 0x86;
-		/** Pick a cell: the choice is x + y * width. {@code choices} and {@code usable} are empty. */
+		/** Pick a cell: the choice is x + y * width. {@code choices} is empty, and {@code usable} too, or [1] when it is for a friend. */
 		public static final int KIND_CELL = 1;
 		/** Pick an item: the choice is an item id out of {@code usable}. */
 		public static final int KIND_ITEM = 2;

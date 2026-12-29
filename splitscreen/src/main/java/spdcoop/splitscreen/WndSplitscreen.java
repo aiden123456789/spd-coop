@@ -1,20 +1,24 @@
 package spdcoop.splitscreen;
 
+import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.HeroSprite;
+import com.shatteredpixel.shatteredpixeldungeon.ui.Button;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RedButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
 import com.watabou.noosa.ColorBlock;
 import com.watabou.noosa.Game;
+import com.watabou.noosa.audio.Sample;
 import com.watabou.noosa.ui.Component;
 import com.watabou.utils.GameSettings;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import spdcoop.api.LocalPads;
 import spdcoop.api.Typing;
 import spdcoop.base.ui.Choice;
@@ -77,7 +81,19 @@ public final class WndSplitscreen extends Window {
 			if (i >= seats().all.size()) {
 				boolean next = i == seats().all.size();
 				text("Player " + (i + 1), x + each / 2, up + CARD / 2f - 7, next ? GREY : PALE);
-				if (next) text("Press A To Join", x + each / 2, up + CARD / 2f + 4, TITLE_COLOR);
+				if (!next) continue;
+				text("Press A To Join", x + each / 2, up + CARD / 2f + 4, TITLE_COLOR);
+				text("Or Click Here", x + each / 2, up + CARD / 2f + 13, GREY);
+				Button add = new Button() {
+					@Override protected void onPointerDown() {
+						back.brightness(1.6f);
+						Sample.INSTANCE.play(Assets.Sounds.CLICK);
+					}
+					@Override protected void onPointerUp() { back.resetColor(); }
+					@Override protected void onClick() { sitDown(); }
+				};
+				add.setRect(x, up, each, CARD);
+				rows.add(add);
 				continue;
 			}
 			Seats.Seat s = seats().all.get(i);
@@ -88,7 +104,7 @@ public final class WndSplitscreen extends Window {
 				@Override protected void onClick() { turn(s, 1); }
 			};
 			hero.icon(HeroSprite.avatar(cls(s), 1));
-			RedButton pad = new RedButton(waiting == s ? "Press A On It" : !s.called.isEmpty() ? s.called : seats().keyboard() == s ? "Keyboard And Mouse" : "No Controller", 6) {
+			RedButton pad = new RedButton(waiting == s || seats().bare() == s ? "Press A On It" : !s.called.isEmpty() ? s.called : seats().keyboard() == s ? "Keyboard And Mouse" : "No Controller", 6) {
 				@Override protected void onClick() {
 					boolean asked = waiting == s;
 					waiting = null;
@@ -97,7 +113,7 @@ public final class WndSplitscreen extends Window {
 					build();
 				}
 			};
-			if (waiting == s) pad.textColor(TITLE_COLOR);
+			if (waiting == s || seats().bare() == s) pad.textColor(TITLE_COLOR);
 			else if (!s.called.isEmpty() && LocalPads.all.get().stream().noneMatch(p -> p.id() == s.pad)) pad.textColor(PALE);
 			rows.add(name);
 			rows.add(hero);
@@ -119,7 +135,7 @@ public final class WndSplitscreen extends Window {
 		y = how.bottom() + 3;
 		RenderedTextBlock help = PixelScene.renderTextBlock(6);
 		help.hardlight(GREY);
-		help.text("A joins, and A again goes on. Left and right: hero. Y: name. LB and RB: who played here before. B leaves. Click a controller to have keyboard and mouse instead. On a Nintendo controller A is B, and Y is X.", wide - 4);
+		help.text("A joins, or a click on the empty box, and A again goes on. Left and right: hero. Y: name. LB and RB: who played here before. B leaves. Click a controller to have keyboard and mouse instead. A is whatever you select with, and B whatever goes back. On a Nintendo controller Y is X.", wide - 4);
 		help.setPos(2, y);
 		PixelScene.align(help);
 		rows.add(help);
@@ -129,6 +145,13 @@ public final class WndSplitscreen extends Window {
 		done.setRect(0, help.bottom() + 3, wide, 16);
 		rows.add(done);
 		resize(wide, (int) Math.ceil(done.bottom()));
+	}
+
+	/** A click adds a player. The next controller that presses A is theirs, unless they are the one with keyboard and mouse. */
+	private void sitDown() {
+		if (seats().all.size() >= Seats.MOST) return;
+		Splitscreen.sit(seats().all.size() + 1);
+		build();
 	}
 
 	/** With its middle there. */
@@ -195,7 +218,7 @@ public final class WndSplitscreen extends Window {
 		boolean changed = seats().replug(pads);
 		for (Map.Entry<LocalPads.Pad, Set<String>> e : seats().pressed(pads).entrySet()) {
 			LocalPads.Pad p = e.getKey();
-			Set<String> down = e.getValue();
+			Set<String> down = e.getValue().stream().map(b -> LocalPads.meant.apply(p, b)).collect(Collectors.toSet());
 			Seats.Seat s = seats().of(p.id());
 			if (down.contains("b0")) seats().ask(p);
 			if (s == null) continue;
@@ -233,8 +256,9 @@ public final class WndSplitscreen extends Window {
 			}
 		} else {
 			for (LocalPads.Pad p : seats().joining(pads, Game.elapsed)) {
-				if (seats().all.size() >= Seats.MOST) break;
-				Seats.give(Splitscreen.sit(seats().all.size() + 1), p);
+				if (seats().all.size() >= Seats.MOST && seats().bare() == null) break;
+				Seats.Seat bare = seats().bare(); // added with the mouse
+				Seats.give(bare != null ? bare : Splitscreen.sit(seats().all.size() + 1), p);
 				changed = true;
 			}
 		}

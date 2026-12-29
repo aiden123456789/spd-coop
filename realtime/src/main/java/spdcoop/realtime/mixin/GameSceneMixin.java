@@ -4,6 +4,7 @@ import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.SPDAction;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.ui.ActionIndicator;
@@ -27,7 +28,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import spdcoop.api.Controls;
 import spdcoop.api.HeroControls;
 import spdcoop.realtime.ClassButton;
 import spdcoop.realtime.Combat;
@@ -191,14 +191,15 @@ public abstract class GameSceneMixin extends PixelScene {
 				spdcoop$ranged(event.pressed);
 				return true;
 			}
-			if (event.pressed && Ranged.aims() && Lock.target() != null) {
+			if (event.pressed && Lock.friendly() && spdcoop$gives(KeyBindings.getActionForKey(event)) && Lock.give()) return true;
+			if (event.pressed && (Ranged.aims() || Lock.friendly()) && Lock.target() != null) {
 				Point way = spdcoop$way(KeyBindings.getActionForKey(event));
 				if (way != null) {
 					Lock.step(way.x, way.y);
 					return true;
 				}
 			}
-			if (Controls.modern && KeyBindings.getActionForKey(event) == SPDAction.TAG_ACTION && ActionIndicator.action != null && RealTime.active() && RealTime.replica == null
+			if (KeyBindings.getActionForKey(event) == SPDAction.TAG_ACTION && ActionIndicator.action != null && RealTime.active() && RealTime.replica == null
 					&& !GameScene.showingWindow() && QuickKeys.key(QuickKeys.ABILITY, event.pressed)) return true;
 			int slot = spdcoop$slotFor(KeyBindings.getActionForKey(event));
 			return slot >= 0 && spdcoop$there(slot) && RealTime.active() && !GameScene.showingWindow() && QuickKeys.key(slot, event.pressed);
@@ -214,6 +215,13 @@ public abstract class GameSceneMixin extends PixelScene {
 		if (pressed) spdcoop$thrown = !HoldKey.RANGED.down() && HeroControls.get().rangedAgain();
 		if (!spdcoop$thrown) HoldKey.RANGED.key(pressed);
 		if (!pressed) spdcoop$thrown = false;
+	}
+
+	/** The keys that began a blessing also give it: the ability key, and that of the quickslot with the tome. So does the attack key. */
+	@Unique
+	private boolean spdcoop$gives(GameAction a) {
+		int slot = spdcoop$slotFor(a);
+		return a == SPDAction.TAG_ACTION || a == SPDAction.TAG_ATTACK || slot >= 0 && Dungeon.quickslot.getItem(slot) instanceof HolyTome;
 	}
 
 	/** Where a movement key points, or null for any other. */

@@ -6,11 +6,13 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.CellSelector;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.ui.QuickSlotButton;
 import com.watabou.input.ControllerHandler;
 import com.watabou.noosa.Game;
 import java.util.ArrayList;
 import java.util.List;
+import spdcoop.api.Friends;
 import spdcoop.api.HeroControl;
 import spdcoop.api.HeroControls;
 import spdcoop.api.LockOn;
@@ -27,6 +29,17 @@ public final class Lock {
 		CellSelector s = SelectorAccess.spdcoop$selector();
 		return s != null && s.listener != null && s.listener.prompt() != null
 				&& !(Game.scene() instanceof SelectorAccess g && g.spdcoop$bar() != null && g.spdcoop$bar().examining);
+	}
+
+	/** It is meant for a friend, so that it goes for no enemy. */
+	public static boolean friendly() { return asks() && Friends.asks(SelectorAccess.spdcoop$selector()); }
+
+	/** Gives what is meant for a friend to the one it is locked on to. False if nothing of the kind is being aimed. */
+	public static boolean give() {
+		Char c = friendly() ? target() : null;
+		if (c == null) return false;
+		GameScene.handleCell(c.pos);
+		return true;
 	}
 
 	public static boolean inSight(Char c) { return seen(c) && c.alignment == Char.Alignment.ENEMY; }
@@ -46,7 +59,9 @@ public final class Lock {
 	 * button and for a quickslot, whose second press fires.
 	 */
 	public static Char target() {
-		if (Dungeon.hero == null || Dungeon.level == null || !Dungeon.hero.isAlive() || !asks() || !Ranged.locksOn()) return null;
+		if (Dungeon.hero == null || Dungeon.level == null || !Dungeon.hero.isAlive() || !asks()) return null;
+		if (friendly()) return ControllerHandler.controllerActive && LockOn.byHand ? null : Friends.target();
+		if (!Ranged.locksOn()) return null;
 		boolean own = Ranged.aims() || ControllerHandler.controllerActive;
 		if (ControllerHandler.controllerActive ? LockOn.byHand : !own && QuickSlotButton.targetingSlot < 0) return null;
 		Char last = QuickSlotButton.lastTarget;
@@ -63,8 +78,12 @@ public final class Lock {
 		return near;
 	}
 
-	/** To the next enemy that way, if there is one. */
+	/** To the next enemy that way, if there is one, or the next friend for what is meant for those. */
 	public static void step(int dx, int dy) {
+		if (friendly()) {
+			Friends.toward(dx, dy);
+			return;
+		}
 		Char now = target();
 		int w = Dungeon.level.width(), at = Dungeon.hero.pos;
 		List<TargetStep.Foe> foes = new ArrayList<>();
@@ -83,5 +102,5 @@ public final class Lock {
 	}
 
 	/** Where to aim so that this creature is hit, or -1 if something is in the way. Slow. */
-	public static int cell(Char c, Item item) { return item == null ? QuickSlotButton.autoAim(c) : QuickSlotButton.autoAim(c, item); }
+	public static int cell(Char c, Item item) { return friendly() ? c.pos : item == null ? QuickSlotButton.autoAim(c) : QuickSlotButton.autoAim(c, item); }
 }

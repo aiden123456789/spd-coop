@@ -53,8 +53,6 @@ public final class Room {
 	private static final class Purse {
 		final QuickSlot slots = new QuickSlot();
 		int gold, energy;
-		/** The quests whose reward this hero has had. */
-		final java.util.Set<String> rewarded = new java.util.TreeSet<>();
 	}
 
 	private static final Map<Hero, Purse> PURSES = new WeakHashMap<>();
@@ -283,6 +281,7 @@ public final class Room {
 		Backpack[] left = {null};
 		withHero(h, () -> {
 			int fell = h.pos;
+			Reviving.cleanse(h);
 			if (how == Rise.HELPED) {
 				helped(h, out);
 				return;
@@ -357,7 +356,7 @@ public final class Room {
 
 	// ---- saving ----
 
-	private static final String FLOOR = "floor", GOLD = "gold", ENERGY = "energy", REWARDED = "rewarded", SLAIN = "slain";
+	private static final String FLOOR = "floor", GOLD = "gold", ENERGY = "energy", SLAIN = "slain";
 	/** The save of a floor nobody is on. It stays right until somebody comes. */
 	private byte[] kept;
 
@@ -456,11 +455,7 @@ public final class Room {
 		else room.withGlobals(write);
 		b.put(GOLD, purse.gold);
 		b.put(ENERGY, purse.energy);
-		b.put(REWARDED, purse.rewarded.toArray(new String[0]));
 	}
-
-	/** The quests whose reward this hero has had. Saved with them. */
-	static java.util.Set<String> rewarded(Hero h) { return PURSES.get(h).rewarded; }
 
 	static Hero unpack(Bundle b) throws IOException {
 		Globals.fresh();
@@ -473,7 +468,6 @@ public final class Room {
 			if (!(b.get(Saves.ACTOR) instanceof Hero h)) throw new IOException("The saved game lacks a hero");
 			purse.gold = b.getInt(GOLD);
 			purse.energy = b.getInt(ENERGY);
-			if (b.contains(REWARDED)) purse.rewarded.addAll(List.of(b.getStringArray(REWARDED))); // older saves have none
 			PURSES.put(h, purse);
 			((RtHero) h).spdcoop$input(new HeroInput());
 			return h;

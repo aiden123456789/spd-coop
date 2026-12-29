@@ -68,10 +68,10 @@ public final class MenuNav implements Signal.Listener<KeyEvent> {
 		return true;
 	}
 
-	/** Another screen has opened. {@code frame}: the player sees at once where they are, and not only once they go somewhere. */
-	static void arrived(boolean frame) {
+	/** Another screen has opened. The player sees at once where they are, and not only once they go somewhere. */
+	static void arrived() {
 		attach();
-		if (!frame || !ControllerHandler.controllerActive || Game.scene() instanceof InterlevelScene) return;
+		if (!ControllerHandler.controllerActive || Game.scene() instanceof InterlevelScene) return;
 		PadCursor.hide(); // left over from the dungeon
 		instance.focus = focus(Game.scene());
 		instance.framed = true;

@@ -63,6 +63,7 @@ public final class HeadlessMain {
 			quietStart();
 			ownEyes();
 			LootCheck.run(HeadlessMain::check);
+			HolyCheck.run(HeadlessMain::check);
 		});
 		part("net", () -> NetCheck.run(HeadlessMain::check));
 		part("floor", () -> FloorCheck.run(HeadlessMain::check));
@@ -73,6 +74,7 @@ public final class HeadlessMain {
 		part("stairs", () -> StairsCheck.run(HeadlessMain::check));
 		part("quest", () -> QuestCheck.run(HeadlessMain::check));
 		part("fall", () -> FallCheck.run(HeadlessMain::check, FallCheck::play));
+		part("party", () -> FallCheck.run(HeadlessMain::check, PartyCheck::run));
 		part("boss", () -> FallCheck.run(HeadlessMain::check, BossCheck::doors));
 		part("bosses", () -> FallCheck.run(HeadlessMain::check, BossCheck::others));
 		part("scaling", () -> FallCheck.run(HeadlessMain::check, ScaleCheck::play));

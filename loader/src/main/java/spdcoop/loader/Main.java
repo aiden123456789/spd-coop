@@ -12,6 +12,8 @@ public final class Main {
 	private Main() {}
 
 	public static void main(String[] args) {
+		// The game has the one thread that a Mac allows windows on. A window of Java's own would wait for it forever.
+		if (System.getProperty("os.name").startsWith("Mac")) System.setProperty("java.awt.headless", "true");
 		String game = null;
 		List<String> rest = new ArrayList<>();
 		for (int i = 0; i < args.length; i++) {

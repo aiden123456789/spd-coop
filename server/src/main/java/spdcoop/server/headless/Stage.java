@@ -97,7 +97,7 @@ public final class Stage {
 	/** How many heroes of the whole run are up and at the keyboard, while a server rules. Null in solo play. */
 	public static java.util.function.IntSupplier playing;
 
-	/** Who is rewarded for a quest, while a server rules. Null in solo play. */
+	/** Quest rewards, one per hero of the run, while a server rules. Null in solo play. */
 	public static spdcoop.server.QuestRewards rewards;
 
 	public static void leave(Class<?> scene) {

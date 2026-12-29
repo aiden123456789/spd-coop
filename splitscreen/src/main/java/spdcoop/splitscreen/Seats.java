@@ -44,6 +44,12 @@ final class Seats {
 		return all.isEmpty() ? null : all.get(0);
 	}
 
+	/** A player who still needs a controller, because somebody else has keyboard and mouse. Or null. */
+	Seat bare() {
+		for (Seat s : all) if (s.called.isEmpty() && s != keyboard()) return s;
+		return null;
+	}
+
 	/** This player is to have keyboard and mouse. Who had them so far gets the controller for it. */
 	void toKeyboard(Seat s) {
 		for (Seat o : all) {

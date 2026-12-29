@@ -47,6 +47,8 @@ On a Mac:
 - Switch 2 controllers may not work.
 
 From the source, `./gradlew runGame` starts the game with the mods and `./gradlew releaseJar` builds the jar in `dist/`.
+`packaging/play` has launchers for that which need nothing installed: put them beside a folder `source` that holds this repo, and
+start `PLAY.bat` or, on a Mac, `PLAY.command`.
 
 To play together, click **Multiplayer** on the title screen. One player hosts with "Players: any
 computer" and a password; the others enter the address the host is shown, and wait

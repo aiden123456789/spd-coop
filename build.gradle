@@ -82,6 +82,8 @@ def starter = { JavaExec t, TaskProvider st, String dir ->
 tasks.register('runGame', JavaExec) {
     group = 'application'; description = 'Starts the game with the mods.'
     starter(it, stage, 'run/game'); args '--game', gameJar
+    // A Mac lets only a program's first thread have windows.
+    if (System.getProperty('os.name').startsWith('Mac')) jvmArgs '-XstartOnFirstThread'
 }
 tasks.register('headlessCheck', JavaExec) {
     group = 'verification'; description = 'Plays the real rules with no window.'

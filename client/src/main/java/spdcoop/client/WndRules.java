@@ -29,13 +29,11 @@ final class WndRules extends Window {
 		add(title);
 		y = title.bottom() + 2 * GAP;
 		row("Enemies", "How soon enemies come back once two heroes play: within seconds, or after 50 turns as when alone.",
-				"Back Soon", "Back Late", r -> !r.fast(), second -> with(!second, null, null, null));
-		row("Rewards", "What the Ghost, the Wandmaker and the Imp give. Alone and usually, the Ghost has one reward and the Wandmaker two.",
-				"Usual", "Each Hero", Rules::rewards, second -> with(null, second, null, null));
+				"Back Soon", "Back Late", r -> !r.fast(), second -> with(!second, null, null));
 		row("Bosses", "As tough as alone, or half as tough again for each hero past the first.",
-				"Usual", "Party Size", Rules::bosses, second -> with(null, null, second, null));
+				"Usual", "Party Size", Rules::bosses, second -> with(null, second, null));
 		row("Dungeon", "In a public dungeon items, chests and bosses come back, and who is lost for good starts anew.",
-				"One Run", "Public", Rules::open, second -> with(null, null, null, second));
+				"One Run", "Public", Rules::open, second -> with(null, null, second));
 		resize(wide, (int) Math.ceil(y));
 	}
 
@@ -59,9 +57,9 @@ final class WndRules extends Window {
 	}
 
 	/** The chosen rules with some of them changed; null leaves one as it is. */
-	private static Rules with(Boolean fast, Boolean rewards, Boolean bosses, Boolean open) {
+	private static Rules with(Boolean fast, Boolean bosses, Boolean open) {
 		Rules r = chosen();
-		return new Rules(fast == null ? r.fast() : fast, rewards == null ? r.rewards() : rewards,
+		return new Rules(fast == null ? r.fast() : fast,
 				bosses == null ? r.bosses() : bosses, open == null ? r.open() : open);
 	}
 
@@ -70,6 +68,6 @@ final class WndRules extends Window {
 	/** The same for a run that was somebody's own, which stays one that can be lost. */
 	static Rules chosen(boolean own) {
 		Rules r = chosen();
-		return own ? new Rules(r.fast(), r.rewards(), r.bosses(), false) : r;
+		return own ? new Rules(r.fast(), r.bosses(), false) : r;
 	}
 }

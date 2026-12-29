@@ -146,7 +146,7 @@ Not done or not checked:
   such as a weapon that is too heavy, skip a beat now and then to keep their average. Items work at once, and their turn ends on a beat.
 - Easy has no combat pace: it is quick all the time, and the hero outruns enemies. Normal always has it.
 - Stepping on the stairs down takes the hero down, also with enemies in sight (`Stairs`, `QolCheck`). The original wants a
-  second click then. The stairs up still do.
+  second click then. The stairs up do the same.
 - Each quickslot shows its key in the lower left corner. Not seen in a window yet.
 - Quickslot keys pressed while the hero is busy are used as soon as the hero is free (`QuickKeys`).
   The original ignores them. None of these four has been seen in a window. Rules: `TurnCheck`.
@@ -280,7 +280,6 @@ Not checked: two computers, the firewall prompt.
 - Hunger and the effects that outlast death stay with a fallen hero. Before, falling ended them all.
 - Checks: `FallCheck`, now 20 of its own, with six deliberate breaks. In two real windows: a fight with the
   turn circle, leaving it by another floor, "Clear the room first", and being helped up on the stairs.
-- Not in a network game yet: going down at the first step onto the stairs with enemies near (`Stairs`).
 
 ## Fixes after the first evening of play. Done 2026-12-22
 
@@ -813,6 +812,7 @@ Not checked: two computers, the firewall prompt.
 - What is taken without a choice is as before (`UiRoomMixin` only lets larger choices through). Changing it leaves the dungeon's zoom alone.
 - A shopkeeper who fights does 5 more damage with everything, fists and spells (`AngryShopkeeper.EXTRA`). Fire, frost and blindness did none before
   and do 5 now; for those the damage comes first, or it would thaw whoever was frozen.
+- Since 2026-12-27 his spells do 10 more (`EXTRA_SPELL`), so fire, frost and blindness do 10. His fists still do 5 more.
 - Checks: `UiScaleTest`, `ShopkeeperCheck` +4 and all of it passed. The setting has not been seen in a window yet.
 
 ## Effects in multiplayer, and the cursed wand that holds its user. Built 2026-12-27
@@ -857,11 +857,105 @@ Not checked: two computers, the firewall prompt.
 - `Heal.best` keeps the cheaper loop and has the rule for potions of shielding.
 - Checks: all headless parts; in hidden windows the title, UI Scale in the settings, and a second player joining in splitscreen.
 
+## One set of controls. Built 2026-12-27
+
+- The Classic preset is gone, and with it the preset button, the two buttons below the picture of the controller, and `Controls` in the api.
+  What the notes call Modern is simply how the controller works now, for everybody and with nothing to choose.
+- Buttons are read from where Modern kept them, and from Classic's place for a player who only ever changed those (`Pads.map`).
+- Two things came with Modern for the keyboard as well: the view slides to a target that is off the screen, and an ability pressed while the hero
+  is busy is kept until they are free.
+
+## Menu sounds, Esc and the player setup (2026-12-27)
+
+- Better SFX: `button_press.ogg` is only for buttons that lead into the dungeon at once (`api/DungeonButton`): Start on the hero screen, Continue on a saved game, and Start Game or Enter The Dungeon in the lobby. Every other menu button has `hit_puncture.ogg`.
+- Esc never closes the game (`NoQuitMixin`, `ExitButtonMixin`): it used to press the exit button of the title. On a controller, Back does nothing there either. The exit button still asks first when a controller is in use.
+- Esc on the hero screen goes to the saved games if there are any, else to the title. Esc or Cancel while connecting, and Leave in the lobby, go back to the Multiplayer window.
+- The player setup and the "press A to join" of a running game take Select and Back from each controller's own settings (`LocalPads.meant`, `PadMeant`). Players 2 to 4 get player 1's button settings for controllers they have none for.
+- The "Press A To Join" box can be clicked. Whoever was added that way gets the next controller that joins (`Seats.bare`), or keyboard and mouse if nobody has those.
+- Checked without a window: `PadMeantTest`, `SplitTest`, `SplitCheck`. Not seen or heard in a real one.
+
+## The ability button on a controller (2026-12-27)
+
+- A duelist's button (right stick pressed in, `PadAction.MODE`) uses the ability of the weapon she holds. It did nothing, as she has no class item. It cannot be changed; holding it uses the ability of her subclass (monk, champion) if there is one.
+- Everybody else can hold it to pick an item from the bag, which a press then uses as a quickslot would. Picking the same item again undoes that (`AbilityChoice`). It is kept for each hero of each run in the settings; a new run begins with the usual.
+- What has to be aimed is aimed at the first press and fired at the second, or with Select.
+- Whoever puts an item there still reaches the class ability by its symbol on the screen, or by a button for "Class ability" in the control settings.
+- Checked without a window in `TurnCheck`. The picking itself and the held stick have not been tried with a controller.
+
+## A cleric's spells for the whole party (2026-12-27)
+
+- Guiding light: whoever makes the next physical attack on an enemy that a cleric has lit is sure to hit, unless their weapon is too heavy. It was so for the cleric only, and a friend's blow put the light out for nothing. The enemy remembers who lit it and how good they were then (`IlluminatedMixin`), so the talent Searing Light (+3 / +5) counts for a friend's blow, and a priest's flare (level + 5) goes off for a friend's blow, wand or artifact.
+- Holy weapon and holy ward: `HolyShare.frame` puts the same effect on every hero within 5 tiles of a cleric who has it, on every beat, and takes it off when they leave or it ends. It has the cleric's time left and strength: 2 damage and 1 block, or a paladin's 6 and 3. A paladin's other spells make it longer for all.
+- What is lent never turns off a friend's own enchantment or glyph, which the spell does to a cleric who is no paladin.
+- Checked without a window in `HolyCheck`. Not played with two people.
+
+## More boss music (2026-12-27)
+
+- (Until 2026-12-28, see below.) A new boss gets the next piece of a shuffled list, looped until it is dead (`BossShuffle`, `Clip.BOSSES`). When all have been heard the same order begins again. The order is in the settings, so it goes on after a restart; the same boss of the same run keeps its music.
+- `boss_music_two`: the recording was one piece of 49.33 s twice over, with a short bump where they met. The loop is one of them, cut on the beat. Peak -11.6 dB and -18.3 LUFS; the first has -11.5 and -18.7. New pieces are made as loud on average as these.
+- Six pieces of it, made with `corrupt.py piece`, are overlays in the dungeon like the six of the first: `boss_two_piece_one` to `_six`, peaks of -12.3 dB.
+- `boss_music_three`: 119 s twice over in the recording, with a dropout where they met and off the beat. The loop is one of them, 118.72 s, its last quarter second laid over its beginning so that the beat goes on. It has more
+  quiet between its peaks than the others, so at their peak it sounded 3 dB quieter. It is now as loud on average (-18.5 LUFS), with a peak of about -8.5 dB; nothing is squashed. `boss_three_piece_one` to `_six` are its overlays.
+- Checks: `ScoreTest`. Not heard in the game.
+
+## The game on a Mac (2026-12-27)
+
+- `packaging/play` holds the launchers of the zip that is played from: `PLAY.command`, `CHECK.command` and `start.sh` for a Mac, beside `PLAY.bat`, `CHECK.bat` and `start.ps1` for Windows. Each fetches the game and Java 17 (Apple Silicon or Intel), checks them, and builds.
+- `runGame` and splitscreen's other windows start with `-XstartOnFirstThread`, without which a Mac gives them no window. The game's own launcher would start itself again without the mods.
+- Java's own windows would freeze beside the game there, so they are off (`Main`): an error is only printed, and pages open with `open`.
+- The controller mod carries SDL 3 for both kinds of Mac. libusb is not in it, so a Switch 2 controller by cable may not work.
+- Splitscreen: every player has a window without a frame beside the others, since one window for all is made with Windows' own functions. They stay clear of the menu bar and the Dock.
+- Checked: the launcher with the real downloads on a pretended Mac, `SdlLibraryTest`. Nothing has run on a real Mac yet.
+
+## A clean start, rewards for everyone, stairs and blessings (2026-12-27)
+
+- Nobody gets up with an effect that landed after the blow that felled them (`Reviving.cleanse`). A poison dart hurts first and
+  poisons then, so the poison waited on whoever lay there.
+- A quest is done once and everyone chooses a reward (`QuestRewards`). The Wandmaker and the Ghost stay until each hero here has
+  chosen, and two may choose the same. The blacksmith keeps an account of favour for each hero; there is still one pickaxe to buy
+  back. The Imp's vault stays open to whoever has not been through it, and no longer throws out a friend who is still inside. The
+  statue counts for all, the things on the pedestals are there once each. Who has had what is saved with the run.
+- One step onto the stairs goes down or up, in a network game too, with enemies in sight (`Stairs`). Whoever goes there to help
+  up a friend stays, and so does whoever only moves about on wide stairs. The way out of floor 1 still takes a click.
+- Bless locks on to the cleric first (`Friends`). Left stick or movement keys go to the other heroes and allies in sight, the
+  target buttons go through them in order; the button that cast it, or the attack key, gives it. A click or the cursor still picks any cell.
+- Checks: `PartyCheck` (`-Ponly=party`). Not tried in a window or with a controller.
+
+## Songs for the last two floors (2026-12-28)
+
+- Once the boss of floor 25 is dead their music fades, and a quiet song begins (`after_final_boss`). It loops without a gap. Floor 26 has
+  a piano piece of its own (`last_floor_piano`). Both are under Better Music, at -28 LUFS: about half as loud as a boss's music.
+- While they play there are no overlays, and no broken piano on the way down to floor 26. The silent ambience goes on (`Clip.song`, `Score`).
+- They also play on the way back up with the Amulet. Not tried in a window.
+
+## Every boss has their own music (2026-12-28)
+
+- Goo has `boss_music_two`, Tengu `boss_music_four`, DM-300 `boss_music`, the Dwarf King `boss_music_five` and Yog-Dzewa `boss_music_three`
+  (`Clip.boss`). There is no shuffle any more, so everyone in a network game hears the same.
+- `boss_music_four` (200.3 s) and `boss_music_five` (81.8 s) are the recordings without the silence around them, 13.6 and 10 dB quieter,
+  so that they sound as loud as the others: about -18.5 LUFS. The last hundredth of a second is laid over the first, against a click.
+- Not heard in the game yet.
+
+## Ambience out of the newer songs (2026-12-28)
+
+- Six pieces each of `boss_music_four`, `boss_music_five`, `after_final_boss` and `last_floor_piano` are overlays too (`boss_four_piece_one`
+  and so on), made with `corrupt.py piece` out of 3 to 4 s of the song each. Peaks of -12.3 dB, like the 18 there were.
+- Of 63 overlays 42 are now such pieces. Each still comes once before any comes again, so the other sounds are heard less often than before.
+- Not heard in the game yet.
+
+## `main` into `brandon` again, 2026-12-28
+
+- Quest rewards are those of `main` now, for every hero and always (brandoncamp16). The rule `rewards` is gone; a `server.txt` that still has it works.
+- One set of controls: holding Back still opens the chat.
+- Macs: the jar and `packaging/play` both start the game there. Splitscreen's windows come from `Child`, so they have the same mods.
+- The network test waited for a player to be in the lobby, not in the dungeon, and failed when a computer was slow in between. `stairs` failed one time in
+  six, because the test's own copy of a floor was read with the width of another floor. Both were only the tests.
+- Checks: all headless parts. Not looked at in a window yet.
+
 ## What is left
 
 - Phase 5: five people playing a run to its end. Playable monsters become a mod of their own, later.
-- What has not been tried by hand is listed in `STATUS.md`. Going up stairs with an enemy in sight takes a second click, as in the
-  original, so that nobody runs back up by accident.
+- What has not been tried by hand is listed in `STATUS.md`.
 - Phases 6 (macOS and Linux) and 7 (web) are not started.
 
 ## UI rework (branch `ui-rework`). Started 2026-12-23
@@ -1150,7 +1244,7 @@ Not checked: two computers, the firewall prompt.
 - Every game and the tutorial start with the full-size inventory closed (`InventoryClosedMixin`). Once open, it stays open from floor to floor.
 - Quickslots 11 and 12 have the keys - and =. The game's zoom moves to [ and ], and to - and + on the number pad.
 - The menus can be used with a controller again after a dungeon. The game's loading screen forgets every key listener, and `MenuNav` only registered once.
-- Back on the title asks before it closes the game when a controller is in use (`Quit`). Mouse and keyboard close it at once, as before.
+- The exit button on the title asks before it closes the game when a controller is in use (`Quit`). With the mouse it closes at once, as before.
 - Vibration: a light tick when another enemy is locked on, two short ones for nothing to throw, an empty wand or no clear shot (`Feel`).
 - "Step Speed": how fast a held stick or D-pad goes from one thing to the next. The middle is how it was.
 - Checks: `TapHoldTest`, `RevealTest`, `PadReaderTest`, `PadTipsTest`; `engine` for the ability; in windows for the rest. Not yet with a real controller.
@@ -1336,8 +1430,6 @@ Measured in the same short run (title, standing, walking, ten rats, the bag) wit
 - Java does not draw its windows off the screen, and does not hear posted clicks there. The buttons of `Picker` were pressed from inside.
 
 ### To try with a real controller
-
-Items 5 and 9 are for the Modern preset. With Classic, R3 switches Auto / Manual at once and Menu only pauses.
 
 1. Inventory: L2 and R2 go between quick items, worn and bag; L1 and R1 change the bag.
 2. X on a bag item: into the first free slot; on an item in a slot: out. With all of them full: pick one to replace.

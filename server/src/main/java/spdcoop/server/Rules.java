@@ -9,14 +9,13 @@ import java.util.Locale;
  * they choose otherwise. {@code docs/07-multiplayer-scaling.md} says what they do, and what else grows with the party.
  *
  * @param fast enemies come back within seconds once two heroes play, rather than after 50 turns
- * @param rewards the Ghost, the Wandmaker and the Imp have something for every hero, rather than for one or two
  * @param bosses the five bosses take less damage the more heroes fight them
  * @param open the dungeon refills and never ends for lack of heroes: items, chests and bosses come back
  */
-public record Rules(boolean fast, boolean rewards, boolean bosses, boolean open) {
-	/** Holds the rules of a new game, as "respawns=fast,rewards=one". */
+public record Rules(boolean fast, boolean bosses, boolean open) {
+	/** Holds the rules of a new game, as "respawns=fast,bosses=party". */
 	public static final String PROPERTY = "spdcoop.rules";
-	public static final Rules USUAL = new Rules(true, false, false, false);
+	public static final Rules USUAL = new Rules(true, false, false);
 	/** Those of the game that this process runs. */
 	private static volatile Rules now = USUAL;
 
@@ -25,13 +24,11 @@ public record Rules(boolean fast, boolean rewards, boolean bosses, boolean open)
 
 	/** Reads what {@link #toString} writes. What is not there, or makes no sense, stays as usual. */
 	public static Rules parse(String text) {
-		boolean fast = USUAL.fast, rewards = USUAL.rewards, bosses = USUAL.bosses, open = USUAL.open;
+		boolean fast = USUAL.fast, bosses = USUAL.bosses, open = USUAL.open;
 		for (String part : (text == null ? "" : text).toLowerCase(Locale.ROOT).split(",")) {
 			switch (part.strip()) {
 				case "respawns=fast" -> fast = true;
 				case "respawns=normal" -> fast = false;
-				case "rewards=each" -> rewards = true;
-				case "rewards=one" -> rewards = false;
 				case "bosses=party" -> bosses = true;
 				case "bosses=normal" -> bosses = false;
 				case "public=yes" -> open = true;
@@ -39,11 +36,11 @@ public record Rules(boolean fast, boolean rewards, boolean bosses, boolean open)
 				default -> { }
 			}
 		}
-		return new Rules(fast, rewards, bosses, open);
+		return new Rules(fast, bosses, open);
 	}
 
 	@Override public String toString() {
-		return "respawns=" + (fast ? "fast" : "normal") + ",rewards=" + (rewards ? "each" : "one")
+		return "respawns=" + (fast ? "fast" : "normal")
 				+ ",bosses=" + (bosses ? "party" : "normal") + ",public=" + (open ? "yes" : "no");
 	}
 
@@ -52,7 +49,6 @@ public record Rules(boolean fast, boolean rewards, boolean bosses, boolean open)
 		List<String> out = new ArrayList<>();
 		if (open) out.add("a public dungeon, where items, chests and bosses come back");
 		if (!fast) out.add("enemies come back as slowly as alone");
-		if (rewards) out.add("quest rewards for every hero");
 		if (bosses) out.add("bosses as tough as the party is large");
 		return out;
 	}

@@ -9,6 +9,10 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Acidic;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Blacksmith;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Ghost;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Imp;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Wandmaker;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
 import com.shatteredpixel.shatteredpixeldungeon.items.EquipableItem;
@@ -188,10 +192,13 @@ final class NetCheck {
 		void floor(Read what) {
 			Level was = Dungeon.level;
 			Dungeon.level = level;
+			// Which cells are neighbours goes by the width of the floor. A window has only one; here the server's floors have theirs.
+			PathFinder.setMapSize(level.width(), level.height());
 			try {
 				mine(what);
 			} finally {
 				Dungeon.level = was;
+				if (was != null) PathFinder.setMapSize(was.width(), was.height());
 			}
 		}
 
@@ -216,6 +223,11 @@ final class NetCheck {
 			// give the load its own instead of letting it clear the server's.
 			Bundle ids = new Bundle();
 			Actor.storeNextID(ids);
+			Bundle quests = new Bundle();
+			Ghost.Quest.storeInBundle(quests);
+			Wandmaker.Quest.storeInBundle(quests);
+			Blacksmith.Quest.storeInBundle(quests);
+			Imp.Quest.storeInBundle(quests);
 			Globals.fresh();
 			Dungeon.quickslot = new QuickSlot();
 			try {
@@ -224,6 +236,10 @@ final class NetCheck {
 				throw new IllegalStateException(e);
 			}
 			Actor.restoreNextID(ids);
+			Ghost.Quest.restoreFromBundle(quests);
+			Wandmaker.Quest.restoreFromBundle(quests);
+			Blacksmith.Quest.restoreFromBundle(quests);
+			Imp.Quest.restoreFromBundle(quests);
 			own = Dungeon.hero;
 			level = Dungeon.level;
 			for (Mob m : level.mobs) creatures.put(m.id(), m);

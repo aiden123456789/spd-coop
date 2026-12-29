@@ -44,7 +44,22 @@
     "BloomCueMixin",
     "SneakCueMixin",
     "SharpCueMixin",
-    "SmiteCueMixin"
+    "SmiteCueMixin",
+    "HolyBuffMixin",
+    "HolySpellMixin",
+    "IlluminatedMixin",
+    "LitEnemyMixin",
+    "LitStrikeMixin",
+    "LitWandMixin",
+    "LitArtifactMixin",
+    "HolyWeaponMixin",
+    "HolyArmorMixin",
+    "HolyMeleeMixin",
+    "HolyBareMixin",
+    "HolyImageMixin",
+    "HolyBonesMixin",
+    "HolyPrickMixin",
+    "BlessAimMixin"
   ],
   "client": [
     "HeroSelectMixin",
@@ -68,7 +83,8 @@
     "SelectorAccess",
     "CrossAccess",
     "CameraMixin",
-    "InfoBuffMixin"
+    "InfoBuffMixin",
+    "AbilityTagMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -104,7 +104,8 @@ Section 2 lists flaws. Until decided otherwise:
 - **Fix** what is clearly broken: teammate revive (4) and Easy dropping more gear than
   Normal (5).
 - **Fixed** 2026-12-25: every hero has a mask and a crown (1), and as many blobs and shards as alone.
-- **Keep** what may be intended: single quest rewards (2), split
+- **Fixed** 2026-12-27: every hero has a reward of every quest (2).
+- **Keep** what may be intended: split
   identification (3), loot rolled for living heroes (6), unscaled bosses (7). Each gets a
   server setting, defaulting to the fork's behaviour.
 

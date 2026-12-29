@@ -40,15 +40,79 @@ enum Clip {
 	BOSS_PIECE_4("boss_piece_four", 6f),
 	BOSS_PIECE_5("boss_piece_five", 6f),
 	BOSS_PIECE_6("boss_piece_six", 6f),
+	/** The same of the other bosses' music, and of the songs of the last two floors. */
+	BOSS_2_PIECE_1("boss_two_piece_one", 6f),
+	BOSS_2_PIECE_2("boss_two_piece_two", 6f),
+	BOSS_2_PIECE_3("boss_two_piece_three", 6f),
+	BOSS_2_PIECE_4("boss_two_piece_four", 6f),
+	BOSS_2_PIECE_5("boss_two_piece_five", 6f),
+	BOSS_2_PIECE_6("boss_two_piece_six", 6f),
+	BOSS_3_PIECE_1("boss_three_piece_one", 6f),
+	BOSS_3_PIECE_2("boss_three_piece_two", 6f),
+	BOSS_3_PIECE_3("boss_three_piece_three", 6f),
+	BOSS_3_PIECE_4("boss_three_piece_four", 6f),
+	BOSS_3_PIECE_5("boss_three_piece_five", 6f),
+	BOSS_3_PIECE_6("boss_three_piece_six", 6f),
+	BOSS_4_PIECE_1("boss_four_piece_one", 6f),
+	BOSS_4_PIECE_2("boss_four_piece_two", 6f),
+	BOSS_4_PIECE_3("boss_four_piece_three", 6f),
+	BOSS_4_PIECE_4("boss_four_piece_four", 6f),
+	BOSS_4_PIECE_5("boss_four_piece_five", 6f),
+	BOSS_4_PIECE_6("boss_four_piece_six", 6f),
+	BOSS_5_PIECE_1("boss_five_piece_one", 6f),
+	BOSS_5_PIECE_2("boss_five_piece_two", 6f),
+	BOSS_5_PIECE_3("boss_five_piece_three", 6f),
+	BOSS_5_PIECE_4("boss_five_piece_four", 6f),
+	BOSS_5_PIECE_5("boss_five_piece_five", 6f),
+	BOSS_5_PIECE_6("boss_five_piece_six", 6f),
+	AFTER_BOSS_PIECE_1("after_boss_piece_one", 6f),
+	AFTER_BOSS_PIECE_2("after_boss_piece_two", 6f),
+	AFTER_BOSS_PIECE_3("after_boss_piece_three", 6f),
+	AFTER_BOSS_PIECE_4("after_boss_piece_four", 6f),
+	AFTER_BOSS_PIECE_5("after_boss_piece_five", 6f),
+	AFTER_BOSS_PIECE_6("after_boss_piece_six", 6f),
+	LAST_FLOOR_PIECE_1("last_floor_piece_one", 6f),
+	LAST_FLOOR_PIECE_2("last_floor_piece_two", 6f),
+	LAST_FLOOR_PIECE_3("last_floor_piece_three", 6f),
+	LAST_FLOOR_PIECE_4("last_floor_piece_four", 6f),
+	LAST_FLOOR_PIECE_5("last_floor_piece_five", 6f),
+	LAST_FLOOR_PIECE_6("last_floor_piece_six", 6f),
 	BUILD_UP("boss_build_up", 31.75f),
 	BOSS("boss_music", 103.33f),
+	BOSS_2("boss_music_two", 49.33f),
+	BOSS_3("boss_music_three", 118.72f),
+	BOSS_4("boss_music_four", 200.3f),
+	BOSS_5("boss_music_five", 81.81f),
+	/** For the floor of the last boss once they are dead, and for the one below. They stay in the background: -28 LUFS, about half as loud as a boss's. */
+	AFTER_FINAL_BOSS("after_final_boss", 48.2f),
+	LAST_FLOOR("last_floor_piano", 153.71f),
 	GRASS("grass", 10.45f);
 
 	/** What comes and goes over the silent ambience in the dungeon. */
 	static final List<Clip> OVERLAYS = List.of(MENU, KEEP_LOWER, RATTLING, MINECRAFT_END, BROKEN_PIANO, HOLLOW_SCREAMS,
 			BASS_SOUNDS, BASS_SOUNDS_2, BASS_SOUNDS_3, BASS_SOUNDS_4, BASS_SOUNDS_6, BASS_SOUNDS_7, BASS_SOUNDS_8, BASS_SLIDE,
 			SCRATCHY, NAPKINS, PIANO, DARK_BELLS, SAME_NOTE, CANT_PLAY_PIANO, PLAYING_WITH_MY_FOOT,
-			BOSS_PIECE_1, BOSS_PIECE_2, BOSS_PIECE_3, BOSS_PIECE_4, BOSS_PIECE_5, BOSS_PIECE_6);
+			BOSS_PIECE_1, BOSS_PIECE_2, BOSS_PIECE_3, BOSS_PIECE_4, BOSS_PIECE_5, BOSS_PIECE_6,
+			BOSS_2_PIECE_1, BOSS_2_PIECE_2, BOSS_2_PIECE_3, BOSS_2_PIECE_4, BOSS_2_PIECE_5, BOSS_2_PIECE_6,
+			BOSS_3_PIECE_1, BOSS_3_PIECE_2, BOSS_3_PIECE_3, BOSS_3_PIECE_4, BOSS_3_PIECE_5, BOSS_3_PIECE_6,
+			BOSS_4_PIECE_1, BOSS_4_PIECE_2, BOSS_4_PIECE_3, BOSS_4_PIECE_4, BOSS_4_PIECE_5, BOSS_4_PIECE_6,
+			BOSS_5_PIECE_1, BOSS_5_PIECE_2, BOSS_5_PIECE_3, BOSS_5_PIECE_4, BOSS_5_PIECE_5, BOSS_5_PIECE_6,
+			AFTER_BOSS_PIECE_1, AFTER_BOSS_PIECE_2, AFTER_BOSS_PIECE_3, AFTER_BOSS_PIECE_4, AFTER_BOSS_PIECE_5, AFTER_BOSS_PIECE_6,
+			LAST_FLOOR_PIECE_1, LAST_FLOOR_PIECE_2, LAST_FLOOR_PIECE_3, LAST_FLOOR_PIECE_4, LAST_FLOOR_PIECE_5, LAST_FLOOR_PIECE_6);
+
+	/** Every boss has their own. All sound equally loud: about -18.5 LUFS. */
+	static Clip boss(int depth) {
+		return switch (depth) {
+			case 5 -> BOSS_2; // Goo
+			case 10 -> BOSS_4; // Tengu
+			case 20 -> BOSS_5; // the Dwarf King
+			case 25 -> BOSS_3; // Yog-Dzewa
+			default -> BOSS; // DM-300, on floor 15
+		};
+	}
+
+	/** What a floor without a living boss has all the time, or null: most have only what comes and goes. */
+	static Clip song(int depth) { return depth == 25 ? AFTER_FINAL_BOSS : depth == 26 ? LAST_FLOOR : null; }
 
 	/** These are only ever heard damaged, so there is no file of their clean take. */
 	private static final Set<Clip> NEVER_CLEAN = EnumSet.of(PIANO, DARK_BELLS, SAME_NOTE,
