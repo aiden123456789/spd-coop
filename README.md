@@ -107,8 +107,9 @@ GitHub builds every push to `main`, with the apps for Windows, Linux and Macs wi
 set the version in `build.gradle`, push that, and push a tag of the same version with a v, like `v0.4.0`. GitHub makes a **draft** with the apps and the jar, but only if they pass when tried on all of these systems.
 Players see it, and the game tells them about it, once somebody publishes the draft.
 
-Each push to `main`, a merged pull request too, also replaces the release `preview`, which is the latest release for now. It starts with
-the jar as soon as that is built with its unit tests, and gets each app when it is done. The tests on each system come after that, so look at them too. Pull requests are only built. To test before a numbered release: `gh workflow run build.yml --ref main`. Launchers offer players what is new in the latest
+Each push to `main`, a merged pull request too, also replaces the release `preview`, which is the latest release for now. It has the
+new jar and the apps of the release before, which update themselves from it. An app is built again only when the launcher's own code has changed (`launcherCode` in
+`build.gradle`) or the app is missing, and is added when it is done. The tests on each system come after that, so look at them too. Pull requests are only built. To test before a numbered release: `gh workflow run build.yml --ref main`. Launchers offer players what is new in the latest
 release: see `docs/08-updates.md`.
 
 ## Changing the game

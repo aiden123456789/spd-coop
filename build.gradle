@@ -106,10 +106,21 @@ tasks.register('verify') {
 }
 
 // What a release is: one jar for every system, see launcher, and apps made of it. The game is not in it.
+// What only a new app brings to somebody who has none yet: the starter, the launcher's window, the icon, and how an app is made.
+// As long as this is the same, a release keeps the apps of the last one, and they update themselves from its jar (packaging/release/apps.sh).
+def launcherCode = {
+    def sum = java.security.MessageDigest.getInstance('SHA-256')
+    def all = files('build.gradle', 'tools/src/main/java/spdcoop/tools/Icon.java') + fileTree('launcher/src/main') + fileTree('loader/src/main')
+    all.files.collectEntries { [rootDir.toPath().relativize(it.toPath()).toString().replace('\\', '/'), it] }.sort().each { name, f ->
+        sum.update(name.getBytes('UTF-8'))
+        sum.update(f.bytes)
+    }
+    sum.digest().encodeHex().toString().take(16)
+}
 def releaseJar = tasks.register('releaseJar', Jar) {
     group = 'distribution'; description = 'Builds the jar that players download, in dist/.'
     destinationDirectory = file('dist'); archiveBaseName = 'spd-coop'; archiveVersion = project.version; archiveClassifier = 'Java'
-    manifest { attributes 'Main-Class': 'spdcoop.launcher.Start', 'Implementation-Version': project.version, 'Build': project.findProperty('build') ?: '0', 'Shell': '1', 'Enable-Native-Access': 'ALL-UNNAMED' }
+    manifest { attributes 'Main-Class': 'spdcoop.launcher.Start', 'Implementation-Version': project.version, 'Build': project.findProperty('build') ?: '0', 'Shell': '1', 'Launcher': launcherCode(), 'Enable-Native-Access': 'ALL-UNNAMED' }
     from(project(':launcher').sourceSets.main.output)
     from('LICENSE')
     from(configurations.launch) { into 'bundle/lib' }

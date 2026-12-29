@@ -24,6 +24,8 @@ Date: 2026-12-29. Asked for by brandoncamp16. Code: `loader/Updates`, `loader/Pi
 - Whoever downloads a newer app gets what is in it: `current.properties` holds only for the program it was made with. The same if a file is missing.
 - What cannot replace itself is the small program that starts all this (`launcher/`) and the app's Java. When the rest needs a newer one, raise `Start.SHELL`
   and `Shell` in `build.gradle`; the launcher then shows "Open Page".
+- So a new build of `main` keeps the apps of the last one, unless the launcher's own code has changed: `launcherCode` in `build.gradle`, and
+  `packaging/release/apps.sh`. Whoever downloads one gets the newest with "Update All" at the first start. Numbered releases have new apps.
 - A jar that somebody built for themselves has build number 0 and never asks.
 
 ## Trying it

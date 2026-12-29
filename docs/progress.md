@@ -1000,8 +1000,8 @@ Not checked: two computers, the firewall prompt.
 
 ## Releases come from `main`, 2026-12-29
 
-- What builds on `main` replaces the release `preview`, and launchers offer it to players. The jar is there first, and each app
-  follows when it is made. The tests on each system come after that. A numbered release is made only once they pass. The branch `brandon` is no longer used.
+- What builds on `main` replaces the release `preview`, and launchers offer it to players. It has the new jar and the apps of the
+  one before, which update themselves. An app is built again only when the launcher's own code has changed or it is missing. The tests on each system come after that. A numbered release is made only once they pass. The branch `brandon` is no longer used.
 - No app for Macs with an Intel chip any more: those take the jar.
 - The items on free buttons came in from `main`. Checks: all headless parts. Not tried with a controller together with this branch.
 

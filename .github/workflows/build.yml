@@ -1,4 +1,5 @@
-# main: builds the jar that players download and releases it, adds an app of it for each system as soon as that is made, and then tests them on every system.
+# main: builds the jar that players download and releases it with the apps there are, which update themselves from it. Only when the launcher's own code
+# has changed, or an app is missing, does it build that app and add it. Then it tests on every system.
 # A version tag: builds the same, tests it on every system, and makes a draft of a release only if all of that passes.
 # A pull request is only built. Started by hand, it builds and tests, and releases nothing.
 # The game itself is downloaded from its own releases for this, and never uploaded.
@@ -56,7 +57,7 @@ jobs:
   app:
     name: Build the app for ${{ matrix.name }}
     # On main the release has to be there first. Otherwise it is skipped, which would skip this too without !cancelled().
-    if: ${{ !cancelled() && needs.build.result == 'success' && needs.preview.result != 'failure' }}
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.preview.result != 'failure' && needs.preview.outputs.apps != '[]' }}
     needs: [build, preview]
     permissions:
       contents: write
@@ -65,10 +66,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { name: Windows, os: windows-2025 }
-          - { name: Apple Mac, os: macos-26 }
-          - { name: Linux, os: ubuntu-24.04 }
+        include: ${{ fromJSON(needs.preview.outputs.apps || '[{"name":"Windows","os":"windows-2025"},{"name":"Linux","os":"ubuntu-24.04"},{"name":"Apple Mac","os":"macos-26"}]') }}
     defaults:
       run:
         shell: bash
@@ -109,8 +107,10 @@ jobs:
   try:
     name: Test on ${{ matrix.name }}
     # On main all of it is released by now.
-    if: ${{ !cancelled() && needs.app.result == 'success' && github.event_name != 'pull_request' }}
-    needs: [build, app]
+    if: >-
+      ${{ !cancelled() && github.event_name != 'pull_request' && needs.build.result == 'success' && needs.preview.result != 'failure' &&
+      (needs.app.result == 'success' || needs.preview.outputs.apps == '[]') }}
+    needs: [build, preview, app]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
     strategy:
@@ -125,6 +125,8 @@ jobs:
         shell: bash
     env:
       ALSOFT_DRIVERS: 'null'
+      # An app that stayed was tested when it was made.
+      NEW_APP: ${{ contains(needs.preview.outputs.apps || 'Windows, Linux, Apple Mac', matrix.name) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -141,11 +143,13 @@ jobs:
         with:
           name: test-kit
           path: test-kit
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - if: env.NEW_APP == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: spd-coop for ${{ matrix.name }}
           path: app
       - name: Unpack the app
+        if: env.NEW_APP == 'true'
         run: |
           case "$RUNNER_OS" in
             Windows) powershell -NoProfile -Command "Expand-Archive (Get-Item app/spd-coop-*.zip) 'play here'" ;;
@@ -169,8 +173,10 @@ jobs:
               echo "$GAME_JAR_SHA256 *play here/game.jar" | sha256sum -c ;;
           esac
       - name: Start the app without a window
+        if: env.NEW_APP == 'true'
         run: env -u JAVA_HOME bash packaging/release/try.sh "$PWD/${{ matrix.app }}" test-kit ${{ matrix.parts }}
       - name: Start the app with a window
+        if: env.NEW_APP == 'true'
         run: bash packaging/release/try-window.sh "$PWD/${{ matrix.app }}"
       - name: Start the jar without a window
         run: bash packaging/release/try.sh "$(ls "play here"/spd-coop-*-Java.jar)" test-kit ${{ matrix.parts }}
@@ -230,6 +236,8 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: write
+    outputs:
+      apps: ${{ steps.replace.outputs.apps }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -239,15 +247,20 @@ jobs:
           name: spd-coop
           path: release
       - name: Replace the preview
+        id: replace
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           cd release
-          files=("$(ls spd-coop-*-Java.jar)" updates.properties) # the second is for the launchers that are out there
-          { echo "**The newest build of \`main\`**, commit ${GITHUB_SHA::7}. The jar is here first, and the apps for Windows, Linux and Mac follow within minutes."; echo
+          jar=$(ls spd-coop-*-Java.jar)
+          apps=$(bash ../packaging/release/apps.sh "$jar" preview kept)
+          echo "apps=$apps" >> "$GITHUB_OUTPUT"
+          shopt -s nullglob
+          files=("$jar" updates.properties kept/*.zip) # the second is for the launchers that are out there
+          { echo "**The newest build of \`main\`**, commit ${GITHUB_SHA::7}. The apps only change when the launcher does, so yours may open with something new to get: click Update All. An app that is missing here follows within minutes."; echo
             cat ../packaging/release/notes.md; } > notes.md
-          # The old one stays until the new jar is there.
+          # The old one stays until all of these are there.
           gone() { while gh release view "$1" > /dev/null 2>&1; do gh release delete "$1" --yes; done; }
           gone preview-next
           gh release create preview-next --draft --target "$GITHUB_SHA" --title "Newest build" --notes-file notes.md
