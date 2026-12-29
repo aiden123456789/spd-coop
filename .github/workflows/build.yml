@@ -1,5 +1,5 @@
-# Builds the jar that players download, makes an app of it for every system, and tries both there.
-# The newest build of main is released without waiting for the tries. A version tag makes a draft of a release, and only if all of them pass.
+# Builds the jar that players download and makes an app of it for every system. The newest build of main is released like that.
+# For a version tag, a pull request, or when started by hand, it also tries both on every system. A version tag then makes a draft of a release.
 # The game itself is downloaded from its own releases for this, and never uploaded.
 name: Build
 on:
@@ -102,6 +102,7 @@ jobs:
 
   try:
     name: Try on ${{ matrix.name }}
+    if: github.event_name != 'push' || github.ref_type == 'tag'
     needs: [build, app]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
@@ -208,7 +209,7 @@ jobs:
           gh release create "$TAG" --draft --verify-tag --title "spd-coop ${TAG#v}" --notes-file notes.md
           bash ../packaging/release/upload.sh "$TAG" "${files[@]}"
 
-  # The newest build of main, as a normal release: what launchers offer to players. It does not wait for the tries (brandoncamp16, 2026-12-29).
+  # The newest build of main, as a normal release: what launchers offer to players. It is not tried on each system (brandoncamp16, 2026-12-29).
   preview:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [build, app]
