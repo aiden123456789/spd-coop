@@ -460,9 +460,11 @@ public final class GameServer implements AutoCloseable {
 		Difficulty d = picked;
 		if (d != null) {
 			picked = null;
-			if (d != Settings.difficulty()) {
+			if (hardcore() || d == Difficulty.HARDCORE) {
+				if (d != Settings.difficulty()) announce(hardcore() ? "A Hardcore run stays Hardcore to the end." : "Hardcore has to be chosen before a run begins.");
+			} else if (d != Settings.difficulty()) {
 				Settings.difficulty(d);
-				announce("The difficulty is now " + (d == Difficulty.EASY ? "Easy." : "Normal."));
+				announce("The difficulty is now " + d.label + ".");
 			}
 		}
 		if (console != null) for (String line; (line = commands.poll()) != null; ) console.run(line);
@@ -617,6 +619,7 @@ public final class GameServer implements AutoCloseable {
 		send(s, new Messages.Welcome(s.id(), Protocol.VERSION, p.hero.id()));
 		show(s, slot, now);
 		if (back) say(p, GLog.POSITIVE + "Welcome back, " + seat.name + ".");
+		if (hardcore()) say(p, lives(p));
 		// They left while they lay there, so they fall again, ankh and all.
 		if (!p.hero.isAlive()) slot.room().withHero(p.hero, () -> attempt(p, () -> p.hero.die(null)));
 		party();
@@ -749,6 +752,15 @@ public final class GameServer implements AutoCloseable {
 
 	// ---- falling and getting up ----
 
+	private static boolean hardcore() { return Settings.difficulty() == Difficulty.HARDCORE; }
+
+	/** What somebody who is up again or has just come is told about their extra lives. */
+	private static String lives(Player p) {
+		int left = Seat.RESPAWNS - p.seat.respawns;
+		return hardcore() ? GLog.WARNING + "This is a Hardcore run. Nobody has extra lives, and when everyone has fallen it is over."
+				: (left > 0 ? GLog.HIGHLIGHT : GLog.WARNING) + "Extra lives left: " + left + " of " + Seat.RESPAWNS + ".";
+	}
+
 	private Player player(Hero h) {
 		for (Player p : players.values()) if (p.hero == h) return p;
 		return null;
@@ -792,9 +804,9 @@ public final class GameServer implements AutoCloseable {
 		p.wish = p.order = null;
 		p.helps = null;
 		p.riseAt = 0;
-		p.alone = !boss && p.seat.respawns < Seat.RESPAWNS;
+		p.alone = !boss && !hardcore() && p.seat.respawns < Seat.RESPAWNS;
 		send(p.session, new Messages.Respawn(0));
-		say(p, GLog.NEGATIVE + "You have fallen. A friend can help you up." + (p.alone ? "" : boss ? " Nobody gets up alone on a boss floor." : " You have no returns left."));
+		say(p, GLog.NEGATIVE + "You have fallen. A friend can help you up." + (p.alone ? "" : hardcore() ? " There are no extra lives in Hardcore." : boss ? " Nobody gets up alone on a boss floor." : " You have no extra lives left."));
 		for (Player x : players.values()) if (x != p) say(x, GLog.WARNING + p.seat.name + " has fallen. Clear the room, then step onto them to help them up.");
 		party();
 	}
@@ -813,7 +825,7 @@ public final class GameServer implements AutoCloseable {
 			else if (p.alone && !p.dying && p.riseAt == 0 && !Reviving.friendStanding(slot.heroes(), p.hero)) {
 				p.riseAt = now + RESPAWN_MS;
 				send(p.session, new Messages.Respawn(RESPAWN_MS));
-				say(p, GLog.WARNING + "Nobody on this floor can help you, so you will be back at the stairs soon. Returns left: " + (Seat.RESPAWNS - p.seat.respawns) + ".");
+				say(p, GLog.WARNING + "Nobody on this floor can help you, so you will be back at the stairs soon. That takes one of your extra lives. You have " + (Seat.RESPAWNS - p.seat.respawns) + " left.");
 			}
 		}
 		risen.clear();
@@ -867,6 +879,7 @@ public final class GameServer implements AutoCloseable {
 			send(p.session, new Messages.Respawn(0));
 			say(p, GLog.POSITIVE + "You are back on your feet." + (pack != null ? " The rest of your things are in your backpack, where you fell."
 					: leaves ? " The rest of your things are still in your backpack, where it was." : ""));
+			if (!hardcore()) say(p, lives(p));
 		} catch (RuntimeException e) {
 			failures++;
 			Game.reportException(e);
@@ -890,7 +903,7 @@ public final class GameServer implements AutoCloseable {
 		}
 		if (overAt == 0) {
 			overAt = now + OVER_MS;
-			for (Player p : players.values()) say(p, GLog.NEGATIVE + "Everyone has fallen, and the run is lost. A new one starts in " + OVER_MS / 1000 + " seconds.");
+			for (Player p : players.values()) say(p, GLog.NEGATIVE + (hardcore() ? "Game over. Everyone has fallen, and there are no extra lives in Hardcore." : "Everyone has fallen, and the run is lost.") + " A new one starts in " + OVER_MS / 1000 + " seconds.");
 			forgetSave();
 		} else if (now >= overAt) {
 			overAt = 0;
@@ -917,6 +930,7 @@ public final class GameServer implements AutoCloseable {
 		players.put(p.session, again);
 		show(p.session, slot, now);
 		say(again, GLog.POSITIVE + "A new run begins.");
+		if (hardcore()) say(again, lives(again));
 	}
 
 	private void say(Player p, String line) { send(p.session, new Messages.Event(new Messages.Text(line))); }

@@ -946,6 +946,13 @@ Not checked: two computers, the firewall prompt.
   `MineExitMixin`). Before, the first one out ended it, and only their own gold was paid for.
 - Checks: `PartyCheck`, `LootCheck`, `NetCheck`. Not tried in a window.
 
+## Hardcore, and extra lives told (2026-12-29)
+
+- A third difficulty, as fast as Normal: nobody gets up at the stairs by themselves, and once everyone has fallen the run is over. It is saved
+  with the run, and cannot be switched on or off in the middle of one. An ankh still works. The dedicated server knows it too.
+- Whoever gets back up on Easy or Normal is told how many of their three extra lives are left.
+- Checks: `fall`, `hardcore`. Not tried in a window.
+
 ## What is left
 
 - Phase 5: playable monsters, and five people playing a run to its end. Everything else in the phase is built.
