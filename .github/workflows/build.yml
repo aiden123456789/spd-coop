@@ -1,5 +1,5 @@
 # Builds the jar that players download and makes an app of it for every system. The newest build of main is released like that.
-# For a version tag, a pull request, or when started by hand, it also tries both on every system. A version tag then makes a draft of a release.
+# Only for a version tag, or when started by hand, it also tries both on every system. A version tag then makes a draft of a release.
 # The game itself is downloaded from its own releases for this, and never uploaded.
 name: Build
 on:
@@ -102,7 +102,7 @@ jobs:
 
   try:
     name: Try on ${{ matrix.name }}
-    if: github.event_name != 'push' || github.ref_type == 'tag'
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
     needs: [build, app]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
