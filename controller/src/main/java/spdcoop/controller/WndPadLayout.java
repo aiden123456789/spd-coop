@@ -71,7 +71,7 @@ public final class WndPadLayout extends Window {
 		family = its != null ? its : PadNames.Family.XBOX_360;
 		this.page = page;
 		PadMap map = Pads.map(profile, known);
-		labels = PadSheet.labels(family, page, map, known, new PadWords.Rules(PadSettings.dpadOnly(), PadSettings.wheel(), Talk.open != null));
+		labels = PadSheet.labels(family, page, map, known, new PadWords.Rules(PadSettings.inventory() == PadSettings.Movement.DPAD, PadSettings.inventory() == PadSettings.Movement.STICK, Talk.open != null));
 
 		int roomX = (int) PixelScene.uiCamera.width - 14, roomY = (int) PixelScene.uiCamera.height - 14, foot = 11;
 		wide = roomX >= PadSheet.WIDE && roomY >= PadSheet.TALL + foot;

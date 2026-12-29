@@ -78,7 +78,7 @@ public final class MenuNav implements Signal.Listener<KeyEvent> {
 	}
 
 	private static Focus focus(Group s) {
-		if (s instanceof AlchemyScene) return new Focus(s, all -> all, MenuNav::ingredients, (all, from) -> all, true);
+		if (s instanceof AlchemyScene) return new Focus(s, all -> all, MenuNav::ingredients, true);
 		return new Focus(s, s instanceof TitleScene ? MenuNav::wide : s instanceof HeroSelectScene ? MenuNav::heroSelect : all -> all, MenuNav::first);
 	}
 

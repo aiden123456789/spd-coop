@@ -85,6 +85,16 @@ class PadSheetTest {
 	}
 
 	@Test
+	void whatDoesNotMoveThroughTheInventoryWalks() {
+		PadMap m = new PadMap(true);
+		for (boolean stick : new boolean[] {true, false}) {
+			Rules only = new Rules(!stick, stick, false);
+			assertEquals(stick ? "Walk" : "Move", words(Page.INVENTORY, PadArt.PAD, m, true, only).get(0));
+			assertEquals(stick ? "Move" : "Walk", words(Page.INVENTORY, PadArt.LEFT, m, true, only).get(0));
+		}
+	}
+
+	@Test
 	void anUnknownControllerIsGuessedAt() {
 		PadMap m = new PadMap(false);
 		assertEquals(List.of("Previous quickslot"), words(Page.DUNGEON, "b9", m, false, RULES));

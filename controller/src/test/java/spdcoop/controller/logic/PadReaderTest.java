@@ -99,6 +99,8 @@ class PadReaderTest {
 		assertEquals(1, r.buttons().step(PadAction.MOVE_LEFT, PadAction.MOVE_RIGHT));
 		assertEquals(0, r.stick(PadAction.MOVE_LEFT, PadAction.MOVE_RIGHT), 1e-4f);
 		assertEquals(-0.9f, r.stick(PadAction.MOVE_UP, PadAction.MOVE_DOWN), 1e-4f);
+		assertEquals(0, r.sticks().step(PadAction.MOVE_LEFT, PadAction.MOVE_RIGHT));
+		assertEquals(-1, r.sticks().step(PadAction.MOVE_UP, PadAction.MOVE_DOWN));
 	}
 
 	@Test void aHeldDirectionRepeatsInMenus() {
@@ -108,20 +110,6 @@ class PadReaderTest {
 			steps += r.step(PadAction.MOVE_UP, PadAction.MOVE_DOWN);
 		}
 		assertTrue(steps >= 6 && steps <= 8, "steps " + steps);
-	}
-
-	@Test void theSpeedOfThatCanBeSet() {
-		int[] steps = new int[6];
-		for (int level = 1; level <= 5; level++) {
-			PadReader p = new PadReader();
-			p.speed(level);
-			for (int i = 0; i < 60; i++) {
-				p.update(Map.of("b12", 1f), map, 1 / 60f);
-				steps[level] += p.step(PadAction.MOVE_UP, PadAction.MOVE_DOWN);
-				assertEquals(p.step(PadAction.MOVE_UP, PadAction.MOVE_DOWN), p.buttons().step(PadAction.MOVE_UP, PadAction.MOVE_DOWN));
-			}
-		}
-		for (int level = 2; level <= 5; level++) assertTrue(steps[level] > steps[level - 1], java.util.Arrays.toString(steps));
 	}
 
 	@Test void slotsGoRound() {

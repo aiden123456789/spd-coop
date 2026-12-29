@@ -1023,6 +1023,17 @@ Not checked: two computers, the firewall prompt.
 - Checks: `PadMapTest`, `PadReaderTest`, `ExtraAbilitiesTest`, and the window and the dungeon buttons driven without a screen. Not tried with a
   controller, nor seen.
 
+## Fewer settings (2026-12-29)
+
+- Gone from the settings: Timing Bars (as a _Turn List_), Flip Indicators, Refill Quick Slots From Bag, Step Speed, Item Wheel Only, Stay In Section
+  and Auto-Select Similar Item. The last one is always on. The others are always off, or at the usual speed, whatever was chosen before.
+- The bars, the refilling, the wheel in place of the quickslots and staying in a section are out of the code. The quick menu is still there.
+- _Movement In Inventory_ is Off, D-Pad or Left Stick (`PadSettings.Movement`). Off: both move through the inventory. With one of the two only that
+  does, and the other walks while the inventory is open. Whoever had D-Pad Only Inventory on has D-Pad.
+- _Pointer Sensitivity_ is _Cursor Sensitivity_. _Long_ is the first choice for _Quick Slots_, and still the usual one.
+- Hosts still tell of the damage that is dealt (`KIND_HIT`), as the protocol has not changed, but no window shows it.
+- Checks: `TurnLogTest`, `PadReaderTest`, `PadSheetTest`. The settings have not been seen on a screen.
+
 ## What is left
 
 - Phase 5: five people playing a run to its end. Playable monsters become a mod of their own, later.

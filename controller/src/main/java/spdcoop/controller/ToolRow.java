@@ -13,13 +13,13 @@ import java.util.List;
 import spdcoop.controller.mixin.GameToolbarAccess;
 import spdcoop.controller.mixin.QuickSlotAccess;
 
-/** The buttons along the bottom of the dungeon, from left to right: search, wait, quickslots or their wheel, and inventory. */
+/** The buttons along the bottom of the dungeon, from left to right: search, wait, quickslots and inventory. */
 final class ToolRow {
-	enum Kind { SEARCH, WAIT, INVENTORY, SLOT, WHEEL }
+	enum Kind { SEARCH, WAIT, INVENTORY, SLOT }
 
 	/** @param slot the number of a quickslot, or -1 */
 	record Tool(Kind kind, int slot, Component button) {
-		boolean quick() { return kind == Kind.SLOT || kind == Kind.WHEEL; }
+		boolean quick() { return kind == Kind.SLOT; }
 	}
 
 	private ToolRow() {}
@@ -28,7 +28,6 @@ final class ToolRow {
 		List<Tool> out = new ArrayList<>();
 		QuickSlotButton[] slots = QuickSlotAccess.spdcoop$slots();
 		for (int i = 0; i < slots.length; i++) add(out, Kind.SLOT, i, slots[i]);
-		add(out, Kind.WHEEL, -1, WheelTile.shown());
 		Toolbar bar = Game.scene() instanceof GameToolbarAccess g ? g.spdcoop$toolbar() : null;
 		if (bar != null) {
 			add(out, Kind.SEARCH, -1, field(bar, "btnSearch"));
@@ -42,7 +41,7 @@ final class ToolRow {
 		return out;
 	}
 
-	/** What L1 and R1 go along: the quickslots, or the button of their wheel. The other buttons have buttons of their own. */
+	/** What L1 and R1 go along: the quickslots. The other buttons have buttons of their own. */
 	static List<Tool> quick() {
 		List<Tool> out = shown();
 		out.removeIf(t -> !t.quick());

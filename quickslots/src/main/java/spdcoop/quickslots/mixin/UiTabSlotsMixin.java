@@ -23,10 +23,10 @@ abstract class UiTabSlotsMixin extends Component {
 	@Inject(method = "createChildren", at = @At("TAIL"))
 	private void spdcoop$slots(CallbackInfo ci) {
 		SlotRoom.begin();
-		add(spdcoop$rows = new Choice("Quick Slots", () -> SlotBar.inOneRow() ? 1 : 0, i -> {
-			SlotBar.inOneRow(i == 1);
+		add(spdcoop$rows = new Choice("Quick Slots", () -> SlotBar.inOneRow() ? 0 : 1, i -> {
+			SlotBar.inOneRow(i == 0);
 			spdcoop$show();
-		}, "Stacked", "Long"));
+		}, "Long", "Stacked"));
 		spdcoop$rows.enable(SlotBar.extra() > 0);
 		add(spdcoop$extra = new OptionSlider("Extra Quick Slots", "0", "" + SlotBar.USUAL, 0, SlotBar.USUAL) {
 			@Override

@@ -43,8 +43,7 @@ public final class WindowNav implements Signal.Listener<KeyEvent> {
 
 	public WindowNav(Window window) {
 		this.window = window;
-		focus = new Focus(window, window instanceof WndBag ? this::noTabs : all -> all, window instanceof WndUseItem ? WindowNav::mainAction : WindowNav::main,
-				window instanceof WndBag ? this::section : (all, from) -> all);
+		focus = new Focus(window, window instanceof WndBag ? this::noTabs : all -> all, window instanceof WndUseItem ? WindowNav::mainAction : WindowNav::main);
 		ALL.put(window, this);
 	}
 
@@ -73,16 +72,6 @@ public final class WindowNav implements Signal.Listener<KeyEvent> {
 		List<?> tabs = ((WndTabbedAccess) window).spdcoop$tabs();
 		List<Spot> out = new ArrayList<>(all);
 		out.removeIf(s -> tabs.contains(s.item()));
-		return out;
-	}
-
-	/** In the bag as a window: what the hero wears, or what is in the bag, whichever the frame is in. */
-	private List<Spot> section(List<Spot> all, Spot from) {
-		if (!PadSettings.stay() || !(from.item() instanceof InventorySlot)) return all;
-		float top = wornRow(window);
-		boolean worn = from.item().top() <= top;
-		List<Spot> out = new ArrayList<>(all);
-		out.removeIf(s -> !(s.item() instanceof InventorySlot) || s.item().top() <= top != worn);
 		return out;
 	}
 

@@ -45,7 +45,6 @@ import spdcoop.api.HeroControl;
 import spdcoop.api.HeroControls;
 import spdcoop.api.LockOn;
 import spdcoop.api.Talk;
-import spdcoop.base.Refill;
 import spdcoop.controller.logic.HighlightNav;
 import spdcoop.controller.logic.PadAction;
 import spdcoop.controller.logic.PadReader;
@@ -388,7 +387,7 @@ final class PadDriver {
 		if (at == null || !(at.item() instanceof InventorySlot s)) return true;
 		if (QuickSlots.has(s.item())) QuickSlots.takeOut(s.item());
 		else if (QuickSlots.fits(s.item())) {
-			int free = PadSettings.wheel() ? -1 : QuickSlots.free();
+			int free = QuickSlots.free();
 			if (free >= 0) QuickSlotButton.set(free, s.item());
 			else ItemWheel.put(s.item());
 		}
@@ -458,7 +457,7 @@ final class PadDriver {
 		if (!inPane) putting = null;
 		if (pane != null && pane.isVisible() && ControllerHandler.controllerActive && pane.isSelecting() && !inPane) enterPane(pane); // it waits for an item
 		if (inPane) {
-			if (PadSettings.dpadOnly()) walkBeside(pad);
+			if (PadSettings.inventory() != PadSettings.Movement.BOTH) walkBeside(pad);
 			else still();
 			if (pane(pad, pane)) return;
 		} else if (ended) {
@@ -846,14 +845,21 @@ final class PadDriver {
 				&& ControllerHandler.rightStickPosition.isZero()) PadCursor.hide();
 	}
 
-	/** The left stick walks and the inventory keeps the cursor. */
+	/** Of the left stick and the D-pad, the one that does not move through the inventory walks. */
 	private void walkBeside(PadReader pad) {
 		if (stickSpent) still();
-		else ControllerHandler.leftStickPosition.set(pad.stick(PadAction.MOVE_LEFT, PadAction.MOVE_RIGHT), pad.stick(PadAction.MOVE_UP, PadAction.MOVE_DOWN));
+		else if (PadSettings.inventory() == PadSettings.Movement.DPAD) ControllerHandler.leftStickPosition.set(pad.stick(PadAction.MOVE_LEFT, PadAction.MOVE_RIGHT), pad.stick(PadAction.MOVE_UP, PadAction.MOVE_DOWN));
+		else ControllerHandler.leftStickPosition.set(pad.buttons().axis(PadAction.MOVE_LEFT, PadAction.MOVE_RIGHT), pad.buttons().axis(PadAction.MOVE_UP, PadAction.MOVE_DOWN));
 	}
 
 	/** What moves through the open inventory. */
-	private static PadReader mover(PadReader pad) { return PadSettings.dpadOnly() ? pad.buttons() : pad; }
+	private static PadReader mover(PadReader pad) {
+		return switch (PadSettings.inventory()) {
+			case BOTH -> pad;
+			case DPAD -> pad.buttons();
+			case STICK -> pad.sticks();
+		};
+	}
 
 	private static void still() { ControllerHandler.leftStickPosition.set(0, 0); }
 
@@ -930,8 +936,7 @@ final class PadDriver {
 	/** Marks the next item of the kind when the marked one is used up, and goes on with what was already asked for. */
 	private void next() {
 		if (usedSlot < 0 || aiming() || !Dungeon.quickslot.isPlaceholder(usedSlot)) return;
-		int from = usedSlot, to = PadSettings.nextAlike() && !inPane ? Alike.next(from) : -1;
-		if (to < 0 && Refill.fill(from)) to = from;
+		int from = usedSlot, to = inPane ? -1 : Alike.next(from);
 		usedSlot = -1;
 		QuickSlotButton.cancel(); // a press that came too late may have left its crosshair there
 		ToolRow.Tool at = onRow ? ToolRow.under() : null;
@@ -1225,10 +1230,6 @@ final class PadDriver {
 			goTo(pane, Part.ITEMS);
 			return true;
 		}
-		if (in != null && PadSettings.stay()) {
-			all.retainAll(buttons(pane, in));
-			if (all.isEmpty()) return false; // an empty bag: only L2, R2, L1 and R1 lead out of it
-		}
 		int at = -1;
 		for (int i = 0; i < all.size(); i++) if (PadCursor.over(all.get(i))) at = i;
 		if (in != null) places.put(in, all.get(Math.max(0, at)));
@@ -1275,10 +1276,10 @@ final class PadDriver {
 		else QuickSlots.choose(t.slot());
 	}
 
-	/** With only the wheel the player always picks the slot, otherwise just when all are full. */
+	/** The player picks the slot when all are full. */
 	private void putAway(Item item, Button from) {
 		int free = QuickSlots.free();
-		if (PadSettings.wheel() || buttonsOfRow().isEmpty()) {
+		if (buttonsOfRow().isEmpty()) {
 			ItemWheel.put(item);
 		} else if (free >= 0) {
 			QuickSlotButton.set(free, item);

@@ -54,6 +54,7 @@ public final class Choice extends Component {
 		if (buttons == null) return;
 		boolean beside = PixelScene.landscape();
 		float left = beside ? LABEL : 0, top = beside ? 0 : ABOVE, each = (width - left - buttons.length + 1) / buttons.length;
+		if (beside) label.maxWidth((int) LABEL - 4);
 		label.setPos(x + (beside ? 2 : 0), beside ? y + (height - label.height()) / 2 : y + 2);
 		PixelScene.align(label);
 		for (int i = 0; i < buttons.length; i++) buttons[i].setRect(x + left + i * (each + 1), y + top, each, height - top);

@@ -12,7 +12,6 @@ import com.watabou.noosa.audio.Sample;
 import com.watabou.utils.PointF;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.BiFunction;
 import java.util.function.Function;
 import spdcoop.api.MainButton;
 import spdcoop.controller.logic.HighlightNav;
@@ -31,8 +30,6 @@ final class Focus {
 	private final NavFrame frame;
 	/** Which of the spots may be used, and which of those to begin on. */
 	private final Function<List<Spot>, List<Spot>> usable, first;
-	/** Which of them the frame can go to from where it is. */
-	private final BiFunction<List<Spot>, Spot, List<Spot>> near;
 	private Spot current;
 	private HighlightNav.Box last;
 	/** The main button, while it cannot be pressed for now. The frame goes back to it unless the player has moved on. */
@@ -41,12 +38,9 @@ final class Focus {
 	/** Left and right also go to what is in another row, when there is nothing in this one. */
 	private final boolean anyRow;
 
-	Focus(Group root, Function<List<Spot>, List<Spot>> usable, Function<List<Spot>, List<Spot>> first) { this(root, usable, first, (all, from) -> all); }
+	Focus(Group root, Function<List<Spot>, List<Spot>> usable, Function<List<Spot>, List<Spot>> first) { this(root, usable, first, false); }
 
-	Focus(Group root, Function<List<Spot>, List<Spot>> usable, Function<List<Spot>, List<Spot>> first, BiFunction<List<Spot>, Spot, List<Spot>> near) { this(root, usable, first, near, false); }
-
-	Focus(Group root, Function<List<Spot>, List<Spot>> usable, Function<List<Spot>, List<Spot>> first, BiFunction<List<Spot>, Spot, List<Spot>> near, boolean anyRow) {
-		this.near = near;
+	Focus(Group root, Function<List<Spot>, List<Spot>> usable, Function<List<Spot>, List<Spot>> first, boolean anyRow) {
 		this.anyRow = anyRow;
 		this.root = root;
 		this.usable = usable;
@@ -167,7 +161,6 @@ final class Focus {
 			return;
 		}
 		letGo();
-		all = near.apply(all, current);
 		ScrollPane in = current.pane();
 		if (dy != 0 && in != null) { // its own list comes first, also what is out of sight
 			List<Spot> same = new ArrayList<>();
