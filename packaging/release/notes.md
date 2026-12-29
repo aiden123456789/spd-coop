@@ -2,7 +2,7 @@ Mods for Shattered Pixel Dungeon 4.0.4, for Windows, macOS and Linux. There are 
 
 1. Download the zip for your system, unzip it, and open `spd-coop` in it. There is nothing to install.
    - **Windows:** `Windows.zip`
-   - **Mac:** `macOS-Apple.zip` for an Apple chip, `macOS-Intel.zip` for an Intel chip (Apple menu, About This Mac)
+   - **Mac:** `macOS-Apple.zip` for an Apple chip. With an Intel chip (Apple menu, About This Mac) take `Java.jar`
    - **Linux:** `Linux.zip`; the program is `bin/spd-coop`
    - `Java.jar` is a smaller download for any of these, if you have [Java 17 or newer](https://adoptium.net).
 2. The first start asks which mods you want.

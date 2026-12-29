@@ -39,9 +39,8 @@ Unzip the download for your system and open `spd-coop` in it. It has its own Jav
 |---|---|
 | `spd-coop-<version>-Windows.zip` | Windows 10 and 11 |
 | `spd-coop-<version>-macOS-Apple.zip` | Macs with an Apple chip |
-| `spd-coop-<version>-macOS-Intel.zip` | Macs with an Intel chip |
 | `spd-coop-<version>-Linux.zip` | 64-bit Linux; the program is `bin/spd-coop` |
-| `spd-coop-<version>-Java.jar` | Any of these with [Java 17 or newer](https://adoptium.net) installed |
+| `spd-coop-<version>-Java.jar` | Any of these, and Macs with an Intel chip, with [Java 17 or newer](https://adoptium.net) installed |
 
 The first start asks which mods you want, all of them
 ticked. If the game is not beside it, **Download** gets it from its official release page, and **Browse** takes a copy you have. Later it starts at once. **Hold Shift** while it starts to choose again, or click "Mods Installed" on the title screen, where a change can restart the game.
@@ -104,13 +103,12 @@ the per-phase log.
 
 ### Releasing
 
-GitHub builds every push to `main`, with the apps for Windows, Linux and both kinds of Mac (`.github/workflows/build.yml`). To release:
+GitHub builds every push to `main`, with the apps for Windows, Linux and Macs with an Apple chip (`.github/workflows/build.yml`). To release:
 set the version in `build.gradle`, push that, and push a tag of the same version with a v, like `v0.4.0`. GitHub makes a **draft** with the apps and the jar, but only if they pass when tried on all of these systems.
 Players see it, and the game tells them about it, once somebody publishes the draft.
 
-Each push to `main`, a merged pull request too, also replaces the release `preview`, which is the latest release for now. That needs only the build
-with its unit tests and the apps. The tests on each system come after that release, so look at
-them too. Pull requests are only built. To test before a numbered release: `gh workflow run build.yml --ref main`. Launchers offer players what is new in the latest
+Each push to `main`, a merged pull request too, also replaces the release `preview`, which is the latest release for now. It starts with
+the jar as soon as that is built with its unit tests, and gets each app when it is done. The tests on each system come after that, so look at them too. Pull requests are only built. To test before a numbered release: `gh workflow run build.yml --ref main`. Launchers offer players what is new in the latest
 release: see `docs/08-updates.md`.
 
 ## Changing the game
