@@ -68,7 +68,7 @@ public final class Room {
 	private final RealTime.Clock clock;
 	/** What has changed about the floor since the last beat, for the windows on it. */
 	private final FloorNews news = new FloorNews();
-	/** How many living heroes this floor's potions and scrolls were counted for; 0 when read from a save. */
+	/** How many living heroes this floor's finds were counted for; 0 when read from a save. */
 	private int stockedFor;
 
 	/**

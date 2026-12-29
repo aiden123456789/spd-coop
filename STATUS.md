@@ -63,7 +63,7 @@ hero gets up again, players who leave get their hero back, and the run is saved.
 The run can be won together, with the Amulet's ending or by carrying it out. Friends have portraits with
 health, experience and a compass, and can be watched. A hero belongs to the player who first took the name.
 What one player can ask of the server is limited, and joining goes through a lobby with a chat. A kill's
-experience is shared with the heroes on the floor, and potions, scrolls and food grow in number with the party.
+experience is shared with the heroes on the floor, and all finds but weapons and armor grow in number with the party.
 
 Not yet: playing as a monster; the public dungeon of the other fork, whose items, chests and bosses
 come back; the co-op rules of `docs/01-gameplay.md` that are left — the faster co-op respawns, and the server settings for quest rewards (the Ghost and

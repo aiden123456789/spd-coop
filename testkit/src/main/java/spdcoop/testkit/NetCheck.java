@@ -525,8 +525,8 @@ final class NetCheck {
 				"bob " + b.own.exp + " of " + (living + 1) + ", rows " + b.members + " " + a.members);
 
 		// The party's share of the drop. Ann lies dead and Bob stands alone, so a kill drops what it
-		// always would. Two more join, and the same enemy drops twice over; gear never scales. Healing
-		// grows faster: three and a half times for three.
+		// always would. Two more join, and the same enemy drops three and a half
+		// times as much; gear never scales.
 		Acidic lone = critter(room, hb, new Acidic());
 		int loneCell = lone.pos;
 		int oneBefore = drops(room, loneCell, PotionOfExperience.class);
@@ -543,7 +543,7 @@ final class NetCheck {
 		int twoBefore = drops(room, pairCell, PotionOfExperience.class);
 		room.withHero(hb, () -> pair.die(null));
 		int twoAfter = drops(room, pairCell, PotionOfExperience.class);
-		check.check("with three heroes living, the same enemy drops twice over", joined && twoAfter == twoBefore + 2,
+		check.check("with three heroes living, the same enemy drops three and a half times as much", joined && (twoAfter == twoBefore + 3 || twoAfter == twoBefore + 4),
 				"living " + room.heroes().stream().filter(Hero::isAlive).count() + ", " + twoAfter + " potions at "
 						+ pairCell + ", " + twoBefore + " before");
 

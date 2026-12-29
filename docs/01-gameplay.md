@@ -108,43 +108,49 @@ Section 2 lists flaws. Until decided otherwise:
   identification (3), loot rolled for living heroes (6), unscaled bosses (7). Each gets a
   server setting, defaulting to the fork's behaviour.
 
-### How potions and scrolls scale
+### How finds scale
 
-Built 2026-12-22. All of it is in `server/.../PartyLoot.java`; solo play never runs it.
+Built 2026-12-22, for everything since 2026-12-28. All of it is in `server/.../PartyLoot.java`; solo play never runs it.
 
 | Living heroes | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|
-| Potions and scrolls | 1x | 1.5x | 2x | 2.5x | 3x |
-
-| Healing potions and food | 1x | 2.25x | 3.5x | 4.75x | 6x |
+| Everything but weapons and armor | 1x | 2.25x | 3.5x | 4.75x | 6x |
 
 **Decision (brandoncamp16, 2026-12-23):** healing and food must be easier to come by in a party, not harder, as
-the difficulty grows in other ways. With the fork's rule two heroes shared one hero's food, and each found less
-healing than alone. Now each finds as much as alone and a bit more. It counts food and healing wherever they lie on a
-floor, chests too, but not a shop's stock, and also what enemies drop.
+the difficulty grows in other ways. Each hero finds as much as alone and a bit more.
 
-A part left over is a chance of one more. The two places it applies differ a little, as
-they do in the fork:
+**Decision (aiden123456789, 2026-12-28):** every other item goes by the same rule, except weapons and armor. That
+takes in Potions of Strength and Scrolls of Upgrade, which used to stay at the solo number, and gold, wands,
+rings, artifacts, seeds, stones and bombs.
+
+A part left over is a chance of one more. It applies in two places:
 
 | | A new floor | What an enemy drops |
 |---|---|---|
-| Heroes counted | Living heroes of the whole run, on any floor | Living heroes on the enemy's floor |
+| Heroes counted | Living heroes of the whole run, on any floor | Living heroes on the enemy's floor who are not away |
 | When | Once, when the first hero arrives. Later joiners and deaths change nothing | At each kill |
-| What is counted | Potions and scrolls lying open, separately, with a shop's stock among them. What chests, skeletons, tombs and mimics hold is not counted | The potion or scroll the enemy dropped, if it dropped one |
-| What is added | Random common kinds, free to take, in ordinary rooms. Never strength or upgrading | More of the same kind, on the same cell |
+| What is counted | What lies open and what chests, skeletons, tombs and mimics hold | What the enemy dropped, if it dropped something |
+| What is added | Free to take, in ordinary rooms | On the same cell |
 
-- **Strength and upgrades** are counted but never added, so a party of five shares the solo
-  number of them on each floor.
+- **Kinds:** the extras of potions, scrolls, food, seeds, stones, bombs, wands, rings and artifacts found on a floor are any of that kind.
+  Healing, strength, upgrades and Stones of Enchantment stay what they are. An enemy's extras are what it dropped, but other artifacts.
+- **Gold, energy crystals and liquid metal** come in piles.
+- **Not scaled:** weapons (thrown ones too), armor, keys, quest items, journal pages, bags, a shop's stock, the remains of an earlier
+  hero, quest areas (the mine and the vault), boss floors, and extra finds from a Ring of Wealth or a lucky weapon.
+- **Crystal chests:** of a vault only one can be opened, so half of the crystal chests of a floor count.
 - **The rest of the dungeon stays as the seed has it.** The extras are laid after the floor is
   made, from random numbers of their own, and do not use up the game's supply of kinds.
 - **People starting together** wait for each other before the first floor is made, so it is made for all
   of them. The first who came starts the game once the others are ready. Who joins later is not counted on
   floors that are there already. When a lost run starts over, its first floor is made for everyone.
-- **Not scaled:** quest areas (the mine and the vault), boss floors (nothing lies there), and
-  extra finds from a Ring of Wealth or a lucky weapon.
-- **Healing** may also be among the random extra potions, on top of its own share.
-- **Example:** a floor with 3 potions and 2 scrolls, made while four heroes live (2.5x), gets 4
-  or 5 more potions and 3 more scrolls.
+
+### The blacksmith's mine
+
+The quest is the game's own: its crystals, gnolls, guardians and gold are as in solo play. For a party:
+
+- He drops a pickaxe for every other hero when he hands over the first. Who still has none, and sees none in the mine, gets one at the way out.
+- The quest is done when the last hero who can walk leaves the mine. Until then everyone may go up and down.
+- He pays for the dark gold of all of them together, up to the game's 2000, and owes everyone that much. Everybody can keep a pickaxe.
 
 ## 4. Errors in the old handoff doc
 
