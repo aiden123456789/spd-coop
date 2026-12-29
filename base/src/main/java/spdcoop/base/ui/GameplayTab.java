@@ -70,12 +70,15 @@ public final class GameplayTab extends Component {
 			add(note = PixelScene.renderTextBlock("The host sets the game's rules.", 6));
 			note.hardlight(0x888888);
 		} else {
+			// With others, Hardcore is for a whole run: it cannot be left, and is chosen before the run begins.
+			boolean hosting = rules.role() == GameRules.Role.HOSTING, hardcore = t.difficulty() == Difficulty.HARDCORE;
 			add(difficulty = new Choice("Difficulty", () -> t.difficulty().ordinal(), i -> {
 				Difficulty d = Difficulty.values()[i];
 				if (d == t.difficulty()) return;
 				t.setDifficulty(d);
 				rules.difficulty(d);
-			}, "Easy", "Normal"));
+			}, Difficulty.labels(hosting && !hardcore ? 2 : 3)));
+			if (hosting && hardcore) difficulty.enable(false);
 		}
 		add(fight = new Heading("In A Fight"));
 		TurnView[] views = TurnView.values();

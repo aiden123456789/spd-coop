@@ -8,7 +8,7 @@ import java.util.Map;
 /** What {@code server.txt} says: "key = value" on each line, and # before a remark. */
 record ServerConfig(String game, boolean open, List<Room> rooms) {
 	/** One game, a process of its own. An empty name keeps it out of the list of games. */
-	record Room(String name, String password, int port, boolean easy, int players, String rules) {}
+	record Room(String name, String password, int port, String difficulty, int players, String rules) {}
 
 	/** The rules of playing together: what each is called, and what it can be. The first is the usual. */
 	private static final String[][] RULES = {{"respawns", "fast", "normal"}, {"bosses", "normal", "party"}, {"public", "no", "yes"}};
@@ -35,7 +35,7 @@ record ServerConfig(String game, boolean open, List<Room> rooms) {
 			# A game with a name can be seen with "List games"; without one it is private.
 			name =
 			password =
-			# normal or easy
+			# easy, normal or hardcore. In hardcore nobody has extra lives: when everyone has fallen, the run is over.
 			difficulty = normal
 			# 1 to 5
 			players = 5
@@ -72,7 +72,7 @@ record ServerConfig(String game, boolean open, List<Room> rooms) {
 			String name = own(all, i, "name", "");
 			// One name for several games would be of no use in the list.
 			if (!name.isEmpty() && rooms > 1 && !all.containsKey(i + ".name")) name += " " + i;
-			list.add(new Room(name, own(all, i, "password", ""), port + i - 1, pick(i + ".difficulty", own(all, i, "difficulty", "normal"), "normal", "easy"),
+			list.add(new Room(name, own(all, i, "password", ""), port + i - 1, difficulty(i + ".difficulty", own(all, i, "difficulty", "normal")),
 					number(Map.of("players", own(all, i, "players", "" + MOST_PLAYERS)), "players", MOST_PLAYERS, 1, MOST_PLAYERS), rules(all, i)));
 		}
 		return new ServerConfig(all.getOrDefault("game", "").replace("\"", ""), pick("open", all.getOrDefault("open", "no"), "no", "yes"), list);
@@ -99,6 +99,12 @@ record ServerConfig(String game, boolean open, List<Room> rooms) {
 			// said below
 		}
 		throw new IllegalArgumentException("\"" + key + "\" is a number from " + least + " to " + most + ", not " + v);
+	}
+
+	private static String difficulty(String key, String v) {
+		String d = v.toUpperCase(java.util.Locale.ROOT);
+		if (List.of("EASY", "NORMAL", "HARDCORE").contains(d)) return d;
+		throw new IllegalArgumentException("\"" + key + "\" is easy, normal or hardcore, not " + v);
 	}
 
 	/** Whether it is the second of the two. */

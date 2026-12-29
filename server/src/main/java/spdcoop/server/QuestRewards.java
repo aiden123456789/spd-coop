@@ -1,17 +1,20 @@
 package spdcoop.server;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.Statistics;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
-import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroSubClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Blacksmith;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Ghost;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Imp;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Wandmaker;
+import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.Armor;
 import com.shatteredpixel.shatteredpixeldungeon.items.quest.CorpseDust;
+import com.shatteredpixel.shatteredpixeldungeon.items.quest.DarkGold;
 import com.shatteredpixel.shatteredpixeldungeon.items.quest.Embers;
 import com.shatteredpixel.shatteredpixeldungeon.items.quest.ImpStatue;
+import com.shatteredpixel.shatteredpixeldungeon.items.quest.Pickaxe;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.Weapon;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.plants.Rotberry;
@@ -28,6 +31,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.BiConsumer;
+import spdcoop.realtime.RtHero;
 import spdcoop.server.headless.Stage;
 
 /**
@@ -60,7 +64,8 @@ public class QuestRewards {
 		this.tell = tell;
 	}
 
-	private List<Hero> heroes() {
+	/** The heroes of the run, on whichever floor. */
+	public List<Hero> heroes() {
 		List<Hero> all = new ArrayList<>();
 		for (Lobby.Slot slot : lobby.slots()) all.addAll(slot.heroes());
 		return all;
@@ -68,12 +73,6 @@ public class QuestRewards {
 
 	/** How many heroes the run has. */
 	public int party() { return heroes().size(); }
-
-	/** Whether anybody in the run has no subclass yet. */
-	public boolean maskNeeded() {
-		for (Hero h : heroes()) if (h.subClass == HeroSubClass.NONE) return true;
-		return false;
-	}
 
 	// ---- the Wandmaker and the Ghost
 
@@ -169,6 +168,9 @@ public class QuestRewards {
 	private static final class Account {
 		int favor, reforges, hardens, upgrades, smiths;
 		ArrayList<Item> rewards;
+		/** The pickaxe this hero gave back. The others still have theirs. */
+		Item pickaxe;
+		boolean free;
 		Weapon.Enchantment enchant;
 		Armor.Glyph glyph;
 
@@ -181,6 +183,8 @@ public class QuestRewards {
 			a.upgrades = Blacksmith.Quest.upgrades;
 			a.smiths = Blacksmith.Quest.smiths;
 			a.rewards = Blacksmith.Quest.smithRewards;
+			a.pickaxe = Blacksmith.Quest.pickaxe;
+			a.free = Blacksmith.Quest.freePickaxe;
 			a.enchant = Blacksmith.Quest.smithEnchant;
 			a.glyph = Blacksmith.Quest.smithGlyph;
 			return a;
@@ -193,6 +197,8 @@ public class QuestRewards {
 			Blacksmith.Quest.upgrades = upgrades;
 			Blacksmith.Quest.smiths = smiths;
 			Blacksmith.Quest.smithRewards = rewards;
+			Blacksmith.Quest.pickaxe = pickaxe;
+			Blacksmith.Quest.freePickaxe = free;
 			Blacksmith.Quest.smithEnchant = enchant;
 			Blacksmith.Quest.smithGlyph = glyph;
 		}
@@ -204,6 +210,8 @@ public class QuestRewards {
 			Bundle b = new Bundle();
 			b.put("counts", new int[] {favor, reforges, hardens, upgrades, smiths});
 			if (rewards != null) b.put("rewards", rewards);
+			if (pickaxe != null) b.put("pickaxe", pickaxe);
+			b.put("free", free);
 			if (enchant != null) b.put("enchant", enchant);
 			if (glyph != null) b.put("glyph", glyph);
 			return b;
@@ -221,18 +229,22 @@ public class QuestRewards {
 				a.rewards = new ArrayList<>();
 				for (Bundlable i : b.getCollection("rewards")) a.rewards.add((Item) i);
 			}
+			if (b.contains("pickaxe")) a.pickaxe = (Item) b.get("pickaxe");
+			a.free = b.getBoolean("free");
 			if (b.contains("enchant")) a.enchant = (Weapon.Enchantment) b.get("enchant");
 			if (b.contains("glyph")) a.glyph = (Armor.Glyph) b.get("glyph");
 			return a;
 		}
 
-		boolean open() { return favor > 0 || rewards != null && smiths > 0; }
+		boolean open() { return favor > 0 || rewards != null && smiths > 0 || pickaxe != null && free; }
 	}
 
 	/** Runs this with the blacksmith going by the account of this hero. */
 	public void smith(Hero h, Runnable what) {
 		if (!enter(h)) {
+			boolean asked = Blacksmith.Quest.given();
 			what.run();
+			if (!asked && Blacksmith.Quest.given()) pickaxes(h);
 			return;
 		}
 		try {
@@ -242,10 +254,67 @@ public class QuestRewards {
 		}
 	}
 
+	/** He has just handed one pickaxe to the hero who asked. The others find theirs there. */
+	private void pickaxes(Hero h) {
+		for (int i = party() - 1; i > 0; i--) Dungeon.level.drop(new Pickaxe().identify(false), h.pos).sprite.drop();
+	}
+
+	/** This hero gets what he owes now, with the pickaxe they gave back, and everybody else as much. */
+	private static void openAccounts(Hero h) {
+		base = Account.current().copy();
+		base.pickaxe = null;
+		accounts.put(h.id(), Account.current());
+	}
+
+	/** How much of the dark gold is this hero's own, while the quest ends. */
+	private int ownGold;
+
+	/**
+	 * This hero leaves the mine. False if somebody else is still down there: then the quest goes on, and the
+	 * way down stays open. The last one out ends it, for everyone.
+	 */
+	public boolean leavesMine(Hero h) {
+		// Who lies there or is away cannot come along, and can still go up once it is done.
+		if (Stage.party != null) for (Hero x : Stage.party.get()) if (x != h && x.isAlive() && !((RtHero) x).spdcoop$afk()) {
+			tell.accept(h, GLog.WARNING + "The others are still in the mine. The quest is done when the last of you comes out.");
+			return false;
+		}
+		ownGold = gold(h);
+		return true;
+	}
+
+	/** Nobody gets out of the mine without a pickaxe, so whoever has none, and sees none lying about, is given one. */
+	public void wayOut(Hero h) {
+		if (party() < 2 || Blacksmith.Quest.completed() || h.belongings.getItem(Pickaxe.class) != null) return;
+		for (Heap heap : Dungeon.level.heaps.valueList()) for (Item i : heap.items) if (i instanceof Pickaxe) return;
+		Item pickaxe = new Pickaxe().identify(false);
+		if (!pickaxe.collect(h.belongings.backpack)) Dungeon.level.drop(pickaxe, h.pos).sprite.drop();
+	}
+
+	private static int gold(Hero h) {
+		DarkGold g = h.belongings.getItem(DarkGold.class);
+		return g == null ? 0 : g.quantity();
+	}
+
+	/** The quest is done, paid for what this hero carried. The others' gold counts too, up to as much as he ever pays, and everybody keeps a pickaxe. */
+	public void mined(Hero h) {
+		int all = ownGold;
+		for (Hero x : heroes()) {
+			if (x == h) continue;
+			all += gold(x);
+			for (DarkGold g; (g = x.belongings.getItem(DarkGold.class)) != null; ) g.detachAll(x.belongings.backpack);
+		}
+		int more = Math.min(2000, all * 50) - Math.min(2000, ownGold * 50);
+		Blacksmith.Quest.favor += more;
+		Statistics.questScores[2] += more;
+		if (party() > 1) Blacksmith.Quest.freePickaxe = true;
+		openAccounts(h);
+	}
+
 	/** From now on he goes by this hero's account, until {@link #leave}. False if he does so already, or has nothing to give yet. */
 	public boolean enter(Hero h) {
 		if (h == null || customer != null || !Blacksmith.Quest.completed()) return false;
-		if (base == null) base = Account.current().copy(); // nobody has been to him yet
+		if (base == null) openAccounts(h); // a run from before he kept them
 		customer = h;
 		accounts.computeIfAbsent(h.id(), id -> base.copy()).use();
 		return true;

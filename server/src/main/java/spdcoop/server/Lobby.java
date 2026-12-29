@@ -1,10 +1,10 @@
 package spdcoop.server;
 
-import spdcoop.realtime.RtHero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import java.util.ArrayList;
 import java.util.List;
+import spdcoop.realtime.RtHero;
 
 /**
  * Puts players on floors. A {@link Slot} is one room and the sessions in it. Everyone plays one run:
@@ -30,8 +30,6 @@ public final class Lobby {
 	private final Stands.Sink sink;
 	private final List<Slot> slots = new ArrayList<>();
 	private int nextId = 1;
-	/** Players about to go down together, for whom a floor that opens meanwhile is stocked. */
-	private int coming;
 
 	/**
 	 * One floor and the players on it. The hero list runs parallel to the player list, so
@@ -83,7 +81,7 @@ public final class Lobby {
 		// With nobody else playing, a new hero starts at the top of the run.
 		if (slot == null) slot = at(START_DEPTH, 0);
 		if (slot == null) {
-			Room room = open(START_DEPTH, 0, Room.hero(cls));
+			Room room = server.open(START_DEPTH, 0, Room.hero(cls), sink);
 			slot = new Slot(room);
 			slot.heroes.add(room.hero());
 			slots.add(slot);
@@ -112,8 +110,7 @@ public final class Lobby {
 	Slot enter(Session s, Hero h, Trip trip) {
 		Slot to = at(trip.depth(), trip.branch());
 		if (to == null) {
-			// The hero on the way is on no floor just now.
-			to = new Slot(open(trip.depth(), trip.branch(), h));
+			to = new Slot(server.open(trip.depth(), trip.branch(), h, sink));
 			slots.add(to);
 		}
 		to.room.arrive(h, trip);
@@ -122,21 +119,8 @@ public final class Lobby {
 		return to;
 	}
 
-	/** Makes a floor for a hero who is on none, and counts them for it. */
-	private Room open(int depth, int branch, Hero h) {
-		int before = coming;
-		coming = Math.max(coming, living() + 1);
-		try {
-			return server.open(depth, branch, h, coming, sink);
-		} finally {
-			coming = before;
-		}
-	}
-
-	/** How many heroes of the run are up and at the keyboard, on any floor, or on their way to one. */
-	int playing() { return Math.max(coming, living()); }
-
-	private int living() {
+	/** How many heroes of the run are up and at the keyboard, on any floor. */
+	int playing() {
 		int n = 0;
 		for (Slot each : slots) for (Hero h : each.heroes) if (h.isAlive() && !((RtHero) h).spdcoop$afk()) n++;
 		return n;
@@ -145,16 +129,6 @@ public final class Lobby {
 	private Slot at(int depth, int branch) {
 		for (Slot each : slots) if (each.room.depth() == depth && each.room.branch() == branch) return each;
 		return null;
-	}
-
-	/** Lets {@code players} go down together in {@code how}: a floor the first of them opens is made for all. */
-	void together(int players, Runnable how) {
-		coming = players;
-		try {
-			how.run();
-		} finally {
-			coming = 0;
-		}
 	}
 
 	/** Ends the run: every floor closes, and the next player to join opens a new dungeon. */

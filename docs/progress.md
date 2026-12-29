@@ -952,6 +952,32 @@ Not checked: two computers, the firewall prompt.
   six, because the test's own copy of a floor was read with the width of another floor. Both were only the tests.
 - Checks: all headless parts. Not looked at in a window yet.
 
+## Everyone's own loot, and pickaxes (2026-12-29)
+
+- Every hero has loot of their own (`Loot`), and nothing grows in number with the party any more. Shared are keys and what players drop.
+  `LootCheck` makes the first 25 floors for two heroes and compares what each finds, and tries drops, chests, bosses, grass, fire and a save.
+- The blacksmith has a pickaxe for everyone, and his mine is done when the last one leaves it (`QuestRewards`, `MineEndsMixin`,
+  `MineExitMixin`). Before, the first one out ended it, and only their own gold was paid for.
+- Checks: `PartyCheck`, `LootCheck`, `NetCheck`. Not tried in a window.
+
+## Hardcore, and extra lives told (2026-12-29)
+
+- A third difficulty, as fast as Normal: nobody gets up at the stairs by themselves, and once everyone has fallen the run is over. It is saved
+  with the run, and cannot be switched on or off in the middle of one. An ankh still works. The dedicated server knows it too.
+- Whoever gets back up on Easy or Normal is told how many of their three extra lives are left.
+- Checks: `fall`, `hardcore`. Not tried in a window.
+
+## `main` into `brandon`, 2026-12-29
+
+- Everyone's own loot, pickaxes and Hardcore are in. The potions and scrolls that grew with the party are gone (`PartyLoot`).
+- Public dungeons had to fit: `Refill` counts and lays things for each hero, three in a wave, and a chest comes back for whoever opened it. A hero lost
+  for good takes along what only they could find. In a Hardcore public dungeon nobody returns to the stairs, and the dungeon goes on.
+- What fell onto a hero's own things was added to them, and nobody else saw it. That could take a friend's backpack when the Tengu's floor was put
+  back. Own things move aside first now (`Loot.landing`).
+- `net` and `fall` failed on `main` too, and only because of the checks: something shared lay where the enemy fell, and one hero's view of a floor was
+  compared with nobody's.
+- Checks: all headless parts. Not looked at in a window yet.
+
 ## What is left
 
 - Phase 5: five people playing a run to its end. Playable monsters become a mod of their own, later.

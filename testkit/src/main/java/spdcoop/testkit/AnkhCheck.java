@@ -201,9 +201,15 @@ final class AnkhCheck {
 			f.check(name, false, "player " + i + " is gone, closed " + clients.get(i).conn.closed() + ", refused " + clients.get(i).refused + ", " + clients.get(i).lines + " |" + story + " packs " + packs);
 			return;
 		}
-		int[] masks = {0};
-		for (Heap h : room.level().heaps.valueList()) for (Item i : h.items) if (i instanceof TengusMask) masks[0] += i.quantity();
-		boolean ok = state() == State.WON && !room.level().locked && alive && way() && packs.isEmpty() && masks[0] == party && f.failures() == before && f.differs() == null;
+		// Everyone sees one of their own.
+		int[] masks = {0, 0};
+		for (Hero h : heroes) room.withHero(h, () -> {
+			int n = 0;
+			for (Heap heap : room.level().heaps.valueList()) for (Item i : heap.items) if (i instanceof TengusMask) n += i.quantity();
+			masks[0] += n;
+			masks[1] = Math.max(masks[1], n);
+		});
+		boolean ok = state() == State.WON && !room.level().locked && alive && way() && packs.isEmpty() && masks[0] == party && masks[1] == 1 && f.failures() == before && f.differs() == null;
 		f.check(name, ok, state() + ", locked " + room.level().locked + ", alive " + alive + ", way out " + way() + ", packs [" + packs + "], masks " + masks[0] + ", failures "
 				+ (f.failures() - before) + ", " + f.differs() + ", " + where() + " |" + story);
 	}

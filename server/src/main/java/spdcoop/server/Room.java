@@ -12,6 +12,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.LostInventory;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
+import com.shatteredpixel.shatteredpixeldungeon.items.Generator;
 import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.items.Honeypot;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
@@ -50,14 +51,19 @@ import spdcoop.server.headless.StoredItems;
 public final class Room {
 
 	/** What the game keeps in statics because it knows only one hero. */
-	private static final class Purse {
+	static final class Purse {
 		final QuickSlot slots = new QuickSlot();
 		int gold, energy;
+		/** How often this hero has found what enemies drop less and less of, and which artifacts they can still find. */
+		int[] rare = Loot.counts();
+		float[] artifacts = Generator.Category.ARTIFACT.defaultProbs.clone();
 	}
 
 	private static final Map<Hero, Purse> PURSES = new WeakHashMap<>();
 	/** Whose purse is in the statics right now. */
 	private static Purse out;
+
+	static Purse purse(Hero h) { return PURSES.computeIfAbsent(h, x -> new Purse()); }
 
 	private final int depth;
 	private final int branch;
@@ -68,8 +74,7 @@ public final class Room {
 	private final RealTime.Clock clock;
 	/** What has changed about the floor since the last beat, for the windows on it. */
 	private final FloorNews news = new FloorNews();
-	/** How many living heroes this floor's potions and scrolls were counted for; 0 when read from a save. */
-	private int stockedFor;
+	private final Loot loot;
 	private final Refill refill;
 	/** The boss of this floor has fallen. */
 	private boolean slain;
@@ -77,15 +82,16 @@ public final class Room {
 	/**
 	 * Builds a floor and puts {@code hero} on its entrance, with a stand-in for everything on it.
 	 * The caller must have run {@code Dungeon.init()} at least once; this room's floor is
-	 * generated from the game's current seed, and stocked for {@code living} heroes.
+	 * generated from the game's current seed.
 	 */
-	public static Room create(int depth, int branch, Hero hero, int living, Stands.Sink sink) {
+	public static Room create(int depth, int branch, Hero hero, Stands.Sink sink) {
 		Dungeon.depth = depth;
 		Dungeon.branch = branch;
 		Globals.fresh();
 		Dungeon.hero = hero;
+		Loot.making();
 		Level level = Dungeon.newLevel();
-		PartyLoot.stock(level, living);
+		Loot loot = new Loot(level);
 		Dungeon.level = level;
 		Stands.enter(level);
 		hero.pos = spawn(level);
@@ -94,9 +100,7 @@ public final class Room {
 		Actor.init();
 		level.addRespawner();
 		Stands.standIns(level);
-		Room room = new Room(depth, branch, level, hero, sink);
-		room.stockedFor = living;
-		return room;
+		return new Room(depth, branch, level, loot, hero, sink);
 	}
 
 	/**
@@ -123,14 +127,16 @@ public final class Room {
 		return best < 0 ? entrance : best;
 	}
 
-	private Room(int depth, int branch, Level level, Hero hero, Stands.Sink sink) {
+	private Room(int depth, int branch, Level level, Loot loot, Hero hero, Stands.Sink sink) {
 		this.depth = depth;
 		this.branch = branch;
 		this.level = level;
+		this.loot = loot;
+		if (hero != null) loot.show(hero);
 		this.sink = sink;
 		heroes = new ArrayList<>();
 		if (hero != null) heroes.add(hero);
-		refill = new Refill(level);
+		refill = new Refill(loot);
 		clock = RealTime.Clock.room(() -> heroes, this::turnOf);
 		// Claimed last, so that it captures the actors Actor.init() has just registered.
 		globals = new Globals(depth, branch, level, hero);
@@ -347,6 +353,13 @@ public final class Room {
 	/** A floor can change under someone who lies there: a boss builds walls, the ground falls in. */
 	void rest(Hero h) { h.pos = Reviving.resting(level, h.pos); }
 
+	/** This hero is lost for good, and nobody will come for what is only theirs. */
+	void forget(Hero h) {
+		loot.forget(h);
+		refill.forget(h);
+		kept = null;
+	}
+
 	/** Whether this hero's backpack lies on this floor. */
 	boolean holdsPack(Hero h) {
 		for (Heap heap : level.heaps.valueList()) for (Item i : heap.items) if (i instanceof Backpack b && b.of(h)) return true;
@@ -356,7 +369,7 @@ public final class Room {
 
 	// ---- saving ----
 
-	private static final String FLOOR = "floor", GOLD = "gold", ENERGY = "energy", SLAIN = "slain";
+	private static final String FLOOR = "floor", LOOT = "loot", RARE = "rare", ARTIFACTS = "artifacts", GOLD = "gold", ENERGY = "energy", SLAIN = "slain";
 	/** The save of a floor nobody is on. It stays right until somebody comes. */
 	private byte[] kept;
 
@@ -365,7 +378,9 @@ public final class Room {
 		byte[][] out = {null};
 		withGlobals(() -> {
 			Bundle b = new Bundle();
+			loot.showShared();
 			b.put(FLOOR, level);
+			b.put(LOOT, loot.store());
 			b.put(SLAIN, slain);
 			refill.store(b);
 			out[0] = Saves.bytes(b);
@@ -374,8 +389,8 @@ public final class Room {
 		return out[0];
 	}
 
-	/** The floor as it is saved in a run that is played alone: there every clock starts at zero. */
-	byte[] alone() {
+	/** The floor as it is saved in a run that {@code h} plays alone: there every clock starts at zero, and only their things lie there. */
+	byte[] alone(Hero h) {
 		byte[][] out = {null};
 		withGlobals(() -> {
 			float now = Actor.now();
@@ -387,6 +402,7 @@ public final class Room {
 			for (Actor a : level.blobs.values()) parts.add((RtActor) a);
 			for (RtActor a : parts) a.spdcoop$rtTime(a.spdcoop$rtTime() - now);
 			try {
+				loot.show(h);
 				Bundle b = new Bundle();
 				b.put(FLOOR, level);
 				out[0] = Saves.bytes(b);
@@ -411,8 +427,9 @@ public final class Room {
 		Dungeon.level = null;
 		Dungeon.hero = null;
 		Globals.fresh();
-		Bundle saved = Saves.read(data);
-		if (!(saved.get(FLOOR) instanceof Level level)) throw new IOException("The saved game lacks a floor");
+		Bundle b = Saves.read(data);
+		if (!(b.get(FLOOR) instanceof Level level)) throw new IOException("The saved game lacks a floor");
+		Loot loot = new Loot(level, b.contains(LOOT) ? b.getBundle(LOOT) : null);
 		Stands.enter(level);
 		level.heroFOV = new boolean[level.length()];
 		Globals.now(now);
@@ -424,9 +441,9 @@ public final class Room {
 		}
 		for (Mob m : level.mobs) m.restoreEnemy();
 		level.addRespawner();
-		Room room = new Room(depth, branch, level, null, sink);
-		room.slain = saved.getBoolean(SLAIN); // older saves do not say, and older than public dungeons they are
-		room.refill.restore(saved);
+		Room room = new Room(depth, branch, level, loot, null, sink);
+		room.slain = b.getBoolean(SLAIN); // older saves do not say, and older than public dungeons they are
+		room.refill.restore(b);
 		room.withGlobals(() -> Stands.standIns(level));
 		return room;
 	}
@@ -455,6 +472,8 @@ public final class Room {
 		else room.withGlobals(write);
 		b.put(GOLD, purse.gold);
 		b.put(ENERGY, purse.energy);
+		b.put(RARE, purse.rare);
+		b.put(ARTIFACTS, purse.artifacts);
 	}
 
 	static Hero unpack(Bundle b) throws IOException {
@@ -468,6 +487,10 @@ public final class Room {
 			if (!(b.get(Saves.ACTOR) instanceof Hero h)) throw new IOException("The saved game lacks a hero");
 			purse.gold = b.getInt(GOLD);
 			purse.energy = b.getInt(ENERGY);
+			if (b.contains(RARE)) { // older saves have none
+				purse.rare = b.getIntArray(RARE);
+				purse.artifacts = b.getFloatArray(ARTIFACTS);
+			}
 			PURSES.put(h, purse);
 			((RtHero) h).spdcoop$input(new HeroInput());
 			return h;
@@ -507,6 +530,7 @@ public final class Room {
 			Dungeon.gold = out.gold;
 			Dungeon.energy = out.energy;
 		}
+		loot.show(h);
 		// The floor keeps one array for what "the hero" sees, and a hero adopts it on every turn. Each
 		// must find their own there, or whoever looked last decides what everyone sees.
 		if (h.fieldOfView != null) level.heroFOV = h.fieldOfView;
@@ -530,7 +554,7 @@ public final class Room {
 			// Whoever joins or leaves changes how soon the next enemy comes, also of the wait that has begun.
 			level.addRespawner();
 			RealTime.tick();
-			if (Rules.now().open()) refill.step(level, heroes.size());
+			if (Rules.now().open()) refill.step(level, heroes);
 		});
 	}
 
@@ -585,6 +609,7 @@ public final class Room {
 		PathFinder.buildDistanceMap(at, level.passable);
 		List<Hero> lost = new ArrayList<>();
 		for (Hero h : heroes) if (PathFinder.distance[h.pos] == Integer.MAX_VALUE) lost.add(h);
+		loot.gather(at);
 		for (Hero h : lost) {
 			h.pos = -1;
 			h.pos = freeCell(at);
@@ -686,7 +711,6 @@ public final class Room {
 	public java.util.Set<String> abandoned() { return clock.abandoned(); }
 	public Hero hero() { return heroes.get(0); }
 	public List<Hero> heroes() { return List.copyOf(heroes); }
-	public int stockedFor() { return stockedFor; }
 	public float clock() { return clock.world(); }
 	/** Turns run so far, across every step. */
 	public int actions() { return clock.turns(); }

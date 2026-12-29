@@ -86,8 +86,8 @@ public final class Stage {
 	/** The floor was rebuilt: every hero who cannot walk to this cell any more is put near it. Null in solo play. */
 	public static java.util.function.IntConsumer gather;
 
-	/** Hears what kind of heap a hero opens on the floor being run. Null in solo play. */
-	public static java.util.function.Consumer<Heap.Type> looted;
+	/** Hears which hero opens what kind of heap on the floor being run. Null in solo play. */
+	public static java.util.function.BiConsumer<Hero, Heap.Type> looted;
 	/** Hears that the boss of the floor being run has fallen. Null in solo play. */
 	public static Runnable slain;
 

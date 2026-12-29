@@ -15,5 +15,5 @@ abstract class LootedMixin {
 	@Shadow public Heap.Type type;
 
 	@Inject(method = "open", at = @At("HEAD"))
-	private void spdcoop$opened(Hero hero, CallbackInfo ci) { if (Stage.looted != null) Stage.looted.accept(type); }
+	private void spdcoop$opened(Hero hero, CallbackInfo ci) { if (Stage.looted != null) Stage.looted.accept(hero, type); }
 }

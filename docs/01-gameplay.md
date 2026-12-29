@@ -41,7 +41,7 @@ Its main flaw is that there is **one clock for the whole room**:
 | Vision | Fog and explored map are per hero | `engine/game/visited_cells.py` |
 | XP | Killer gets full XP. Other living heroes on that floor get half, rounded up | `engine/game/mob_death.py`, `_award_kill_xp` |
 | Gold | Per hero | `engine/game/npc_economy.py` |
-| Floor loot | First to pick it up owns it. In this mod a thrown weapon stays its thrower's | `engine/game/items.py` |
+| Floor loot | First to pick it up owns it. In this mod everyone finds their own, and a thrown weapon stays its thrower's | `engine/game/items.py` |
 | Friendly fire | Direct attacks cannot hit allies. **Bombs can** | `engine/game/bombs.py`, `_explosion_victims` |
 | Enemy targeting | Current aggro target, else the nearest visible hostile | `engine/game/ai_spd_common.py` |
 | Boss entry | Party vote for Tengu and Dwarf King only | `tengu_arena.py`, `ai_dwarf_king.py` |
@@ -64,8 +64,9 @@ Its main flaw is that there is **one clock for the whole room**:
 |---|---|
 | Blessed Ankh | Instant revive |
 | Unblessed Ankh | Choose 2 items to keep |
-| Easy or Normal, not a boss floor | Up to 3 respawns at the stairs with 50% HP |
-| Hard, boss floor, or respawns used up | Final death |
+| Easy or Normal, not a boss floor | Up to 3 respawns at the stairs with 50% HP. After each one the player is told how many are left |
+| Hardcore | No respawns. Friends can help each other up, and once everyone has fallen the run is over. Chosen before a run begins, and kept to its end |
+| Boss floor, or respawns used up | Final death |
 | Gear | Dropped in a backpack that only its owner can recover |
 | Disconnect | Hero becomes a ghost enemies ignore. After 60 s it **dies**, except in private rooms that reached depth 2, where it is kept |
 
@@ -112,43 +113,36 @@ Section 2 lists flaws. Until decided otherwise:
 **Built 2026-12-24.** What all of it does now, with every number, is in `docs/07-multiplayer-scaling.md`. Playable monsters
 become a mod of their own later (brandoncamp16, 2026-12-24).
 
-### How potions and scrolls scale
+### Everyone finds their own loot
 
-Built 2026-12-22. All of it is in `server/.../PartyLoot.java`; solo play never runs it.
+Built 2026-12-29 in `server/.../Loot.java`. It takes the place of the earlier rule, by which finds grew in number with the party.
 
-| Living heroes | 1 | 2 | 3 | 4 | 5 |
-|---|---|---|---|---|---|
-| Potions and scrolls | 1x | 1.5x | 2x | 2.5x | 3x |
+**Decision (aiden123456789, 2026-12-28):** the number of items does not depend on the number of players. Enemies and items are as many
+as in solo play, and every player finds loot of their own, which the others do not see. Shared are only what a player drops, and keys.
 
-| Healing potions and food | 1x | 2.25x | 3.5x | 4.75x | 6x |
+- **A floor:** the first hero there finds what the game made. Everyone else finds things in the same places, of the same kind and as good:
+  another potion for a potion, another weapon of the same tier and level for a weapon. What a floor has to have is the same for all:
+  strength, upgrades, food, and the potion that opens a room. What has no kind, such as gold, is the same too.
+- **An enemy** is searched once for each hero on its floor, by the game's own odds for that hero. So is high grass.
+- **What a boss, a statue, a mimic, the sacrificial fire or a freed spirit leaves** is there for every hero of the run, also for those on other floors.
+- **Shops** have goods for everyone.
+- **Keys** are the party's: there is one, and a door is open to all. A locked chest that somebody opens is open to all as well, and everyone
+  has their own thing in it. In a vault where one chest of several can be opened, the party opens the same one.
+- **What a player drops, throws or loses to a thief** is there for everyone, once. Loose things of somebody's own under it move aside.
+- **Also shared:** the Amulet, and what the imp's vault is about. Dark gold belongs to whoever picks it up, and the blacksmith counts it all together.
+- **Fire, frost and blasts** hit what lies there for everyone.
+- **Who joins later** finds their own things on floors that others have been on, but not what enemies dropped there before.
+- **Floors from older saves:** what already lies there is shared.
+- **How it works:** the host has a map of heaps for each hero and puts the right one into `level.heaps` when the rules turn to that hero
+  (`Room.about`). Each window is told only of its own (`Broadcaster.heaps`).
 
-**Decision (brandoncamp16, 2026-12-23):** healing and food must be easier to come by in a party, not harder, as
-the difficulty grows in other ways. With the fork's rule two heroes shared one hero's food, and each found less
-healing than alone. Now each finds as much as alone and a bit more. It counts food and healing wherever they lie on a
-floor, chests too, but not a shop's stock, and also what enemies drop.
+### The blacksmith's mine
 
-A part left over is a chance of one more. The two places it applies differ a little, as
-they do in the fork:
+The quest is the game's own: its crystals, gnolls, guardians and gold are as in solo play. For a party:
 
-| | A new floor | What an enemy drops |
-|---|---|---|
-| Heroes counted | Living heroes of the whole run, on any floor | Living heroes on the enemy's floor |
-| When | Once, when the first hero arrives. Later joiners and deaths change nothing | At each kill |
-| What is counted | Potions and scrolls lying open, separately, with a shop's stock among them. What chests, skeletons, tombs and mimics hold is not counted | The potion or scroll the enemy dropped, if it dropped one |
-| What is added | Random common kinds, free to take, in ordinary rooms. Never strength or upgrading | More of the same kind, on the same cell |
-
-- **Strength and upgrades** are counted but never added, so a party of five shares the solo
-  number of them on each floor.
-- **The rest of the dungeon stays as the seed has it.** The extras are laid after the floor is
-  made, from random numbers of their own, and do not use up the game's supply of kinds.
-- **People starting together** wait for each other before the first floor is made, so it is made for all
-  of them. The first who came starts the game once the others are ready. Who joins later is not counted on
-  floors that are there already. When a lost run starts over, its first floor is made for everyone.
-- **Not scaled:** quest areas (the mine and the vault), boss floors (nothing lies there), and
-  extra finds from a Ring of Wealth or a lucky weapon.
-- **Healing** may also be among the random extra potions, on top of its own share.
-- **Example:** a floor with 3 potions and 2 scrolls, made while four heroes live (2.5x), gets 4
-  or 5 more potions and 3 more scrolls.
+- He drops a pickaxe for every other hero when he hands over the first. Who still has none, and sees none in the mine, gets one at the way out.
+- The quest is done when the last hero who can walk leaves the mine. Until then everyone may go up and down.
+- He pays for the dark gold of all of them together, up to the game's 2000, and owes everyone that much. Everybody can keep a pickaxe.
 
 ## 4. Errors in the old handoff doc
 

@@ -39,8 +39,8 @@ final class Broadcaster {
 	private static final Beat NONE = new Beat(-1, 0);
 
 	private Map<Integer, Seen> last = new HashMap<>();
-	/** Cell to what tells one heap from another, cheap enough to look at on every beat. */
-	private Map<Integer, List<Object>> heaps = new HashMap<>();
+	/** For every hero, cell to what tells one heap from another, cheap enough to look at on every beat. */
+	private final Map<Integer, Map<Integer, List<Object>>> heaps = new HashMap<>();
 
 	/** Everything that moved, was hurt or healed, began or ended a fight, arrived or left, in that order per creature. */
 	List<Delta.Change> changes(Room room) {
@@ -80,15 +80,16 @@ final class Broadcaster {
 		for (Hits.Hit h : RealTime.takeHits())
 			if (now.containsKey(h.by()) && last.containsKey(h.by())) out.add(new Delta.Change(h.by(), Delta.KIND_HIT, Deltas.hp(h.damage())));
 		last = now;
-		heaps(room, out);
 		return out;
 	}
 
 	/** Makes the next look see this creature arrive. For a fallen hero who is back on their feet. */
 	void forget(int id) { last.remove(id); }
 
-	private void heaps(Room room, List<Delta.Change> out) {
-		Map<Integer, List<Object>> now = new HashMap<>();
+	/** What has changed about what lies there for this hero. Call it with them current. */
+	List<Delta.Change> heaps(Room room, Hero hero) {
+		List<Delta.Change> out = new ArrayList<>();
+		Map<Integer, List<Object>> was = heaps.getOrDefault(hero.id(), Map.of()), now = new HashMap<>();
 		for (Heap h : room.level().heaps.valueList()) {
 			if (h == null || h.isEmpty()) continue;
 			List<Object> is = new ArrayList<>(List.of(h.type, h.hidden, h.haunted));
@@ -98,12 +99,13 @@ final class Broadcaster {
 				is.add(i.isIdentified());
 			}
 			now.put(h.pos, is);
-			if (!is.equals(heaps.get(h.pos))) out.add(new Delta.Change(h.pos, Delta.KIND_HEAP, Saves.heap(h)));
+			if (!is.equals(was.get(h.pos))) out.add(new Delta.Change(h.pos, Delta.KIND_HEAP, Saves.heap(h)));
 		}
-		for (Integer cell : heaps.keySet()) {
+		for (Integer cell : was.keySet()) {
 			if (!now.containsKey(cell)) out.add(new Delta.Change(cell, Delta.KIND_HEAP, new byte[0]));
 		}
-		heaps = now;
+		heaps.put(hero.id(), now);
+		return out;
 	}
 
 	/** When the turn of someone who takes part in a fight began, or 0 if they are not taking one. */

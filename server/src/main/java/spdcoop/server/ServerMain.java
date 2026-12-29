@@ -54,7 +54,8 @@ public final class ServerMain {
 		StageLevel.only = practice;
 		Stage.boot();
 		if (!practice) Rules.use(Rules.parse(System.getProperty(Rules.PROPERTY)));
-		if ("EASY".equals(System.getProperty("spdcoop.difficulty"))) Settings.chooseDifficulty(Difficulty.EASY);
+		String difficulty = System.getProperty("spdcoop.difficulty");
+		if (difficulty != null) Settings.difficulty(Difficulty.valueOf(difficulty)); // and not what an earlier run may have left in the settings
 		try {
 			GameServer server = new GameServer(port, open ? null : InetAddress.getLoopbackAddress(),
 					System.getenv(PASSWORD), Long.getLong("spdcoop.seed", DungeonSeed.randomSeed()),

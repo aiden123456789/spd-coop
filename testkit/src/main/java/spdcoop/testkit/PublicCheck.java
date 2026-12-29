@@ -92,6 +92,8 @@ final class PublicCheck {
 		check("twenty seconds after a locked chest was opened there is another, with a key", before == 0 && count(third, Heap.Type.LOCKED_CHEST) == chests + 1 && keys(third) == keys + 1,
 				before + " early, then " + (count(third, Heap.Type.LOCKED_CHEST) - chests) + " and " + (keys(third) - keys) + " keys");
 
+		own(ha, third, made);
+
 		int[] cool = {0, 0};
 		third.withHero(ha, () -> cool[0] = Math.round(Dungeon.level.respawnCooldown() * 100));
 		go(ha, 1, -1);
@@ -103,6 +105,46 @@ final class PublicCheck {
 
 		boss(a, ha);
 		lost(a);
+	}
+
+	private static int seen(Room room, Hero h, Heap.Type type) {
+		int[] n = {0};
+		room.withHero(h, () -> { for (Heap heap : room.level().heaps.valueList()) if (type == null ? heap.type != Heap.Type.FOR_SALE : heap.type == type) n[0]++; });
+		return n[0];
+	}
+
+	/** What one hero takes is put back for them, whatever still lies there for a friend. */
+	private void own(Hero ha, Room third, int made) throws Exception {
+		NetCheck.Client b = f.join("cid", "ROGUE");
+		Hero hb = f.hero(b);
+		go(hb, 3, -1);
+		pass(third, 40); // whatever is still missing for either
+		int friend = seen(third, hb, null), locked = seen(third, hb, Heap.Type.CHEST);
+		List<Heap> his = new ArrayList<>();
+		third.withHero(hb, () -> his.addAll(third.level().heaps.valueList()));
+		third.withHero(ha, () -> {
+			int over = seen(third, ha, null) - (made - 3);
+			for (Heap h : new ArrayList<>(third.level().heaps.valueList())) {
+				if (over <= 0 || h.type == Heap.Type.FOR_SALE || his.contains(h)) continue;
+				h.destroy();
+				over--;
+			}
+		});
+		int gone = seen(third, ha, null), left = seen(third, hb, null);
+		pass(third, 11);
+		int back = seen(third, ha, null), still = seen(third, hb, null);
+		int mine = seen(third, ha, Heap.Type.CHEST);
+		third.withHero(ha, () -> {
+			Heap h = Dungeon.level.drop(new Gold(1), ha.pos);
+			h.type = Heap.Type.CHEST;
+			h.open(ha);
+		});
+		pass(third, 22);
+		int chest = seen(third, ha, Heap.Type.CHEST) - mine, theirs = seen(third, hb, Heap.Type.CHEST) - locked;
+		check("what comes back is for the hero who took it, and a friend has their own", gone < made && back >= made && left == friend && still == friend && chest == 1 && theirs == 0,
+				"made with " + made + ", " + gone + " left, then " + back + "; the friend saw " + friend + ", " + left + ", " + still + "; " + chest + " chest more, " + theirs + " for the friend");
+		b.conn.close(1000, "bye");
+		f.until(400, () -> third.heroes().size() == 1);
 	}
 
 	private static int count(Room room, Heap.Type type) {

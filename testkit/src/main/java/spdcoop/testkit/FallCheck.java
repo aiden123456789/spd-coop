@@ -29,6 +29,7 @@ import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.shatteredpixel.shatteredpixeldungeon.levels.PrisonBossLevel;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.InterlevelScene;
 import com.watabou.noosa.Game;
+import com.watabou.utils.SparseArray;
 import com.watabou.utils.PathFinder;
 import java.io.IOException;
 import java.net.InetAddress;
@@ -46,6 +47,7 @@ import spdcoop.realtime.RtActor;
 import spdcoop.realtime.Settings;
 import spdcoop.server.GameServer;
 import spdcoop.server.Lobby;
+import spdcoop.server.Loot;
 import spdcoop.server.Room;
 import spdcoop.server.RunSave;
 import spdcoop.server.headless.Stage;
@@ -247,6 +249,7 @@ final class FallCheck {
 		Heap pack = l.heaps.get(fell);
 		check.check("after ten seconds they get up at the stairs with half their health", up && ha.isAlive() && ha.HP >= ha.HT / 2 && ha.HP <= ha.HT / 2 + 5 && l.distance(ha.pos, stairs) <= 1
 				&& ha.ready && a.respawn == 0 && differs() == null, "HP " + ha.HP + " of " + ha.HT + ", " + differs());
+		check.check("they are told how many extra lives are left", a.lines.stream().anyMatch(x -> x.contains("Extra lives left: 2 of 3")), "" + a.lines);
 		boolean[] kept = {false};
 		room.withHero(ha, () -> kept[0] = ha.belongings.weapon() != null && ha.belongings.armor() != null && ha.belongings.getItem(PotionOfHealing.class) == null);
 		check.check("they keep weapon and armour, and the rest waits in a backpack", kept[0] && ha.buff(LostInventory.class) != null && pack != null && pack.peek() instanceof LostBackpack
@@ -597,6 +600,41 @@ final class FallCheck {
 		lost(ra, na, a2, b2, nb);
 	}
 
+	/** Nobody gets up alone, a friend can still help, and when both have fallen it is over. */
+	void hardcore() throws Exception {
+		Settings.difficulty(Difficulty.HARDCORE);
+		NetCheck.Client a = join("ann", "WARRIOR"), b = join("bob", "MAGE");
+		Hero h1 = hero(a), h2 = hero(b);
+		Room first = room(h1.id());
+		StairsCheck.calm(first);
+		send(first, h2, 2);
+		until(200, () -> b.snapshot.depth() == 2);
+		int at = a.floors;
+		a.respawn = -1;
+		first.withHero(h1, () -> h1.damage(5000, new Gold()));
+		boolean lies = !until(500, () -> a.floors > at) && a.respawn == 0 && !h1.isAlive();
+		server.help("ann");
+		boolean helped = until(100, h1::isAlive);
+		check.check("in hardcore nobody gets up at the stairs, and a friend can still help", lies && helped, lies + ", " + helped);
+		server.difficulty(Difficulty.EASY);
+		until(20, () -> false);
+		boolean stays = Settings.difficulty() == Difficulty.HARDCORE;
+		for (NetCheck.Client c : clients) c.conn.close(1000, "");
+		clients.clear();
+		server.close();
+		Settings.difficulty(Difficulty.NORMAL);
+		server = open(true);
+		check.check("a hardcore run stays one, also from its save", stays && Settings.difficulty() == Difficulty.HARDCORE, "" + stays);
+		NetCheck.Client a3 = join("ann", "WARRIOR"), b3 = join("bob", "MAGE");
+		Hero g1 = hero(a3), g2 = hero(b3);
+		room(g1.id()).withHero(g1, () -> g1.damage(5000, new Gold()));
+		room(g2.id()).withHero(g2, () -> g2.damage(5000, new Gold()));
+		boolean said = until(40, () -> a3.lines.stream().anyMatch(l -> l.contains("Game over")));
+		boolean over = !Files.exists(SAVE) && until(500, () -> hero(a3) != g1 && hero(b3) != g2 && b3.snapshot.depth() == 1);
+		check.check("when everyone has fallen in hardcore the game is over", said && over, said + ", " + over + " " + a3.lines);
+		Settings.difficulty(Difficulty.NORMAL);
+	}
+
 	/** Easy keeps everything; a boss floor gives no returns; and when nobody is left the run is over. */
 	private void lost(Room ra, Hero ha, NetCheck.Client ann, NetCheck.Client b, Hero hb) throws Exception {
 		Settings.difficulty(Difficulty.EASY);
@@ -636,8 +674,6 @@ final class FallCheck {
 		Lobby.Slot slot = server.lobby().slots().get(0);
 		check.check("when everyone has fallen the run is lost and a new one starts", deleted && anew && server.lobby().roomCount() == 1 && slot.size() == 2 && !slot.heroes().contains(ha)
 				&& slot.heroes().get(0).lvl == 1 && Files.exists(SAVE) && server.failures() == 0, "deleted " + deleted + ", anew " + anew + ", " + server.lobby().roomCount() + " floors");
-
-		check.check("a new run's first floor is stocked for everyone who starts it", slot.room().stockedFor() == 2, "for " + slot.room().stockedFor());
 
 		// A file that is no save is refused, and left alone.
 		for (NetCheck.Client c : clients) c.conn.close(1000, "");
@@ -713,8 +749,13 @@ final class FallCheck {
 
 	/** Everything about a floor that a save must bring back, with how long each creature still waits. */
 	private static String look(Room room) {
-		Map<String, Object> out = new TreeMap<>(FloorCheck.floor(room.level()));
+		Map<String, Object> out = new TreeMap<>();
 		room.withGlobals(() -> {
+			// What is only for one hero is not the same with nobody there. LootCheck looks at that.
+			SparseArray<Heap> all = room.level().heaps;
+			Loot.sharedOnly(true);
+			out.putAll(FloorCheck.floor(room.level()));
+			room.level().heaps = all;
 			Map<Integer, String> mobs = new TreeMap<>();
 			for (Mob m : room.level().mobs) {
 				List<String> buffs = new ArrayList<>();

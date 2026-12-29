@@ -1,8 +1,5 @@
 package spdcoop.testkit;
 
-import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
-import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
-import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.util.ArrayList;
@@ -11,9 +8,6 @@ import java.util.function.BooleanSupplier;
 import spdcoop.net.Messages;
 import spdcoop.net.Protocol;
 import spdcoop.server.GameServer;
-import spdcoop.server.Room;
-import spdcoop.server.Server;
-import spdcoop.server.Stands;
 
 /** Nobody is in the dungeon: everyone waits, the first player starts, and the floor is made for all of them. */
 final class WaitCheck {
@@ -32,41 +26,16 @@ final class WaitCheck {
 	static void run(NetCheck.Check check) {
 		try {
 			WaitCheck c = new WaitCheck(check);
-			List<String> found;
 			try {
-				found = c.play();
+				c.play();
 			} finally {
 				for (NetCheck.Client x : c.clients) x.conn.close(1000, "");
 				c.server.close();
 			}
-			List<String> alone = made(1), three = made(3);
-			check.check("the first floor is made for everyone who starts together", found.equals(three) && three.size() > alone.size(),
-					differ(found, three) + found.size() + " items, " + three.size() + " for three, " + alone.size() + " for one");
 		} catch (Exception e) {
 			e.printStackTrace();
 			check.check("players wait for each other", false, e.toString());
 		}
-	}
-
-	private static String differ(List<String> a, List<String> b) {
-		List<String> x = new ArrayList<>(a), y = new ArrayList<>(b);
-		x.removeAll(b);
-		y.removeAll(a);
-		return x + " or " + y + ", ";
-	}
-
-	private static List<String> made(int living) {
-		Server s = new Server();
-		s.start(SEED);
-		return items(s.open(1, 0, Room.hero(HeroClass.WARRIOR), living, new Stands.Recording()));
-	}
-
-	/** What lies there, but not where: the game puts its guidebook anywhere. */
-	private static List<String> items(Room room) {
-		List<String> all = new ArrayList<>();
-		for (Heap h : room.level().heaps.valueList()) for (Item i : h.items) all.add(i.getClass().getSimpleName());
-		all.sort(null);
-		return all;
 	}
 
 	private boolean until(int beats, BooleanSupplier done) throws IOException, InterruptedException {
@@ -101,7 +70,7 @@ final class WaitCheck {
 		return until(40, () -> clients.stream().anyMatch(c -> c.welcome != null));
 	}
 
-	private List<String> play() throws IOException, InterruptedException {
+	private void play() throws IOException, InterruptedException {
 		int ready = Messages.Order.READY;
 		NetCheck.Client gil = join("gil"), hal = join("hal"), ida = join("ida");
 		boolean waits = until(40, () -> gil.party == 3) && gil.waiting && server.lobby().roomCount() == 0 && gil.members.get(0).name().equals("gil");
@@ -142,7 +111,6 @@ final class WaitCheck {
 		boolean all = until(400, () -> clients.stream().allMatch(c -> c.welcome != null && !c.waiting));
 		check.check("when the first player leaves the next one starts, and everyone goes down together", next && all && server.lobby().roomCount() == 1 && server.lobby().playerCount() == 3,
 				next + ", " + all + ", " + hal.where);
-		List<String> found = items(server.lobby().rooms().get(0));
 
 		leave(ida);
 		NetCheck.Client late = join("ida");
@@ -156,6 +124,5 @@ final class WaitCheck {
 		boolean empty = back.waiting && !begins();
 		back.enter();
 		check.check("an empty server waits again, and the run goes on from there", empty && until(200, () -> back.welcome != null) && back.welcome.heroId() == hero, "" + back.members);
-		return found;
 	}
 }

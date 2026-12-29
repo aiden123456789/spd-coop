@@ -16,18 +16,18 @@ class ServerConfigTest {
 		ServerConfig c = ServerConfig.parse(ServerConfig.FIRST);
 		assertFalse(c.open());
 		assertEquals("", c.game());
-		assertEquals(List.of(new ServerConfig.Room("", "", 25570, false, 5, USUAL)), c.rooms());
+		assertEquals(List.of(new ServerConfig.Room("", "", 25570, "NORMAL", 5, USUAL)), c.rooms());
 	}
 
 	@Test void oneGameCanDifferFromTheOthers() {
 		ServerConfig c = ServerConfig.parse("rooms=2\nport=30000\nopen = YES\ngame = \"C:\\Games\\new\\SPD\"\nname=Halls\npassword=a=b\n2.password=x\n2.difficulty=easy\nbosses=PARTY\n1.bosses=normal\n2.public=yes\n2.respawns=normal\n1.players=3\n");
 		assertTrue(c.open());
 		assertEquals("C:\\Games\\new\\SPD", c.game());
-		assertEquals(List.of(new ServerConfig.Room("Halls 1", "a=b", 30000, false, 3, USUAL), new ServerConfig.Room("Halls 2", "x", 30001, true, 5, "respawns=normal,bosses=party,public=yes")), c.rooms());
+		assertEquals(List.of(new ServerConfig.Room("Halls 1", "a=b", 30000, "NORMAL", 3, USUAL), new ServerConfig.Room("Halls 2", "x", 30001, "EASY", 5, "respawns=normal,bosses=party,public=yes")), c.rooms());
 	}
 
 	@Test void aFileWithOldRulesStillWorks() {
-		assertEquals(List.of(new ServerConfig.Room("", "", 25570, false, 5, USUAL)), ServerConfig.parse("masks = each\n1.masks = one\nrewards = each\n2.rewards = one").rooms());
+		assertEquals(List.of(new ServerConfig.Room("", "", 25570, "NORMAL", 5, USUAL)), ServerConfig.parse("masks = each\n1.masks = one\nrewards = each\n2.rewards = one").rooms());
 	}
 
 	@Test void mistakesAreNamed() {
