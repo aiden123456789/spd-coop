@@ -61,12 +61,14 @@
     "HolyPrickMixin",
     "BlessAimMixin",
     "PowerAimMixin",
+    "PowerPromptMixin",
     "WandAimMixin",
     "DartAimMixin",
     "KindDartMixin",
     "TransfuseMixin",
     "StasisSpellMixin",
     "SpellAccess",
+    "SpellTipMixin",
     "SpellbookMixin"
   ],
   "client": [

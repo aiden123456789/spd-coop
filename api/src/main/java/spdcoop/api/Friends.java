@@ -5,6 +5,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.CellSelector;
+import com.watabou.utils.PathFinder;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -27,10 +28,14 @@ public final class Friends {
 		/** A friend, and after them the enemies. */
 		OTHERS_OR_FOE,
 		/** A friend who is hurt, or else an enemy, or else a friend all the same. */
-		HURT_OR_FOE;
+		HURT_OR_FOE,
+		/** A friend, and never the hero, or else a free place. */
+		OTHERS_OR_PLACE,
+		/** Where an ally is sent: at an enemy, or else back to the hero, or to any place. */
+		SEND;
 
-		private boolean self() { return this == ANYONE || this == BESIDE || this == ANYONE_OR_FOE; }
-		private boolean foes() { return this == ANYONE_OR_FOE || this == OTHERS_OR_FOE || this == HURT_OR_FOE; }
+		private boolean self() { return this == ANYONE || this == BESIDE || this == ANYONE_OR_FOE || this == SEND; }
+		private boolean foes() { return this == SEND || this == ANYONE_OR_FOE || this == OTHERS_OR_FOE || this == HURT_OR_FOE; }
 
 		/** What a host says of this. */
 		public int code() { return ordinal() + 1; }
@@ -76,8 +81,9 @@ public final class Friends {
 		List<Char> foes = new ArrayList<>();
 		for (Char c : Actor.chars()) {
 			if (c == me || !c.isAlive() || c.pos < 0 || !Dungeon.level.heroFOV[c.pos] || aim == Aim.BESIDE && !Dungeon.level.adjacent(me.pos, c.pos)) continue;
-			if (c.alignment == Char.Alignment.ALLY) out.add(c);
-			else if (aim.foes() && c.alignment == Char.Alignment.ENEMY && c.invisible <= 0) foes.add(c);
+			if (c.alignment == Char.Alignment.ALLY) {
+				if (aim != Aim.SEND) out.add(c);
+			} else if (aim.foes() && c.alignment == Char.Alignment.ENEMY && c.invisible <= 0) foes.add(c);
 		}
 		Comparator<Char> near = Comparator.<Char>comparingInt(c -> Dungeon.level.distance(me.pos, c.pos)).thenComparingInt(Char::id);
 		out.sort(Comparator.<Char>comparingInt(Friends::rank).thenComparing(near));
@@ -87,8 +93,26 @@ public final class Friends {
 			out.add(at, me);
 		}
 		foes.sort(near);
-		out.addAll(foes);
+		out.addAll(aim == Aim.SEND ? 0 : out.size(), foes);
 		return out;
+	}
+
+	/** Whether a place will do as well as somebody. */
+	public static boolean places() { return aim == Aim.OTHERS_OR_PLACE || aim == Aim.SEND; }
+
+	/** Whether it goes to where they stand, no matter what is in the way and what it came from. */
+	public static boolean straight(Char c) { return c.alignment == Char.Alignment.ALLY || aim == Aim.SEND; }
+
+	/** A free place beside the hero for what needs one, or -1. */
+	public static int place() {
+		Hero me = Dungeon.hero;
+		if (aim != Aim.OTHERS_OR_PLACE || me == null || Dungeon.level == null) return -1;
+		for (int way : PathFinder.CIRCLE8) if (free(me.pos + way)) return me.pos + way;
+		return -1;
+	}
+
+	private static boolean free(int cell) {
+		return Dungeon.level.insideMap(cell) && Dungeon.level.heroFOV[cell] && Dungeon.level.passable[cell] && !Dungeon.level.avoid[cell] && Actor.findChar(cell) == null;
 	}
 
 	/** Players come first. A ward or a log is an ally too, but the last to need a blessing. */

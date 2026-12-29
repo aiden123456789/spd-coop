@@ -2,6 +2,7 @@ package spdcoop.controller;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.tiles.DungeonTilemap;
 import com.watabou.input.ControllerHandler;
 import com.watabou.input.PointerEvent;
 import com.watabou.noosa.Camera;
@@ -41,6 +42,22 @@ final class PadCursor {
 		PointF at = c.sprite.center();
 		Point p = Camera.main.cameraToScreen(at.x, at.y);
 		to(new PointF(Math.max(0, Math.min(Game.width - 1, p.x)), Math.max(0, Math.min(Game.height - 1, p.y))));
+	}
+
+	/** On the middle of a tile. */
+	static void toCell(int cell) {
+		if (Camera.main == null) return;
+		PointF at = DungeonTilemap.tileCenterToWorld(cell);
+		Point p = Camera.main.cameraToScreen(at.x, at.y);
+		to(new PointF(Math.max(0, Math.min(Game.width - 1, p.x)), Math.max(0, Math.min(Game.height - 1, p.y))));
+	}
+
+	/** The tile under it, or -1. */
+	static int cell() {
+		if (!shown() || Camera.main == null || Dungeon.level == null) return -1;
+		PointF s = ControllerHandler.getControllerPointerPos(), p = Camera.main.screenToCamera((int) s.x, (int) s.y);
+		int x = (int) Math.floor(p.x / DungeonTilemap.SIZE), y = (int) Math.floor(p.y / DungeonTilemap.SIZE);
+		return x < 0 || y < 0 || x >= Dungeon.level.width() || y >= Dungeon.level.height() ? -1 : x + y * Dungeon.level.width();
 	}
 
 	static void toHero() { to(Dungeon.hero); }

@@ -41,6 +41,7 @@ import java.util.Map;
 import spdcoop.api.AbilityChoice;
 import spdcoop.api.AttackMode;
 import spdcoop.api.ClassItem;
+import spdcoop.api.Friends;
 import spdcoop.api.HeroControl;
 import spdcoop.api.HeroControls;
 import spdcoop.api.LockOn;
@@ -719,6 +720,10 @@ final class PadDriver {
 	 */
 	private boolean pickTarget(PadReader pad) {
 		HeroControl control = HeroControls.get();
+		if (ControllerHandler.controllerActive && aiming() && !examining() && Foes.places()) {
+			pickPlace(pad);
+			return true;
+		}
 		if (!ControllerHandler.controllerActive || !aiming() || examining() || Foes.best() == null || control != null && !control.locksOn()) return false;
 		still();
 		float x = pad.axis(PadAction.MOVE_LEFT, PadAction.MOVE_RIGHT), y = pad.axis(PadAction.MOVE_UP, PadAction.MOVE_DOWN);
@@ -728,6 +733,23 @@ final class PadDriver {
 		if (LockOn.byHand) PadCursor.hide(); // back to the enemy it was on
 		else Foes.toward(x, y);
 		return true;
+	}
+
+	/** The left stick goes to somebody that way if there is one, and otherwise from tile to tile. */
+	private void pickPlace(PadReader pad) {
+		still();
+		float x = pad.axis(PadAction.MOVE_LEFT, PadAction.MOVE_RIGHT), y = pad.axis(PadAction.MOVE_UP, PadAction.MOVE_DOWN), far = (float) Math.hypot(x, y);
+		if (far < 0.3f) walkedIn = false;
+		int across = pad.step(PadAction.MOVE_LEFT, PadAction.MOVE_RIGHT), down = pad.step(PadAction.MOVE_UP, PadAction.MOVE_DOWN);
+		if (walkedIn || stickSpent || far < 0.3f || across == 0 && down == 0) return;
+		if (!LockOn.byHand && Foes.best() != null && Foes.toward(x, y) != null) return;
+		int from = LockOn.byHand ? PadCursor.cell() : Dungeon.hero.pos;
+		if (from < 0) from = Dungeon.hero.pos;
+		int to = from + Math.round(x / far) + Math.round(y / far) * Dungeon.level.width();
+		if (!Dungeon.level.insideMap(to) || !Dungeon.level.heroFOV[to]) return;
+		PadCursor.toCell(to);
+		pointed = true;
+		Pads.tick();
 	}
 
 	private void hero() {
@@ -996,6 +1018,11 @@ final class PadDriver {
 		if (control != null && control.rangedAims() && (c == null || !control.locksOn())) {
 			onRow = false;
 			PadCursor.toHero(); // to be aimed by hand
+		} else if (c == null && Foes.places()) {
+			onRow = false;
+			int place = Friends.place();
+			PadCursor.toCell(place >= 0 ? place : Dungeon.hero.pos); // the next press puts it there
+			pointed = true;
 		} else if (c != null && c != QuickSlotButton.lastTarget) {
 			QuickSlotButton.target(c); // the one that is marked is the one that is hit
 		}
@@ -1015,11 +1042,13 @@ final class PadDriver {
 		}
 		Char c = again ? shotAt : Foes.best();
 		if (c == null) {
-			GameScene.cancel();
+			int place = Foes.friendly() ? Friends.place() : -1;
+			if (place >= 0) GameScene.handleCell(place);
+			else GameScene.cancel();
 			return;
 		}
 		Item item = slot >= 0 ? Dungeon.quickslot.getItem(slot) : null;
-		int cell = Foes.friendly() && (item == null || c.alignment == Char.Alignment.ALLY) ? c.pos : item == null ? QuickSlotButton.autoAim(c) : QuickSlotButton.autoAim(c, item);
+		int cell = Foes.friendly() && (item == null || Friends.straight(c)) ? c.pos : item == null ? QuickSlotButton.autoAim(c) : QuickSlotButton.autoAim(c, item);
 		if (cell < 0) Pads.refuse(); // something will stop it
 		firingAt = c; // the cell may be beside them
 		GameScene.handleCell(cell >= 0 ? cell : c.pos);

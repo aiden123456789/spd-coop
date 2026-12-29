@@ -40,10 +40,14 @@ public final class Lock {
 	/** Whether what is being aimed at a friend came from the slot with this item. */
 	public static boolean begun(Item item) { return item != null && item == began && friendly(); }
 
-	/** Gives what is meant for a friend to the one it is locked on to. False if nothing of the kind is being aimed. */
+	/** Gives what is meant for a friend to the one it is locked on to, or puts it beside the hero if it needs a place. False if nothing of the kind is being aimed. */
 	public static boolean give() {
 		Char c = friendly() ? target() : null;
-		if (c == null) return false;
+		if (c == null) {
+			int place = friendly() ? Friends.place() : -1;
+			if (place >= 0) GameScene.handleCell(place);
+			return place >= 0;
+		}
 		int cell = cell(c, item());
 		GameScene.handleCell(cell >= 0 ? cell : c.pos);
 		return true;
@@ -109,5 +113,5 @@ public final class Lock {
 	}
 
 	/** Where to aim so that this creature is hit, or -1 if something is in the way. Slow. */
-	public static int cell(Char c, Item item) { return friendly() && (item == null || c.alignment == Char.Alignment.ALLY) ? c.pos : item == null ? QuickSlotButton.autoAim(c) : QuickSlotButton.autoAim(c, item); }
+	public static int cell(Char c, Item item) { return friendly() && (item == null || Friends.straight(c)) ? c.pos : item == null ? QuickSlotButton.autoAim(c) : QuickSlotButton.autoAim(c, item); }
 }
