@@ -8,6 +8,7 @@ import com.shatteredpixel.shatteredpixeldungeon.ui.QuickSlotButton;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndBag;
 import spdcoop.api.AbilityChoice;
+import spdcoop.api.SpellSlots;
 import spdcoop.controller.logic.PadAction;
 
 /** Puts items in the quickslots and takes them out again. */
@@ -25,11 +26,13 @@ final class QuickSlots {
 	}
 
 	static void takeOut(Item item) {
+		SpellSlots.forget(Dungeon.quickslot.getSlot(item));
 		Dungeon.quickslot.clearItem(item);
 		Item.updateQuickslot();
 	}
 
 	static void takeOut(int slot) {
+		SpellSlots.forget(slot);
 		Dungeon.quickslot.clearSlot(slot);
 		Item.updateQuickslot();
 	}

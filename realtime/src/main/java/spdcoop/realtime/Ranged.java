@@ -203,8 +203,8 @@ public final class Ranged {
 	/** What is being aimed, or null. */
 	static Item inHand() { return aims() ? using : null; }
 
-	/** Whether it goes for enemies. */
-	public static boolean locksOn() { return !aims() || ClassItem.atEnemies(using); }
+	/** Whether it goes for enemies, or for friends. */
+	public static boolean locksOn() { return !aims() || Lock.friendly() || ClassItem.atEnemies(using); }
 
 	/** Called every frame. */
 	public static void frame(float elapsed) {

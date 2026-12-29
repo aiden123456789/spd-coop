@@ -1,5 +1,7 @@
 package spdcoop.server;
 
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.ClericSpell;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.QuickSlot;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
@@ -8,6 +10,8 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.ui.ActionIndicator;
 import java.util.ArrayList;
+import spdcoop.api.SpellKind;
+import spdcoop.api.SpellSlot;
 import spdcoop.dropamount.DropAmount;
 import spdcoop.net.Messages;
 
@@ -20,6 +24,11 @@ final class Orders {
 
 	static void use(Hero h, Messages.UseItem x) {
 		Item item = Carried.find(h, x.itemId());
+		if (item instanceof HolyTome tome && x.action().startsWith(SpellSlot.ACTION)) {
+			ClericSpell spell = SpellKind.named(x.action().substring(SpellSlot.ACTION.length()));
+			if (spell != null && (!h.belongings.lostInventory() || tome.keptThroughLostInventory())) SpellSlot.cast(tome, h, spell);
+			return;
+		}
 		if (item == null || !item.actions(h).contains(x.action())) return; // used up, or never there
 		if (h.belongings.lostInventory() && !item.keptThroughLostInventory()) return;
 		if (x.amount() > 0 && x.action().equals(Item.AC_DROP) && DropAmount.drop(h, item, x.amount())) return;

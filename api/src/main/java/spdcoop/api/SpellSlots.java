@@ -1,0 +1,106 @@
+package spdcoop.api;
+
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.QuickSlot;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.ClericSpell;
+import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.watabou.utils.GameSettings;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Which quickslots hold a single spell. Each hero of each run has their own, kept in the settings of this window like the item on
+ * the ability button. Neither a save nor a host knows of them, so {@link #frame} puts them back whenever the slots were filled anew.
+ */
+public final class SpellSlots {
+	private static final String SETTING = "spdcoop_spell_slots";
+	private static final int KEPT = 96;
+
+	/** Shows the pages of a tome, to pick what goes into a slot. Set by the mod that has the window. */
+	public interface Pages { void show(int slot, Item tome); }
+	public static Pages pages;
+
+	private static final Map<String, SpellSlot> made = new HashMap<>();
+	/** What the setting was read as, and for whom. */
+	private static String read;
+	private static String whose;
+	private static Map<Integer, SpellSlot> now = Map.of();
+
+	private SpellSlots() {}
+
+	/** Puts this spell into a quickslot. It leaves any other. */
+	public static void put(int slot, ClericSpell spell) {
+		String name = spell.getClass().getSimpleName();
+		List<String> all = all();
+		all.removeIf(s -> s.startsWith(key(slot)) || s.startsWith(run()) && s.endsWith("=" + name));
+		all.add(key(slot) + name);
+		write(all);
+		for (int i = 0; i < QuickSlot.SIZE; i++) if (Dungeon.quickslot.getItem(i) instanceof SpellSlot s && s.spell == spell) Dungeon.quickslot.clearSlot(i);
+		Dungeon.quickslot.clearSlot(slot);
+		frame();
+		Item.updateQuickslot();
+	}
+
+	/** Something else goes into this slot, or nothing. */
+	public static void forget(int slot) {
+		if (Dungeon.hero == null) return;
+		List<String> all = all();
+		if (all.removeIf(s -> s.startsWith(key(slot)))) write(all);
+	}
+
+	/** Called every frame. */
+	public static void frame() {
+		Hero h = Dungeon.hero;
+		if (h == null || h.heroClass == null) return;
+		Map<Integer, SpellSlot> want = wanted();
+		boolean changed = false;
+		boolean tome = !want.isEmpty() && SpellSlot.tome(h) != null;
+		for (int i = 0; i < QuickSlot.SIZE; i++) {
+			SpellSlot s = want.get(i);
+			Item there = Dungeon.quickslot.getItem(i);
+			if (s != null && (!tome || SpellKind.tier(h, s.spell) == 0)) s = null; // it may come back
+			if (s == null ? !(there instanceof SpellSlot) : there == s) continue;
+			if (s == null) Dungeon.quickslot.clearSlot(i);
+			else Dungeon.quickslot.setSlot(i, s);
+			changed = true;
+		}
+		if (changed) Item.updateQuickslot();
+	}
+
+	private static Map<Integer, SpellSlot> wanted() {
+		String setting = GameSettings.getString(SETTING, "", 12000), run = run();
+		if (setting.equals(read) && run.equals(whose)) return now;
+		read = setting;
+		whose = run;
+		now = new HashMap<>();
+		for (String s : all()) {
+			if (!s.startsWith(run)) continue;
+			int at = s.indexOf('=');
+			try {
+				ClericSpell spell = SpellKind.named(s.substring(at + 1));
+				if (spell != null) now.put(Integer.parseInt(s.substring(run.length(), at)), made.computeIfAbsent(s.substring(at + 1), n -> new SpellSlot(spell)));
+			} catch (RuntimeException e) {
+				// not one of ours
+			}
+		}
+		return now;
+	}
+
+	/** Whether this hero has spells to put there at all. */
+	public static boolean reads(Hero h) { return pages != null && h != null && h.heroClass == HeroClass.CLERIC && SpellKind.tier(h, ClericSpell.getAllSpells().get(0)) > 0; }
+
+	private static String run() { return Dungeon.seed + " " + Dungeon.hero.heroClass + " "; }
+	private static String key(int slot) { return run() + slot + "="; }
+
+	private static List<String> all() {
+		String s = GameSettings.getString(SETTING, "", 12000);
+		return new ArrayList<>(s.isEmpty() ? List.of() : Arrays.asList(s.split(";")));
+	}
+
+	private static void write(List<String> all) { GameSettings.put(SETTING, String.join(";", all.subList(Math.max(0, all.size() - KEPT), all.size()))); }
+}

@@ -1064,6 +1064,23 @@ Not checked: two computers, the firewall prompt.
   Each is sold back to its owner at the game's price; for a party it was free before.
 - Not tried in a real window: the push, the sprites put right and the sparkles.
 
+## The cleric's spellbook, and help that finds friends (2026-12-29)
+
+- The spellbook is sorted into Attacks, Buffs, Healing and Utility (`SpellKind`), each with a picture, and each spell says the level
+  of the talents it came with (`SpellPages`, `SpellbookMixin`).
+- In a network game the book was a list of words. The host now names the spells behind the buttons (`Spellbook`, after the words of
+  the question), and the window shows the game's own book. Holding a spell makes it the quick one there too: the number of its button
+  plus 1000.
+- A single spell can be in a quickslot. Whoever puts the tome into one is asked which (`WndSpellSlot`). `SpellSlot` is an item that only
+  the slots of this window know; `SpellSlots` keeps them in the settings for each hero of each run and puts them back after a load or
+  news of the bag. The host gets a `UseItem` of the tome with the action `SPELL:` and the name.
+- What helps allies locks on to them (`Friends.Aim`): the other players first, then allies, then the hero. Bless, Lay on Hands (within
+  reach), Mnemonic Prayer, Hallowed Ground, the Power of Many, healing, holy, adrenaline and cleansing darts. The wand of transfusion
+  goes to a friend who is hurt, else to an enemy. Where a thing also works on enemies, those come after the friends.
+- Transfusion heals other players as well (`TransfuseMixin`), a dart that helps cannot be dodged by an ally (`KindDartMixin`), and Stasis
+  cannot be cast on a player, whom it would take off the floor for good (`StasisSpellMixin`).
+- Checks: `PartyCheck`. The windows and the slots have not been seen on a screen.
+
 ## What is left
 
 - Phase 5: five people playing a run to its end. Playable monsters become a mod of their own, later.

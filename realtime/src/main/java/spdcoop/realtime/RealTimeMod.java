@@ -1,8 +1,11 @@
 package spdcoop.realtime;
 
+import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import net.fabricmc.api.ModInitializer;
 import spdcoop.api.Difficulty;
 import spdcoop.api.HeroControls;
+import spdcoop.api.SpellSlots;
+import spdcoop.realtime.ui.WndSpellSlot;
 import spdcoop.api.RealTimeToggles;
 import spdcoop.api.RealTimeToggle;
 import spdcoop.api.TurnView;
@@ -14,6 +17,7 @@ public final class RealTimeMod implements ModInitializer {
 		Heal.register();
 		Ranged.register();
 		HeroControls.set(new SoloControl());
+		SpellSlots.pages = (slot, tome) -> GameScene.show(new WndSpellSlot(slot, tome));
 		RealTimeToggles.set(new RealTimeToggle() {
 			@Override public boolean realTime() { return Settings.realTime(); }
 			@Override public void setRealTime(boolean on) { Settings.realTime(on); }

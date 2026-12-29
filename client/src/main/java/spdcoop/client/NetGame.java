@@ -12,10 +12,12 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.ClericSpell;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.effects.MagicMissile;
 import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome;
 import com.shatteredpixel.shatteredpixeldungeon.items.bags.Bag;
 import com.shatteredpixel.shatteredpixeldungeon.journal.Journal;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.CellSelector;
@@ -35,6 +37,7 @@ import com.shatteredpixel.shatteredpixeldungeon.ui.TargetHealthIndicator;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndBag;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndClericSpells;
 import com.watabou.noosa.Camera;
 import com.watabou.noosa.Game;
 import com.watabou.noosa.audio.Music;
@@ -55,6 +58,8 @@ import spdcoop.api.Friends;
 import spdcoop.api.GameRules;
 import spdcoop.api.HeroControl;
 import spdcoop.api.HeroControls;
+import spdcoop.api.SpellSlot;
+import spdcoop.api.SpellSlots;
 import spdcoop.api.Talk;
 import spdcoop.api.Thrown;
 import spdcoop.base.tutorial.Practice;
@@ -86,6 +91,7 @@ import spdcoop.server.Carried;
 import spdcoop.server.FloorNews;
 import spdcoop.server.Fx;
 import spdcoop.server.Saves;
+import spdcoop.server.Spellbook;
 import spdcoop.server.ws.WsConnection;
 
 /**
@@ -554,6 +560,7 @@ public final class NetGame {
 		// A friend who is away is in nobody's way here either.
 		for (Messages.Party.Member m : members) if (creatures.get(m.heroId()) instanceof RtHero r && r != h) r.spdcoop$afk(m.afk());
 		stand();
+		if (reading() && GameSceneParts.showing() && !GameScene.showingWindow()) answer(question, -1); // it was closed
 		if (redecorate && GameSceneParts.showing()) {
 			redecorate = false;
 			Decor.repaint(Dungeon.level);
@@ -562,7 +569,7 @@ public final class NetGame {
 		fallen(h);
 		AttackMode mode = Settings.attackMode();
 		for (int i = 0; i < slots.length; i++) {
-			Item now = Dungeon.quickslot.getItem(i);
+			Item now = Dungeon.quickslot.getItem(i) instanceof SpellSlot ? null : Dungeon.quickslot.getItem(i); // the host knows of no spells there
 			if (now == slots[i]) continue;
 			slots[i] = now;
 			int id = now == null ? 0 : known.id(now);
@@ -729,6 +736,7 @@ public final class NetGame {
 		if (m instanceof Messages.Bag b) {
 			Carried.readBag(Dungeon.hero, b.save(), known);
 			for (int i = 0; i < slots.length; i++) slots[i] = Dungeon.quickslot.getItem(i);
+			SpellSlots.frame();
 			if (Dungeon.hero.sprite instanceof HeroSprite s) s.updateArmor();
 			Item.updateQuickslot();
 			GameScene.updateKeyDisplay();
@@ -883,7 +891,7 @@ public final class NetGame {
 				@Override public void onSelect(Integer cell) { answer(q, cell == null ? -1 : cell); }
 				@Override public String prompt() { return q.prompt(); }
 			};
-			GameScene.selectCell(q.usable().isEmpty() ? l : Friends.ask(l, q.usable().contains(2)));
+			GameScene.selectCell(q.usable().isEmpty() ? l : Friends.ask(l, Friends.Aim.of(q.usable().get(0))));
 		} else if (q.kind() == Messages.Question.KIND_ITEM) {
 			asking = GameScene.selectItem(new WndBag.ItemSelector() {
 				@Override public String textPrompt() { return q.prompt(); }
@@ -891,7 +899,8 @@ public final class NetGame {
 				@Override public void onSelect(Item item) { answer(q, item == null ? -1 : known.id(item)); }
 			});
 		} else {
-			asking = new WndQuestion(q.prompt(), q.choices(), q.usable(), choice -> answer(q, choice));
+			HolyTome tome = Spellbook.read(q.prompt()) == null ? null : Dungeon.hero.belongings.getItem(HolyTome.class);
+			asking = tome != null ? new WndClericSpells(tome, Dungeon.hero, false) : new WndQuestion(Spellbook.words(q.prompt()), q.choices(), q.usable(), choice -> answer(q, choice));
 			GameScene.show(asking);
 		}
 	}
@@ -904,6 +913,21 @@ public final class NetGame {
 		asking = null;
 		if (w != null && w.parent != null) w.hide();
 		else if (q != null && q.kind() != Messages.Question.KIND_BUTTON) GameScene.cancelCellSelector();
+	}
+
+	/** Whether the host has the spellbook open and waits for a spell. */
+	private boolean reading() { return question != null && question.kind() == Messages.Question.KIND_BUTTON && Spellbook.read(question.prompt()) != null; }
+
+	/** The spellbook was opened, or turned to the side that explains the spells, or back. */
+	public static void book(Window w) { if (current != null && current.reading()) current.asking = w; }
+
+	/** A spell was picked in the spellbook, to cast it or as the quick one. False without a host: then the game does it. */
+	public static boolean spell(ClericSpell s, boolean quick) {
+		if (current == null) return false;
+		Messages.Question q = current.question;
+		int i = current.reading() ? Spellbook.read(q.prompt()).indexOf(s.getClass().getSimpleName()) : -1;
+		if (i >= 0) current.answer(q, quick ? Spellbook.QUICK + i : i);
+		return true;
 	}
 
 	private void answer(Messages.Question q, int choice) {
@@ -1089,6 +1113,12 @@ public final class NetGame {
 
 	/** The pad and any other input mod end up here instead of at the local rules. */
 	private final class NetControl implements HeroControl {
+		@Override
+		public boolean cast(HolyTome tome, ClericSpell spell) {
+			use(tome, SpellSlot.ACTION + spell.getClass().getSimpleName(), 0);
+			return true;
+		}
+
 		@Override public void move(int dx, int dy) { if (!lookedAway()) send(new Messages.Move(Integer.signum(dx), Integer.signum(dy))); }
 		@Override public void attack(boolean pressed) { Combat.held = pressed; }
 		@Override public void target(int actorId) {
