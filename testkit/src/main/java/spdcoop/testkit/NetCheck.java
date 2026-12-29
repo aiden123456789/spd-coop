@@ -402,6 +402,8 @@ final class NetCheck {
 		// Long enough for the floor to be hunting ann, which bob's copy then has to cope with.
 		until(200, () -> false);
 		Client b = join("bob", "sesame", Protocol.VERSION);
+		// Bob has the floor already, and ann hears of him in a message of her own.
+		until(200, () -> a.world.containsKey(b.welcome.heroId()));
 		check.check("two players join one floor", server.lobby().rooms().size() == 1 && server.lobby().playerCount() == 2
 				&& a.world.containsKey(b.welcome.heroId()) && b.world.containsKey(a.welcome.heroId()),
 				"snapshot " + (a.snapshot.floor().length + a.snapshot.hero().length) + " bytes");
