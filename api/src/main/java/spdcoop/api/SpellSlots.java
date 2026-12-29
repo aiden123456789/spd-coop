@@ -5,7 +5,11 @@ import com.shatteredpixel.shatteredpixeldungeon.QuickSlot;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.ClericSpell;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.GuidingLight;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.HolyWard;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.HolyWeapon;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome;
 import com.watabou.utils.GameSettings;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -30,6 +34,8 @@ public final class SpellSlots {
 	private static String read;
 	private static String whose;
 	private static Map<Integer, SpellSlot> now = Map.of();
+	/** The run whose cleric has set out already, so that the setting need not be read again. */
+	private static String began;
 
 	private SpellSlots() {}
 
@@ -57,6 +63,7 @@ public final class SpellSlots {
 	public static void frame() {
 		Hero h = Dungeon.hero;
 		if (h == null || h.heroClass == null) return;
+		begin(h);
 		Map<Integer, SpellSlot> want = wanted();
 		boolean changed = false;
 		boolean tome = !want.isEmpty() && SpellSlot.tome(h) != null;
@@ -70,6 +77,33 @@ public final class SpellSlots {
 			changed = true;
 		}
 		if (changed) Item.updateQuickslot();
+	}
+
+	/**
+	 * A cleric who sets out has the three spells they begin with in the first slots, and not the book, which is where the game puts it.
+	 * What else was there moves on to the next free slot. Whatever the player does with the slots afterwards stays.
+	 */
+	private static void begin(Hero h) {
+		if (h.heroClass != HeroClass.CLERIC || h.lvl > 1 || run().equals(began)) return;
+		HolyTome tome = SpellSlot.tome(h);
+		if (tome == null) return; // in a network game the bag may still be on its way
+		began = run();
+		List<String> all = all();
+		if (all.stream().anyMatch(s -> s.startsWith(began))) return;
+		all.add(began + "start=" + tome.getClass().getSimpleName());
+		write(all);
+		int at = Dungeon.quickslot.getSlot(tome);
+		if (at < 0) return; // somebody has changed it already
+		Dungeon.quickslot.clearSlot(at);
+		List<ClericSpell> first = List.of(GuidingLight.INSTANCE, HolyWeapon.INSTANCE, HolyWard.INSTANCE);
+		List<Item> others = new ArrayList<>();
+		for (int i = 0; i < first.size(); i++) {
+			Item there = Dungeon.quickslot.getItem(i);
+			if (there != null && !(there instanceof SpellSlot)) others.add(there);
+			put(i, first.get(i));
+		}
+		for (int i = first.size(); i < QuickSlot.SIZE && !others.isEmpty(); i++) if (Dungeon.quickslot.getItem(i) == null) Dungeon.quickslot.setSlot(i, others.remove(0));
+		Item.updateQuickslot();
 	}
 
 	private static Map<Integer, SpellSlot> wanted() {

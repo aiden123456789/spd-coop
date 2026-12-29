@@ -5,7 +5,6 @@ import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.ClericSpell;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
-import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSprite;
 import com.shatteredpixel.shatteredpixeldungeon.ui.HeroIcon;
 import com.shatteredpixel.shatteredpixeldungeon.ui.IconButton;
@@ -21,8 +20,9 @@ public final class WndSpellSlot extends Window {
 	/** The book itself is on its way to the slot, so nobody has to be asked again. */
 	public static boolean whole;
 
+	private final SpellPages pages = new SpellPages(this, false);
+
 	public WndSpellSlot(int slot, Item tome) {
-		SpellPages pages = new SpellPages();
 		for (int tier = 1; tier <= Talent.MAX_TALENT_TIERS; tier++) {
 			for (ClericSpell s : ClericSpell.getSpellList(Dungeon.hero, tier)) {
 				Pick b = new Pick(slot, s);
@@ -34,7 +34,6 @@ public final class WndSpellSlot extends Window {
 		IconTitle title = new IconTitle(new ItemSprite(tome), "Which Spell For Quickslot " + (slot + 1) + "?");
 		title.setRect(0, 0, w, 0);
 		add(title);
-		float y = pages.place(this, title.bottom() + 4);
 		RedButton all = new RedButton("The Whole Book") {
 			@Override
 			protected void onClick() {
@@ -47,10 +46,11 @@ public final class WndSpellSlot extends Window {
 				}
 			}
 		};
-		all.setRect(0, y, w, 16);
 		add(all);
-		resize(w, (int) Math.ceil(PixelScene.align(all.bottom())));
+		pages.open(title.bottom() + 4, null, all, null);
 	}
+
+	@Override public void onBackPressed() { if (!pages.back()) super.onBackPressed(); }
 
 	private final class Pick extends IconButton {
 		private final int slot;
