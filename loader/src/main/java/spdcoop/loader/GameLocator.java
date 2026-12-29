@@ -11,7 +11,6 @@ import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
@@ -81,10 +80,10 @@ final class GameLocator {
 		}
 	}
 
-	/** Looks for the game in a folder: its jar, or one of the official downloads, unpacked. Null if there is none that works. */
-	static Game beside(Path folder) { return beside(folder, new HashSet<>()); }
-
-	/** The same for looking again and again: {@code refused} keeps what was looked at and is not the game, until it changes. */
+	/**
+	 * Looks for the game in a folder: its jar, or one of the official downloads, unpacked. Null if there is none that works.
+	 * For looking again and again, {@code refused} keeps what was looked at and is not the game, until it changes.
+	 */
 	static Game beside(Path folder, Set<String> refused) {
 		if (folder == null) return null;
 		List<Path> all = new ArrayList<>();

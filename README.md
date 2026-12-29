@@ -33,15 +33,27 @@ game code, art or sound, and the repo rules check fails if any of it leaks into 
 
 ### Playing
 
-Install [Java 17 or newer](https://adoptium.net), and open `spd-coop-<version>.jar`. It is one file for Windows, macOS and Linux. The first start asks which mods you want, all of them
+Unzip the download for your system and open `spd-coop` in it. It has its own Java, so there is nothing to install:
+
+| Download | For |
+|---|---|
+| `spd-coop-<version>-Windows.zip` | Windows 10 and 11 |
+| `spd-coop-<version>-macOS-Apple.zip` | Macs with an Apple chip |
+| `spd-coop-<version>-macOS-Intel.zip` | Macs with an Intel chip |
+| `spd-coop-<version>-Linux.zip` | 64-bit Linux; the program is `bin/spd-coop` |
+| `spd-coop-<version>-Java.jar` | Any of these with [Java 17 or newer](https://adoptium.net) installed |
+
+The first start asks which mods you want, all of them
 ticked. If the game is not beside it, **Download** gets it from its official release page, and **Browse** takes a copy you have. Later it starts at once. **Hold Shift** while it starts to choose again, or click "Mods Installed" on the title screen, where a change can restart the game.
 
 A mod needs others sometimes: switching it on switches those on too, and switching one off takes along what needs it.
 Mods made by others go into the `mods` folder that "Open Mods Folder" shows. It is in `%APPDATA%\.spdcoop\launcher` on Windows,
 `~/Library/Application Support/spd-coop-launcher` on a Mac and `~/.local/share/.spdcoop/launcher` on Linux, with the logs and the settings of the start.
 
+On Windows the first start may be stopped, because the program is not signed: click More info, then Run anyway.
+
 On a Mac:
-- The first try to open the jar is refused, because it is not signed. Go to System Settings, Privacy & Security, and choose Open Anyway.
+- The first try to open it is refused, because it is not signed. Go to System Settings, Privacy & Security, and choose Open Anyway.
 - Players in split-screen get windows of their own beside each other, not one window for all.
 - Switch 2 controllers may not work.
 
@@ -79,8 +91,8 @@ desktop jar:
 | `./gradlew verify` | Unit tests, headless play, and the no-game-files check - run it before committing |
 | `./gradlew runGame` | Starts the game with the mods |
 | `./gradlew headlessCheck` | Bot soaks on the real rules, no window (`-Pdeep=10` for a longer run) |
-| `./gradlew releaseJar` | Builds the jar that players download, in `dist/` |
-| `./gradlew distWindows` | Builds a Windows zip with its own Java, not part of a release |
+| `./gradlew releaseJar` | Builds the jar that players with Java download, in `dist/` |
+| `./gradlew releaseApp` | Builds the app for the system it runs on, with its own Java, in `dist/` |
 | `./gradlew distWindowsServer` | Builds the dedicated server's download |
 | `tools/try-windows.ps1 -Game <folder>` | Starts the player download and checks the window |
 | `tools/try-server.ps1 -Game <folder>` | Starts the server download and types at it |
@@ -92,7 +104,7 @@ the per-phase log.
 ### Releasing
 
 GitHub builds and tries every push to `main` and `brandon` on Windows, Linux and both kinds of Mac (`.github/workflows/build.yml`). To release:
-set the version in `build.gradle`, push that, and push a tag of the same version with a v, like `v0.4.0`. GitHub makes a **draft** with the jar.
+set the version in `build.gradle`, push that, and push a tag of the same version with a v, like `v0.4.0`. GitHub makes a **draft** with the apps and the jar.
 Players see it, and the game tells them about it, once somebody publishes the draft.
 
 ## Changing the game
@@ -102,4 +114,4 @@ injections over `@Overwrite`. Never copy a game class into this repo; `verify` f
 
 Licence: GPL-3.0-or-later, like the game. This is an unofficial mod.
 
-The release jar carries Fabric Loader and Mixin, ASM, and JNA. The controller mod carries SDL 3 (zlib licence) and, on Windows, [libusb](https://github.com/libusb/libusb) (LGPL 2.1, unchanged; its licence is beside it in the jar).
+The apps carry a [Temurin](https://adoptium.net) Java 17 (GPL 2 with the Classpath Exception; its licences are in the folder `legal` of its `runtime`). The release jar carries Fabric Loader and Mixin, ASM, and JNA. The controller mod carries SDL 3 (zlib licence) and, on Windows, [libusb](https://github.com/libusb/libusb) (LGPL 2.1, unchanged; its licence is beside it in the jar).

@@ -101,8 +101,8 @@ class GameLocatorTest {
 	void nothingBesideThatWorksIsNull() throws IOException {
 		Files.writeString(dir.resolve("small.jar"), "not the game");
 		Files.writeString(Files.createDirectories(dir.resolve("old/app")).resolve("desktop-1.0.jar"), "another version");
-		assertNull(GameLocator.beside(dir));
-		assertNull(GameLocator.beside(dir.resolve("gone")));
+		assertNull(GameLocator.beside(dir, new java.util.HashSet<>()));
+		assertNull(GameLocator.beside(dir.resolve("gone"), new java.util.HashSet<>()));
 		java.util.Set<String> refused = new java.util.HashSet<>();
 		assertNull(GameLocator.beside(dir, refused));
 		assertEquals(1, refused.size());

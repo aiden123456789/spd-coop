@@ -1438,6 +1438,15 @@ Measured in the same short run (title, standing, walking, ten rats, the bag) wit
 - Checks: `DownloadTest`, `GameLocatorTest`; the picker off the screen with a real download, a game that is put there later, and closing it halfway;
   Back, Esc, Stay and Quit on the title in a hidden window. Not with a real controller.
 
+### Apps with their own Java, 2026-12-28 (branch `brandon`)
+
+- `./gradlew releaseApp` makes an app of the release jar with `jpackage`, as the original game does, for the system it runs on. GitHub makes all four
+  and tries them, beside the jar, which is now called `-Java.jar`. `distWindows` is gone.
+- Its Java keeps `bin/java`, unlike the original's: the launcher starts the game, hosts and split-screen with it.
+- `Places`: an app looks for the game in its own folder and the one around it, and downloads it into the launcher's folder, so that a newer app finds it.
+- The icon is drawn by `tools/Icon`, since the repo holds no pictures.
+- The Mac's app is signed by nobody (`codesign --sign -`), but whole: a Mac calls it damaged otherwise. A Mac takes no version 0.x, so inside it is 1.0.
+
 ### To try with a real controller
 
 1. Inventory: L2 and R2 go between quick items, worn and bag; L1 and R1 change the bag.

@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -21,8 +22,6 @@ public final class Launch {
 	private static final String QUIET = "--quiet";
 	private static final long SHIFT_MILLIS = 1000, WINDOW_SECONDS = 3;
 	private static final String LOG = "logs/start.log";
-	/** Where a downloaded game goes if it cannot be put beside the release jar. */
-	private static final String GAME = "game";
 
 	private Launch() {}
 
@@ -44,8 +43,8 @@ public final class Launch {
 		CompletableFuture<Boolean> shift = quiet ? CompletableFuture.completedFuture(false) : watch(window);
 
 		GameLocator.Game game = GameLocator.remembered(home);
-		if (game == null) game = GameLocator.beside(beside);
-		if (game == null) game = GameLocator.beside(home.resolve(GAME));
+		Places places = Places.of(System.getProperty(Places.APP), System.getProperty("os.name"), beside, home);
+		if (game == null) game = places.find(new HashSet<>());
 		boolean first = !Files.exists(home.resolve(ModChoice.FILE));
 		if (!quiet && (first || game == null || shift.join())) {
 			window.close();
@@ -53,11 +52,11 @@ public final class Launch {
 			List<Requirements.Mod> mods = new ArrayList<>(Requirements.read(home.resolve("mods")));
 			mods.addAll(Requirements.read(files.resolve("mods")));
 			game = Picker.ask(game, new ModChoice(mods, home.resolve(ModChoice.FILE), ModChoice.read(home.resolve(ModChoice.FILE))), home.resolve("mods"),
-					List.of(beside, home.resolve(GAME)));
+					places);
 			if (game == null) System.exit(0); // closed
 		}
 		if (game == null) {
-			System.err.println("No game found in " + beside);
+			System.err.println("No game found in " + places.look());
 			System.exit(2);
 		}
 		GameLocator.remember(game, home);

@@ -12,7 +12,6 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -44,8 +43,7 @@ final class Picker {
 	private final Map<String, JCheckBox> ticks = new LinkedHashMap<>();
 	private final ModChoice choice;
 	private final CompletableFuture<GameLocator.Game> done = new CompletableFuture<>();
-	/** Where a game is looked for, and put. */
-	private final List<Path> folders;
+	private final Places places;
 	private final Set<String> refused = new HashSet<>();
 	private final Timer look = new Timer(LOOK_MILLIS, e -> look());
 	private boolean looking;
@@ -53,9 +51,9 @@ final class Picker {
 	private Thread downloading;
 	private GameLocator.Game game;
 
-	private Picker(GameLocator.Game found, ModChoice choice, Path mods, List<Path> folders) {
+	private Picker(GameLocator.Game found, ModChoice choice, Path mods, Places places) {
 		this.choice = choice;
-		this.folders = folders;
+		this.places = places;
 		JPanel all = new JPanel(new BorderLayout(0, EDGE));
 		all.setBorder(BorderFactory.createEmptyBorder(EDGE, EDGE, EDGE, EDGE));
 
@@ -139,11 +137,11 @@ final class Picker {
 	}
 
 	/** Waits for the player. Null if they closed the window. */
-	static GameLocator.Game ask(GameLocator.Game found, ModChoice choice, Path mods, List<Path> folders) {
+	static GameLocator.Game ask(GameLocator.Game found, ModChoice choice, Path mods, Places places) {
 		CompletableFuture<Picker> open = new CompletableFuture<>();
 		SwingUtilities.invokeLater(() -> {
 			try {
-				open.complete(new Picker(found, choice, mods, folders));
+				open.complete(new Picker(found, choice, mods, places));
 			} catch (RuntimeException | Error e) {
 				open.completeExceptionally(e);
 			}
@@ -170,7 +168,7 @@ final class Picker {
 			GameLocator.Game got = null;
 			String wrong = null;
 			try {
-				got = GameLocator.check(d.into(folders, part -> SwingUtilities.invokeLater(() -> bar.setValue((int) (part * 100)))));
+				got = GameLocator.check(d.into(places.put(), part -> SwingUtilities.invokeLater(() -> bar.setValue((int) (part * 100)))));
 			} catch (IOException | GameLocator.NotFound | InterruptedException | RuntimeException e) {
 				wrong = e.getMessage() == null ? "There is no connection." : e.getMessage();
 			}
@@ -210,9 +208,7 @@ final class Picker {
 		if (game != null || download != null || looking) return;
 		looking = true;
 		new Thread(() -> {
-			GameLocator.Game found = null;
-			for (Path f : folders) if (found == null) found = GameLocator.beside(f, refused);
-			GameLocator.Game g = found;
+			GameLocator.Game g = places.find(refused);
 			SwingUtilities.invokeLater(() -> {
 				looking = false;
 				if (g != null && game == null && download == null) game(g);

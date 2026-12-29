@@ -133,7 +133,7 @@ From `docs/progress.md`, still open:
 | `./gradlew verify` | Unit tests of every module, the headless play gate, and the no-game-files repo rules |
 | `./gradlew headlessCheck` | Bots play the real rules with no window (deeper soak: `-Pdeep=10`) |
 | `./gradlew runGame` | Starts the game with the mods |
-| `./gradlew distWindows` | Builds the player download in `dist/` |
+| `./gradlew releaseApp` | Builds the app for this system, with its own Java, in `dist/` |
 | `./gradlew distWindowsServer` | Builds the dedicated server's download |
 | `tools/try-windows.ps1 -Game <folder>` | Starts the player download and checks the window |
 | `tools/try-server.ps1 -Game <folder>` | Starts the server download with two games and types at it |

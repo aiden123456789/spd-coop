@@ -65,7 +65,7 @@ public final class Main {
 
 	/**
 	 * The packaged game runs without a console, so its output (including any crash) would be lost.
-	 * Copy everything it prints to a file next to start.bat, for bug reports.
+	 * Copy everything it prints to a file in the folder it runs in, for bug reports.
 	 */
 	private static void keepLog(Path file) {
 		try {
