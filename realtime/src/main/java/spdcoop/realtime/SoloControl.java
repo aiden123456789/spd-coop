@@ -46,7 +46,7 @@ public final class SoloControl implements HeroControl {
 	@Override public void rangedWheel() { RangedWheel.open(); }
 	@Override public boolean rangedAims() { return Ranged.aims(); }
 	@Override public boolean locksOn() { return Ranged.locksOn(); }
-	@Override public boolean classItem() { return ClassButton.press(); }
+	@Override public boolean classItem(String button) { return ClassButton.press(button); }
 	@Override public void attackMode(AttackMode mode) { Settings.attackMode(mode); }
 	@Override public AttackMode attackMode() { return Settings.attackMode(); }
 	@Override public boolean realTime() { return RealTime.active(); }

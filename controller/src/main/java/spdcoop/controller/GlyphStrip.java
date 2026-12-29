@@ -68,19 +68,16 @@ public final class GlyphStrip extends Group {
 			made = "";
 			return;
 		}
-		List<PadTips.Tip> tips = tips();
+		List<Row> tips = rows(tips());
 		PadNames.Family family = Pads.family(d);
 		StringBuilder now = new StringBuilder(d.profile()).append(family);
-		for (PadTips.Tip t : tips) {
-			now.append(t.off() ? '~' : '|').append(t.label());
-			for (PadAction a : t.buttons()) now.append(' ').append(Pads.input(a));
-		}
+		for (Row t : tips) now.append(t.off() ? '~' : '|').append(t.label()).append(' ').append(t.inputs());
 		if (now.toString().equals(made)) return;
 		made = now.toString();
 		build(tips, family, d.known());
 	}
 
-	private void build(List<PadTips.Tip> tips, PadNames.Family family, boolean known) {
+	private void build(List<Row> tips, PadNames.Family family, boolean known) {
 		clear();
 		ColorBlock back = new ColorBlock(PixelScene.uiCamera.width, HEIGHT, 0xAA000000);
 		back.y = bottom - HEIGHT;
@@ -89,11 +86,11 @@ public final class GlyphStrip extends Group {
 		List<RenderedTextBlock> labels = new ArrayList<>();
 		List<Float> widths = new ArrayList<>();
 		List<Boolean> off = new ArrayList<>();
-		for (PadTips.Tip t : tips) {
+		for (Row t : tips) {
 			List<PadGlyph> row = new ArrayList<>();
 			float w = 0;
-			for (PadAction a : t.buttons()) {
-				PadGlyph g = PadGlyph.of(Pads.input(a), family, known);
+			for (String in : t.inputs()) {
+				PadGlyph g = PadGlyph.of(in, family, known);
 				if (g == null) continue;
 				row.add(g);
 				w += g.width() + 1;
@@ -127,6 +124,28 @@ public final class GlyphStrip extends Group {
 			add(label);
 			x += 1 + label.width() + GAP;
 		}
+	}
+
+	/** What some buttons do, by their names in the button map. */
+	private record Row(String label, List<String> inputs, boolean off) {}
+
+	/** With the items that the player has put on other buttons, after the ability button. */
+	private static List<Row> rows(List<PadTips.Tip> tips) {
+		List<Row> out = new ArrayList<>();
+		int after = -1;
+		for (PadTips.Tip t : tips) {
+			out.add(new Row(t.label(), t.buttons().stream().map(Pads::input).toList(), t.off()));
+			if (t.buttons().contains(PadAction.MODE)) after = out.size();
+		}
+		PadTips.Place place = place();
+		if (place != PadTips.Place.WALKING && place != PadTips.Place.CURSOR && place != PadTips.Place.SLOT) return out;
+		if (after < 0) after = Math.min(1, out.size());
+		for (String button : AbilityChoice.buttons(Dungeon.hero)) {
+			if (!Pads.free(button)) continue;
+			Item item = AbilityChoice.item(Dungeon.hero, button);
+			out.add(after++, new Row(item == null ? "None left" : Messages.titleCase(item.name()), List.of(button), item == null));
+		}
+		return out;
 	}
 
 	private static List<PadTips.Tip> tips() {

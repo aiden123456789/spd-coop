@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 /** What every button does in each place, for the picture of the controller: whatever the player has set, and not a fixed text. */
 public final class PadWords {
@@ -22,12 +24,15 @@ public final class PadWords {
 	 * One line of a label.
 	 *
 	 * @param extra what the button does besides, or when it is held
-	 * @param action what it belongs to, and {@code place} which of its buttons this is
+	 * @param action what it belongs to, and {@code place} which of its buttons this is. Null for a button that has an item of the player's choice
 	 * @param changed the player has given it this button
 	 */
 	public record Line(String text, boolean extra, PadAction action, int place, boolean changed) {}
 
 	private static final String[] WAYS = {"up", "down", "left", "right"};
+
+	/** What a controller that nobody knows may have for buttons. */
+	private static final List<String> INPUTS = Stream.concat(IntStream.range(0, 12).mapToObj(i -> "b" + i), Stream.of("h0u", "h0d", "h0l", "h0r")).toList();
 
 	private PadWords() {}
 
@@ -88,7 +93,21 @@ public final class PadWords {
 			case PadArt.PAD -> add(out, page, map, known, rules, List.of("b11", "b12", "b13", "b14"), "");
 			default -> add(out, page, map, known, rules, List.of(key), "");
 		}
+		if (page == Page.DUNGEON) switch (key) {
+			case PadArt.LEFT -> free(out, map, known, "b7", "press: ");
+			case PadArt.RIGHT -> free(out, map, known, "b8", "press: ");
+			case PadArt.PAD -> { for (int i = 0; i < WAYS.length; i++) free(out, map, known, "b" + (11 + i), WAYS[i] + ": "); }
+			default -> free(out, map, known, key, "");
+		}
 		return out;
+	}
+
+	/** A button that does nothing else is for an item. */
+	private static void free(List<Line> out, PadMap map, boolean known, String key, String how) {
+		boolean free = known ? map.free(key) : INPUTS.stream().anyMatch(in -> key.equals(plain(in, false, null)) && map.free(in));
+		if (!free) return;
+		out.add(new Line(how + "Your item", !how.isEmpty(), null, 0, false));
+		out.add(new Line("hold: Choose", true, null, 0, false));
 	}
 
 	private static void stick(List<Line> out, Page page, PadMap map, boolean known, Rules rules, String across, String down, String press) {

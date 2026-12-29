@@ -5,6 +5,7 @@ import com.shatteredpixel.shatteredpixeldungeon.GamesInProgress;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Haste;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MindVision;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
@@ -13,6 +14,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.RotLasher;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.CloakOfShadows;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHaste;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHealing;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfMindVision;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Dagger;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Greatsword;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MeleeWeapon;
@@ -417,6 +419,23 @@ final class TurnCheck {
 		Dungeon.seed++;
 		boolean runs = !AbilityChoice.made(hero);
 		Dungeon.seed--;
+		// Any other button has one of its own, and nothing to begin with.
+		boolean empty = !ClassButton.press("b17") && ClassItem.onButton(hero, "b17") == null;
+		PotionOfMindVision sight = new PotionOfMindVision();
+		sight.identify();
+		sight.collect();
+		AbilityChoice.choose(hero, "b17", sight);
+		boolean apart = ClassItem.onButton(hero) == more && ClassItem.onButton(hero, "b17") == sight && ClassItem.onButton(hero, "b1") == null && AbilityChoice.buttons(hero).equals(java.util.List.of("b17"));
+		hero.spendAndNext(1); // busy: it has to wait
+		RealTime.tick();
+		ClassButton.press("b17");
+		for (int i = 0; i < 80; i++) {
+			RealTime.tick();
+			QuickKeys.frame(RealTime.DT, n -> { if (n == QuickKeys.CLASS_ITEM) ClassButton.again(); });
+		}
+		boolean seen = hero.buff(MindVision.class) != null && ClassItem.onButton(hero, "b17") == null && more.quantity() == 1;
+		AbilityChoice.choose(hero, "b17", null);
+		r.check("a button that does nothing else can have an item of its own", empty && apart && seen && AbilityChoice.buttons(hero).isEmpty(), empty + " " + apart + " " + seen);
 		AbilityChoice.choose(hero, null);
 		boolean back = ClassItem.onButton(hero) == cloak;
 		hero.heroClass = HeroClass.WARRIOR;
@@ -491,7 +510,7 @@ final class TurnCheck {
 		boolean still = hero.invisible > 0;
 		for (int i = 0; i < 80; i++) {
 			RealTime.tick();
-			QuickKeys.frame(RealTime.DT, n -> { if (n == QuickKeys.CLASS_ITEM) ClassButton.press(); });
+			QuickKeys.frame(RealTime.DT, n -> { if (n == QuickKeys.CLASS_ITEM) ClassButton.again(); });
 		}
 		r.check("the ability button uses the rogue's cloak, now or when the hero is free", none && used && hidden && still && hero.invisible == 0,
 				none + " " + used + " " + hidden + " " + still + " " + hero.invisible);

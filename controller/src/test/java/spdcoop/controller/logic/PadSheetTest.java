@@ -70,7 +70,7 @@ class PadSheetTest {
 		assertEquals("Hero and talents", now.text());
 		assertTrue(now.changed());
 		m.clear(PadAction.HERO, 0);
-		assertEquals(List.of(), words(Page.DUNGEON, "b2", m, true, RULES));
+		assertEquals(List.of("Your item", "hold: Choose"), words(Page.DUNGEON, "b2", m, true, RULES));
 	}
 
 	@Test
