@@ -28,6 +28,8 @@ public interface Sdl3 extends Library {
 	void SDL_CloseGamepad(Pointer gamepad);
 	byte SDL_GamepadConnected(Pointer gamepad);
 	String SDL_GetGamepadName(Pointer gamepad);
+	/** The joystick below it, which goes with the gamepad. */
+	Pointer SDL_GetGamepadJoystick(Pointer gamepad);
 	int SDL_GetGamepadType(Pointer gamepad);
 	/** The type of the device itself, whatever its button mapping says. */
 	int SDL_GetRealGamepadType(Pointer gamepad);

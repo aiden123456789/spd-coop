@@ -47,6 +47,8 @@ public final class WndPadLayout extends Window {
 	private final int tabsLeft, tabsRight;
 	private final SmartTexture texture;
 	private final List<RenderedTextBlock> words = new ArrayList<>();
+	/** The line at the bottom. */
+	private final RenderedTextBlock text;
 
 	private Set<String> lit = Set.of();
 	private float[] tilt = new float[4];
@@ -104,7 +106,7 @@ public final class WndPadLayout extends Window {
 		for (PadSheet.Text t : s.texts) word(t);
 
 		String close = "Hold " + PadNames.of(map.input(PadAction.BACK, 0), family, known) + " to close.";
-		RenderedTextBlock text = PixelScene.renderTextBlock(note != null ? note : its == null ? "This controller doesn't say what it is, so this is a guess. " + close
+		text = PixelScene.renderTextBlock(note != null ? note : its == null ? "This controller doesn't say what it is, so this is a guess. " + close
 				: wide ? close + " Click a label to change its button." : close, 6);
 		text.maxWidth(across);
 		text.hardlight(0xC8C8C0);
@@ -123,6 +125,15 @@ public final class WndPadLayout extends Window {
 			s.button("b10", tabsRight + 6, TABS_Y + 2);
 		}
 		return s;
+	}
+
+	/** A button that the picture does not have. */
+	private void say(String input) {
+		String words = PadNames.of(input, family, known) + " is not in the picture." + (Pads.free(input) ? " Hold it in the dungeon to put an item on it." : "");
+		if (words.equals(text.text())) return;
+		text.text(words);
+		text.setPos((across - text.width()) / 2, text.top());
+		PixelScene.align(text);
 	}
 
 	private void paint(PadSheet s) {
@@ -189,6 +200,7 @@ public final class WndPadLayout extends Window {
 				if (e.getValue() >= PadReader.UP) now.add(in.charAt(1) < '2' ? PadArt.LEFT : PadArt.RIGHT);
 			} else if (!in.isEmpty() && e.getValue() >= PadReader.DOWN) {
 				boolean pads = in.matches("b1[1-4]");
+				if (!pads && !labels.containsKey(in) && !in.equals("b7") && !in.equals("b8")) say(in);
 				now.add(pads ? PadArt.PAD : in);
 				boolean pages = labels.containsKey("b9") ? in.equals("b9") || in.equals("b10") : pads;
 				left |= pages && (in.equals("b9") || in.equals("b13"));

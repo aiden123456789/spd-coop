@@ -51,6 +51,7 @@ public final class GlyphArt {
 			if (n >= 4) return trigger(PadNames.trigger(n == 4, family));
 			return stick(n < 2 ? "L" : "R", n % 2 == 1 ? end == '-' ? 0 : 1 : end == '-' ? 2 : 3);
 		}
+		if (n >= ExtraButtons.FIRST) return key("BTN " + (n - ExtraButtons.FIRST + 1));
 		if (n < 4) return face(n, family);
 		if (n >= 11 && n <= 14) return pad(n - 11);
 		return switch (n) {

@@ -960,7 +960,10 @@ Not checked: two computers, the firewall prompt.
 - Free from the start are the left upper paddle, the share button and the touchpad. Any other is once it is cleared in the button settings, the
   D-pad too, as the stick still walks. Not the button with the maker's sign, which Windows and Steam use.
 - The row along the bottom shows them with their items, and the picture of the controller says "Your item".
-- Checks: `FreeButtonsTest`, `TurnCheck`. Not tried with a controller.
+- Buttons that SDL knows no name for, such as some on the back, go by number from 100 on (`ExtraButtons`). "Show Controller" names one that is
+  not in its picture, and the log says how many there are. Windows itself tells programs of 11 buttons on anything that it takes for an Xbox
+  controller, so back buttons of those stay unseen, unless the controller can be switched to another mode.
+- Checks: `FreeButtonsTest`, `ExtraButtonsTest`, `TurnCheck`. The first part worked on a real controller; the numbered buttons are not tried.
 
 ## What is left
 
