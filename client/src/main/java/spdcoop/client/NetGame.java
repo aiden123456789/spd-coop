@@ -125,6 +125,8 @@ public final class NetGame {
 	/** The creatures seen walking, and when their last step was still going on. */
 	private final Map<Char, Float> walking = new HashMap<>();
 	private final Astray astray = new Astray();
+	/** The floor or who is on it has changed, and pictures that show it may be out of date. */
+	private boolean redecorate;
 	private Carried.Known known = new Carried.Known();
 	/** What the host said that this window has not acted on yet. */
 	private final Deque<byte[]> inbox = new ArrayDeque<>();
@@ -552,6 +554,10 @@ public final class NetGame {
 		// A friend who is away is in nobody's way here either.
 		for (Messages.Party.Member m : members) if (creatures.get(m.heroId()) instanceof RtHero r && r != h) r.spdcoop$afk(m.afk());
 		stand();
+		if (redecorate && GameSceneParts.showing()) {
+			redecorate = false;
+			Decor.repaint(Dungeon.level);
+		}
 		if (GameSceneParts.showing()) astray.check(creatures.values(), RealTime.replicaTime);
 		fallen(h);
 		AttackMode mode = Settings.attackMode();
@@ -924,6 +930,7 @@ public final class NetGame {
 	/** The floor itself moved under this one: doors, traps, plants, gas, fire and custom tiles. */
 	private void floor(byte[] save) throws IOException {
 		FloorNews.Changes ch = FloorNews.read(save, Dungeon.level);
+		redecorate = true;
 		if (!GameSceneParts.showing()) return;
 		GameSceneParts.showGas(Dungeon.level.blobs.values());
 		// A quarter of the floor or more changed: redraw everything; otherwise just the cells.
@@ -947,6 +954,7 @@ public final class NetGame {
 			if (c == null || !inside(c.pos)) throw new IOException("bad arrival");
 			creatures.put(d.entityId(), c);
 			if (c instanceof Mob m) {
+				redecorate = true; // a pylon, for example
 				GameScene.add(m);
 			} else if (c instanceof Hero h) {
 				Actor.add(h);
@@ -995,6 +1003,7 @@ public final class NetGame {
 				creatures.remove(d.entityId());
 				walking.remove(c);
 				remove(c);
+				redecorate = true;
 			}
 			default -> { }
 		}

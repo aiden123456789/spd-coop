@@ -1054,6 +1054,9 @@ Not checked: two computers, the firewall prompt.
   DM-300, guards' chains and more. `FxPushMixin` lands it at once, with the thrown hero or whoever threw it as the current hero.
 - **A `Delayer` never ended on the host** (`Stage.Effects.finish` only told a listener, and these override `onComplete`). Mining
   beside a crystal held the hero for 3 s (`STUCK_AFTER`), Wild Magic fired one wand, and Feint's image did not strike.
+- The gate behind the DM-300 looked shut on the screens after it had opened, and so did the way out behind Yog. The game paints
+  these pictures again by its rules, which only run on the host. Windows do it now whenever the floor or who is on it changes
+  (`Decor`), which also covers the wires and pylons of the DM-300.
 - Frost picked a second potion or piece of meat to freeze in the window of whoever was frozen (`Carried.attach`).
 - Gone through for the same faults and found right: bolts, thrown items, chains, lightning, jumps, the special attacks of all
   monsters, and creatures the rules move by themselves (teleports, summoning, warps).
