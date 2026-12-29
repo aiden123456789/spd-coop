@@ -1074,6 +1074,9 @@ Not checked: two computers, the firewall prompt.
 - A single spell can be in a quickslot. Whoever puts the tome into one is asked which (`WndSpellSlot`). `SpellSlot` is an item that only
   the slots of this window know; `SpellSlots` keeps them in the settings for each hero of each run and puts them back after a load or
   news of the bag. The host gets a `UseItem` of the tome with the action `SPELL:` and the name.
+- The book opens on four buttons, one for each kind, and each leads to a page with the spells of that kind only. Back goes to the four
+  buttons, and from there out of the book (`SpellPages`). The question for a quickslot goes the same way.
+- A cleric sets out with Guiding Light, Holy Weapon and Holy Ward in the first three slots in place of the book (`SpellSlots.begin`).
 - What helps allies locks on to them (`Friends.Aim`): the other players first, then allies, then the hero. Bless, Lay on Hands (within
   reach), Mnemonic Prayer, Hallowed Ground, the Power of Many, healing, holy, adrenaline and cleansing darts. The wand of transfusion
   goes to a friend who is hurt, else to an enemy. Where a thing also works on enemies, those come after the friends.
