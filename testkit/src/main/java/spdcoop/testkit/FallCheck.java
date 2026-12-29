@@ -247,6 +247,7 @@ final class FallCheck {
 		Heap pack = l.heaps.get(fell);
 		check.check("after ten seconds they get up at the stairs with half their health", up && ha.isAlive() && ha.HP >= ha.HT / 2 && ha.HP <= ha.HT / 2 + 5 && l.distance(ha.pos, stairs) <= 1
 				&& ha.ready && a.respawn == 0 && differs() == null, "HP " + ha.HP + " of " + ha.HT + ", " + differs());
+		check.check("they are told how many extra lives are left", a.lines.stream().anyMatch(x -> x.contains("Extra lives left: 2 of 3")), "" + a.lines);
 		boolean[] kept = {false};
 		room.withHero(ha, () -> kept[0] = ha.belongings.weapon() != null && ha.belongings.armor() != null && ha.belongings.getItem(PotionOfHealing.class) == null);
 		check.check("they keep weapon and armour, and the rest waits in a backpack", kept[0] && ha.buff(LostInventory.class) != null && pack != null && pack.peek() instanceof LostBackpack
@@ -595,6 +596,41 @@ final class FallCheck {
 				String.format("saved at %.1f, went on at %.1f, now %.1f, %s", clock, began, rb.clock(), differs()));
 
 		lost(ra, na, a2, b2, nb);
+	}
+
+	/** Nobody gets up alone, a friend can still help, and when both have fallen it is over. */
+	void hardcore() throws Exception {
+		Settings.difficulty(Difficulty.HARDCORE);
+		NetCheck.Client a = join("ann", "WARRIOR"), b = join("bob", "MAGE");
+		Hero h1 = hero(a), h2 = hero(b);
+		Room first = room(h1.id());
+		StairsCheck.calm(first);
+		send(first, h2, 2);
+		until(200, () -> b.snapshot.depth() == 2);
+		int at = a.floors;
+		a.respawn = -1;
+		first.withHero(h1, () -> h1.damage(5000, new Gold()));
+		boolean lies = !until(500, () -> a.floors > at) && a.respawn == 0 && !h1.isAlive();
+		server.help("ann");
+		boolean helped = until(100, h1::isAlive);
+		check.check("in hardcore nobody gets up at the stairs, and a friend can still help", lies && helped, lies + ", " + helped);
+		server.difficulty(Difficulty.EASY);
+		until(20, () -> false);
+		boolean stays = Settings.difficulty() == Difficulty.HARDCORE;
+		for (NetCheck.Client c : clients) c.conn.close(1000, "");
+		clients.clear();
+		server.close();
+		Settings.difficulty(Difficulty.NORMAL);
+		server = open(true);
+		check.check("a hardcore run stays one, also from its save", stays && Settings.difficulty() == Difficulty.HARDCORE, "" + stays);
+		NetCheck.Client a3 = join("ann", "WARRIOR"), b3 = join("bob", "MAGE");
+		Hero g1 = hero(a3), g2 = hero(b3);
+		room(g1.id()).withHero(g1, () -> g1.damage(5000, new Gold()));
+		room(g2.id()).withHero(g2, () -> g2.damage(5000, new Gold()));
+		boolean said = until(40, () -> a3.lines.stream().anyMatch(l -> l.contains("Game over")));
+		boolean over = !Files.exists(SAVE) && until(500, () -> hero(a3) != g1 && hero(b3) != g2 && b3.snapshot.depth() == 1);
+		check.check("when everyone has fallen in hardcore the game is over", said && over, said + ", " + over + " " + a3.lines);
+		Settings.difficulty(Difficulty.NORMAL);
 	}
 
 	/** Easy keeps everything; a boss floor gives no returns; and when nobody is left the run is over. */

@@ -157,7 +157,7 @@ A hero with no health left lies where they fell. They are out of the turn order,
   and then they are back at the stairs with half their health, up to 3 times in a run. On Normal they keep
   their weapon and armour, and the rest waits in a backpack that only they can pick up. On Easy they keep
   everything.
-- On a boss floor, or with no returns left, only a friend can help.
+- On a boss floor, or with no extra lives left, or in Hardcore, only a friend can help.
 - A body moves to the nearest floor when the ground under it falls in or becomes a wall.
 - A blessed ankh works at once, and a plain one asks what to keep, as in the original.
 - When everybody has fallen and nobody can get up, the run is lost. Its save is deleted, and 10 seconds

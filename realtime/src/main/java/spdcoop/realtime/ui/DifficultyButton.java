@@ -6,9 +6,9 @@ import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
 import spdcoop.api.Difficulty;
 import spdcoop.realtime.Settings;
 
-/** Picks the difficulty of the game about to start. A click switches between Easy and Normal. */
+/** Picks the difficulty of the game about to start. A click goes on to the next one. */
 public final class DifficultyButton extends StyledButton {
-	public static final float WIDTH = 78, HEIGHT = 21;
+	public static final float WIDTH = 84, HEIGHT = 21;
 
 	public DifficultyButton() {
 		super(Chrome.Type.GREY_BUTTON_TR, label(), 7);
@@ -24,8 +24,12 @@ public final class DifficultyButton extends StyledButton {
 
 	@Override
 	protected String hoverText() {
-		return Settings.chosenDifficulty() == Difficulty.EASY ? "Full speed. You are faster than the enemies, and they attack a third as often" : "Slows down to turns in a fight, one of yours for one of theirs";
+		return switch (Settings.chosenDifficulty()) {
+			case EASY -> "Full speed. You are faster than the enemies, and they attack a third as often";
+			case NORMAL -> "Slows down to turns in a fight, one of yours for one of theirs";
+			case HARDCORE -> "Like Normal, but when friends join there are no extra lives: once everyone has fallen, the run is over";
+		};
 	}
 
-	private static String label() { return "Difficulty: " + (Settings.chosenDifficulty() == Difficulty.EASY ? "Easy" : "Normal"); }
+	private static String label() { return "Difficulty: " + Settings.chosenDifficulty().label; }
 }

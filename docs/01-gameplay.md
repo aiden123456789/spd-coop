@@ -64,8 +64,9 @@ Its main flaw is that there is **one clock for the whole room**:
 |---|---|
 | Blessed Ankh | Instant revive |
 | Unblessed Ankh | Choose 2 items to keep |
-| Easy or Normal, not a boss floor | Up to 3 respawns at the stairs with 50% HP |
-| Hard, boss floor, or respawns used up | Final death |
+| Easy or Normal, not a boss floor | Up to 3 respawns at the stairs with 50% HP. After each one the player is told how many are left |
+| Hardcore | No respawns. Friends can help each other up, and once everyone has fallen the run is over. Chosen before a run begins, and kept to its end |
+| Boss floor, or respawns used up | Final death |
 | Gear | Dropped in a backpack that only its owner can recover |
 | Disconnect | Hero becomes a ghost enemies ignore. After 60 s it **dies**, except in private rooms that reached depth 2, where it is kept |
 

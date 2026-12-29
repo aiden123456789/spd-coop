@@ -21,6 +21,8 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.stream.Collectors;
+import spdcoop.api.Difficulty;
+import spdcoop.realtime.Settings;
 
 /**
  * A whole run in one file: what the floors share, every floor and every hero. It is written beside
@@ -32,7 +34,7 @@ public final class RunSave {
 	/** A folder for the game's own save code to work in. Only ever holds a file for a moment. */
 	private static final int SCRATCH = 90;
 	private static final int MAX_PART = 64 << 20;
-	private static final String NAME = "name", CLASS = "class", RESPAWNS = "respawns", DEPTH = "depth", BRANCH = "branch", OWNER = "owner";
+	private static final String NAME = "name", CLASS = "class", RESPAWNS = "respawns", DEPTH = "depth", BRANCH = "branch", OWNER = "owner", HARDCORE = "spdcoop_hardcore";
 
 	private RunSave() {}
 
@@ -68,7 +70,9 @@ public final class RunSave {
 		out.writeUTF(Game.version);
 		out.writeUTF(seats.stream().map(s -> s.name).collect(Collectors.joining(", ")) + " - floor "
 				+ seats.stream().mapToInt(s -> s.depth).max().orElse(1));
-		part(out, Saves.bytes(shared()));
+		Bundle run = shared();
+		run.put(HARDCORE, Settings.difficulty() == Difficulty.HARDCORE);
+		part(out, Saves.bytes(run));
 		out.writeInt(rooms.size());
 		for (Room r : rooms) {
 			out.writeInt(r.depth());
@@ -104,7 +108,9 @@ public final class RunSave {
 	static void read(Path file, Stands.Sink sink, List<Room> rooms, List<Seat> seats) throws IOException {
 		try (DataInputStream in = open(file)) {
 			in.readUTF();
-			shared(Saves.read(part(in)));
+			Bundle run = Saves.read(part(in));
+			shared(run);
+			if (run.getBoolean(HARDCORE)) Settings.difficulty(Difficulty.HARDCORE); // whatever the host has picked since
 			for (int n = in.readInt(); n > 0; n--) {
 				int depth = in.readInt(), branch = in.readInt();
 				float now = in.readFloat();

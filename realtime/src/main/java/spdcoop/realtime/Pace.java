@@ -70,7 +70,7 @@ public final class Pace {
 
 	/** Whether the hero is in a fight, which on Normal everyone slows down for. */
 	public static boolean fighting(Hero h) {
-		return Dungeon.level != null && Settings.difficulty() == Difficulty.NORMAL && threatened(h);
+		return Dungeon.level != null && Settings.difficulty() != Difficulty.EASY && threatened(h);
 	}
 
 	/**
