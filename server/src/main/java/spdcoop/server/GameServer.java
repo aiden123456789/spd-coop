@@ -584,7 +584,7 @@ public final class GameServer implements AutoCloseable {
 		List<Guest> all = new ArrayList<>(guests);
 		// Those who go on with a hero first, so that a new hero comes to where they are.
 		all.sort(Comparator.comparing(g -> !away.containsKey(Seat.key(g.session.name()))));
-		lobby.together(all.size(), () -> { for (Guest g : all) enter(g, now); });
+		for (Guest g : all) enter(g, now);
 	}
 
 	private void dismiss(Guest g, String why) {
@@ -657,6 +657,7 @@ public final class GameServer implements AutoCloseable {
 			List<Messages.Delta.Change> news = b.changes(room);
 			for (Session other : slot.players()) if (other != s && !news.isEmpty()) send(other, new Messages.Delta(news));
 			send(s, new Messages.Snapshot(room.depth(), now, Saves.floor(room.level()), Saves.actor(hero)));
+			b.heaps(room, hero); // the snapshot has them
 			// The floor as it is now, over and above whatever the snapshot's save carried.
 			send(s, new Messages.Floor(room.news().full(room.level())));
 			List<Messages.Delta.Change> others = Broadcaster.others(room, hero);
@@ -899,9 +900,7 @@ public final class GameServer implements AutoCloseable {
 			lobby.restart();
 			broadcasters.clear();
 			away.clear();
-			lobby.together(players.size(), () -> {
-				for (Player p : new ArrayList<>(players.values())) again(p, now);
-			});
+			for (Player p : new ArrayList<>(players.values())) again(p, now);
 			party();
 			saveSoon();
 		}
@@ -1274,7 +1273,9 @@ public final class GameServer implements AutoCloseable {
 				send(s, new Messages.Event(e.event()));
 			}
 			if (floor[0] != null) send(s, new Messages.Floor(floor[0]));
-			if (!news.isEmpty()) send(s, new Messages.Delta(news));
+			List<Messages.Delta.Change> all = new ArrayList<>(news);
+			room.withHero(slot.heroOf(s), () -> all.addAll(broadcasters.get(room).heaps(room, slot.heroOf(s))));
+			if (!all.isEmpty()) send(s, new Messages.Delta(all));
 			if (beats % NEWS_BEATS == 0) room.withHero(slot.heroOf(s), () -> news(players.get(s)));
 		}
 	}

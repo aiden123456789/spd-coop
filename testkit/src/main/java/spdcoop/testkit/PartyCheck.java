@@ -23,6 +23,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.armor.LeatherArmor;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.PlateArmor;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome;
 import com.shatteredpixel.shatteredpixeldungeon.items.quest.CorpseDust;
+import com.shatteredpixel.shatteredpixeldungeon.items.quest.DarkGold;
 import com.shatteredpixel.shatteredpixeldungeon.items.quest.EscapeCrystal;
 import com.shatteredpixel.shatteredpixeldungeon.items.quest.ImpStatue;
 import com.shatteredpixel.shatteredpixeldungeon.items.quest.Pickaxe;
@@ -40,7 +41,9 @@ import java.util.ArrayList;
 import java.util.List;
 import spdcoop.api.Friends;
 import spdcoop.net.Messages;
+import spdcoop.server.QuestRewards;
 import spdcoop.server.Room;
+import spdcoop.server.headless.Stage;
 
 /** What a party shares: a clean start after a fall, quest rewards, the way down in a fight, and a blessing. */
 final class PartyCheck {
@@ -69,6 +72,7 @@ final class PartyCheck {
 		wands();
 		ghost();
 		smith();
+		mine();
 		stairs();
 		vault();
 		f.check("nothing broke on the way", f.failures() == 0, f.failures() + " failures");
@@ -296,6 +300,80 @@ final class PartyCheck {
 		boolean got = has(hb, Greatsword.class) == 1;
 		f.check("the blacksmith owes everyone as much as the one who went to the mine", first && paid && open && second && got && !Blacksmith.Quest.rewardsAvailable() && a.gold == gold + 2000,
 				"first " + first + " " + paid + ", open " + open + ", second " + second + " " + got + ", done " + !Blacksmith.Quest.rewardsAvailable());
+	}
+
+	/** The blacksmith's errand itself, for two. */
+	private void mine() throws Exception {
+		QuestRewards.forget();
+		Blacksmith npc = new Blacksmith();
+		place(npc);
+		for (String s : List.of("given", "started", "bossBeaten", "completed")) set(Blacksmith.Quest.class, null, s, false);
+		Blacksmith.Quest.favor = 0;
+		Blacksmith.Quest.smithRewards = null;
+		Blacksmith.Quest.pickaxe = new Pickaxe().identify(false);
+		Blacksmith.Quest.freePickaxe = false;
+		int w = room.level().width(), mine = has(ha, Pickaxe.class), his = has(hb, Pickaxe.class);
+		a.question = null;
+		a.send(new Messages.Act(npc.pos % w, npc.pos / w));
+		if (f.until(300, () -> a.question != null)) a.answer(-1);
+		wait(40);
+		if (a.question != null) a.answer(-1);
+		wait(20);
+		int handed = has(ha, Pickaxe.class) - mine;
+		List<Item> lie = new ArrayList<>();
+		room.withHero(hb, () -> {
+			for (var heap : room.level().heaps.valueList()) for (Item i : List.copyOf(heap.items)) if (i instanceof Pickaxe) {
+				lie.add(i);
+				heap.remove(i);
+				i.collect();
+			}
+			new DarkGold().quantity(20).collect();
+		});
+		f.check("the blacksmith has a pickaxe for everyone", handed == 1 && lie.size() == 1, "handed over " + handed + ", on the floor " + lie.size());
+
+		boolean[] done = {true, false};
+		int[] favor = {0, 0};
+		Item[] back = {null, null};
+		room.withHero(ha, () -> {
+			new DarkGold().quantity(10).collect();
+			Blacksmith.Quest.complete(); // both are down there
+			done[0] = Blacksmith.Quest.completed();
+		});
+		boolean kept = has(ha, DarkGold.class) == 10 && has(ha, Pickaxe.class) == mine + 1;
+		room.withHero(ha, () -> {
+			Stage.party = () -> List.of(ha); // bob has gone up
+			Blacksmith.Quest.complete();
+			done[1] = Blacksmith.Quest.completed();
+			int i = 0;
+			for (Hero h : List.of(ha, hb)) {
+				Stage.rewards.enter(h);
+				favor[i] = Blacksmith.Quest.favor;
+				back[i++] = Blacksmith.Quest.freePickaxe ? Blacksmith.Quest.pickaxe : null;
+				Stage.rewards.leave();
+			}
+			npc.destroy();
+		});
+		int[] given = {0, 0, 0};
+		room.withHero(hb, () -> {
+			set(Blacksmith.Quest.class, null, "completed", false);
+			List<Item> own = new ArrayList<>();
+			for (Pickaxe p; (p = hb.belongings.getItem(Pickaxe.class)) != null; ) own.add(p.detachAll(hb.belongings.backpack));
+			Stage.rewards.wayOut(hb);
+			given[0] = has(hb, Pickaxe.class);
+			Stage.rewards.wayOut(hb);
+			given[1] = has(hb, Pickaxe.class);
+			Item one = hb.belongings.getItem(Pickaxe.class).detachAll(hb.belongings.backpack);
+			var heap = room.level().drop(one, hb.pos);
+			Stage.rewards.wayOut(hb);
+			given[2] = has(hb, Pickaxe.class);
+			heap.remove(one);
+			for (Item p : own) p.collect(hb.belongings.backpack);
+			set(Blacksmith.Quest.class, null, "completed", true);
+		});
+		f.check("nobody is stuck in the mine without a pickaxe, and nobody gets a second one", given[0] == 1 && given[1] == 1 && given[2] == 0, given[0] + " " + given[1] + " " + given[2]);
+		f.check("the mine is done when the last one leaves it, and everyone's gold counts for everyone", !done[0] && kept && done[1] && favor[0] == 1500 && favor[1] == 1500
+				&& has(ha, DarkGold.class) == 0 && has(hb, DarkGold.class) == 0, "early " + done[0] + ", kept " + kept + ", done " + done[1] + ", favor " + favor[0] + " and " + favor[1]);
+		f.check("everyone can keep a pickaxe", back[0] != null && has(ha, Pickaxe.class) == mine && back[1] == null && has(hb, Pickaxe.class) == his + 1, back[0] + " " + back[1]);
 	}
 
 	private void stairs() throws Exception {

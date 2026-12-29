@@ -8,14 +8,11 @@ import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
-import spdcoop.server.headless.Stage;
+import spdcoop.server.Loot;
 
-/** The game leaves one crown. In a run there is one for every hero. */
+/** There is a crown for every hero of the run. What lay on the throne is only moved. */
 @Mixin(DwarfKing.class)
-abstract class MoreCrownsMixin {
+abstract class OwnCrownMixin {
 	@Redirect(method = "die", at = @At(value = "INVOKE", target = "Lcom/shatteredpixel/shatteredpixeldungeon/levels/Level;drop(Lcom/shatteredpixel/shatteredpixeldungeon/items/Item;I)Lcom/shatteredpixel/shatteredpixeldungeon/items/Heap;"))
-	private Heap spdcoop$crowns(Level level, Item what, int cell) {
-		if (what instanceof KingsCrown && Stage.rewards != null) for (int i = Stage.rewards.party() - 1; i > 0; i--) level.drop(new KingsCrown(), cell).sprite.drop();
-		return level.drop(what, cell);
-	}
+	private Heap spdcoop$own(Level level, Item item, int cell) { return !(item instanceof KingsCrown) ? level.drop(item, cell) : Loot.give(level, item, cell); }
 }

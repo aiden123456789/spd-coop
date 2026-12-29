@@ -438,10 +438,10 @@ final class ChoiceCheck {
 		return out[0];
 	}
 
-	/** How many embers lie on the room's floor. */
+	/** How many embers lie there for all heroes together, each of whom sees only their own. */
 	private static int emberCount(Room room) {
 		int[] n = {0};
-		room.withGlobals(() -> {
+		for (Hero h : room.heroes()) room.withHero(h, () -> {
 			for (Heap heap : room.level().heaps.values()) {
 				for (Item i : heap.items) {
 					if (i instanceof Embers) n[0]++;
@@ -460,7 +460,7 @@ final class ChoiceCheck {
 
 	private static int lying(Room room, Class<? extends Item> kind) {
 		int[] n = {0};
-		room.withGlobals(() -> { for (Heap heap : room.level().heaps.values()) for (Item i : heap.items) if (i.getClass() == kind) n[0] += i.quantity(); });
+		for (Hero h : room.heroes()) room.withHero(h, () -> { for (Heap heap : room.level().heaps.values()) for (Item i : heap.items) if (i.getClass() == kind) n[0] += i.quantity(); });
 		return n[0];
 	}
 
@@ -491,9 +491,9 @@ final class ChoiceCheck {
 		int none = left(room, ha, new Tengu(), cell, TengusMask.class);
 		ha.subClass = a;
 		hb.subClass = b;
-		check.check("the Tengu and the Dwarf King leave a mask and a crown for each of two heroes", crowns == 2 && masks == 2 && one == 2 && none == 0,
+		check.check("the Dwarf King leaves a crown for each of two heroes, and the Tengu a mask for each who needs one", crowns == 2 && masks == 2 && one == 1 && none == 0,
 				crowns + " crowns, " + masks + " masks, " + one + " if one has a subclass, " + none + " if both have");
-		room.withGlobals(() -> {
+		for (Hero h : room.heroes()) room.withHero(h, () -> {
 			for (Heap heap : room.level().heaps.valueList()) if (heap.pos == cell || room.level().adjacent(heap.pos, cell)) heap.destroy();
 		});
 	}

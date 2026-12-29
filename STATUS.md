@@ -1,7 +1,7 @@
 # Status
 
 Where the project stands: **the phase 5 screens and systems are built**, and of the co-op rules of
-`docs/01-gameplay.md` shared XP and loot scaling are too. The faster respawns and the reward and boss
+`docs/01-gameplay.md` shared XP and loot of one's own are too. The faster respawns and the reward and boss
 settings are not yet, and playable monsters are deferred to a batch of their own. Up to five players share a
 whole run: many floors, falling and rejoining, saves, the ending, a lobby and a chat, a list of games
 and a dedicated server for Windows. It has been played by scripts and bots only, so before Release 3
@@ -63,7 +63,7 @@ hero gets up again, players who leave get their hero back, and the run is saved.
 The run can be won together, with the Amulet's ending or by carrying it out. Friends have portraits with
 health, experience and a compass, and can be watched. A hero belongs to the player who first took the name.
 What one player can ask of the server is limited, and joining goes through a lobby with a chat. A kill's
-experience is shared with the heroes on the floor, and potions, scrolls and food grow in number with the party.
+experience is shared with the heroes on the floor, and everyone finds loot of their own.
 
 Not yet: playing as a monster; the public dungeon of the other fork, whose items, chests and bosses
 come back; the co-op rules of `docs/01-gameplay.md` that are left — the faster co-op respawns, and the server settings for quest rewards (the Ghost and

@@ -90,7 +90,7 @@ public final class SoloRun {
 		Files.createDirectories(folder);
 		for (Room r : rooms) {
 			Bundle floor = new Bundle();
-			floor.put(LEVEL, Saves.read(r.alone()).getBundle(FLOOR));
+			floor.put(LEVEL, Saves.read(r.alone(own.hero)).getBundle(FLOOR));
 			put(file(GamesInProgress.depthFile(1, r.depth(), r.branch())), Saves.bytes(floor));
 		}
 		put(file(GamesInProgress.gameFile(1)), Saves.bytes(game));

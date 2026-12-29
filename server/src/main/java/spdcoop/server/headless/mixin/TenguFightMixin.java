@@ -5,6 +5,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Tengu;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.levels.PrisonBossLevel;
 import com.watabou.utils.Bundle;
+import com.watabou.utils.Rect;
 import java.util.ArrayList;
 import java.util.List;
 import org.spongepowered.asm.mixin.Mixin;
@@ -12,6 +13,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import spdcoop.server.Loot;
 import spdcoop.server.headless.Stage;
 import spdcoop.server.headless.StoredItems;
 
@@ -31,6 +33,13 @@ abstract class TenguFightMixin implements StoredItems {
 		// He leaves his cell from where he stood in it, and whoever hit him last may lie anywhere.
 		Stage.gather.accept(state == PrisonBossLevel.State.FIGHT_PAUSE ? tengu.pos : Dungeon.hero.pos);
 	}
+
+	/** Nobody's own things are put away with the rest. They stay, or are gathered with the heroes. */
+	@Inject(method = "clearEntities", at = @At("HEAD"))
+	private void spdcoop$leaveOwn(Rect safeArea, CallbackInfo ci) { Loot.sharedOnly(true); }
+
+	@Inject(method = "clearEntities", at = @At("RETURN"))
+	private void spdcoop$ownAgain(Rect safeArea, CallbackInfo ci) { Loot.sharedOnly(false); }
 
 	/** Earlier versions broke off when he was half beaten: he was gone, and the fight never went on. */
 	@Inject(method = "restoreFromBundle", at = @At("RETURN"))
