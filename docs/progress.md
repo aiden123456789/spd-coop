@@ -1048,6 +1048,8 @@ Not checked: two computers, the firewall prompt.
 - Lay on Hands is aimed like Bless, but only at who stands beside the cleric (`Friends.ask(l, true)`, `usable` is `[2]`).
 - Mining takes 0.3 s (`hero.mine` in `balance.json`) instead of 1 s outside a fight, for as much food. Guardians of the crystal
   cavern that sleep or lie in pieces no longer count as a fight. In a fight mining is still a turn.
+- The blacksmith takes every hero's pickaxe when his quest ends, not only that of the last one out (`QuestRewards.takePickaxe`).
+  Each is sold back to its owner at the game's price; for a party it was free before.
 - Not tried in a real window: the push, the sprites put right and the sparkles.
 
 ## What is left

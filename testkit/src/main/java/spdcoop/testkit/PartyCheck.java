@@ -390,7 +390,7 @@ final class PartyCheck {
 		Blacksmith.Quest.smithRewards = null;
 		Blacksmith.Quest.pickaxe = new Pickaxe().identify(false);
 		Blacksmith.Quest.freePickaxe = false;
-		int w = room.level().width(), mine = has(ha, Pickaxe.class), his = has(hb, Pickaxe.class);
+		int w = room.level().width(), mine = has(ha, Pickaxe.class);
 		a.question = null;
 		a.send(new Messages.Act(npc.pos % w, npc.pos / w));
 		if (f.until(300, () -> a.question != null)) a.answer(-1);
@@ -412,11 +412,13 @@ final class PartyCheck {
 		boolean[] done = {true, false};
 		int[] favor = {0, 0};
 		Item[] back = {null, null};
+		boolean[] free = {false};
 		room.withHero(ha, () -> {
 			new DarkGold().quantity(10).collect();
 			Blacksmith.Quest.complete(); // both are down there
 			done[0] = Blacksmith.Quest.completed();
 		});
+		for (Item i : List.copyOf(hb.belongings.backpack.items)) if (i instanceof Pickaxe p) hb.belongings.secondWep = (Pickaxe) p.detachAll(hb.belongings.backpack);
 		boolean kept = has(ha, DarkGold.class) == 10 && has(ha, Pickaxe.class) == mine + 1;
 		room.withHero(ha, () -> {
 			Stage.party = () -> List.of(ha); // bob has gone up
@@ -426,11 +428,13 @@ final class PartyCheck {
 			for (Hero h : List.of(ha, hb)) {
 				Stage.rewards.enter(h);
 				favor[i] = Blacksmith.Quest.favor;
-				back[i++] = Blacksmith.Quest.freePickaxe ? Blacksmith.Quest.pickaxe : null;
+				free[0] |= Blacksmith.Quest.freePickaxe;
+				back[i++] = Blacksmith.Quest.pickaxe;
 				Stage.rewards.leave();
 			}
 			npc.destroy();
 		});
+		int[] left = {has(ha, Pickaxe.class), has(hb, Pickaxe.class)};
 		int[] given = {0, 0, 0};
 		room.withHero(hb, () -> {
 			set(Blacksmith.Quest.class, null, "completed", false);
@@ -451,7 +455,8 @@ final class PartyCheck {
 		f.check("nobody is stuck in the mine without a pickaxe, and nobody gets a second one", given[0] == 1 && given[1] == 1 && given[2] == 0, given[0] + " " + given[1] + " " + given[2]);
 		f.check("the mine is done when the last one leaves it, and everyone's gold counts for everyone", !done[0] && kept && done[1] && favor[0] == 1500 && favor[1] == 1500
 				&& has(ha, DarkGold.class) == 0 && has(hb, DarkGold.class) == 0, "early " + done[0] + ", kept " + kept + ", done " + done[1] + ", favor " + favor[0] + " and " + favor[1]);
-		f.check("everyone can keep a pickaxe", back[0] != null && has(ha, Pickaxe.class) == mine && back[1] == null && has(hb, Pickaxe.class) == his + 1, back[0] + " " + back[1]);
+		f.check("the blacksmith takes everyone's pickaxe, and each can buy their own back", left[0] == 0 && left[1] == 0 && back[0] != null && back[1] != null && back[0] != back[1] && !free[0],
+				back[0] + " " + back[1] + ", left " + left[0] + " and " + left[1]);
 	}
 
 	private void stairs() throws Exception {
