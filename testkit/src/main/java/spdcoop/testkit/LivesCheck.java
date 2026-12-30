@@ -3,8 +3,11 @@ package spdcoop.testkit;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Invisibility;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.LostInventory;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Brute;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.items.Ankh;
 import com.shatteredpixel.shatteredpixeldungeon.items.Gold;
@@ -12,6 +15,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.items.LostBackpack;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHealing;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndResurrect;
 import com.watabou.utils.Bundle;
 import com.watabou.utils.PathFinder;
@@ -20,7 +24,9 @@ import java.util.function.IntFunction;
 import spdcoop.api.Difficulty;
 import spdcoop.realtime.Lives;
 import spdcoop.realtime.RealTime;
+import spdcoop.realtime.RtMob;
 import spdcoop.realtime.Settings;
+import spdcoop.shopkeeper.AngryShopkeeper;
 
 /** Extra lives of a player who is alone. */
 final class LivesCheck {
@@ -78,6 +84,8 @@ final class LivesCheck {
 			h.damage(9000, new Gold());
 			check.check("a blessed ankh goes first", h.isAlive() && Lives.used == 0 && h.belongings.getItem(Ankh.class) == null, h.HP + " " + Lives.used);
 
+			enemies(check, floors);
+
 			Settings.extraLives(false);
 			boolean off = !Lives.offers() && Lives.none() == null;
 			Settings.extraLives(true);
@@ -93,6 +101,62 @@ final class LivesCheck {
 			Settings.difficulty(before);
 			Settings.extraLives(lives);
 		}
+	}
+
+	/**
+	 * Getting up saves the game, and that sets the floor's clock back to zero. Whoever fought the hero has to go on
+	 * fighting, and not wait for the time at which the clock was before.
+	 */
+	private static void enemies(NetCheck.Check check, IntFunction<Hero> floors) {
+		for (boolean keeper : new boolean[] {true, false}) for (boolean dies : new boolean[] {true, false}) {
+			Hero h = open(floors, 6);
+			Mob m = keeper ? new AngryShopkeeper(6, false) : new Brute();
+			beside(h, m, true);
+			int before = strikes(h, m, 200), first = 0, least = 999;
+			for (int i = 0; i < 3; i++) {
+				if (dies) {
+					h.HP = 1;
+					h.damage(9000, new Gold());
+					rise();
+					RealTime.start(true); // as when the floor is shown again
+					h.buff(Invisibility.class).detach(); // for three turns nobody sees who has just got up, as in the game
+				} else {
+					Actor.fixTime(); // as when the game is saved while it goes on
+				}
+				beside(h, m, false);
+				int after = strikes(h, m, 20);
+				if (i == 0) first = after;
+				least = Math.min(least, after);
+				strikes(h, m, 100);
+			}
+			check.check((keeper ? "a shopkeeper" : "a brute") + " fights on after " + (dies ? "the hero has got up again" : "the game was saved"), before > 50 && least >= 5,
+					before + " attacks in 200 turns, then " + first + " in 20 turns, and " + least + " at the least");
+		}
+	}
+
+	private static void beside(Hero h, Mob m, boolean joins) {
+		m.pos = -1;
+		for (int o : PathFinder.NEIGHBOURS8) if (Dungeon.level.passable[h.pos + o] && Actor.findChar(h.pos + o) == null) m.pos = h.pos + o;
+		if (joins) GameScene.add(m);
+		m.state = m.HUNTING;
+		m.aggro(h);
+		Dungeon.observe();
+	}
+
+	/** How often this enemy strikes or casts in so many turns of a hero who only stands there. */
+	private static int strikes(Hero h, Mob m, int turns) {
+		int n = 0;
+		float until = Actor.now() + turns;
+		RealTime.takeActs();
+		for (int i = 0; i < 100 * turns && Actor.now() < until; i++) {
+			h.HP = h.HT = 5000;
+			m.HP = m.HT;
+			for (Buff b : h.buffs()) if (b.type == Buff.buffType.NEGATIVE && !(b instanceof LostInventory)) b.detach();
+			float ready = ((RtMob) m).spdcoop$gate().readyAt();
+			RealTime.tick();
+			if (((RtMob) m).spdcoop$gate().engaged() && ((RtMob) m).spdcoop$gate().readyAt() != ready) n++;
+		}
+		return n;
 	}
 
 	private static void rise() {

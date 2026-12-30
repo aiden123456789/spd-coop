@@ -1146,6 +1146,13 @@ Not checked: two computers, the firewall prompt.
 - The Wait button only means AFK in a shared game. The host no longer takes an order to wait.
 - Checks: `waits`, new; `floor`, `fall`, `ankhs` and `scaling`, changed; `RulesTest`, `ServerConfigTest`. Not seen in a window.
 
+## Enemies stood still after an extra life. Fixed 2026-12-29
+
+- Whoever fought the hero stopped attacking once they had got up again, a shopkeeper or any other. Getting up saves the game, saving sets the
+  floor's clock back to about zero (`Actor.fixTime`), and an enemy's next attack (`AttackGate`) stayed at the old time. Saving in the middle of a
+  fight did the same. `RealTime.resetClocks` now moves those times with the clock. Shared games never had this, since their clock is not set back.
+- Checks: `lives` (a shopkeeper and a brute, after getting up and after a save; all four failed before), `AttackGateTest`.
+
 ## What is left
 
 - Phase 5: five people playing a run to its end. Playable monsters become a mod of their own, later.

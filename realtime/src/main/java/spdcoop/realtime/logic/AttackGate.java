@@ -33,6 +33,9 @@ public final class AttackGate {
 		return true;
 	}
 
+	/** The clock was set forward by this, or back if it is below zero. What is left to wait stays the same. */
+	public void move(float by) { readyAt += by; }
+
 	public float readyAt() { return readyAt; }
 
 	public boolean engaged() { return engaged; }
