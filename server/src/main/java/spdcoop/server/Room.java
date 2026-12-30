@@ -29,6 +29,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
+import spdcoop.api.Players;
 import spdcoop.realtime.HeroInput;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.RtActor;
@@ -49,6 +50,14 @@ import spdcoop.server.headless.StoredItems;
  * is running - the actor itself if it is a hero, the hero it is buffing, or the nearest one.
  */
 public final class Room {
+	static {
+		Players.here = () -> Stage.party != null ? Stage.party.get() : Dungeon.hero == null ? List.of() : List.of(Dungeon.hero);
+		Players.as = (h, what) -> {
+			if (Stage.turn == null || Dungeon.hero == h) what.run();
+			else Stage.turn.accept(h, what);
+		};
+	}
+
 
 	/** What the game keeps in statics because it knows only one hero. */
 	static final class Purse {

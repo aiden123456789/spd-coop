@@ -6,6 +6,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.AscensionChallenge;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Invisibility;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Necromancer;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Wraith;
@@ -39,7 +40,8 @@ import spdcoop.api.ShopFight;
  * work, so the real-time mod's wind-up and cooldown apply to him without knowing about him.
  */
 public final class AngryShopkeeper extends Mob implements ShopFight {
-	private static final String FLOOR = "floor", IMP = "imp", STOCK = "stock", CAST_NEXT = "cast_next", MINION = "minion";
+	private static final String FLOOR = "floor", IMP = "imp", STOCK = "stock", CAST_NEXT = "cast_next", MINION = "minion",
+			TO_CLOSE = "to_close", OPENS = "opens";
 
 	/** His fists and his spells do this much more than those of whoever he has them from. */
 	public static final int EXTRA = 5, EXTRA_SPELL = 10;
@@ -60,6 +62,11 @@ public final class AngryShopkeeper extends Mob implements ShopFight {
 	private int casts;
 	/** Actor id of his one living summon, or -1. */
 	private int minion = -1;
+	/** The door is still to go: that comes after the chain. */
+	private boolean toClose;
+	/** His first move is to call for help, if he knows how. */
+	private boolean opens;
+	private final ShopDoor door = new ShopDoor();
 
 	/** For loading a save. */
 	public AngryShopkeeper() {}
@@ -82,14 +89,33 @@ public final class AngryShopkeeper extends Mob implements ShopFight {
 		properties.add(Property.MINIBOSS);
 	}
 
-	/** Starts the fight. */
+	/** Starts the fight: whoever he could hit from where he stands is pulled beside him. A turn later the door is gone, and then he calls for help. */
 	void confront(Char foe) {
 		aggro(foe);
-		target = foe.pos;
 		enemySeen = true;
 		BossHealthBar.assignBoss(this);
 		yell("Thieves pay in blood!");
+		door.home(pos);
+		toClose = opens = true;
+		Hook.pullAll(this);
+		target = foe.pos;
+		spend(TICK);
 	}
+
+	/** Before each of his turns. */
+	private void mindTheDoor() {
+		if (toClose) {
+			// Whoever stands in the doorway is not left there.
+			if (door.anyoneInside())
+				for (int cell : door.ways()) if (Actor.findChar(cell) instanceof Hero h && h.isAlive()) Hook.pull(this, h);
+			toClose = door.anyoneInside() && !door.close();
+		} else if (door.shut() && !door.anyoneInside()) {
+			door.open();
+		}
+	}
+
+	/** For tests. */
+	public boolean doorShut() { return door.shut(); }
 
 	// ---- stats ----
 
@@ -128,6 +154,7 @@ public final class AngryShopkeeper extends Mob implements ShopFight {
 	@Override
 	protected boolean act() {
 		if (!BossHealthBar.isAssigned()) BossHealthBar.assignBoss(this);
+		mindTheDoor();
 		castThisTurn = false;
 		boolean result = super.act();
 		// A step, or a turn spent stuck, is followed by a spell.
@@ -137,11 +164,19 @@ public final class AngryShopkeeper extends Mob implements ShopFight {
 
 	@Override
 	protected boolean canAttack(Char foe) {
-		return super.canAttack(foe) || castNext && !castable(foe).isEmpty();
+		return super.canAttack(foe) || opens && help(foe) != null || castNext && !castable(foe).isEmpty();
 	}
 
 	@Override
 	protected boolean doAttack(Char foe) {
+		if (opens) {
+			opens = false;
+			Spell help = help(foe);
+			if (help != null) {
+				cast(help, foe);
+				return true;
+			}
+		}
 		if (super.canAttack(foe)) return super.doAttack(foe);
 		List<Spell> options = castable(foe);
 		if (options.isEmpty()) { // the foe moved out of line since canAttack
@@ -152,6 +187,12 @@ public final class AngryShopkeeper extends Mob implements ShopFight {
 		if (options.size() > 1) options.remove(last);
 		cast(Random.element(options), foe);
 		return true;
+	}
+
+	/** The spell that brings him help right now, or null. */
+	private Spell help(Char foe) {
+		if (minion() != null || summonCell(foe) == -1) return null;
+		return Random.element(region.spells.stream().filter(Spell::summons).toList()); // null if he knows none
 	}
 
 	/** The spells that would work on this foe right now. */
@@ -239,6 +280,14 @@ public final class AngryShopkeeper extends Mob implements ShopFight {
 
 	// ---- winning ----
 
+	/** However he goes, the door comes back. */
+	@Override
+	public void destroy() {
+		super.destroy();
+		toClose = false;
+		door.open();
+	}
+
 	@Override
 	public void die(Object cause) {
 		Mob m = minion();
@@ -269,6 +318,9 @@ public final class AngryShopkeeper extends Mob implements ShopFight {
 		b.put(STOCK, stock);
 		b.put(CAST_NEXT, castNext);
 		b.put(MINION, minion);
+		b.put(TO_CLOSE, toClose);
+		b.put(OPENS, opens);
+		door.store(b);
 	}
 
 	@Override
@@ -279,6 +331,9 @@ public final class AngryShopkeeper extends Mob implements ShopFight {
 		for (Bundlable i : b.getCollection(STOCK)) if (i != null) stock.add((Item) i);
 		castNext = b.getBoolean(CAST_NEXT);
 		minion = b.getInt(MINION);
+		toClose = b.getBoolean(TO_CLOSE);
+		opens = b.getBoolean(OPENS);
+		door.restore(b);
 		// Also what a player's window goes by in a network game, where his turns are taken elsewhere.
 		if (HP > 0) BossHealthBar.assignBoss(this);
 	}

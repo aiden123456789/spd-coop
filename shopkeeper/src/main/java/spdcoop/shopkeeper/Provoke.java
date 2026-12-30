@@ -8,6 +8,7 @@ import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RedButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
+import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndOptions;
 import spdcoop.shopkeeper.mixin.WindowAccess;
 
@@ -23,7 +24,7 @@ public final class Provoke {
 	 * is what takes the goods away.
 	 */
 	public static AngryShopkeeper start(Shopkeeper keeper) {
-		if (Dungeon.level == null || !Dungeon.level.mobs.remove(keeper)) return null;
+		if (Dungeon.level == null || !ready(keeper) || !Dungeon.level.mobs.remove(keeper)) return null;
 		Actor.remove(keeper);
 		if (keeper.sprite != null) keeper.sprite.killAndErase();
 
@@ -35,6 +36,10 @@ public final class Provoke {
 		return angry;
 	}
 
+	private static boolean ready(Shopkeeper keeper) { return ((GuardOwner) keeper).spdcoop$guard().ready(); }
+
+	private static void busy() { GLog.w("The shopkeeper is busy with a monster. He will only fight you once he is back in his spot."); }
+
 	/** Adds "Attack" under the menu's own rows. */
 	public static Window addButton(Window menu, Shopkeeper keeper) {
 		int width = ((WindowAccess) menu).spdcoop$width(), height = ((WindowAccess) menu).spdcoop$height();
@@ -42,7 +47,8 @@ public final class Provoke {
 			@Override
 			protected void onClick() {
 				menu.hide();
-				confirm(keeper);
+				if (ready(keeper)) confirm(keeper);
+				else busy();
 			}
 		};
 		menu.add(attack);
@@ -57,7 +63,7 @@ public final class Provoke {
 				"Attack him", "Never mind") {
 			@Override
 			protected void onSelect(int index) {
-				if (index == 0) start(keeper);
+				if (index == 0 && start(keeper) == null) busy();
 			}
 		});
 	}

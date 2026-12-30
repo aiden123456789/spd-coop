@@ -56,7 +56,7 @@ import spdcoop.server.headless.Stage;
 final class FallCheck {
 	private static final Path SAVE = Path.of("saves", "check", "run.dat");
 
-	private final NetCheck.Check check;
+	final NetCheck.Check check;
 	private GameServer server;
 	private final List<NetCheck.Client> clients = new ArrayList<>();
 	private long now = 1_000_000;

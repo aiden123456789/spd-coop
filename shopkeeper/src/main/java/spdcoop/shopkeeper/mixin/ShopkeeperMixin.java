@@ -72,6 +72,12 @@ abstract class ShopkeeperMixin extends NPC implements Guard.Body, GuardOwner {
 		if (buff.type == Buff.buffType.NEGATIVE && spdcoop$guard().ignoresDebuffs()) cir.setReturnValue(false);
 	}
 
+	/** While he is after a monster, or on his way back, nothing makes him angry at a hero. */
+	@Inject(method = "processHarm", at = @At("HEAD"), cancellable = true)
+	private void spdcoop$busy(CallbackInfo ci) {
+		if (!spdcoop$guard().ready()) ci.cancel();
+	}
+
 	/** The first harm still only earns a warning. Where the original would then leave, he fights. */
 	@Redirect(method = "processHarm", at = @At(value = "INVOKE",
 			target = "Lcom/shatteredpixel/shatteredpixeldungeon/actors/mobs/npcs/Shopkeeper;flee()V"))

@@ -46,6 +46,7 @@ final class ShopkeeperCheck {
 		win(r, floors, tick);
 		for (int depth : new int[] {6, 11, 16}) guards(r, floors, tick, depth);
 		save(r, floors);
+		door(r, floors, tick);
 	}
 
 	/** A server reads the floors of a saved run first. Has to come before anything else asks for a region. */
@@ -289,6 +290,35 @@ final class ShopkeeperCheck {
 			Actor.remove(m);
 			Dungeon.level.mobs.remove(m);
 		}
+	}
+
+	/** Alone: the door goes, a save keeps that, and it is back when he is dead. */
+	private static void door(Report r, Floors floors, Runnable tick) {
+		Hero hero = floors.open(6);
+		Shopkeeper keeper = null;
+		for (Mob m : Dungeon.level.mobs) if (m instanceof Shopkeeper s) keeper = s;
+		if (keeper == null || !(((RegularLevel) Dungeon.level).room(keeper.pos) instanceof ShopRoom shop)) {
+			r.check("floor 6 has a shop with a door", false, "none on this seed");
+			return;
+		}
+		clearIntruders(keeper);
+		int door = shop.entrance().x + shop.entrance().y * Dungeon.level.width(), was = Dungeon.level.map[door];
+		hero.pos = door;
+		Dungeon.level.occupyCell(hero);
+		Dungeon.observe();
+		AngryShopkeeper k = Provoke.start(keeper);
+		boolean pulled = Dungeon.level.adjacent(hero.pos, k.pos);
+		play(tick, hero, 5, () -> Dungeon.level.map[door] == com.shatteredpixel.shatteredpixeldungeon.levels.Terrain.WALL);
+		boolean shut = k.doorShut();
+		play(tick, hero, 10, () -> k.casts() > 0);
+		boolean help = k.lastSpell() != null && k.lastSpell().summons();
+		Bundle b = new Bundle();
+		b.put("k", k);
+		boolean saved = ((AngryShopkeeper) b.get("k")).doorShut();
+		k.damage(k.HP * 10, hero);
+		r.check("alone too: pulled out of the doorway, no door, help first, and the door is back when he is dead",
+				pulled && shut && help && saved && Dungeon.level.map[door] == was && Dungeon.level.passable[door],
+				"pulled " + pulled + ", shut " + shut + ", first " + k.lastSpell() + ", saved " + saved + ", then " + Dungeon.level.map[door] + " for " + was);
 	}
 
 	private static void save(Report r, Floors floors) {
