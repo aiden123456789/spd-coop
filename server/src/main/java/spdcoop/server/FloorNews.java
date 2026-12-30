@@ -101,6 +101,18 @@ public final class FloorNews {
 		return Saves.bytes(b);
 	}
 
+	/** The floor as the windows know it, before one of them is told of it for the first time. */
+	void first(Level l) { if (map == null) look(l); }
+
+	/** Only these cells and this water, for one window. */
+	static byte[] only(Level l, int[] cells, List<Blob> gas) {
+		Bundle b = new Bundle();
+		b.put(CELLS, cells);
+		b.put(TERRAIN, Arrays.stream(cells).map(i -> l.map[i]).toArray());
+		b.put(GAS, gas);
+		return Saves.bytes(b);
+	}
+
 	private void look(Level l) {
 		map = l.map.clone();
 		mapped = l.mapped.clone();

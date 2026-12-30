@@ -11,7 +11,6 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
-import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.ClericSpell;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.effects.MagicMissile;
@@ -413,8 +412,9 @@ public final class NetGame {
 	}
 
 	/**
-	 * The Wait button. With no enemy about it goes away from the keyboard and back. In a fight a turn
-	 * without doing anything is only of use to those whom a talent rewards for it.
+	 * The Wait button. All it does here is to go away from the keyboard and back, with no enemy about. The game
+	 * goes on for everyone, so there is no turn to skip and no rest. Whom a talent rewards for a turn without
+	 * doing anything only has to stand still, see Combat on the host.
 	 */
 	public static void rest(Hero h) {
 		if (current == null) return;
@@ -424,16 +424,14 @@ public final class NetGame {
 			if (Dungeon.level.heaps.get(h.pos) != null || h.canSelfTrample()) return;
 		}
 		if (current.afk() || !current.threatened()) order(Messages.Order.AFK, "");
-		else if (rewarded(h)) order(Messages.Order.WAIT, "");
+		else GLog.w("You cannot go AFK while an enemy is near.");
 	}
 
 	/** Whether {@link #rest} would do anything now. */
 	public static boolean canWait() {
 		Hero h = Dungeon.hero;
-		return current == null || h != null && h.isAlive() && (current.afk() || !current.threatened() || rewarded(h));
+		return current == null || h != null && h.isAlive() && (current.afk() || !current.threatened());
 	}
-
-	private static boolean rewarded(Hero h) { return h.hasTalent(Talent.HOLD_FAST) || h.hasTalent(Talent.PATIENT_STRIKE); }
 
 	private boolean threatened() { return RealTime.replicaFighting || Pace.threatened(Dungeon.hero); }
 

@@ -3,16 +3,21 @@ package spdcoop.realtime;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Charm;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Chill;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.HoldFast;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Regeneration;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Slow;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Speed;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.TargetActTriggerBuff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroAction;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.effects.FloatingText;
+import com.shatteredpixel.shatteredpixeldungeon.items.BrokenSeal;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
 import com.shatteredpixel.shatteredpixeldungeon.ui.AttackIndicator;
@@ -22,6 +27,8 @@ import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.watabou.utils.Callback;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
 import spdcoop.api.AttackMode;
 import spdcoop.api.Balance;
 import spdcoop.realtime.logic.AttackGate;
@@ -89,8 +96,30 @@ public final class Combat {
 			BuffIndicator.refreshHero();
 		}
 		boolean free = x.spdcoop$weapon().ready(world) && Beats.mayAct(h);
+		standStill(h, free && h.curAction == null, world);
 		if (h.curAction == null && free) autoSwing(h, x, world);
 		else if (!free && Beats.keeps(h)) x.spdcoop$presses().keep(world); // it is for the next beat
+	}
+
+	/** Since when each hero of a shared game has done nothing. */
+	private static final Map<Hero, Float> STILL = new WeakHashMap<>();
+
+	/**
+	 * Nobody can wait for a turn in a shared game, as the button for it means AFK there. The talents that reward
+	 * a turn of waiting get their due from whoever does nothing for as long.
+	 */
+	private static void standStill(Hero h, boolean still, float world) {
+		if (!RealTime.inRoom()) return;
+		if (!still) {
+			STILL.remove(h);
+			return;
+		}
+		Float since = STILL.putIfAbsent(h, world);
+		if (since == null) return;
+		if (world < since) STILL.put(h, world); // another floor, with a clock of its own
+		if (world - since < 1) return;
+		if (h.hasTalent(Talent.HOLD_FAST) && (h.heroClass != HeroClass.WARRIOR || h.buff(BrokenSeal.WarriorShield.class) != null)) Buff.affect(h, HoldFast.class).pos = h.pos;
+		if (h.hasTalent(Talent.PATIENT_STRIKE)) Buff.affect(h, Talent.PatientStrikeTracker.class).pos = h.pos;
 	}
 
 	private static void autoSwing(Hero h, RtHero x, float world) {

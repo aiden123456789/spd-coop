@@ -22,6 +22,8 @@ abstract class HeroFallsMixin {
 		} else if (Dungeon.hero != me && Stage.turn != null) {
 			Stage.turn.accept(me, () -> me.die(cause));
 			ci.cancel();
+		} else if (Stage.mourner.waits(me, cause)) {
+			ci.cancel();
 		}
 	}
 

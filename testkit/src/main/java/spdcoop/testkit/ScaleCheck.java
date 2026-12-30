@@ -110,11 +110,14 @@ final class ScaleCheck {
 		Rules.use(Rules.parse("bosses=party"));
 		int party = lost(goo);
 		servant = lost(rat);
+		Rules.use(Rules.parse("bosses=double"));
+		int twice = lost(goo);
+		Rules.use(Rules.parse("bosses=party"));
 		room.withHero(hb, () -> ((RtHero) hb).spdcoop$afk(true));
 		int away = lost(goo);
 		((RtHero) hb).spdcoop$afk(false);
-		check("a boss lasts half as long again against two, and nothing else does", plain == 600 && party == 400 && servant == 600 && away == 600,
-				"of 600 it loses " + plain + ", with the rule " + party + ", a rat " + servant + ", with one hero AFK " + away);
+		check("a boss lasts half as long again or twice as long against two, as the rule says, and nothing else does", plain == 600 && party == 400 && twice == 300 && servant == 600 && away == 600,
+				"of 600 it loses " + plain + ", with the rules " + party + " and " + twice + ", a rat " + servant + ", with one hero AFK " + away);
 		room.withHero(ha, () -> { for (Mob m : new ArrayList<>(room.level().mobs)) { Actor.remove(m); room.level().mobs.remove(m); } });
 	}
 

@@ -75,6 +75,7 @@ public final class Room {
 	/** What has changed about the floor since the last beat, for the windows on it. */
 	private final FloorNews news = new FloorNews();
 	private final Loot loot;
+	private final Wells wells;
 	private final Refill refill;
 	/** The boss of this floor has fallen. */
 	private boolean slain;
@@ -132,6 +133,7 @@ public final class Room {
 		this.branch = branch;
 		this.level = level;
 		this.loot = loot;
+		wells = new Wells(level);
 		if (hero != null) loot.show(hero);
 		this.sink = sink;
 		heroes = new ArrayList<>();
@@ -272,7 +274,9 @@ public final class Room {
 		/** A friend helped them, where they fell. */
 		HELPED,
 		/** By an ankh, whose window has marked what they keep. */
-		ANKH
+		ANKH,
+		/** By a blessed ankh, where they fell and with everything. */
+		BLESSED
 	}
 
 	/**
@@ -290,6 +294,11 @@ public final class Room {
 			Reviving.cleanse(h);
 			if (how == Rise.HELPED) {
 				helped(h, out);
+				return;
+			}
+			if (how == Rise.BLESSED) {
+				helped(h, out);
+				Reviving.bless(h);
 				return;
 			}
 			boolean all = keepAll && how == Rise.STAIRS;
@@ -356,6 +365,7 @@ public final class Room {
 	/** This hero is lost for good, and nobody will come for what is only theirs. */
 	void forget(Hero h) {
 		loot.forget(h);
+		wells.forget(h);
 		refill.forget(h);
 		kept = null;
 	}
@@ -379,8 +389,10 @@ public final class Room {
 		withGlobals(() -> {
 			Bundle b = new Bundle();
 			loot.showShared();
+			wells.showShared();
 			b.put(FLOOR, level);
 			b.put(LOOT, loot.store());
+			wells.store(b);
 			b.put(SLAIN, slain);
 			refill.store(b);
 			out[0] = Saves.bytes(b);
@@ -403,6 +415,7 @@ public final class Room {
 			for (RtActor a : parts) a.spdcoop$rtTime(a.spdcoop$rtTime() - now);
 			try {
 				loot.show(h);
+				wells.show(h);
 				Bundle b = new Bundle();
 				b.put(FLOOR, level);
 				out[0] = Saves.bytes(b);
@@ -444,6 +457,7 @@ public final class Room {
 		Room room = new Room(depth, branch, level, loot, null, sink);
 		room.slain = b.getBoolean(SLAIN); // older saves do not say, and older than public dungeons they are
 		room.refill.restore(b);
+		room.wells.restore(b);
 		room.withGlobals(() -> Stands.standIns(level));
 		return room;
 	}
@@ -531,6 +545,7 @@ public final class Room {
 			Dungeon.energy = out.energy;
 		}
 		loot.show(h);
+		wells.show(h);
 		// The floor keeps one array for what "the hero" sees, and a hero adopts it on every turn. Each
 		// must find their own there, or whoever looked last decides what everyone sees.
 		if (h.fieldOfView != null) level.heroFOV = h.fieldOfView;
@@ -577,6 +592,7 @@ public final class Room {
 			what.run();
 		} finally {
 			putAway();
+			wells.showShared();
 			Stage.sink = null;
 			Stage.turn = null;
 			Stage.party = null;
@@ -707,6 +723,35 @@ public final class Room {
 	public int branch() { return branch; }
 	public Level level() { return level; }
 	public FloorNews news() { return news; }
+
+	/** What changed about the floor since the last call, or null. The wells are not among it: each hero has their own. */
+	byte[] floorChanges() {
+		byte[][] out = {null};
+		withGlobals(() -> {
+			wells.showShared();
+			out[0] = news.changes(level);
+		});
+		return out[0];
+	}
+
+	/** Everything about the floor for a hero whose window has just arrived. */
+	byte[] floorFor(Hero h) {
+		byte[][] out = {null};
+		withGlobals(() -> {
+			wells.showShared();
+			news.first(level);
+			wells.show(h);
+			out[0] = news.full(level);
+		});
+		return out[0];
+	}
+
+	/** What only this hero's window has to hear about the floor, or null. */
+	byte[] floorNews(Hero h) {
+		byte[][] out = {null};
+		withHero(h, () -> out[0] = wells.news(h));
+		return out[0];
+	}
 	/** The kinds of creature here that waited for an animation nobody finished. */
 	public java.util.Set<String> abandoned() { return clock.abandoned(); }
 	public Hero hero() { return heroes.get(0); }

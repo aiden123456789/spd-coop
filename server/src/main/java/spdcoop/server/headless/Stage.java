@@ -69,6 +69,8 @@ public final class Stage {
 		void fallen(Hero h, Object cause);
 		/** The hero has an ankh, and the rules have just asked what they want to keep. */
 		void dying(Hero h);
+		/** The hero has an ankh. Whether they lie there first and choose when to use it, since a friend could help them up. */
+		boolean waits(Hero h, Object cause);
 		/** Whether this hero is down already. */
 		boolean down(Hero h);
 	}

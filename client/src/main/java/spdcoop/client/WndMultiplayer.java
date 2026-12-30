@@ -25,7 +25,6 @@ import spdcoop.base.ui.Heading;
 import spdcoop.base.ui.Rows;
 import spdcoop.net.Protocol;
 import spdcoop.realtime.Settings;
-import spdcoop.server.Rules;
 import spdcoop.server.RunSave;
 import spdcoop.server.ServerMain;
 import spdcoop.server.ws.WsConnection;
@@ -190,15 +189,11 @@ public final class WndMultiplayer extends WndTabbed {
 					Settings.chooseDifficulty(Difficulty.values()[i]);
 					refreshNote();
 				}, Difficulty.labels()));
-		y = choice(y, new Choice(6, "Extra Lives", () -> Settings.chosenExtraLives() ? 0 : 1, i -> {
-			Settings.chooseExtraLives(i == 0);
-			refreshNote();
-		}, "On", "Off"));
 
-		RedButton rules = new RedButton(rulesLabel(), 6) {
+		RedButton rules = new RedButton("Game Rules", 6) {
 			@Override protected void onClick() {
 				fields.stop();
-				ShatteredPixelDungeon.scene().addToFront(new WndRules(() -> text(rulesLabel())));
+				ShatteredPixelDungeon.scene().addToFront(new WndRules(WndMultiplayer.this::refreshNote));
 			}
 		};
 		rules.setRect(0, y, wide, ROW);
@@ -231,8 +226,6 @@ public final class WndMultiplayer extends WndTabbed {
 		hostPage.add(start);
 		return pair(y, 20, cont, start);
 	}
-
-	private static String rulesLabel() { return "Rules: " + (WndRules.chosen().equals(Rules.USUAL) ? "As Usual" : "Your Own"); }
 
 	private float choice(float y, Choice c) {
 		float high = c.wanted(ROW);

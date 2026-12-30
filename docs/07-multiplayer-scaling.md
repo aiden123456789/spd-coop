@@ -13,6 +13,7 @@ A run holds up to five players, on any number of floors at once.
 | Experience of a kill, for all together | 1x | 1.5x | 2x | 2.5x | 3x |
 | Turns until the next enemy on floor 2 / 12 / 24 | 50 | 2.8 / 4.3 / 6.1 | the same | the same | the same |
 | Boss toughness, only with `bosses = party` | 1x | 1.5x | 2x | 2.5x | 3x |
+| Boss toughness, only with `bosses = double` | 1x | 2x | 3x | 4x | 5x |
 
 Never scaled, by any rule: the health, damage, speed and number of ordinary enemies on a floor; what a hero finds; a shop's stock and its
 prices; hunger, which every hero has alone.
@@ -76,7 +77,7 @@ Code: `server/Respawns`.
 Code: `server/BossHealth`, `OwnBossLootMixin`, `OwnMasksMixin`, `OwnCrownMixin`, `TenguDoorMixin`, `KingDoorMixin`.
 
 - **Usually bosses are as tough as alone.**
-- With `bosses = party` a blow takes less: its damage is divided by 1 + 0.5 for each hero past the first. A part left over is a chance of one more point.
+- With `bosses = party` a blow takes less: its damage is divided by 1 + 0.5 for each hero past the first ("+50%"), and with `bosses = double` by 1 + 1 for each ("+100%"). A part left over is a chance of one more point.
   The health shown stays the usual number, because the fights change at certain health.
 
 | Heroes up on the floor | 1 | 2 | 3 | 4 | 5 |
@@ -116,7 +117,7 @@ Code: `GameServer.fall`, `rise`, `Room.raise`.
 | A friend helps | Clear the room and step onto the fallen hero: they get up with 1 health and everything they had. No limit |
 | Nobody on the floor can | After 10 s the hero is back at the stairs with half their health. **Three times** in a run |
 | On a boss floor, or with none left | They lie there until a friend helps |
-| Ankh | As in the game, for its owner |
+| Ankh | With a friend standing, its owner chooses: use it now, or wait. It is used once nobody on the floor has been able to help for 5 s |
 | Everybody has fallen | The run is lost, and a new one starts after 10 s |
 | Extra lives off | Nobody gets up at the stairs. A friend or an ankh still helps |
 
@@ -137,13 +138,13 @@ Extra lives are a choice of their own, on either difficulty: on (three for each 
 
 ## Rules a host can change
 
-On the Host page: "Rules". On a server: `server.txt`, for all of its games or, as in `2.bosses = party`, for one. They hold from the start of the server.
+On the Host page: "Game Rules", where Extra Lives are as well. On a server: `server.txt`, for all of its games or, as in `2.bosses = party`, for one. They hold from the start of the server.
 What is not as usual is said in the chat to everybody who joins, and `/rules` says it again.
 
 | `server.txt` | Usual | Other |
 |---|---|---|
 | `respawns` | `fast` | `normal`: 50 turns, whatever the party |
-| `bosses` | `normal` | `party` |
+| `bosses` | `normal` | `party` or `double` |
 | `public` | `no` | `yes` |
 
 The amounts of loot and experience cannot be changed.

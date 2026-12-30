@@ -4,10 +4,12 @@ import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
 import com.watabou.utils.GameSettings;
-import java.util.function.Function;
-import java.util.function.Predicate;
+import java.util.function.IntFunction;
+import java.util.function.ToIntFunction;
 import spdcoop.base.ui.Choice;
 import spdcoop.base.ui.Rows;
+import spdcoop.realtime.Lives;
+import spdcoop.realtime.Settings;
 import spdcoop.server.Rules;
 
 /** The rules of playing together, for the next game this player hosts. */
@@ -22,18 +24,20 @@ final class WndRules extends Window {
 	/** {@code closed} hears that it is, as the rules may be others now. */
 	WndRules(Runnable closed) {
 		this.closed = closed;
-		RenderedTextBlock title = PixelScene.renderTextBlock("Rules Of Your Game", 9);
+		RenderedTextBlock title = PixelScene.renderTextBlock("Game Rules", 9);
 		title.hardlight(TITLE_COLOR);
 		title.setPos((wide - title.width()) / 2, GAP);
 		PixelScene.align(title);
 		add(title);
 		y = title.bottom() + 2 * GAP;
-		row("Enemies", "How soon enemies come back once two heroes play: within seconds, or after 50 turns as when alone.",
-				"Back Soon", "Back Late", r -> !r.fast(), second -> with(!second, null, null));
-		row("Bosses", "As tough as alone, or half as tough again for each hero past the first.",
-				"Usual", "Party Size", Rules::bosses, second -> with(null, second, null));
+		row("Enemies", "How soon enemies come back with two heroes or more.",
+				r -> r.fast() ? 0 : 1, i -> with(i == 0, null, null), "Back Soon", "Back Late");
+		row("Bosses", "How much tougher they are for each hero past the first.",
+				r -> r.bosses().ordinal(), i -> with(null, Rules.Bosses.values()[i], null), "Same", "+50%", "+100%");
 		row("Dungeon", "In a public dungeon items, chests and bosses come back, and who is lost for good starts anew.",
-				"One Run", "Public", Rules::open, second -> with(null, null, second));
+				r -> r.open() ? 1 : 0, i -> with(null, null, i == 1), "One Run", "Public");
+		row(new Choice(6, "Extra Lives", () -> Settings.chosenExtraLives() ? 0 : 1, i -> Settings.chooseExtraLives(i == 0), "On", "Off"),
+				"Each hero can get back up at the stairs " + Lives.EXTRA + " times.");
 		resize(wide, (int) Math.ceil(y));
 	}
 
@@ -42,8 +46,11 @@ final class WndRules extends Window {
 		closed.run();
 	}
 
-	private void row(String name, String words, String first, String second, Predicate<Rules> is, Function<Boolean, Rules> with) {
-		Choice c = new Choice(6, name, () -> is.test(chosen()) ? 1 : 0, i -> GameSettings.put(KEY, with.apply(i == 1).toString()), first, second);
+	private void row(String name, String words, ToIntFunction<Rules> is, IntFunction<Rules> with, String... options) {
+		row(new Choice(6, name, () -> is.applyAsInt(chosen()), i -> GameSettings.put(KEY, with.apply(i).toString()), options), words);
+	}
+
+	private void row(Choice c, String words) {
 		float high = c.wanted(ROW);
 		c.setRect(0, y, wide, high);
 		add(c);
@@ -57,7 +64,7 @@ final class WndRules extends Window {
 	}
 
 	/** The chosen rules with some of them changed; null leaves one as it is. */
-	private static Rules with(Boolean fast, Boolean bosses, Boolean open) {
+	private static Rules with(Boolean fast, Rules.Bosses bosses, Boolean open) {
 		Rules r = chosen();
 		return new Rules(fast == null ? r.fast() : fast,
 				bosses == null ? r.bosses() : bosses, open == null ? r.open() : open);
