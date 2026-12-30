@@ -33,6 +33,8 @@ enum Clip {
 	SAME_NOTE("same_note", 23.5f, 3),
 	CANT_PLAY_PIANO("cant_play_piano", 15.48f, 3),
 	PLAYING_WITH_MY_FOOT("playing_with_my_foot", 8.02f, 3),
+	CHORD("chord", 7.81f, 3),
+	CHORDS("chords", 31.09f, 3),
 	/** Slowed, damaged bits of the boss's music. There is no clean take of them, nor should there be. */
 	BOSS_PIECE_1("boss_piece_one", 6f),
 	BOSS_PIECE_2("boss_piece_two", 6f),
@@ -83,8 +85,8 @@ enum Clip {
 	BOSS_3("boss_music_three", 118.72f),
 	BOSS_4("boss_music_four", 200.3f),
 	BOSS_5("boss_music_five", 81.81f),
-	/** For a fight with a shopkeeper. Eight bars of 2.9 s and a break of two with only a few soft hits. Only drums, so it has louder peaks than the bosses' and is quieter on average. */
-	SHOPKEEPER("shopkeeper_beat", 29f),
+	/** For a fight with a shopkeeper. Five bars of 2.9 s without a break. Only drums, so it has louder peaks than the bosses' and is quieter on average. */
+	SHOPKEEPER("shopkeeper_beat", 14.5f),
 	/** For the floor of the last boss once they are dead, and for the one below. They stay in the background: -28 LUFS, about half as loud as a boss's. */
 	AFTER_FINAL_BOSS("after_final_boss", 48.2f),
 	LAST_FLOOR("last_floor_piano", 153.71f),
@@ -93,7 +95,7 @@ enum Clip {
 	/** What comes and goes over the silent ambience in the dungeon. */
 	static final List<Clip> OVERLAYS = List.of(MENU, KEEP_LOWER, RATTLING, MINECRAFT_END, BROKEN_PIANO, HOLLOW_SCREAMS,
 			BASS_SOUNDS, BASS_SOUNDS_2, BASS_SOUNDS_3, BASS_SOUNDS_4, BASS_SOUNDS_6, BASS_SOUNDS_7, BASS_SOUNDS_8, BASS_SLIDE,
-			SCRATCHY, NAPKINS, PIANO, DARK_BELLS, SAME_NOTE, CANT_PLAY_PIANO, PLAYING_WITH_MY_FOOT,
+			SCRATCHY, NAPKINS, PIANO, DARK_BELLS, SAME_NOTE, CANT_PLAY_PIANO, PLAYING_WITH_MY_FOOT, CHORD, CHORDS,
 			BOSS_PIECE_1, BOSS_PIECE_2, BOSS_PIECE_3, BOSS_PIECE_4, BOSS_PIECE_5, BOSS_PIECE_6,
 			BOSS_2_PIECE_1, BOSS_2_PIECE_2, BOSS_2_PIECE_3, BOSS_2_PIECE_4, BOSS_2_PIECE_5, BOSS_2_PIECE_6,
 			BOSS_3_PIECE_1, BOSS_3_PIECE_2, BOSS_3_PIECE_3, BOSS_3_PIECE_4, BOSS_3_PIECE_5, BOSS_3_PIECE_6,

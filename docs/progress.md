@@ -1131,8 +1131,8 @@ Not checked: two computers, the firewall prompt.
 
 - A fight with a shopkeeper has music of its own, `shopkeeper_beat`: from when the hero first sees him angry until he is dead, then it
   fades in 3 s. After 12 s out of his sight it fades too, and comes back with him (`KeeperWatch`, `ShopFight`). It is under Better Music.
-- The recording was replaced on 2026-12-30. It is 29 s: eight bars of 2.9 s and a break of two with only a few soft hits. The first 10 ms of a hit
-  at its very end are left out, as they would tick at every turn of the loop. Its peak is -1.5 dB and nothing is squashed.
+- The recording was replaced on 2026-12-30. It is 14.5 s: five bars of 2.9 s without a break. What rings on after its last hit is laid over
+  the start. Its peak is -1.4 dB and nothing is squashed.
 - Checks: `ScoreTest`. Not heard in the game.
 
 ## Game rules, wells, ankhs and waiting. Done 2026-12-29
@@ -1152,6 +1152,14 @@ Not checked: two computers, the firewall prompt.
   floor's clock back to about zero (`Actor.fixTime`), and an enemy's next attack (`AttackGate`) stayed at the old time. Saving in the middle of a
   fight did the same. `RealTime.resetClocks` now moves those times with the clock. Shared games never had this, since their clock is not set back.
 - Checks: `lives` (a shopkeeper and a brute, after getting up and after a save; all four failed before), `AttackGateTest`.
+
+## Two more ambience recordings, 2026-12-30
+
+- `chord` and `chords` are overlays in the dungeon, which makes 65. Like most they are heard clean half of the time, and otherwise as one of three
+  corrupted takes from `corrupt.py` (seeds 601 to 606). Cut are only the silence at the start and, of `chords`, the last quarter of a second,
+  which is a note that breaks off.
+- They are as loud as the others: -18 LUFS at the loudest moment, and -19 for the corrupted takes.
+- Checks: `ScoreTest`. Not heard in the game.
 
 ## What is left
 
