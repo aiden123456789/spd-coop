@@ -47,6 +47,7 @@ import spdcoop.realtime.logic.Beat;
 import spdcoop.realtime.logic.Move;
 import spdcoop.realtime.logic.TurnMeter;
 import spdcoop.server.headless.Stage;
+import spdcoop.realtime.ui.WalkMark;
 
 /** What the turn circle shows, the walk's end, both paces, and quickslot keys. */
 final class TurnCheck {
@@ -71,6 +72,7 @@ final class TurnCheck {
 		c.lasher();
 		c.together();
 		c.hitAndRun();
+		c.marks();
 		c.steps();
 		c.keys();
 		c.inputs();
@@ -642,6 +644,31 @@ final class TurnCheck {
 		}
 		r.check("an enemy that is struck strikes back before the hero can step away", hits >= 48 && unanswered == 0 && blows <= hits + 12, hits + " hits, " + blows + " blows back, " + unanswered + " without an answer");
 		r.check("a hero who only walks away is not hit on the way", chased == 0, chased + " blows in 12 walks");
+	}
+
+	/** The tile the hero walks to is marked, and an enemy they attack, wherever that one goes. */
+	private void marks() {
+		int row = open();
+		hero.pos = row;
+		Dungeon.observe();
+		Rat rat = rat(row + 5);
+		Dungeon.observe();
+		hero.handle(row + 3);
+		WalkMark.to(row + 3);
+		int walk = WalkMark.marked();
+		hero.handle(rat.pos);
+		WalkMark.to(rat.pos);
+		int attack = WalkMark.marked();
+		rat.pos = row + 4;
+		int follows = WalkMark.marked();
+		hero.curAction = null;
+		int off = WalkMark.marked();
+		WalkMark.to(row + 3);
+		WalkMark.struck(rat.pos);
+		int blow = WalkMark.marked();
+		WalkMark.to(hero.pos);
+		r.check("the tile walked to and the enemy attacked are marked", walk == row + 3 && attack == row + 5 && follows == row + 4 && off == -1 && blow == row + 4 && WalkMark.marked() == -1,
+				row + ": " + walk + " " + attack + " " + follows + " " + off + " " + blow);
 	}
 
 	// ---- the stage

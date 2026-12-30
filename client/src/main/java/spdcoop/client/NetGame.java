@@ -819,6 +819,7 @@ public final class NetGame {
 		int from = b.fromX() + b.fromY() * width;
 		int to = b.toX() + b.toY() * width;
 		if (!sees(from) && !sees(to)) return;
+		if (Dungeon.hero != null && from == Dungeon.hero.pos) WalkMark.struck(to);
 		if (b.look() >= 0) {
 			MagicMissile m = (MagicMissile) Game.scene().recycle(MagicMissile.class);
 			m.reset(b.look(), from, to, null);
