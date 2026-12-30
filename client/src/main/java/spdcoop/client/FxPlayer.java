@@ -47,6 +47,7 @@ final class FxPlayer {
 
 	private record Later(float at, String name, List<Integer> args, boolean mine, boolean seen) {}
 	private record Thrown(int to, float until) {}
+	private record Dragged(float at, int from, int to) {}
 
 	private final IntFunction<Char> creatures;
 	private final IntPredicate sees;
@@ -54,6 +55,9 @@ final class FxPlayer {
 	private final Map<Integer, Thrown> thrown = new HashMap<>();
 	/** The pushes on the screen. Each ends by putting its creature where it pushed it to. */
 	private final Map<Integer, Pushing.Effect> pushes = new HashMap<>();
+	/** When the chain that was thrown at a creature reaches it, and who is pulled as soon as it does. */
+	private final Map<Integer, Float> chained = new HashMap<>();
+	private final Map<Integer, Dragged> dragged = new HashMap<>();
 	private float now, landsAt;
 
 	FxPlayer(IntFunction<Char> creatures, IntPredicate sees) {
@@ -66,6 +70,8 @@ final class FxPlayer {
 		later.clear();
 		thrown.clear();
 		pushes.clear();
+		chained.clear();
+		dragged.clear();
 		landsAt = 0;
 	}
 
@@ -73,6 +79,16 @@ final class FxPlayer {
 	void frame(float time) {
 		now = time;
 		landsAt = 0;
+		chained.values().removeIf(at -> at <= now);
+		dragged.entrySet().removeIf(e -> {
+			Dragged d = e.getValue();
+			if (d.at > now) return false;
+			Char c = creatures.apply(e.getKey());
+			if (c == null || c.sprite == null || c.sprite.parent == null) return true;
+			if (c.pos == d.to && (sees.test(d.from) || sees.test(d.to))) pushes.put(e.getKey(), new Pushing(c, d.from, d.to).new Effect());
+			else c.sprite.place(c.pos);
+			return true;
+		});
 		while (!later.isEmpty() && later.peek().at <= now) {
 			Later l = later.poll();
 			play(l.name, l.args, l.mine, l.seen);
@@ -92,6 +108,7 @@ final class FxPlayer {
 	}
 
 	private void stop(int id) {
+		dragged.remove(id);
 		Pushing.Effect push = pushes.remove(id);
 		if (push != null && push.alive) push.killAndErase();
 	}
@@ -129,7 +146,10 @@ final class FxPlayer {
 			case Fx.CHAINS -> {
 				Effects.Type look = Effects.Type.values()[a.next()];
 				PointF from = a.place(), to = a.place();
-				if (a.seen) add(layer, new Chains(from, to, look, null));
+				if (!a.seen) return;
+				add(layer, new Chains(from, to, look, null));
+				// As long as the game's own chain takes. On the host it has them already, and here they wait for it.
+				if (a.creature != null) chained.put(a.creature.id(), now + PointF.distance(from, to) / 320f + 0.2f);
 			}
 			case Fx.MISSILE -> {
 				int type = a.next();
@@ -233,6 +253,11 @@ final class FxPlayer {
 		c.sprite.interruptMotion();
 		thrown.put(id, new Thrown(to, now + LANDS));
 		stop(id);
+		Float reached = chained.remove(id);
+		if (reached != null && reached > now) {
+			dragged.put(id, new Dragged(reached, from, to));
+			return;
+		}
 		pushes.put(id, new Pushing(c, from, to).new Effect()); // puts itself on the screen
 	}
 

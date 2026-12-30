@@ -27,8 +27,11 @@ import com.watabou.utils.Bundle;
 import com.watabou.utils.PathFinder;
 import com.watabou.utils.Random;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import spdcoop.api.Goods;
+import spdcoop.api.Players;
 import spdcoop.api.ShopFight;
 
 /**
@@ -67,6 +70,8 @@ public final class AngryShopkeeper extends Mob implements ShopFight {
 	/** His first move is to call for help, if he knows how. */
 	private boolean opens;
 	private final ShopDoor door = new ShopDoor();
+	/** Ids of the living heroes he has seen. A save does not hold them: he finds them again. */
+	private final Set<Integer> foes = new HashSet<>();
 
 	/** For loading a save. */
 	public AngryShopkeeper() {}
@@ -109,9 +114,37 @@ public final class AngryShopkeeper extends Mob implements ShopFight {
 			if (door.anyoneInside())
 				for (int cell : door.ways()) if (Actor.findChar(cell) instanceof Hero h && h.isAlive()) Hook.pull(this, h);
 			toClose = door.anyoneInside() && !door.close();
-		} else if (door.shut() && !door.anyoneInside()) {
-			door.open();
 		}
+	}
+
+	/** Whether there is nobody left to fight: no living hero in the closed shop, or, where there is no door, none of those he fought. */
+	private boolean won() {
+		if (door.shut()) return !door.anyoneInside();
+		boolean fought = !foes.isEmpty();
+		Set<Integer> living = new HashSet<>();
+		for (Hero h : Players.here.get()) {
+			if (!h.isAlive()) continue;
+			living.add(h.id());
+			if (fieldOfView != null && fieldOfView.length == Dungeon.level.length() && fieldOfView[h.pos]) foes.add(h.id());
+		}
+		foes.retainAll(living);
+		return fought && foes.isEmpty();
+	}
+
+	/** He is a peaceful shopkeeper again, who walks back to where he sells. Should there be another fight, he has all his health for it. */
+	private void calmDown() {
+		Mob m = minion();
+		if (m != null) m.die(null);
+		door.open();
+		Actor.remove(this);
+		Dungeon.level.mobs.remove(this);
+		if (sprite != null) sprite.killAndErase();
+		Shopkeeper keeper = imp ? new ImpShopkeeper() : new Shopkeeper();
+		keeper.pos = pos;
+		keeper.buybackItems.addAll(stock);
+		((GuardOwner) keeper).spdcoop$guard().belongsAt(door.home() == -1 ? pos : door.home());
+		GameScene.add(keeper);
+		GLog.i("The shopkeeper calms down and goes back to his spot.");
 	}
 
 	/** For tests. */
@@ -154,6 +187,10 @@ public final class AngryShopkeeper extends Mob implements ShopFight {
 	@Override
 	protected boolean act() {
 		if (!BossHealthBar.isAssigned()) BossHealthBar.assignBoss(this);
+		if (won()) {
+			calmDown();
+			return true;
+		}
 		mindTheDoor();
 		castThisTurn = false;
 		boolean result = super.act();

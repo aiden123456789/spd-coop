@@ -33,6 +33,7 @@ final class ShopDoor {
 	private int[] cells = {}, terrain = {};
 
 	void home(int cell) { home = cell; }
+	int home() { return home; }
 
 	/** The shop this cell is in, or null. A doorway is not inside. */
 	static Room shop(int cell) {
