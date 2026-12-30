@@ -142,6 +142,17 @@ class AttackGateTest {
         assertEquals(6.5f, gate.readyAt(), EPS);
     }
 
+    // Rule 8: when the clock is set back, what is left to wait stays the same.
+    @Test
+    void rule8TheWaitMovesWithTheClock() {
+        AttackGate gate = new AttackGate();
+        gate.engage(350f, 1f);
+        gate.move(-350f);
+        assertEquals(1f, gate.readyAt(), EPS);
+        assertFalse(gate.ready(0.5f));
+        assertTrue(gate.ready(1f));
+    }
+
     private static float gate(AttackGate gate) {
         return gate.readyAt();
     }

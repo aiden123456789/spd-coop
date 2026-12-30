@@ -198,15 +198,28 @@ public final class RealTime {
 		}
 		clock.hits.clear();
 		clock.acts.clear();
+		float before = clock.lastNow, realBefore = clock.real;
 		clock.world = Actor.now();
 		clock.real = clock.world;
 		clock.lastNow = clock.world;
-		resetClocks(clock.heroes.get());
+		resetClocks(clock.heroes.get(), clock.world - before);
+		// Whoever waits for an animation of the floor's last showing does not wait any longer for it.
+		for (Actor a : ActorStatics.spdcoop$rtAll()) ((RtActor) a).spdcoop$parkedAt(((RtActor) a).spdcoop$parkedAt() + clock.real - realBefore);
 	}
 
-	private static void resetClocks(List<Hero> all) {
+	/**
+	 * The floor's clock was set forward by this, or back: the game sets it to about zero whenever it saves, also in the
+	 * middle of a fight. It moves the creatures' own times with it, but knows nothing of the ones kept here. An enemy
+	 * whose next attack stayed at the old time would stand still until the clock is there again.
+	 */
+	private static void resetClocks(List<Hero> all, float by) {
 		for (Hero h : all) ((RtHero) h).spdcoop$resetClocks();
-		for (Actor a : ActorStatics.spdcoop$rtAll()) if (a instanceof RtMob m) m.spdcoop$turn().clear();
+		for (Actor a : ActorStatics.spdcoop$rtAll()) {
+			if (!(a instanceof RtMob m)) continue;
+			m.spdcoop$turn().clear();
+			m.spdcoop$gate().move(by);
+			m.spdcoop$lastTurn(m.spdcoop$lastTurn() + by); // NaN stays what it is
+		}
 	}
 
 	/** Called every frame with the seconds since the last one. */
@@ -225,7 +238,7 @@ public final class RealTime {
 		// The game moves "now" itself when a floor loads; follow it.
 		if (Actor.now() != c.lastNow) {
 			c.world = Actor.now();
-			resetClocks(all);
+			resetClocks(all, c.world - c.lastNow);
 		}
 		c.real += DT;
 		boolean frozen = frozen();
