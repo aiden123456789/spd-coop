@@ -99,8 +99,6 @@ public final class GameServer implements AutoCloseable {
 	static final long OVER_MS = 10_000;
 	/** How long nobody on the floor can help whoever lies there with an ankh before it is used. A friend may be back by then. */
 	static final long ANKH_MS = 5_000;
-	/** How long whoever chose to wait is left alone before they are asked about their ankh again. */
-	static final long ASK_AGAIN_MS = 30_000;
 	/** How long everyone looks at the end of a run that was won before the next one starts. */
 	static final long WON_MS = 30_000;
 	static final long SAVE_MS = 60_000;
@@ -131,8 +129,8 @@ public final class GameServer implements AutoCloseable {
 		boolean uses;
 		/** It is being used, so there is nothing more to ask. */
 		boolean using;
-		/** When it is used because nobody can help any more, or 0, and when they are asked again. */
-		long usedAt, askAt;
+		/** When it is used because nobody can help any more, or 0. */
+		long usedAt;
 		/** Whether the fallen hero may get up by themselves once nobody on the floor can help. */
 		boolean alone;
 		/** When they do, or 0 while that is not under way. */
@@ -864,9 +862,8 @@ public final class GameServer implements AutoCloseable {
 		for (Player x : players.values()) if (x != p) say(x, GLog.WARNING + p.seat.name + " has fallen. Clear the room, then step onto them to help them up.");
 	}
 
-	/** Whether to use the ankh now. Whoever closes the window waits, as does whoever says nothing. Call it with that hero current. */
+	/** Whether to use the ankh now. Whoever closes the window waits, as does whoever says nothing, and nobody is asked twice. Call it with that hero current. */
 	private void ask(Player p) {
-		p.askAt = time + ASK_AGAIN_MS;
 		GameScene.show(new WndOptions("You Have Fallen", "Do you want to use your Ankh?\n\nIf you wait, a friend can still help you up. Your Ankh is used once nobody on this floor can.", "Yes", "Wait") {
 			@Override protected void onSelect(int index) { p.uses = index == 0; }
 		});
@@ -876,7 +873,6 @@ public final class GameServer implements AutoCloseable {
 	private void holds(Player p, Lobby.Slot slot, long now) {
 		if (!p.uses && Reviving.friendStanding(slot.heroes(), p.hero)) {
 			p.usedAt = 0;
-			if (now >= p.askAt && !questions.asks(p.hero)) slot.room().withHero(p.hero, () -> attempt(p, () -> ask(p)));
 			return;
 		}
 		if (!p.uses && p.usedAt == 0) {

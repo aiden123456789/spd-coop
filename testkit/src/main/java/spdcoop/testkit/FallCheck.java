@@ -441,29 +441,26 @@ final class FallCheck {
 		String had = lies(room, ha, false);
 		boolean asked = asked(a);
 		a.answer(1);
-		boolean waits = !until(400, () -> ha.isAlive() || a.question != null);
+		boolean waits = !until(3000, () -> ha.isAlive() || a.question != null); // over a minute
 		int fell = ha.pos;
 		room.withHero(hb, () -> { for (int o : PathFinder.NEIGHBOURS8) if (room.level().passable[fell + o]) hb.pos = fell + o; Dungeon.observe(); });
 		until(20, () -> false);
 		b.send(new Messages.Act(fell % w, fell / w));
 		boolean helped = until(400, ha::isAlive);
 		until(20, () -> false);
-		check.check("who waits with an ankh can be helped up, and keeps it", asked && waits && helped && carries(room, ha).equals(had) && ha.buff(LostInventory.class) == null && a.question == null && differs() == null,
+		check.check("who waits with an ankh is not asked again, can be helped up, and keeps it", asked && waits && helped && carries(room, ha).equals(had) && ha.buff(LostInventory.class) == null && a.question == null && differs() == null,
 				"asked " + asked + ", waits " + waits + ", helped " + helped + ", had " + had + ", has " + carries(room, ha) + ", " + differs());
 
-		// They think again.
+		// They use it.
 		room.withHero(ha, () -> ha.damage(5000, new Gold()));
-		asked = asked(a);
-		a.answer(1);
-		until(20, () -> false);
-		boolean again = until(1600, () -> a.question != null) && uses(a) && until(100, () -> a.question != null && a.question.choices().size() >= 3);
+		boolean uses = uses(a) && until(100, () -> a.question != null && a.question.choices().size() >= 3);
 		// Nobody says what to keep.
 		boolean up = until(5200, ha::isAlive);
 		until(20, () -> false);
 		boolean[] kept = {false};
 		room.withHero(ha, () -> kept[0] = ha.belongings.weapon() != null && ha.belongings.armor() != null && ha.belongings.getItem(Ankh.class) == null);
-		check.check("they are asked again, and without an answer about what to keep it is the weapon and the armour", asked && again && up && kept[0] && ha.buff(LostInventory.class) != null && differs() == null,
-				"asked " + asked + ", again " + again + ", up " + up + ", kept " + kept[0] + ", " + differs());
+		check.check("without an answer about what to keep it is the weapon and the armour", uses && up && kept[0] && ha.buff(LostInventory.class) != null && differs() == null,
+				"uses " + uses + ", up " + up + ", kept " + kept[0] + ", " + differs());
 		room.withHero(ha, () -> { ha.buff(LostInventory.class).detach(); });
 
 		// Bob goes away for a moment, then for good.
