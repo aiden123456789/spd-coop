@@ -37,8 +37,8 @@ final class ShopFightCheck {
 	static void play(FallCheck f) throws Exception {
 		ShopFightCheck c = new ShopFightCheck(f);
 		Settings.extraLives(false);
-		String[] classes = {"WARRIOR", "MAGE", "ROGUE", "HUNTRESS"};
-		for (int i = 0; i < 4; i++) c.clients.add(f.join("p" + i, classes[i]));
+		String[] classes = {"WARRIOR", "MAGE", "ROGUE", "HUNTRESS", "DUELIST"};
+		for (int i = 0; i < 5; i++) c.clients.add(f.join("p" + i, classes[i]));
 		for (NetCheck.Client x : c.clients) {
 			Hero h = f.hero(x);
 			c.heroes.add(h);
@@ -46,6 +46,7 @@ final class ShopFightCheck {
 			f.until(200, () -> x.snapshot.depth() == 6);
 		}
 		c.shop();
+		c.withoutDoor();
 		c.busy();
 		c.begins();
 		c.ends();
@@ -86,6 +87,33 @@ final class ShopFightCheck {
 			level.occupyCell(h);
 			Dungeon.observe();
 		});
+	}
+
+	/** Where there is no door, he goes by the heroes he has fought: the others on the floor do not matter. */
+	private void withoutDoor() throws Exception {
+		for (int i = 0; i < 4; i++) put(heroes.get(i), i == 0 ? inside : corner);
+		Hero h = heroes.remove(4);
+		clients.remove(4);
+		put(h, beyond);
+		AngryShopkeeper k = new AngryShopkeeper(6, false);
+		room.withHero(h, () -> {
+			for (int o : com.watabou.utils.PathFinder.NEIGHBOURS8) if (level.passable[beyond + o]) k.pos = beyond + o;
+			GameScene.add(k);
+			k.aggro(h);
+		});
+		boolean fights = f.until(400, () -> spdcoop.server.headless.Stage.attacks(k) > 0);
+		room.withHero(h, () -> h.damage(90_000, new Rat()));
+		boolean calm = f.until(200, () -> angry() == null);
+		int[] left = {0};
+		room.withGlobals(() -> {
+			for (Mob m : new ArrayList<>(level.mobs)) if (m instanceof Shopkeeper && m != keeper) {
+				left[0]++;
+				Actor.remove(m);
+				level.mobs.remove(m);
+			}
+		});
+		f.until(20, () -> false);
+		f.check.check("without a door he calms down when all he fought are dead", fights && calm && left[0] == 1, "fought " + fights + ", calm " + calm + ", peaceful " + left[0]);
 	}
 
 	/** He cannot be attacked while he is after a monster, nor before he is back. */
@@ -176,6 +204,8 @@ final class ShopFightCheck {
 
 	/** The door comes back once nobody in the shop is alive, though somebody is elsewhere. */
 	private void ends() throws Exception {
+		int post = keeper.pos;
+		room.withGlobals(() -> angry().HP = 7);
 		List<Hero> in = new ArrayList<>();
 		room.withGlobals(() -> { for (Hero h : heroes) if (((RegularLevel) level).room(h.pos) instanceof ShopRoom) in.add(h); });
 		for (int i = 0; i < in.size(); i++) {
@@ -189,6 +219,28 @@ final class ShopFightCheck {
 		boolean back = f.until(400, () -> level.map[door] != Terrain.WALL);
 		f.until(4, () -> false);
 		f.check.check("the door is back when nobody in the shop is alive", back && level.map[door] == Terrain.DOOR || level.map[door] == Terrain.OPEN_DOOR, "terrain " + level.map[door]);
+		boolean calm = angry() == null && level.mobs.size() == 1 && level.mobs.iterator().next() instanceof Shopkeeper;
+		Shopkeeper again = calm ? (Shopkeeper) level.mobs.iterator().next() : null;
+		boolean refuses = calm && again.pos != post;
+		boolean[] no = {!refuses};
+		if (refuses) room.withHero(heroes.get(3), () -> no[0] = Provoke.start(again) == null);
+		boolean home = calm && f.until(800, () -> again.pos == post);
+		f.until(60, () -> false);
+		boolean windows = f.differs() == null;
+		put(heroes.get(3), inside);
+		int[] hp = {0, 0};
+		boolean[] pulled = {false};
+		if (home) room.withHero(heroes.get(3), () -> {
+			AngryShopkeeper k = Provoke.start(again);
+			if (k == null) return;
+			hp[0] = k.HP;
+			hp[1] = k.HT;
+			pulled[0] = level.adjacent(heroes.get(3).pos, k.pos);
+		});
+		f.check.check("after winning he is peaceful, goes back to his spot, and has all his health for the next fight",
+				calm && no[0] && home && windows && hp[0] > 7 && hp[0] == hp[1] && pulled[0],
+				"calm " + calm + ", not to be attacked on the way " + no[0] + ", home " + home + ", windows " + windows + ", HP " + hp[0] + " of " + hp[1] + ", chain " + pulled[0]);
+		f.check.check("and shuts the door again", f.until(200, () -> level.map[door] == Terrain.WALL), "");
 		f.check.check("no rule broke in the shop", f.failures() == 0, f.failures() + " failures");
 	}
 }

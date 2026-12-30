@@ -1170,6 +1170,11 @@ Not checked: two computers, the firewall prompt.
 - His first move is a summon, if his region has one: only the prison's has (floor 6). Then he fights as before.
 - He can only be made angry where he stands when he sells, with no monster in the shop (`Guard.ready`), be it by the menu or by harm.
 - The imp on floor 20 trades in an open hall with no door: chains only.
+- When he has won he is a peaceful shopkeeper again (`AngryShopkeeper.calmDown`): he walks back to his spot, has all his health for the next
+  fight, and still has the goods and what he was sold. He has won when no living hero is left in the closed shop. Where there is no door, when
+  all the heroes he has seen in the fight are dead or gone.
+- The chain flies out first, and the hero is dragged once it has them, as with a guard. Players' windows wait for the chain too now, also for
+  a guard's (`FxPlayer.dragged`); before, they showed both at once.
 - A run saved in the middle of such a fight and then loaded without this mod keeps the wall.
 - `Players` (api) are the heroes of the floor, for mods that do not know the server.
 - Checks: `shop` with four players, new; `ShopkeeperCheck` +1. Not seen in a window.

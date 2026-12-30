@@ -15,12 +15,14 @@ import com.shatteredpixel.shatteredpixeldungeon.levels.features.Door;
 import com.shatteredpixel.shatteredpixeldungeon.mechanics.Ballistica;
 import com.watabou.noosa.audio.Sample;
 import com.watabou.utils.PathFinder;
+import com.watabou.utils.PointF;
 import java.util.List;
 import spdcoop.api.Players;
 
 /**
  * The prison guard's chain in a shopkeeper's hands: it pulls a hero right beside him and cripples them for as long as the guard's
- * does. The hero is there at once, and what is seen of it is only a picture, so nothing can come in between.
+ * does. By the rules the hero is there at once, so nothing can come in between. It is seen as with a guard: the chain flies out,
+ * and once it has them they are dragged over the floor.
  */
 final class Hook {
 	/** As long as a guard's. */
@@ -54,13 +56,15 @@ final class Hook {
 		int cell = to;
 		Players.as.accept(h, () -> {
 			Sample.INSTANCE.play(Assets.Sounds.CHAINS);
-			if (by.sprite != null && by.sprite.parent != null && h.sprite != null)
-				by.sprite.parent.add(new Chains(by.sprite.center(), h.sprite.destinationCenter(), Effects.Type.CHAIN, null));
-			if (h.sprite != null) h.sprite.interruptMotion();
-			Actor.add(new Pushing(h, from, cell));
+			boolean seen = by.sprite != null && by.sprite.parent != null && h.sprite != null;
+			PointF hand = seen ? by.sprite.center() : null, end = seen ? h.sprite.destinationCenter() : null;
+			if (seen) h.sprite.interruptMotion();
 			h.curAction = null; // or they would walk back to where they were going
 			h.interrupt();
 			h.pos = cell;
+			if (seen) by.sprite.parent.add(new Chains(hand, end, Effects.Type.CHAIN, () -> {
+				if (h.pos == cell) Actor.add(new Pushing(h, from, cell)); // else they are on their way already
+			}));
 			if (Dungeon.level.map[from] == Terrain.OPEN_DOOR) Door.leave(from);
 			Dungeon.level.occupyCell(h);
 			Buff.prolong(h, Cripple.class, CRIPPLED);

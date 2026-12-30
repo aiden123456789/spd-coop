@@ -75,6 +75,9 @@ public final class Guard {
 		body().spdcoop$wait(-1f);
 	}
 
+	/** Where he sells, if he does not stand there now. */
+	void belongsAt(int cell) { post = cell; }
+
 	private Body body() { return (Body) keeper; }
 
 	private void shout() {

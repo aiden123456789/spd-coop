@@ -47,6 +47,7 @@ final class ShopkeeperCheck {
 		for (int depth : new int[] {6, 11, 16}) guards(r, floors, tick, depth);
 		save(r, floors);
 		door(r, floors, tick);
+		calms(r, floors, tick);
 	}
 
 	/** A server reads the floors of a saved run first. Has to come before anything else asks for a region. */
@@ -319,6 +320,31 @@ final class ShopkeeperCheck {
 		r.check("alone too: pulled out of the doorway, no door, help first, and the door is back when he is dead",
 				pulled && shut && help && saved && Dungeon.level.map[door] == was && Dungeon.level.passable[door],
 				"pulled " + pulled + ", shut " + shut + ", first " + k.lastSpell() + ", saved " + saved + ", then " + Dungeon.level.map[door] + " for " + was);
+	}
+
+	/** Alone, whoever has used an extra life is at the stairs. That is as good as dead to him. */
+	private static void calms(Report r, Floors floors, Runnable tick) {
+		Hero hero = floors.open(6);
+		int stairs = hero.pos;
+		Shopkeeper keeper = null;
+		for (Mob m : Dungeon.level.mobs) if (m instanceof Shopkeeper s) keeper = s;
+		clearIntruders(keeper);
+		int post = keeper.pos;
+		hero.pos = post + 2;
+		Dungeon.observe();
+		keeper.buybackItems.add(new Food());
+		AngryShopkeeper k = Provoke.start(keeper);
+		play(tick, hero, 10, () -> k.casts() > 0 && k.doorShut());
+		boolean shut = k.doorShut();
+		hero.pos = stairs;
+		Dungeon.observe();
+		play(tick, hero, 10, () -> angry() == null);
+		Shopkeeper s = null;
+		for (Mob m : Dungeon.level.mobs) if (m instanceof Shopkeeper x) s = x;
+		Shopkeeper again = s;
+		play(tick, hero, 20, () -> again != null && again.pos == post);
+		r.check("alone too he calms down, goes home, and still has what he was sold", shut && angry() == null && s != null && s.pos == post && s.buybackItems.size() == 1 && Dungeon.level.mobs.size() == 1,
+				"door shut " + shut + ", peaceful " + (s != null) + ", " + Dungeon.level.mobs.size() + " creatures");
 	}
 
 	private static void save(Report r, Floors floors) {
