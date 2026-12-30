@@ -83,8 +83,8 @@ enum Clip {
 	BOSS_3("boss_music_three", 118.72f),
 	BOSS_4("boss_music_four", 200.3f),
 	BOSS_5("boss_music_five", 81.81f),
-	/** For a fight with a shopkeeper. One bar, eight times over. Only drums, so it has louder peaks than the bosses' and is quieter on average. */
-	SHOPKEEPER("shopkeeper_beat", 23.17f),
+	/** For a fight with a shopkeeper. A pattern of 5.8 s, six times with changes; the last time only its lighter hits. Only drums, so it has louder peaks than the bosses' and is quieter on average. */
+	SHOPKEEPER("shopkeeper_beat", 34.8f),
 	/** For the floor of the last boss once they are dead, and for the one below. They stay in the background: -28 LUFS, about half as loud as a boss's. */
 	AFTER_FINAL_BOSS("after_final_boss", 48.2f),
 	LAST_FLOOR("last_floor_piano", 153.71f),
