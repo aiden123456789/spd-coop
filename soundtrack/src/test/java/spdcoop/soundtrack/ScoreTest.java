@@ -159,6 +159,31 @@ class ScoreTest {
 		}
 	}
 
+	@Test void aFightWithAShopkeeperHasItsBeat() {
+		run(30, Where.DUNGEON, 6, Boss.NONE);
+		for (float t = 0; t < 2; t += DT) score.tick(DT, Where.DUNGEON, 6, Boss.NONE, true);
+		assertEquals(Set.of(Clip.SILENT, Clip.SHOPKEEPER), now());
+		run(4, Where.DUNGEON, 6, Boss.NONE);
+		assertFalse(now().contains(Clip.SHOPKEEPER));
+		for (float t = 0; t < 2; t += DT) score.tick(DT, Where.DUNGEON, 5, Boss.SEEN, true);
+		assertTrue(now().contains(Clip.BOSS_2) && !now().contains(Clip.SHOPKEEPER), "a boss goes first");
+		run(4, Where.DUNGEON, 6, Boss.NONE);
+		assertFalse(now().contains(Clip.BOSS_2));
+	}
+
+	@Test void aShopkeeperIsHeardWhileHeIsNear() {
+		KeeperWatch w = new KeeperWatch();
+		Object floor = new Object();
+		assertFalse(w.look(1, floor, true, false), "angry, but not seen yet");
+		assertTrue(w.look(1, floor, true, true));
+		assertTrue(w.look(5, floor, true, false), "round the corner");
+		assertFalse(w.look(8, floor, true, false), "lost him");
+		assertTrue(w.look(1, floor, true, true));
+		assertFalse(w.look(1, floor, false, false), "dead");
+		assertTrue(w.look(1, floor, true, true));
+		assertFalse(w.look(1, new Object(), true, false), "another floor");
+	}
+
 	@Test void aBossKilledDuringTheFadeGetsNoMusic() {
 		run(5, Where.DUNGEON, 5, Boss.WAITING);
 		run(1, Where.DUNGEON, 5, Boss.SEEN);

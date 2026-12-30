@@ -28,6 +28,7 @@ import com.watabou.utils.Random;
 import java.util.ArrayList;
 import java.util.List;
 import spdcoop.api.Goods;
+import spdcoop.api.ShopFight;
 
 /**
  * A shopkeeper who has had enough. He takes the best value of each stat, dodge included, from
@@ -37,7 +38,7 @@ import spdcoop.api.Goods;
  * closer. The casting goes through canAttack and doAttack, the same way the game's own casters
  * work, so the real-time mod's wind-up and cooldown apply to him without knowing about him.
  */
-public final class AngryShopkeeper extends Mob {
+public final class AngryShopkeeper extends Mob implements ShopFight {
 	private static final String FLOOR = "floor", IMP = "imp", STOCK = "stock", CAST_NEXT = "cast_next", MINION = "minion";
 
 	/** His fists and his spells do this much more than those of whoever he has them from. */

@@ -32,6 +32,7 @@ import java.util.Locale;
 import java.util.Random;
 import java.util.Set;
 import spdcoop.api.Elsewhere;
+import spdcoop.api.ShopFight;
 import spdcoop.soundtrack.mixin.SampleAccess;
 
 /**
@@ -97,6 +98,9 @@ public final class Soundtrack {
 	/** Set while a sound that had to wait is played after all. */
 	private static boolean letThrough;
 	private static final BossWatch BOSSES = new BossWatch();
+	private static final KeeperWatch KEEPER = new KeeperWatch();
+	/** Whether a shopkeeper is being fought. */
+	private static boolean keeper;
 	private static BossWatch.Boss lastBoss = BossWatch.Boss.NONE;
 	/** Whether the player has music on at all. */
 	private static boolean music = true;
@@ -121,7 +125,11 @@ public final class Soundtrack {
 		Score.Where where = where();
 		BossWatch.Boss boss = BossWatch.Boss.NONE;
 		if (where == Score.Where.DUNGEON) boss = boss(ordinary); // also while off, to be right when switched on
-		else if (where == Score.Where.MENU) BOSSES.forget();
+		else if (where == Score.Where.MENU) {
+			BOSSES.forget();
+			KEEPER.forget();
+			keeper = false;
+		}
 		boolean sfx = Better.SFX.on(), ambience = Better.AMBIENCE.on(), better = Better.MUSIC.on();
 		if (!sfx && !ambience && !better) return;
 		float volumeOfSounds = Sample.INSTANCE.isEnabled() ? ((SampleAccess) (Object) Sample.INSTANCE).spdcoop$volume() : 0;
@@ -131,8 +139,9 @@ public final class Soundtrack {
 		SPEAKERS.prepare(sfx, ambience);
 		if (paused) return;
 		float dt = Math.min(0.2f, Gdx.graphics.getDeltaTime());
+		if (where == Score.Where.DUNGEON) keeper = keeper(dt);
 		// It has the quiet of the dungeon under the music. Whichever of the two is off is played at no volume.
-		if (ambience || better) SCORE.tick(dt, where, Dungeon.depth, boss);
+		if (ambience || better) SCORE.tick(dt, where, Dungeon.depth, boss, keeper);
 		boolean here = where == Score.Where.DUNGEON;
 		if (sfx) sounds(dt, here, volumeOfSounds);
 		if (!ambience) return;
@@ -375,6 +384,21 @@ public final class Soundtrack {
 			}
 		}
 		return chest ? "chest_open.ogg" : null;
+	}
+
+	private static boolean keeper(float dt) {
+		Level level = Dungeon.level;
+		boolean here = false, inSight = false;
+		try {
+			for (Mob m : level.mobs) {
+				if (!(m instanceof ShopFight) || !m.isAlive()) continue;
+				here = true;
+				if (m.pos >= 0 && m.pos < level.heroFOV.length && level.heroFOV[m.pos]) inSight = true;
+			}
+		} catch (ConcurrentModificationException e) {
+			return keeper; // as below
+		}
+		return KEEPER.look(dt, level, here, inSight);
 	}
 
 	private static BossWatch.Boss boss(boolean ordinary) {

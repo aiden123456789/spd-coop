@@ -30,8 +30,8 @@ final class Score {
 
 	private final Deck deck;
 	private final Random random;
-	/** What plays for the boss there is now. */
-	private Clip boss = Clip.BOSS;
+	/** What is to be heard for the boss or shopkeeper there is now, and what plays for the latest. */
+	private Clip foe = Clip.BOSS, boss = Clip.BOSS;
 	private final Map<Clip, Line> lines = new EnumMap<>(Clip.class);
 	private final List<Clip> bag = new ArrayList<>();
 	private Mood mood = Mood.WANDER;
@@ -54,7 +54,15 @@ final class Score {
 		this.random = random;
 	}
 
-	void tick(float dt, Where where, int depth, BossWatch.Boss boss) {
+	void tick(float dt, Where where, int depth, BossWatch.Boss boss) { tick(dt, where, depth, boss, false); }
+
+	/** @param keeper whether a shopkeeper is being fought. A boss goes first. */
+	void tick(float dt, Where where, int depth, BossWatch.Boss boss, boolean keeper) {
+		foe = Clip.boss(depth);
+		if (keeper && boss == BossWatch.Boss.NONE) {
+			boss = BossWatch.Boss.SEEN;
+			foe = Clip.SHOPKEEPER;
+		}
 		if (where == Where.MENU) menu();
 		else if (where == Where.DUNGEON) dungeon(dt, depth, boss);
 		mix(dt);
@@ -137,7 +145,7 @@ final class Score {
 				else wander(null, 0);
 			}
 			case FIGHT -> {
-				if (boss == BossWatch.Boss.SEEN) break;
+				if (boss == BossWatch.Boss.SEEN && this.boss == foe) break;
 				drop(this.boss, BOSS_FADE);
 				fade = BOSS_FADE;
 				mood = Mood.FIGHT_ENDS;
@@ -178,7 +186,7 @@ final class Score {
 	}
 
 	private void fight() {
-		boss = Clip.boss(depth);
+		boss = foe;
 		play(boss, true, 1, 0);
 		mood = Mood.FIGHT;
 	}

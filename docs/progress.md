@@ -1127,6 +1127,14 @@ Not checked: two computers, the firewall prompt.
   large letters (`LivesNote`).
 - Checks: part `lives`, and two in `AloneCheck`. The buttons, the window and the letters have not been seen on a screen.
 
+## A beat for the shopkeeper (2026-12-29)
+
+- A fight with a shopkeeper has music of its own, `shopkeeper_beat`: from when the hero first sees him angry until he is dead, then it
+  fades in 3 s. After 12 s out of his sight it fades too, and comes back with him (`KeeperWatch`, `ShopFight`). It is under Better Music.
+- The recording is one bar of 16 hits, 2.90 s. It is cut to 2.896 s, which is what its hits are apart, and lies in the file eight times.
+  Its peak is -1.5 dB and nothing is squashed.
+- Checks: `ScoreTest`. Not heard in the game.
+
 ## What is left
 
 - Phase 5: five people playing a run to its end. Playable monsters become a mod of their own, later.
