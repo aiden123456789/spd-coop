@@ -160,7 +160,7 @@ A hero with no health left lies where they fell. They are out of the turn order,
 - On a boss floor, or with no extra lives left, or with them off, only a friend can help.
 - A body moves to the nearest floor when the ground under it falls in or becomes a wall.
 - Who has an ankh is asked "Do you want to use your Ankh?" as long as a friend on the floor could help: Yes or Wait. Who waits
-  lies there like anyone else, keeps the ankh if a friend helps, and is asked again after 30 seconds. Once nobody on the floor has been
+  lies there like anyone else, is not asked again, and keeps the ankh if a friend helps. Once nobody on the floor has been
   able to help for 5 seconds, the ankh is used. With nobody there from the start it works as in the original.
 - A blessed ankh gets its owner up where they fell with everything, and a plain one asks what to keep. Without an answer for
   two minutes that is the weapon and the armour.

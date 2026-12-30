@@ -124,9 +124,6 @@ final class Questions implements Stage.Asker {
 		}
 	}
 
-	/** Whether this hero is being asked something. */
-	boolean asks(Hero h) { return open.containsKey(h); }
-
 	/** Whether this hero has had long enough. */
 	boolean late(Hero h) { return open.containsKey(h) && open.get(h).deadline < now; }
 
