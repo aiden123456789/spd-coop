@@ -87,6 +87,7 @@ public final class HeadlessMain {
 		part("ankhs", () -> AnkhCheck.run(HeadlessMain::check, 2));
 		part("afk", () -> AnkhCheck.away(HeadlessMain::check));
 		part("bosses", () -> FallCheck.run(HeadlessMain::check, BossCheck::others));
+		part("shop", () -> FallCheck.run(HeadlessMain::check, ShopFightCheck::play));
 		part("scaling", () -> FallCheck.run(HeadlessMain::check, ScaleCheck::play));
 		part("public", () -> FallCheck.run(HeadlessMain::check, PublicCheck::play));
 		part("effects", () -> FallCheck.run(HeadlessMain::check, FxCheck::play));

@@ -7,13 +7,9 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Ghoul;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Shopkeeper;
-import com.shatteredpixel.shatteredpixeldungeon.levels.CityBossLevel;
-import com.shatteredpixel.shatteredpixeldungeon.levels.RegularLevel;
 import com.shatteredpixel.shatteredpixeldungeon.levels.rooms.Room;
-import com.shatteredpixel.shatteredpixeldungeon.levels.rooms.special.ShopRoom;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
 import com.watabou.utils.Bundle;
-import spdcoop.shopkeeper.mixin.CityBossAccess;
 
 /**
  * How a peaceful shopkeeper keeps monsters out of his shop: he walks up to each one, kills it
@@ -95,7 +91,7 @@ public final class Guard {
 	}
 
 	private Mob nearestIntruder() {
-		Room shop = shop();
+		Room shop = ShopDoor.shop(post);
 		if (shop == null) return null;
 		Mob best = null;
 		for (Mob m : Dungeon.level.mobs) {
@@ -106,12 +102,13 @@ public final class Guard {
 		return best;
 	}
 
-	/** The shop his post is in, or null if he stands somewhere else. */
-	private Room shop() {
-		Room r = null;
-		if (Dungeon.level instanceof RegularLevel l) r = l.room(post);
-		else if (Dungeon.level instanceof CityBossLevel l) r = ((CityBossAccess) l).spdcoop$shop();
-		return r instanceof ShopRoom && r.inside(Dungeon.level.cellToPoint(post)) ? r : null;
+	/**
+	 * Whether he can be picked a fight with: only while he stands where he sells, with no monster in the shop. Then a fight always
+	 * begins with him in the same place, and never with someone caught in the doorway.
+	 */
+	public boolean ready() {
+		if (post == -1) post = keeper.pos;
+		return !busy && keeper.pos == post && nearestIntruder() == null;
 	}
 
 	/** Harm done by monsters, or left over from them, is not the hero's doing and does nothing. */

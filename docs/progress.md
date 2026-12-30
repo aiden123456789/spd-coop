@@ -1161,6 +1161,19 @@ Not checked: two computers, the firewall prompt.
 - They are as loud as the others: -18 LUFS at the loudest moment, and -19 for the corrupted takes.
 - Checks: `ScoreTest`. Not heard in the game.
 
+## How a fight with a shopkeeper begins, 2026-12-30
+
+- He throws a prison guard's chain at every hero he could hit with a spell and who is not beside him, all in the same moment (`Hook`). They are
+  beside him at once, crippled for 4 turns like by a guard; the chain and the flight are only pictures. A friend in between is no cover.
+- A turn later the shop's door goes up in smoke and is a wall (`ShopDoor`), until he is dead or no living hero is in the shop. That is also so
+  when the last one gets out by magic, or the shop would stay closed for good. Nobody ends up in the wall: it waits for whoever is in the way.
+- His first move is a summon, if his region has one: only the prison's has (floor 6). Then he fights as before.
+- He can only be made angry where he stands when he sells, with no monster in the shop (`Guard.ready`), be it by the menu or by harm.
+- The imp on floor 20 trades in an open hall with no door: chains only.
+- A run saved in the middle of such a fight and then loaded without this mod keeps the wall.
+- `Players` (api) are the heroes of the floor, for mods that do not know the server.
+- Checks: `shop` with four players, new; `ShopkeeperCheck` +1. Not seen in a window.
+
 ## What is left
 
 - Phase 5: five people playing a run to its end. Playable monsters become a mod of their own, later.
