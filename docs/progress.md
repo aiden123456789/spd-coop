@@ -1110,7 +1110,9 @@ Not checked: two computers, the firewall prompt.
 - The tile the player's hero is on the way to is light blue (`WalkMark`), for clicks, keys and sticks. It lies under items and creatures,
   tells nothing about tiles never seen, and goes when the hero arrives or stops. A window in a network game is not told when the hero
   stops, so there it goes after a moment without a step.
-- Checks: `TurnCheck.hitAndRun`. The mark has not been seen on a screen.
+- An enemy the hero is sent at has the same mark under it, and so has whoever they strike or shoot at by themselves. It goes along with
+  the enemy. "Blue Target Tile" in the Gameplay Settings switches all of it off, for each player alone.
+- Checks: `TurnCheck.hitAndRun` and `marks`. The mark has not been seen on a screen.
 
 ## Extra lives are a choice of their own, also alone. Built 2026-12-29
 

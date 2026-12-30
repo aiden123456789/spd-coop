@@ -38,6 +38,11 @@ public interface RealTimeToggle {
 
 	void setTurnView(TurnView v);
 
+	/** The tile the hero walks to, or attacks somebody on, is marked. */
+	boolean targetTile();
+
+	void setTargetTile(boolean on);
+
 	/** Playing alone: time stands still while a window such as the bag is open. */
 	boolean pauseInMenus();
 

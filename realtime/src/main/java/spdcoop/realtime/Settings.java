@@ -15,6 +15,7 @@ public final class Settings {
 	private static final String EXTRA_LIVES = "spdcoop_extra_lives";
 	/** Once a third difficulty: Normal without extra lives. Saved games may still have it. */
 	private static final String HARDCORE = "HARDCORE";
+	private static final String TARGET_TILE = "spdcoop_target_tile";
 	private static final String PAUSE_IN_MENUS = "spdcoop_pause_in_menus";
 	private static final String TURN_CIRCLE = "spdcoop_turn_circle";
 	/** From before there was a choice of three. Off then is off now. */
@@ -112,6 +113,10 @@ public final class Settings {
 	/** The turns of a fight fill a circle over the hero, and not a bar. */
 	public static boolean turnCircle() { return GameSettings.getBoolean(TURN_CIRCLE, false); }
 	public static void turnCircle(boolean on) { GameSettings.put(TURN_CIRCLE, on); }
+
+	/** The tile the hero walks to, or attacks somebody on, is light blue. */
+	public static boolean targetTile() { return GameSettings.getBoolean(TARGET_TILE, true); }
+	public static void targetTile(boolean on) { GameSettings.put(TARGET_TILE, on); }
 
 	/** How solid the bar or circle by the hero is, in percent. */
 	public static int timerOpacity() { return GameSettings.getInt(TIMER_OPACITY, 90, 10, 100); }

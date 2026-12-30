@@ -33,7 +33,7 @@ public final class GameplayTab extends Component {
 
 	private RenderedTextBlock title, note;
 	private ColorBlock line;
-	private CheckBox realTime, pause;
+	private CheckBox realTime, pause, tile;
 	private Choice difficulty, lives, turns, timer;
 	private OptionSlider opacity;
 	private Heading fight, mods;
@@ -96,6 +96,7 @@ public final class GameplayTab extends Component {
 		});
 		opacity.setSelectedValue(Math.round(t.timerOpacity() / 10f));
 		Rows.small(opacity);
+		add(tile = box("Blue Target Tile", t.targetTile(), t::setTargetTile));
 		if (alone) usable(t.realTime());
 	}
 
@@ -128,7 +129,7 @@ public final class GameplayTab extends Component {
 			PixelScene.align(note);
 			r.space(note.height() + 4);
 		}
-		r.row(realTime, pause).row(difficulty, lives).row(fight).row(turns).row(timer).row(opacity).row(mods).row(modsButton, checkUpdates).row(tutorial, tips);
+		r.row(realTime, pause).row(difficulty, lives).row(fight).row(turns).row(timer).row(opacity, tile).row(mods).row(modsButton, checkUpdates).row(tutorial, tips);
 		height = r.bottom();
 	}
 }
