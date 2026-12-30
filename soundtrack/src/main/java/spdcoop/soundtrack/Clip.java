@@ -33,6 +33,8 @@ enum Clip {
 	SAME_NOTE("same_note", 23.5f, 3),
 	CANT_PLAY_PIANO("cant_play_piano", 15.48f, 3),
 	PLAYING_WITH_MY_FOOT("playing_with_my_foot", 8.02f, 3),
+	CHORD("chord", 7.81f, 3),
+	CHORDS("chords", 31.09f, 3),
 	/** Slowed, damaged bits of the boss's music. There is no clean take of them, nor should there be. */
 	BOSS_PIECE_1("boss_piece_one", 6f),
 	BOSS_PIECE_2("boss_piece_two", 6f),
@@ -93,7 +95,7 @@ enum Clip {
 	/** What comes and goes over the silent ambience in the dungeon. */
 	static final List<Clip> OVERLAYS = List.of(MENU, KEEP_LOWER, RATTLING, MINECRAFT_END, BROKEN_PIANO, HOLLOW_SCREAMS,
 			BASS_SOUNDS, BASS_SOUNDS_2, BASS_SOUNDS_3, BASS_SOUNDS_4, BASS_SOUNDS_6, BASS_SOUNDS_7, BASS_SOUNDS_8, BASS_SLIDE,
-			SCRATCHY, NAPKINS, PIANO, DARK_BELLS, SAME_NOTE, CANT_PLAY_PIANO, PLAYING_WITH_MY_FOOT,
+			SCRATCHY, NAPKINS, PIANO, DARK_BELLS, SAME_NOTE, CANT_PLAY_PIANO, PLAYING_WITH_MY_FOOT, CHORD, CHORDS,
 			BOSS_PIECE_1, BOSS_PIECE_2, BOSS_PIECE_3, BOSS_PIECE_4, BOSS_PIECE_5, BOSS_PIECE_6,
 			BOSS_2_PIECE_1, BOSS_2_PIECE_2, BOSS_2_PIECE_3, BOSS_2_PIECE_4, BOSS_2_PIECE_5, BOSS_2_PIECE_6,
 			BOSS_3_PIECE_1, BOSS_3_PIECE_2, BOSS_3_PIECE_3, BOSS_3_PIECE_4, BOSS_3_PIECE_5, BOSS_3_PIECE_6,

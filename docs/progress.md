@@ -1153,6 +1153,14 @@ Not checked: two computers, the firewall prompt.
   fight did the same. `RealTime.resetClocks` now moves those times with the clock. Shared games never had this, since their clock is not set back.
 - Checks: `lives` (a shopkeeper and a brute, after getting up and after a save; all four failed before), `AttackGateTest`.
 
+## Two more ambience recordings, 2026-12-30
+
+- `chord` and `chords` are overlays in the dungeon, which makes 65. Like most they are heard clean half of the time, and otherwise as one of three
+  corrupted takes from `corrupt.py` (seeds 601 to 606). Cut are only the silence at the start and, of `chords`, the last quarter of a second,
+  which is a note that breaks off.
+- They are as loud as the others: -18 LUFS at the loudest moment, and -19 for the corrupted takes.
+- Checks: `ScoreTest`. Not heard in the game.
+
 ## What is left
 
 - Phase 5: five people playing a run to its end. Playable monsters become a mod of their own, later.
