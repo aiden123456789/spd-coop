@@ -189,7 +189,11 @@ public final class WndMultiplayer extends WndTabbed {
 				i -> {
 					Settings.chooseDifficulty(Difficulty.values()[i]);
 					refreshNote();
-				}, Difficulty.labels(3)));
+				}, Difficulty.labels()));
+		y = choice(y, new Choice(6, "Extra Lives", () -> Settings.chosenExtraLives() ? 0 : 1, i -> {
+			Settings.chooseExtraLives(i == 0);
+			refreshNote();
+		}, "On", "Off"));
 
 		RedButton rules = new RedButton(rulesLabel(), 6) {
 			@Override protected void onClick() {
@@ -310,7 +314,7 @@ public final class WndMultiplayer extends WndTabbed {
 			what = at.isEmpty() ? "Hosting on port " + port() + "."
 					: "Others join at " + String.join(" or ", at) + ", port " + port() + ".";
 		}
-		note.text(what + (Settings.chosenDifficulty() == Difficulty.HARDCORE ? " No extra lives: once everyone has fallen, the run is over." : ""), wide - 4);
+		note.text(what + (Settings.chosenExtraLives() ? "" : " Without extra lives the run is over once everyone has fallen."), wide - 4);
 	}
 
 	/** "Ann, Bob - floor 4" as "Floor 4: Ann, Bob", for the button that goes on with it. */

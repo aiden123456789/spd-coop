@@ -23,6 +23,9 @@ public final class RealTimeMod implements ModInitializer {
 			@Override public void setRealTime(boolean on) { Settings.realTime(on); }
 			@Override public Difficulty difficulty() { return Settings.difficulty(); }
 			@Override public void setDifficulty(Difficulty d) { Settings.difficulty(d); }
+			@Override public boolean extraLives() { return Settings.extraLives(); }
+			@Override public boolean nextExtraLives() { return Settings.chosenExtraLives(); }
+			@Override public void setNextExtraLives(boolean on) { Settings.chooseExtraLives(on); }
 			@Override public boolean turnCircle() { return Settings.turnCircle(); }
 			@Override public void setTurnCircle(boolean on) { Settings.turnCircle(on); }
 			@Override public int timerOpacity() { return Settings.timerOpacity(); }

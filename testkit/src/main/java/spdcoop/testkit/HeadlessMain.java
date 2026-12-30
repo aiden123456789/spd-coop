@@ -25,6 +25,7 @@ import org.spongepowered.asm.mixin.MixinEnvironment;
 import spdcoop.api.AttackMode;
 import spdcoop.api.Balance;
 import spdcoop.api.Difficulty;
+import spdcoop.realtime.Lives;
 import spdcoop.realtime.Combat;
 import spdcoop.realtime.HeroInput;
 import spdcoop.realtime.RealTime;
@@ -51,6 +52,7 @@ public final class HeadlessMain {
 		check("balance numbers load", b.heroStep() > 0 && b.enemyAttack(Difficulty.EASY) == 3 * b.enemyAttack(Difficulty.NORMAL) && b.enemyWindup() > 0,
 				"hero step " + b.heroStep() + " s, enemy attack " + b.enemyAttack(Difficulty.NORMAL) + " s");
 		Stage.boot();
+		Lives.ask = null; // a bot that dies is dead
 		GamesInProgress.selectedClass = HeroClass.WARRIOR;
 		// Each part stands alone: -Ponly=net runs just that one. Without it everything runs, in this order.
 		part("rules", () -> {
@@ -74,7 +76,10 @@ public final class HeadlessMain {
 		part("stairs", () -> StairsCheck.run(HeadlessMain::check));
 		part("quest", () -> QuestCheck.run(HeadlessMain::check));
 		part("fall", () -> FallCheck.run(HeadlessMain::check, FallCheck::play));
-		part("hardcore", () -> FallCheck.run(HeadlessMain::check, FallCheck::hardcore));
+		part("lives", () -> {
+			FallCheck.run(HeadlessMain::check, FallCheck::withoutLives);
+			LivesCheck.run(HeadlessMain::check, depth -> room(6200 + depth, depth, 1, 500).get(0));
+		});
 		part("party", () -> FallCheck.run(HeadlessMain::check, PartyCheck::run));
 		part("boss", () -> FallCheck.run(HeadlessMain::check, BossCheck::doors));
 		part("ankh", () -> AnkhCheck.run(HeadlessMain::check, 1));

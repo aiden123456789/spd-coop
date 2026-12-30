@@ -1112,6 +1112,19 @@ Not checked: two computers, the firewall prompt.
   stops, so there it goes after a moment without a step.
 - Checks: `TurnCheck.hitAndRun`. The mark has not been seen on a screen.
 
+## Extra lives are a choice of their own, also alone. Built 2026-12-29
+
+- Hardcore is gone. There are Easy and Normal, and "Extra Lives" on or off, on the hero screen, in the settings and on the Host page. A
+  game saved as Hardcore goes on as Normal without extra lives, and `hardcore` in a `server.txt` means the same (`lives = no`).
+- The choice is made when a run begins and stays with it: in the settings for a run alone, in `RunSave` for one with friends. A run that
+  is opened to friends takes along both the choice and the lives that are used up (`Lives.USED`, `SoloRun`).
+- Alone they work as with friends: three times back at the stairs with half the health, with everything on Easy, and otherwise with weapon
+  and armour while the rest waits in a backpack. Ankhs go first, and on a boss floor there are none (`Lives`, `WndFallen`). For the game
+  it is the same as an ankh that asks what to keep, so the run is neither deleted nor ranked. The daily run has none.
+- How many are left is told on joining, in the window for whoever falls alone, and after getting up: in the log, and for five seconds in
+  large letters (`LivesNote`).
+- Checks: part `lives`, and two in `AloneCheck`. The buttons, the window and the letters have not been seen on a screen.
+
 ## What is left
 
 - Phase 5: five people playing a run to its end. Playable monsters become a mod of their own, later.

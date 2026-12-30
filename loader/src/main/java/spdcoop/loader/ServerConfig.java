@@ -8,7 +8,7 @@ import java.util.Map;
 /** What {@code server.txt} says: "key = value" on each line, and # before a remark. */
 record ServerConfig(String game, boolean open, List<Room> rooms) {
 	/** One game, a process of its own. An empty name keeps it out of the list of games. */
-	record Room(String name, String password, int port, String difficulty, int players, String rules) {}
+	record Room(String name, String password, int port, String difficulty, int players, String rules, boolean lives) {}
 
 	/** The rules of playing together: what each is called, and what it can be. The first is the usual. */
 	private static final String[][] RULES = {{"respawns", "fast", "normal"}, {"bosses", "normal", "party"}, {"public", "no", "yes"}};
@@ -35,8 +35,10 @@ record ServerConfig(String game, boolean open, List<Room> rooms) {
 			# A game with a name can be seen with "List games"; without one it is private.
 			name =
 			password =
-			# easy, normal or hardcore. In hardcore nobody has extra lives: when everyone has fallen, the run is over.
+			# easy or normal
 			difficulty = normal
+			# "yes" gives every hero three extra lives. With "no", the run is over when everyone has fallen.
+			lives = yes
 			# 1 to 5
 			players = 5
 
@@ -61,7 +63,7 @@ record ServerConfig(String game, boolean open, List<Room> rooms) {
 			String key = is < 0 ? "" : line.substring(0, is).strip().toLowerCase(java.util.Locale.ROOT);
 			// Rules that once were. Files that still have them are fine.
 			if (key.matches("([1-9]\\.)?(masks|rewards)")) continue;
-			if (!key.matches("game|open|rooms|port|([1-9]\\.)?(name|password|difficulty|players|respawns|bosses|public)")) throw new IllegalArgumentException("Line " + n + " is not a setting: " + line);
+			if (!key.matches("game|open|rooms|port|([1-9]\\.)?(name|password|difficulty|lives|players|respawns|bosses|public)")) throw new IllegalArgumentException("Line " + n + " is not a setting: " + line);
 			all.put(key, line.substring(is + 1).strip());
 		}
 		int rooms = number(all, "rooms", 1, 1, MOST_ROOMS), port = number(all, "port", 25570, 1024, 65535 - MOST_ROOMS);
@@ -73,7 +75,8 @@ record ServerConfig(String game, boolean open, List<Room> rooms) {
 			// One name for several games would be of no use in the list.
 			if (!name.isEmpty() && rooms > 1 && !all.containsKey(i + ".name")) name += " " + i;
 			list.add(new Room(name, own(all, i, "password", ""), port + i - 1, difficulty(i + ".difficulty", own(all, i, "difficulty", "normal")),
-					number(Map.of("players", own(all, i, "players", "" + MOST_PLAYERS)), "players", MOST_PLAYERS, 1, MOST_PLAYERS), rules(all, i)));
+					number(Map.of("players", own(all, i, "players", "" + MOST_PLAYERS)), "players", MOST_PLAYERS, 1, MOST_PLAYERS), rules(all, i),
+					!own(all, i, "difficulty", "normal").equalsIgnoreCase("hardcore") && pick(i + ".lives", own(all, i, "lives", "yes"), "no", "yes")));
 		}
 		return new ServerConfig(all.getOrDefault("game", "").replace("\"", ""), pick("open", all.getOrDefault("open", "no"), "no", "yes"), list);
 	}
@@ -103,8 +106,9 @@ record ServerConfig(String game, boolean open, List<Room> rooms) {
 
 	private static String difficulty(String key, String v) {
 		String d = v.toUpperCase(java.util.Locale.ROOT);
-		if (List.of("EASY", "NORMAL", "HARDCORE").contains(d)) return d;
-		throw new IllegalArgumentException("\"" + key + "\" is easy, normal or hardcore, not " + v);
+		if (d.equals("HARDCORE")) return "NORMAL"; // what that once was: Normal without extra lives
+		if (List.of("EASY", "NORMAL").contains(d)) return d;
+		throw new IllegalArgumentException("\"" + key + "\" is easy or normal, not " + v);
 	}
 
 	/** Whether it is the second of the two. */

@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import spdcoop.realtime.Lives;
 
 /**
  * A run that somebody played alone, in one of the game's own slots, and that others now join. The slot stays up to date,
@@ -64,6 +65,7 @@ public final class SoloRun {
 			own.depth = game.getInt(DEPTH);
 			own.branch = game.getInt(BRANCH);
 			own.owner = owner;
+			own.respawns = game.getInt(Lives.USED);
 			seats.add(own);
 			for (Seat s : RunSave.seats(others, Dungeon.seed)) if (!Seat.key(s.name).equals(Seat.key(name))) seats.add(s);
 		} catch (RuntimeException e) {
@@ -86,6 +88,7 @@ public final class SoloRun {
 		game.put(ENERGY, b.getInt(ENERGY));
 		game.put(DEPTH, own.depth);
 		game.put(BRANCH, own.branch);
+		game.put(Lives.USED, own.respawns);
 		game.put(PLAYED, System.currentTimeMillis());
 		Files.createDirectories(folder);
 		for (Room r : rooms) {
