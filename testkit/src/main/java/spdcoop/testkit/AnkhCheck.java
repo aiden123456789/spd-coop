@@ -56,7 +56,7 @@ final class AnkhCheck {
 		for (When when : When.values()) {
 			for (How how : How.values()) {
 				boolean later = when.name().contains("_TO_");
-				if (later && (how == How.BLESSED || party == 1)) continue; // a blessed one is at once, and alone nobody moves the fight on
+				if (later && (how == How.BLESSED || party == 1)) continue; // a blessed one asks nothing more, and alone nobody moves the fight on
 				for (int who = 0; who < (party == 1 ? 1 : later ? 2 : 3); who++) {
 					String name = "an ankh in the tengu's fight: " + when + ", " + how + ", " + (party == 1 ? "alone" : who == 2 ? "both" : who == 0 ? "the first of two" : "the second of two");
 					int w = who;
@@ -266,6 +266,10 @@ final class AnkhCheck {
 			return h.belongings.getItem(Ankh.class) == null || !h.isAlive();
 		});
 		if (!his[0]) room.withHero(h, () -> h.damage(5000, new Gold()));
+		if (!h.isAlive() && heroes.stream().anyMatch(o -> o != h && o.isAlive())) {
+			if (!f.uses(clients.get(i))) say(i + " CANNOT CHOOSE");
+			f.until(40, () -> { live(); return h.isAlive(); });
+		}
 		boolean asked = how == How.BLESSED || f.until(100, () -> clients.get(i).question != null);
 		live();
 		say((his[0] ? "killed by him " : "killed ") + i + (asked ? "" : " AND NOT ASKED") + (how == How.BLESSED ? " alive " + h.isAlive() + " used " + (h.belongings.getItem(Ankh.class) == null) : ""));

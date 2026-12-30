@@ -26,6 +26,10 @@ class ServerConfigTest {
 		assertEquals(List.of(new ServerConfig.Room("Halls 1", "a=b", 30000, "NORMAL", 3, USUAL, true), new ServerConfig.Room("Halls 2", "x", 30001, "EASY", 5, "respawns=normal,bosses=party,public=yes", false)), c.rooms());
 	}
 
+	@Test void bossesCanBeTwiceAsTough() {
+		assertEquals("respawns=fast,bosses=double,public=no", ServerConfig.parse("bosses = Double").rooms().get(0).rules());
+	}
+
 	@Test void aFileWithOldRulesStillWorks() {
 		assertEquals(List.of(new ServerConfig.Room("", "", 25570, "NORMAL", 5, USUAL, true)), ServerConfig.parse("masks = each\n1.masks = one\nrewards = each\n2.rewards = one").rooms());
 	}

@@ -38,7 +38,6 @@ final class Orders {
 	static void order(Hero h, Messages.Order x) {
 		switch (x.what()) {
 			case Messages.Order.SEARCH -> h.search(true);
-			case Messages.Order.WAIT -> h.rest(false);
 			case Messages.Order.ABILITY -> {
 				for (Buff b : new ArrayList<>(h.buffs())) {
 					if (b instanceof ActionIndicator.Action a && b.getClass().getName().equals(x.name())) {

@@ -126,6 +126,8 @@ as in solo play, and every player finds loot of their own, which the others do n
 - **An enemy** is searched once for each hero on its floor, by the game's own odds for that hero. So is high grass.
 - **What a boss, a statue, a mimic, the sacrificial fire or a freed spirit leaves** is there for every hero of the run, also for those on other floors.
 - **Shops** have goods for everyone.
+- **Magic wells** can be used once by every hero, by drinking or by throwing something in (`Wells`). A well is dry only for who has used it.
+  Sacrificial fires are as they were.
 - **Keys** are the party's: there is one, and a door is open to all. A locked chest that somebody opens is open to all as well, and everyone
   has their own thing in it. In a vault where one chest of several can be opened, the party opens the same one.
 - **What a player drops, throws or loses to a thief** is there for everyone, once. Loose things of somebody's own under it move aside.

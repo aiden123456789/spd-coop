@@ -93,6 +93,7 @@ public final class Messages {
 		/** Search the surroundings. */
 		public static final int SEARCH = 1;
 		/** Wait one turn. */
+		/** Not used any more: nobody waits or rests in a game that goes on for everyone. */
 		public static final int WAIT = 2;
 		/** Put a point in the talent called {@code name}. */
 		public static final int TALENT = 3;

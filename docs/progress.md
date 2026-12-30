@@ -1135,6 +1135,17 @@ Not checked: two computers, the firewall prompt.
   Its peak is -1.5 dB and nothing is squashed.
 - Checks: `ScoreTest`. Not heard in the game.
 
+## Game rules, wells, ankhs and waiting. Done 2026-12-29
+
+- The rules of a hosted game are called Game Rules, and Extra Lives are among them. Bosses can be as tough as alone, or 50% or 100% tougher
+  for each hero past the first. The last is new (`bosses = double`).
+- Every hero can use every magic well once. The host keeps the well full and shows the rules the floor of the hero they are about (`Wells`),
+  as `Loot` does; each window hears of its own dry wells.
+- Falling with an ankh while a friend stands on the floor asks "Do you want to use your Ankh?": Yes or Wait (`GameServer.holds`).
+  Nobody loses an ankh any more by not saying what to keep.
+- The Wait button only means AFK in a shared game. The host no longer takes an order to wait.
+- Checks: `waits`, new; `floor`, `fall`, `ankhs` and `scaling`, changed; `RulesTest`, `ServerConfigTest`. Not seen in a window.
+
 ## What is left
 
 - Phase 5: five people playing a run to its end. Playable monsters become a mod of their own, later.

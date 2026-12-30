@@ -14,6 +14,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.shatteredpixel.shatteredpixeldungeon.items.Amulet;
+import com.shatteredpixel.shatteredpixeldungeon.items.Ankh;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.AlchemyScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.AmuletScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
@@ -96,6 +97,10 @@ public final class GameServer implements AutoCloseable {
 	static final long RESPAWN_MS = 10_000;
 	/** How long after the last hero fell the next run starts. */
 	static final long OVER_MS = 10_000;
+	/** How long nobody on the floor can help whoever lies there with an ankh before it is used. A friend may be back by then. */
+	static final long ANKH_MS = 5_000;
+	/** How long whoever chose to wait is left alone before they are asked about their ankh again. */
+	static final long ASK_AGAIN_MS = 30_000;
 	/** How long everyone looks at the end of a run that was won before the next one starts. */
 	static final long WON_MS = 30_000;
 	static final long SAVE_MS = 60_000;
@@ -120,6 +125,14 @@ public final class GameServer implements AutoCloseable {
 		boolean afk;
 		/** The hero has an ankh, and is being asked what to keep. */
 		boolean dying;
+		/** The hero lies there with an ankh that they have not used yet. */
+		boolean holds;
+		/** They want to use it now. */
+		boolean uses;
+		/** It is being used, so there is nothing more to ask. */
+		boolean using;
+		/** When it is used because nobody can help any more, or 0, and when they are asked again. */
+		long usedAt, askAt;
 		/** Whether the fallen hero may get up by themselves once nobody on the floor can help. */
 		boolean alone;
 		/** When they do, or 0 while that is not under way. */
@@ -443,7 +456,7 @@ public final class GameServer implements AutoCloseable {
 					Player p = players.get(s);
 					room.withHero(p.hero, () -> attempt(p, () -> {
 						if (questions.late(p.hero)) {
-							if (p.dying) fall(p); // no answer about the ankh: like anyone without one
+							if (p.dying) keep(p); // no answer about what to keep
 							else questions.cancel(p.hero);
 						}
 						act(p);
@@ -674,7 +687,7 @@ public final class GameServer implements AutoCloseable {
 			send(s, new Messages.Snapshot(room.depth(), now, Saves.floor(room.level()), Saves.actor(hero)));
 			b.heaps(room, hero); // the snapshot has them
 			// The floor as it is now, over and above whatever the snapshot's save carried.
-			send(s, new Messages.Floor(room.news().full(room.level())));
+			send(s, new Messages.Floor(room.floorFor(hero)));
 			List<Messages.Delta.Change> others = Broadcaster.others(room, hero);
 			if (!others.isEmpty()) send(s, new Messages.Delta(others));
 		});
@@ -800,6 +813,25 @@ public final class GameServer implements AutoCloseable {
 			Reviving.fall(h);
 		}
 
+		@Override public boolean waits(Hero h, Object cause) {
+			Player p = player(h);
+			if (p == null || p.using || Reviving.ankh(h) == null || !Reviving.friendStanding(lobby.slotOf(p.session).heroes(), h)) return false;
+			if (cause instanceof Hero.Doom d) d.onDeath();
+			Reviving.fall(h);
+			questions.close(h);
+			p.down = p.holds = true;
+			p.dying = p.uses = p.alone = false;
+			p.wish = p.order = null;
+			p.helps = null;
+			p.riseAt = p.anewAt = p.usedAt = 0;
+			send(p.session, new Messages.Respawn(0));
+			say(p, GLog.NEGATIVE + "You have fallen.");
+			mourn(p);
+			ask(p);
+			party();
+			return true;
+		}
+
 		@Override public boolean down(Hero h) {
 			Player p = player(h);
 			return p != null && p.down;
@@ -824,8 +856,63 @@ public final class GameServer implements AutoCloseable {
 		p.alone = !boss && !noLives() && p.seat.respawns < Seat.RESPAWNS;
 		send(p.session, new Messages.Respawn(0));
 		say(p, GLog.NEGATIVE + "You have fallen. A friend can help you up." + (p.alone ? "" : noLives() ? " Extra lives are off." : boss ? " Nobody gets up alone on a boss floor." : " You have no extra lives left."));
-		for (Player x : players.values()) if (x != p) say(x, GLog.WARNING + p.seat.name + " has fallen. Clear the room, then step onto them to help them up.");
+		mourn(p);
 		party();
+	}
+
+	private void mourn(Player p) {
+		for (Player x : players.values()) if (x != p) say(x, GLog.WARNING + p.seat.name + " has fallen. Clear the room, then step onto them to help them up.");
+	}
+
+	/** Whether to use the ankh now. Whoever closes the window waits, as does whoever says nothing. Call it with that hero current. */
+	private void ask(Player p) {
+		p.askAt = time + ASK_AGAIN_MS;
+		GameScene.show(new WndOptions("You Have Fallen", "Do you want to use your Ankh?\n\nIf you wait, a friend can still help you up. Your Ankh is used once nobody on this floor can.", "Yes", "Wait") {
+			@Override protected void onSelect(int index) { p.uses = index == 0; }
+		});
+	}
+
+	/** Somebody lies there with an ankh: it is used when they say so, or when nobody could help them up any more. */
+	private void holds(Player p, Lobby.Slot slot, long now) {
+		if (!p.uses && Reviving.friendStanding(slot.heroes(), p.hero)) {
+			p.usedAt = 0;
+			if (now >= p.askAt && !questions.asks(p.hero)) slot.room().withHero(p.hero, () -> attempt(p, () -> ask(p)));
+			return;
+		}
+		if (!p.uses && p.usedAt == 0) {
+			p.usedAt = now + ANKH_MS;
+			say(p, GLog.WARNING + "Nobody on this floor can help you any more, so your Ankh is used.");
+			return;
+		}
+		if (!p.uses && now < p.usedAt) return;
+		questions.close(p.hero);
+		p.holds = p.uses = false;
+		p.usedAt = 0;
+		Ankh ankh = Reviving.ankh(p.hero);
+		if (ankh != null && ankh.isBlessed()) {
+			raise(p, slot, Room.Rise.BLESSED, now);
+			return;
+		}
+		slot.room().withHero(p.hero, () -> attempt(p, () -> {
+			if (ankh == null) { // gone, whatever took it
+				fall(p);
+				return;
+			}
+			p.down = false;
+			p.using = true;
+			try {
+				p.hero.die(null); // the game asks what to keep, see dying()
+			} finally {
+				p.using = false;
+			}
+		}));
+	}
+
+	/** Nobody has said what to keep. Call it with that hero current. */
+	private void keep(Player p) {
+		questions.close(p.hero);
+		Reviving.keepUsual(p.hero);
+		risen.add(p.hero);
 	}
 
 	/** Gets everyone up whose time has come. Floors are between steps now. */
@@ -837,6 +924,10 @@ public final class GameServer implements AutoCloseable {
 			}
 			Lobby.Slot slot = lobby.slotOf(p.session);
 			if (!p.dying) slot.room().rest(p.hero);
+			if (p.holds) {
+				holds(p, slot, now);
+				continue;
+			}
 			if (risen.remove(p.hero)) raise(p, slot, Room.Rise.ANKH, now);
 			else if (p.riseAt > 0 && now >= p.riseAt) raise(p, slot, Room.Rise.STAIRS, now);
 			else if (p.alone && !p.dying && p.riseAt == 0 && !Reviving.friendStanding(slot.heroes(), p.hero)) {
@@ -885,8 +976,8 @@ public final class GameServer implements AutoCloseable {
 	}
 
 	private void raise(Player p, Lobby.Slot slot, Room.Rise how, long now) {
-		questions.forget(p.hero);
-		p.down = p.dying = false;
+		questions.close(p.hero);
+		p.down = p.dying = p.holds = p.uses = false;
 		p.riseAt = p.anewAt = 0;
 		if (how == Room.Rise.STAIRS) p.seat.respawns++;
 		boolean easy = Settings.difficulty() == Difficulty.EASY;
@@ -917,7 +1008,7 @@ public final class GameServer implements AutoCloseable {
 		if (!won && Rules.now().open()) return; // it goes on, whoever falls
 		boolean lost = won || !players.isEmpty();
 		if (!won) {
-			for (Player p : players.values()) lost &= p.down && !p.dying && p.riseAt == 0;
+			for (Player p : players.values()) lost &= p.down && !p.dying && !p.holds && p.riseAt == 0;
 			for (Seat s : away.values()) lost &= !s.hero.isAlive();
 		}
 		if (!lost) {
@@ -1344,8 +1435,8 @@ public final class GameServer implements AutoCloseable {
 		byte[][] floor = new byte[1][];
 		room.withGlobals(() -> {
 			news.addAll(broadcasters.get(room).changes(room));
-			floor[0] = room.news().changes(room.level());
 		});
+		floor[0] = room.floorChanges();
 		for (Session s : slot.players()) {
 			for (Shown e : events) {
 				if (e.only() != null && e.only() != slot.heroOf(s)) continue;
@@ -1353,6 +1444,8 @@ public final class GameServer implements AutoCloseable {
 				send(s, new Messages.Event(e.event()));
 			}
 			if (floor[0] != null) send(s, new Messages.Floor(floor[0]));
+			byte[] own = room.floorNews(slot.heroOf(s));
+			if (own != null) send(s, new Messages.Floor(own));
 			List<Messages.Delta.Change> all = new ArrayList<>(news);
 			room.withHero(slot.heroOf(s), () -> all.addAll(broadcasters.get(room).heaps(room, slot.heroOf(s))));
 			if (!all.isEmpty()) send(s, new Messages.Delta(all));

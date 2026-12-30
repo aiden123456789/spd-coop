@@ -11,7 +11,7 @@ record ServerConfig(String game, boolean open, List<Room> rooms) {
 	record Room(String name, String password, int port, String difficulty, int players, String rules, boolean lives) {}
 
 	/** The rules of playing together: what each is called, and what it can be. The first is the usual. */
-	private static final String[][] RULES = {{"respawns", "fast", "normal"}, {"bosses", "normal", "party"}, {"public", "no", "yes"}};
+	private static final String[][] RULES = {{"respawns", "fast", "normal"}, {"bosses", "normal", "party", "double"}, {"public", "no", "yes"}};
 
 	private static final int MOST_ROOMS = 8, MOST_PLAYERS = 5;
 
@@ -45,7 +45,7 @@ record ServerConfig(String game, boolean open, List<Room> rooms) {
 			# Rules of playing together. These too hold for every game, or for one with its number in front.
 			# How soon enemies come back once two heroes play: fast (seconds) or normal (as alone).
 			respawns = fast
-			# How tough bosses are: normal (as alone), or party (half as much again for each hero past the first).
+			# How tough bosses are: normal (as alone), party (50% tougher for each hero past the first) or double (100% tougher for each).
 			bosses = normal
 			# "yes" makes it a public dungeon: items, chests and bosses come back, and who is lost for good starts anew.
 			public = no
@@ -83,7 +83,12 @@ record ServerConfig(String game, boolean open, List<Room> rooms) {
 
 	private static String rules(Map<String, String> all, int room) {
 		List<String> out = new ArrayList<>();
-		for (String[] r : RULES) out.add(r[0] + "=" + (pick(room + "." + r[0], own(all, room, r[0], r[1]), r[1], r[2]) ? r[2] : r[1]));
+		for (String[] r : RULES) {
+			List<String> can = List.of(r).subList(1, r.length);
+			String is = own(all, room, r[0], r[1]).toLowerCase(java.util.Locale.ROOT);
+			if (!can.contains(is)) throw new IllegalArgumentException("\"" + r[0] + "\" is " + String.join(" or ", can) + ", not " + is);
+			out.add(r[0] + "=" + is);
+		}
 		return String.join(",", out);
 	}
 

@@ -97,13 +97,14 @@ final class FloorCheck {
 		return c;
 	}
 
-	/** Wells take what is thrown in and whoever steps in, and are dry afterwards. */
+	/** Wells take what is thrown in and whoever steps in, and are dry afterwards for them. */
 	private void wells(NetCheck.Client a, Hero h) throws Exception {
 		Level l = room.level();
 		String wrong = "";
 		int home = h.pos;
+		List<Integer> cells = new ArrayList<>(spots(4)), all = List.copyOf(cells);
 		for (Class<? extends WellWater> kind : List.of(WaterOfAwareness.class, WaterOfHealth.class)) for (boolean thrown : new boolean[] {true, false}) {
-			int cell = spots(1).get(0);
+			int cell = cells.remove(0);
 			Sword sword = new Sword();
 			sword.cursed = true;
 			room.withGlobals(() -> {
@@ -125,7 +126,7 @@ final class FloorCheck {
 			}
 			until(20, () -> false);
 			boolean took = !thrown || (kind == WaterOfAwareness.class ? sword.isIdentified() : !sword.cursed);
-			if (error != null || !took || l.map[cell] != Terrain.EMPTY_WELL || a.conn.closed()) wrong += kind.getSimpleName() + (thrown ? " sword" : " hero") + " took " + took + ", dry " + (l.map[cell] == Terrain.EMPTY_WELL) + " " + error + "; ";
+			if (error != null || !took || a.level.map[cell] != Terrain.EMPTY_WELL || l.map[cell] != Terrain.WELL || a.conn.closed()) wrong += kind.getSimpleName() + (thrown ? " sword" : " hero") + " took " + took + ", dry " + (a.level.map[cell] == Terrain.EMPTY_WELL) + ", still there for others " + (l.map[cell] == Terrain.WELL) + " " + error + "; ";
 			room.withHero(h, () -> {
 				if (l.heaps.get(cell) != null) l.heaps.get(cell).destroy();
 				h.pos = home;
@@ -133,7 +134,53 @@ final class FloorCheck {
 			});
 			until(10, () -> false);
 		}
+		fill(all);
 		same("wells work for heroes and for what is thrown in", wrong.isEmpty(), wrong);
+	}
+
+	/** Takes these wells away again, so that every window shows the same. */
+	private void fill(List<Integer> cells) throws Exception {
+		room.withGlobals(() -> {
+			for (Class<? extends WellWater> kind : List.of(WaterOfAwareness.class, WaterOfHealth.class)) if (room.level().blobs.get(kind) != null) room.level().blobs.get(kind).fullyClear();
+			for (int c : cells) Level.set(c, Terrain.EMPTY);
+		});
+		until(40, () -> false);
+	}
+
+	/** Every hero has the use of a well once. */
+	private void everyWell(Hero ha, NetCheck.Client a, NetCheck.Client b) throws Exception {
+		Hero hb = room.heroes().get(1);
+		Level l = room.level();
+		int cell = spots(1).get(0), homeA = ha.pos, homeB = hb.pos;
+		room.withGlobals(() -> {
+			Level.set(cell, Terrain.WELL);
+			GameScene.add(Blob.seed(cell, 1, WaterOfHealth.class));
+		});
+		until(20, () -> false);
+		boolean first = drinks(ha, cell, homeA);
+		until(20, () -> false);
+		boolean ownView = a.level.map[cell] == Terrain.EMPTY_WELL && a.level.blobs.get(WaterOfHealth.class).cur[cell] == 0 && b.level.map[cell] == Terrain.WELL && b.level.blobs.get(WaterOfHealth.class).cur[cell] > 0;
+		boolean twice = drinks(ha, cell, homeA);
+		boolean second = drinks(hb, cell, homeB), more = drinks(hb, cell, homeB);
+		until(20, () -> false);
+		boolean dry = a.level.map[cell] == Terrain.EMPTY_WELL && b.level.map[cell] == Terrain.EMPTY_WELL;
+		check.check("every hero can drink from a well, once", first && ownView && !twice && second && !more && dry && l.map[cell] == Terrain.WELL,
+				"first " + first + ", each window its own " + ownView + ", again " + twice + ", second " + second + ", again " + more + ", dry for both " + dry);
+		fill(List.of(cell));
+	}
+
+	/** Whether stepping in heals them. */
+	private boolean drinks(Hero h, int cell, int home) {
+		boolean[] healed = {false};
+		room.withHero(h, () -> {
+			h.HP = h.HT / 2;
+			h.pos = cell;
+			room.level().occupyCell(h);
+			healed[0] = h.HP == h.HT;
+			h.HP = h.HT;
+			h.pos = home;
+		});
+		return healed[0];
 	}
 
 	private void play() throws Exception {
@@ -221,6 +268,7 @@ final class FloorCheck {
 		until(20, () -> false);
 		same("a newcomer gets the floor as it is by then", b.level != null, "");
 
+		everyWell(ha, a, b);
 		sounds(ha, a, b);
 		creatures(ha, a, b);
 	}

@@ -35,7 +35,8 @@ public final class CoopTutorial implements TutorialPart {
 	private static String together() {
 		return "_Experience:_ whoever defeats an enemy gets all of it, and everyone else on the floor gets half.\n\n"
 				+ "_Loot:_ there is more of it the more you are, but what lies on the floor belongs to whoever picks it up.\n\n"
-				+ "_Falling:_ a hero without health falls and can be helped up by a friend in time. After that they come back without their backpack, which lies where they fell.\n\n"
+				+ "_Falling:_ a hero without health falls and can be helped up by a friend in time. After that they come back without their backpack, which lies where they fell. With an _Ankh_ you choose: use it now, or wait for a friend.\n\n"
+				+ "_Wells:_ every hero can use every well once.\n\n"
 				+ "_Away:_ with no enemy near, the _Wait_ button makes you AFK. Nothing can hurt you until you move again.\n\n"
 				+ "_Chat:_ press the _" + Buttons.key(ChatKey.ACTION) + "_ key on the keyboard to write to the others.";
 	}

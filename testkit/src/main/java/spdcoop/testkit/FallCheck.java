@@ -415,6 +415,111 @@ final class FallCheck {
 		return best;
 	}
 
+	/** With a friend standing, whoever falls with an ankh is asked whether to use it. Says yes. */
+	boolean uses(NetCheck.Client c) throws Exception {
+		if (!asked(c)) return false;
+		c.answer(0);
+		return true;
+	}
+
+	private boolean asked(NetCheck.Client c) throws Exception {
+		return until(100, () -> c.question != null && c.question.choices().equals(List.of("Yes", "Wait")));
+	}
+
+	/** Whoever falls with an ankh can wait for a friend. It is used when none can help any more. */
+	void waiting() throws Exception {
+		NetCheck.Client a = join("ann", "WARRIOR"), b = join("bob", "MAGE");
+		Hero ha = hero(a), hb = hero(b);
+		Room room = room(ha.id());
+		int w = room.level().width();
+		room.withGlobals(() -> {
+			for (com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob m : new ArrayList<>(room.level().mobs)) Actor.remove(m);
+			room.level().mobs.clear();
+		});
+
+		// Bob helps.
+		String had = lies(room, ha, false);
+		boolean asked = asked(a);
+		a.answer(1);
+		boolean waits = !until(400, () -> ha.isAlive() || a.question != null);
+		int fell = ha.pos;
+		room.withHero(hb, () -> { for (int o : PathFinder.NEIGHBOURS8) if (room.level().passable[fell + o]) hb.pos = fell + o; Dungeon.observe(); });
+		until(20, () -> false);
+		b.send(new Messages.Act(fell % w, fell / w));
+		boolean helped = until(400, ha::isAlive);
+		until(20, () -> false);
+		check.check("who waits with an ankh can be helped up, and keeps it", asked && waits && helped && carries(room, ha).equals(had) && ha.buff(LostInventory.class) == null && a.question == null && differs() == null,
+				"asked " + asked + ", waits " + waits + ", helped " + helped + ", had " + had + ", has " + carries(room, ha) + ", " + differs());
+
+		// They think again.
+		room.withHero(ha, () -> ha.damage(5000, new Gold()));
+		asked = asked(a);
+		a.answer(1);
+		until(20, () -> false);
+		boolean again = until(1600, () -> a.question != null) && uses(a) && until(100, () -> a.question != null && a.question.choices().size() >= 3);
+		// Nobody says what to keep.
+		boolean up = until(5200, ha::isAlive);
+		until(20, () -> false);
+		boolean[] kept = {false};
+		room.withHero(ha, () -> kept[0] = ha.belongings.weapon() != null && ha.belongings.armor() != null && ha.belongings.getItem(Ankh.class) == null);
+		check.check("they are asked again, and without an answer about what to keep it is the weapon and the armour", asked && again && up && kept[0] && ha.buff(LostInventory.class) != null && differs() == null,
+				"asked " + asked + ", again " + again + ", up " + up + ", kept " + kept[0] + ", " + differs());
+		room.withHero(ha, () -> { ha.buff(LostInventory.class).detach(); });
+
+		// Bob goes away for a moment, then for good.
+		String before = carries(room, ha);
+		had = lies(room, ha, true);
+		asked = asked(a);
+		a.answer(1);
+		move(b, hb, 2);
+		until(60, () -> false);
+		move(b, hb, 1);
+		boolean holds = !until(400, ha::isAlive);
+		move(b, hb, 2);
+		up = until(300, ha::isAlive);
+		until(20, () -> false);
+		check.check("a blessed ankh is used once the last friend has left the floor", asked && holds && up && carries(room, ha).equals(before) && ha.buff(LostInventory.class) == null && differs() == null,
+				"asked " + asked + ", holds " + holds + ", up " + up + ", had " + had + ", has " + carries(room, ha) + ", " + differs());
+		move(b, hb, 1);
+
+		// Bob falls as well, without extra lives. The run is not lost.
+		Settings.extraLives(false);
+		lies(room, ha, true);
+		asked = asked(a);
+		a.answer(1);
+		until(20, () -> false);
+		room.withHero(hb, () -> hb.damage(5000, new Gold()));
+		up = until(300, ha::isAlive);
+		until(500, () -> false);
+		check.check("a friend who falls too does not lose the run while there is an ankh", asked && up && ha.isAlive() && hero(a) == ha && !hb.isAlive() && hero(b) == hb,
+				"asked " + asked + ", up " + up + ", the same run " + (hero(a) == ha));
+
+		// Bob leaves with one, while he could still be helped.
+		room.withHero(ha, () -> { ha.pos = away(room, hb.pos); });
+		server.help("bob");
+		until(20, () -> false);
+		lies(room, hb, true);
+		asked = asked(b);
+		int back = hb.id();
+		check.check("the second hero is asked as well", asked && hero(b).id() == back && failures() == 0, "asked " + asked + ", failures " + failures());
+		b.answer(0);
+		check.check("and gets up", until(100, hb::isAlive), "");
+	}
+
+	/** They fall with an ankh. Says what they had. */
+	private String lies(Room room, Hero h, boolean blessed) {
+		String[] had = {""};
+		room.withHero(h, () -> {
+			if (h.buff(Invulnerability.class) != null) h.buff(Invulnerability.class).detach();
+			Ankh ankh = new Ankh();
+			if (blessed) ankh.bless();
+			ankh.collect();
+		});
+		had[0] = carries(room, h);
+		room.withHero(h, () -> h.damage(5000, new Gold()));
+		return had[0];
+	}
+
 	private void ankhs(Room room, Hero ha, Hero hb, NetCheck.Client a, String had) throws Exception {
 		Ankh blessed = new Ankh();
 		blessed.bless();
@@ -423,19 +528,24 @@ final class FallCheck {
 			blessed.collect();
 			ha.damage(5000, new Gold());
 		});
-		until(40, () -> false);
-		boolean first = ha.isAlive() && a.floors == f && ha.belongings.getItem(Ankh.class) == null;
+		int fell = ha.pos;
+		boolean lies = !ha.isAlive() && uses(a);
+		until(100, () -> ha.isAlive() && a.floors > f);
+		until(20, () -> false);
+		boolean first = lies && ha.isAlive() && room.level().distance(ha.pos, fell) <= 1 && ha.HP >= ha.HT / 4 && ha.buff(LostInventory.class) == null && ha.belongings.getItem(Ankh.class) == null && carries(room, ha).equals(had);
 
+		String gotUp = "fell " + lies + ", at " + fell + " and " + ha.pos + ", HP " + ha.HP + " of " + ha.HT + ", has " + carries(room, ha) + ", had " + had;
+		int again = a.floors;
 		room.withHero(hb, () -> hb.pos = away(room, ha.pos));
 		room.withHero(ha, () -> {
 			ha.buff(Invulnerability.class).detach(); // the blessing's
 			new Ankh().collect();
 			ha.damage(5000, new Gold());
 		});
-		boolean asked = until(100, () -> a.question != null);
+		boolean asked = uses(a) && until(100, () -> a.question != null);
 		// Lying there while the window is open, with enemies and effects about, changes nothing.
 		until(600, () -> false);
-		boolean waits = a.question != null && !ha.isAlive() && a.floors == f;
+		boolean waits = a.question != null && !ha.isAlive() && a.floors == again;
 		List<String> choices = a.question == null ? List.of() : a.question.choices();
 		// Swap the armour for the potions, then go on.
 		if (choices.size() >= 3) {
@@ -445,12 +555,12 @@ final class FallCheck {
 			until(100, () -> a.question != null && a.question.kind() == Messages.Question.KIND_BUTTON);
 			a.answer(choices.size() - 1);
 		}
-		boolean up = until(200, () -> a.floors > f && ha.isAlive());
+		boolean up = until(200, () -> a.floors > again && ha.isAlive());
 		until(20, () -> false);
 		boolean[] kept = {false};
 		room.withHero(ha, () -> kept[0] = ha.belongings.weapon() != null && ha.belongings.armor() == null && ha.belongings.getItem(PotionOfHealing.class) != null);
-		check.check("an ankh works: a blessed one at once, another after asking what to keep", first && asked && waits && up && kept[0] && differs() == null,
-				"blessed " + first + ", asked " + asked + " " + choices + ", waits " + waits + ", up " + up + ", kept what was chosen " + kept[0] + ", " + differs());
+		check.check("an ankh works when its owner says so: a blessed one gives everything back, another asks what to keep", first && asked && waits && up && kept[0] && differs() == null,
+				"blessed " + first + " (" + gotUp + "), asked " + asked + " " + choices + ", waits " + waits + ", up " + up + ", kept what was chosen " + kept[0] + ", " + differs());
 		int at = pack(room.level());
 		room.withHero(ha, () -> ha.pos = at);
 		until(20, () -> false);
@@ -467,7 +577,7 @@ final class FallCheck {
 			new Ankh().collect();
 			ha.damage(5000, new Gold());
 		});
-		boolean asked = until(100, () -> a.question != null);
+		boolean asked = uses(a) && until(100, () -> a.question != null);
 		until(40, () -> false); // let the body settle where it fell
 		int fell = ha.pos;
 		// The floor rebuilds itself around the body, as a boss phase does, and the way in seals.

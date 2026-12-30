@@ -1,33 +1,41 @@
 package spdcoop.server;
 
-import spdcoop.realtime.RtHero;
+import com.shatteredpixel.shatteredpixeldungeon.Assets;
+import com.shatteredpixel.shatteredpixeldungeon.Statistics;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Hunger;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Invulnerability;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.LostInventory;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Regeneration;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
+import com.shatteredpixel.shatteredpixeldungeon.effects.SpellSprite;
+import com.shatteredpixel.shatteredpixeldungeon.items.Ankh;
 import com.shatteredpixel.shatteredpixeldungeon.items.EquipableItem;
 import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.CloakOfShadows;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome;
 import com.shatteredpixel.shatteredpixeldungeon.items.bags.MagicalHolster;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHealing;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.Wand;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MagesStaff;
+import com.shatteredpixel.shatteredpixeldungeon.journal.Catalog;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.shatteredpixel.shatteredpixeldungeon.levels.RegularLevel;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.shatteredpixel.shatteredpixeldungeon.levels.rooms.Room;
+import com.watabou.noosa.audio.Sample;
 import com.watabou.utils.PathFinder;
 import com.watabou.utils.Point;
 import java.util.ArrayDeque;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import spdcoop.realtime.RtHero;
 
 /**
  * Being helped up by a teammate: who can be, when, and in what state. The rules and most of this code
@@ -104,6 +112,37 @@ public final class Reviving {
 		}
 		hero.updateHT(false);
 		hero.HP = Math.max(1, Math.round(hero.HT * HEALTH));
+	}
+
+	/** The ankh this hero would use, a blessed one if they have it, or null. The same choice as the game's. */
+	static Ankh ankh(Hero hero) {
+		Ankh found = null;
+		for (Ankh i : hero.belongings.getAllItems(Ankh.class)) if (found == null || i.isBlessed()) found = i;
+		return found;
+	}
+
+	/** What the game does for whoever falls with a blessed ankh. They stand already. */
+	static void bless(Hero hero) {
+		Ankh ankh = ankh(hero);
+		hero.HP = Math.max(1, hero.HT / 4);
+		PotionOfHealing.cure(hero);
+		Buff.prolong(hero, Invulnerability.class, Invulnerability.DURATION);
+		SpellSprite.show(hero, SpellSprite.ANKH);
+		Sample.INSTANCE.play(Assets.Sounds.TELEPORT);
+		used(hero, ankh);
+	}
+
+	private static void used(Hero hero, Ankh ankh) {
+		Statistics.ankhsUsed++;
+		Catalog.countUse(Ankh.class);
+		if (ankh != null) ankh.detach(hero.belongings.backpack);
+	}
+
+	/** Nobody has said what to keep for an ankh without a blessing: it is what the window offers, the weapon and the armor. */
+	static void keepUsual(Hero hero) {
+		used(hero, ankh(hero));
+		if (hero.belongings.weapon() != null) hero.belongings.weapon().keptThoughLostInvent = true;
+		if (hero.belongings.armor() != null) hero.belongings.armor().keptThoughLostInvent = true;
 	}
 
 	/**
