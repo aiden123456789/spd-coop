@@ -1131,8 +1131,8 @@ Not checked: two computers, the firewall prompt.
 
 - A fight with a shopkeeper has music of its own, `shopkeeper_beat`: from when the hero first sees him angry until he is dead, then it
   fades in 3 s. After 12 s out of his sight it fades too, and comes back with him (`KeeperWatch`, `ShopFight`). It is under Better Music.
-- The recording was replaced on 2026-12-30. It is 14.5 s: five bars of 2.9 s without a break. What rings on after its last hit is laid over
-  the start. Its peak is -1.4 dB and nothing is squashed.
+- The recording was replaced on 2026-12-30. It is 11.6 s, a pattern of 5.8 s twice. Its first moment is taken from the second round, where the
+  hit before it still rings. Its peak is -1.5 dB and nothing is squashed.
 - Checks: `ScoreTest`. Not heard in the game.
 
 ## Game rules, wells, ankhs and waiting. Done 2026-12-29
