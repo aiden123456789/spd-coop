@@ -2,7 +2,10 @@ package spdcoop.realtime.ui;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroAction;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.shatteredpixel.shatteredpixeldungeon.tiles.DungeonTilemap;
 import com.watabou.gltextures.TextureCache;
@@ -11,8 +14,12 @@ import com.watabou.noosa.Image;
 import com.watabou.utils.PointF;
 import spdcoop.realtime.NextInput;
 import spdcoop.realtime.RealTime;
+import spdcoop.realtime.Settings;
 
-/** The tile that the player's own hero is on the way to, in the light blue of a search, for a click as well as for keys and sticks. */
+/**
+ * The tile that the player's own hero is on the way to, or that the enemy they attack stands on, in the light blue of a search. For
+ * clicks, keys and sticks alike. The player can switch it off.
+ */
 public final class WalkMark extends Image {
 	/** The colour of the original's searched tiles. Those begin at 0.8 and shrink; this one stays, so it is fainter. */
 	private static final int BLUE = 0xFF55AAFF;
@@ -25,24 +32,61 @@ public final class WalkMark extends Image {
 	 */
 	private static final float STOPPED = 0.8f, STOPPED_IN_FIGHT = 1.8f;
 
+	/** Seconds that an enemy stays marked after each blow or shot. */
+	private static final float BLOW = 0.6f;
+
 	private static int cell = -1, last = -1;
-	private static float still;
+	/** Who the hero is told to attack or has just struck at. The mark goes where they go. */
+	private static Char target;
+	private static boolean ordered;
+	private static float still, blow;
 
 	private float shown;
 
 	public WalkMark() {
 		super(TextureCache.createSolid(BLUE));
 		scale.set(DungeonTilemap.SIZE);
-		cell = -1;
+		clear();
 		alpha(0);
 		visible = false;
 	}
 
-	/** The player sends their hero to this cell. What is no walk, such as striking somebody, takes the mark away. */
+	private static void clear() {
+		cell = -1;
+		target = null;
+		ordered = false;
+		blow = 0;
+	}
+
+	/** The player sends their hero to this cell, or at the enemy there. What is neither takes the mark away. */
 	public static void to(int to) {
-		cell = walk(to) ? to : -1;
+		clear();
+		target = enemy(to);
+		ordered = target != null;
+		if (ordered) cell = to;
+		else if (walk(to)) cell = to;
 		last = Dungeon.hero == null ? -1 : Dungeon.hero.pos;
 		still = 0;
+	}
+
+	/** The hero strikes or shoots at this cell, told to or by themselves. */
+	public static void struck(int at) {
+		Char c = enemy(at);
+		if (c == null) return;
+		if (c != target) {
+			clear();
+			target = c;
+		}
+		cell = at;
+		blow = BLOW;
+		if (RealTime.replica != null) ordered = false; // that was it
+	}
+
+	/** Whoever can be seen there and would be attacked, or null. */
+	private static Char enemy(int at) {
+		Level l = Dungeon.level;
+		if (Dungeon.hero == null || l == null || !Dungeon.hero.isAlive() || at < 0 || at >= l.length() || !l.heroFOV[at]) return null;
+		return Actor.findChar(at) instanceof Mob m && !m.heroShouldInteract() ? m : null;
 	}
 
 	private static boolean walk(int to) {
@@ -54,12 +98,27 @@ public final class WalkMark extends Image {
 		return Actor.findChar(to) == null || !l.heroFOV[to];
 	}
 
+	/** The cell that is marked now, or -1. */
+	public static int marked() { return goesOn() ? cell : -1; }
+
 	private static boolean goesOn() {
 		Hero h = Dungeon.hero;
 		if (cell < 0 || h == null || Dungeon.level == null || cell >= Dungeon.level.length() || !h.isAlive()) return false;
 		boolean moving = h.sprite != null && h.sprite.isMoving;
+		if (target != null) {
+			if (!target.isAlive() || target.pos < 0 || target.pos >= Dungeon.level.length() || !Dungeon.level.heroFOV[target.pos]) return false;
+			boolean waits = NextInput.pending() == cell;
+			cell = target.pos;
+			blow -= Game.elapsed;
+			return blow > 0 || ordered && (RealTime.replica == null ? waits || h.curAction instanceof HeroAction.Attack a && a.target == target : lately(h, moving));
+		}
 		if (h.pos == cell) return moving;
 		if (RealTime.replica == null) return moving || h.curAction != null && h.curAction.dst == cell || NextInput.pending() == cell;
+		return lately(h, moving);
+	}
+
+	/** Whether an order that only the host knows about is still being carried out, as far as can be told. */
+	private static boolean lately(Hero h, boolean moving) {
 		if (h.pos != last || moving) still = 0;
 		last = h.pos;
 		return (still += Game.elapsed) < (RealTime.showsFight() ? STOPPED_IN_FIGHT : STOPPED);
@@ -75,10 +134,10 @@ public final class WalkMark extends Image {
 			y = at.y;
 			shown = Math.min(SOLID, shown + SOLID * Game.elapsed / FADE);
 		} else {
-			cell = -1;
+			clear();
 			shown = Math.max(0, shown - SOLID * Game.elapsed / FADE);
 		}
-		visible = shown > 0;
+		visible = shown > 0 && Settings.targetTile();
 		alpha(shown);
 	}
 }

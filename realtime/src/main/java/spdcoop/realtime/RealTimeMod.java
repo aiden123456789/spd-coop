@@ -32,6 +32,8 @@ public final class RealTimeMod implements ModInitializer {
 			@Override public void setTimerOpacity(int percent) { Settings.timerOpacity(percent); }
 			@Override public TurnView turnView() { return Settings.turnView(); }
 			@Override public void setTurnView(TurnView v) { Settings.turnView(v); }
+			@Override public boolean targetTile() { return Settings.targetTile(); }
+			@Override public void setTargetTile(boolean on) { Settings.targetTile(on); }
 			@Override public boolean pauseInMenus() { return Settings.pauseInMenus(); }
 			@Override public void setPauseInMenus(boolean on) { Settings.pauseInMenus(on); }
 		});
