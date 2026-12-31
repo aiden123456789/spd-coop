@@ -74,7 +74,8 @@
     "FlurryMixin",
     "SmokeBombMixin",
     "SneakAimMixin",
-    "StepAimMixin"
+    "StepAimMixin",
+    "DuelWordsMixin"
   ],
   "client": [
     "HeroSelectMixin",

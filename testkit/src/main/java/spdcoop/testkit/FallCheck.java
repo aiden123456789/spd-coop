@@ -128,7 +128,7 @@ final class FallCheck {
 		return c;
 	}
 
-	private void leave(NetCheck.Client c) throws IOException, InterruptedException {
+	void leave(NetCheck.Client c) throws IOException, InterruptedException {
 		int n = server.lobby().playerCount();
 		c.conn.close(1000, "bye");
 		clients.remove(c);
@@ -376,7 +376,7 @@ final class FallCheck {
 	}
 
 	/** Clicks on the cell a friend lies on, from beside it. */
-	private void stepOnto(Room room, NetCheck.Client c, Hero h, int cell) throws Exception {
+	void stepOnto(Room room, NetCheck.Client c, Hero h, int cell) throws Exception {
 		until(100, () -> h.ready);
 		if (h.pos != cell) {
 			room.withHero(h, () -> {

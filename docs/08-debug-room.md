@@ -50,7 +50,7 @@ Fixed lately, so please see whether it feels right, with a friend beside you:
 Not decided or not fixed:
 
 1. A monk's Dragon Kick and a Gladiator's combo can be aimed at a friend, and hurt them. Should they?
-2. Two duelists who use Challenge at the same time end each other's duel.
+2. Two duelists who challenge a boss at the same time end each other's duel. All other duels are fought apart.
 3. Two clerics in Ascended Form at the same time: Divine Intervention on a friend ends with the first of them.
 4. A monk's Dash and the mage's Flash need an empty tile, which is hard to aim with a controller. Smoke Bomb, Sneak and Feint are aimed by walking now.
 5. An ally can get stuck behind a player in a passage one step wide.

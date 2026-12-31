@@ -12,6 +12,10 @@ import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.ui.QuickSlotButton;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndBag;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
 import spdcoop.api.AbilityChoice;
 import spdcoop.api.ClassItem;
 import spdcoop.api.SpellSlots;
@@ -64,28 +68,39 @@ final class QuickSlots {
 	/** The same for an extra ability. */
 	static void choose(PadAction extra, Runnable own) { choose(extra.name(), extra.title, "has nothing on it any more", own); }
 
-	/** A duelist with a subclass has two kinds of ability, and is asked which. {@code own} uses that of her subclass now. */
+	/** The subclasses that have an ability to press a button for. */
+	private static final Set<HeroSubClass> ABLE = EnumSet.of(HeroSubClass.BERSERKER, HeroSubClass.GLADIATOR, HeroSubClass.ASSASSIN, HeroSubClass.FREERUNNER,
+			HeroSubClass.SNIPER, HeroSubClass.CHAMPION, HeroSubClass.MONK);
+
+	/** Whoever has an ability of their subclass can put that on a button as well as any item. {@code own} uses it now. */
 	private static void choose(String button, String name, String without, Runnable own) {
 		Hero h = Dungeon.hero;
-		if (h.heroClass != HeroClass.DUELIST || h.subClass == null || h.subClass == HeroSubClass.NONE) {
+		if (h.subClass == null || !ABLE.contains(h.subClass)) {
 			choose(button, name, without);
 			return;
 		}
-		String title = Messages.titleCase(h.subClass.title());
+		String title = Messages.titleCase(h.subClass.title()) + " Ability";
 		boolean there = AbilityChoice.own(h, button);
-		GameScene.show(new WndOptions(name, "What should this button do?", "Use the " + title + " ability now", "Put an item or weapon on it", there ? "Take the " + title + " ability off it" : "Put the " + title + " ability on it") {
-			@Override protected void onSelect(int i) {
-				if (i == 0) own.run();
-				else if (i == 1) choose(button, name, without);
-				else if (there) {
-					AbilityChoice.choose(h, button, null);
-					GLog.i(name + " " + without + ".");
-				} else {
-					AbilityChoice.chooseOwn(h, button);
-					GLog.i(name + " now uses the " + title + " ability.");
-				}
-			}
-			@Override protected boolean enabled(int i) { return i != 0 || ActionIndicator.action != null; }
+		List<String> words = new ArrayList<>(List.of(there ? title + " (here now)" : title, "An Item Or Weapon"));
+		List<Runnable> does = new ArrayList<>(List.of(() -> {
+			if (there) return;
+			AbilityChoice.chooseOwn(h, button);
+			GLog.i(name + " now uses the " + title + ".");
+		}, () -> choose(button, name, without)));
+		if (AbilityChoice.made(h, button)) {
+			words.add(button.equals(AbilityChoice.ABILITY) ? "As It Was At First" : "Nothing");
+			does.add(() -> {
+				AbilityChoice.choose(h, button, null);
+				GLog.i(name + " " + without + ".");
+			});
+		}
+		// Her weapon has the button to begin with, and without this there would be no other for the ability of her subclass.
+		if (h.heroClass == HeroClass.DUELIST && ActionIndicator.action != null) {
+			words.add("Use The " + title + " Now");
+			does.add(own);
+		}
+		GameScene.show(new WndOptions(name, "What should this button do?", words.toArray(new String[0])) {
+			@Override protected void onSelect(int i) { does.get(i).run(); }
 		});
 	}
 

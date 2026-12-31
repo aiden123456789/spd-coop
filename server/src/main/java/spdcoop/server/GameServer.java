@@ -4,6 +4,7 @@ import spdcoop.api.StepAim;
 import spdcoop.api.AttackMode;
 import spdcoop.realtime.Lives;
 import spdcoop.realtime.Pace;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.duelist.Challenge;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.GamesInProgress;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
@@ -132,6 +133,8 @@ public final class GameServer implements AutoCloseable {
 		boolean uses;
 		/** It is being used, so there is nothing more to ask. */
 		boolean using;
+		/** When the duel began that their window is loading. */
+		long since;
 		/** When it is used because nobody can help any more, or 0. */
 		long usedAt;
 		/** Whether the fallen hero may get up by themselves once nobody on the floor can help. */
@@ -229,6 +232,8 @@ public final class GameServer implements AutoCloseable {
 	private final Map<Hero, Trip> trips = new LinkedHashMap<>();
 	/** The heroes of players who left, by name. */
 	private final Map<String, Seat> away = new LinkedHashMap<>();
+	/** Duels that have just begun. */
+	private final Map<Hero, Mob> duels = new LinkedHashMap<>();
 	/** Heroes whose ankh window has been answered. */
 	private final List<Hero> risen = new ArrayList<>();
 	/** Where the run is saved, or null when it is not. */
@@ -363,6 +368,7 @@ public final class GameServer implements AutoCloseable {
 			return p != null && p.helps != null || fallenAt(h.pos) != null;
 		};
 		Stage.playing = lobby::playing;
+		Stage.duel = duels::put;
 	}
 
 	/**
@@ -433,6 +439,7 @@ public final class GameServer implements AutoCloseable {
 	public void stop() { stopped = true; }
 
 	@Override public void close() {
+		for (Player p : players.values()) home(p);
 		StepAim.host = null;
 		save();
 		listing.close();
@@ -446,6 +453,7 @@ public final class GameServer implements AutoCloseable {
 			Stage.rewards = null;
 			QuestLog.party = null;
 			Stage.playing = null;
+			Stage.duel = null;
 		}
 	}
 
@@ -471,7 +479,7 @@ public final class GameServer implements AutoCloseable {
 						act(p);
 					}));
 				}
-				if (!paused()) room.step();
+				if (!paused() && !(slot.duel() && loads(slot))) room.step();
 				report(slot);
 			} catch (RuntimeException e) {
 				// A rule broke on this floor. Its players hear about it; other floors play on.
@@ -485,11 +493,12 @@ public final class GameServer implements AutoCloseable {
 		if (!won) {
 			travel(now);
 			rise(now);
+			duels(now);
 			if (Rules.now().open()) bosses(now);
 			if (debug != null) debug(now);
 		}
 		party(false);
-		broadcasters.keySet().retainAll(lobby.rooms());
+		broadcasters.keySet().retainAll(lobby.slots().stream().map(Lobby.Slot::room).toList());
 		greet(now);
 		lobby(now);
 		over(now);
@@ -770,6 +779,7 @@ public final class GameServer implements AutoCloseable {
 			if (p.afk) back(p);
 			questions.forget(p.hero);
 			startOver(p);
+			home(p);
 			try {
 				show(p.session, lobby.travel(p.session, t), now);
 			} catch (RuntimeException e) {
@@ -782,6 +792,86 @@ public final class GameServer implements AutoCloseable {
 		if (moved) {
 			party();
 			saveSoon();
+		}
+	}
+
+	// ---- duels
+
+	/** How long a duelist sees that she has won before she is back, and the longest the duel waits for her window to show its floor. */
+	private static final long WON_DUEL_MS = 1500, LOADS_MS = 4000;
+
+	/** The heroes of a floor, with those who are away from it only for a duel. */
+	private List<Hero> near(Lobby.Slot slot) {
+		List<Hero> all = new ArrayList<>(slot.heroes());
+		for (Lobby.Slot d : lobby.slots()) if (d.duel() && (d.from() == slot || slot.from() == d.from())) all.addAll(d.heroes());
+		if (slot.duel()) all.addAll(slot.from().heroes());
+		return all;
+	}
+
+	/** Nobody should be hit while their window still draws the place of the duel. */
+	private boolean loads(Lobby.Slot duel) {
+		for (Session s : duel.players()) if (players.get(s).away) return time - players.get(s).since < LOADS_MS;
+		return false;
+	}
+
+	/** Takes those who begin a duel away with their enemy, and brings back whoever is done. */
+	private void duels(long now) {
+		Map<Hero, Mob> all = new LinkedHashMap<>(duels);
+		duels.clear();
+		all.forEach((h, foe) -> {
+			Player p = player(h);
+			if (p == null || p.down || !foe.isAlive() || h.buff(Challenge.DuelParticipant.class) == null) return;
+			Lobby.Slot from = lobby.slotOf(p.session);
+			String name = foe.name();
+			if (!from.room().level().mobs.contains(foe)) return;
+			if (!from.room().lends(foe)) {
+				say(p, GLog.HIGHLIGHT + capital(name) + " cannot be taken away from here, so the duel is fought on the spot.");
+				return;
+			}
+			questions.forget(h);
+			startOver(p);
+			p.since = now;
+			show(p.session, lobby.apart(p.session, foe), now);
+			say(p, GLog.HIGHLIGHT + "You take " + name + " to a place where nobody else is. The duel lasts " + (int) Challenge.DuelParticipant.DURATION + " turns.");
+			for (Session s : from.players()) say(players.get(s), GLog.HIGHLIGHT + capital(p.seat.name) + " has vanished with " + name + " for a duel.");
+		});
+		for (Lobby.Slot d : lobby.slots()) {
+			if (!d.duel() || d.size() == 0) continue;
+			Player p = players.get(d.players().get(0));
+			if (p.dying || !p.down && p.hero.buff(Challenge.DuelParticipant.class) != null) continue;
+			boolean won = !d.foe.isAlive();
+			if (won && !p.down) {
+				if (d.overAt == 0) d.overAt = now + WON_DUEL_MS;
+				if (now < d.overAt) continue;
+			}
+			boolean asks = p.holds;
+			questions.forget(p.hero);
+			startOver(p);
+			if (!home(p)) continue;
+			Lobby.Slot to = lobby.slotOf(p.session);
+			show(p.session, to, now);
+			if (p.down) {
+				send(p.session, new Messages.Respawn(0));
+				if (asks) to.room().withHero(p.hero, () -> ask(p));
+			} else say(p, GLog.HIGHLIGHT + (won ? "You have won the duel." : "The duel is over."));
+			for (Session s : to.players()) if (s != p.session) say(players.get(s), GLog.HIGHLIGHT + capital(p.seat.name) + (p.down ? " has lost the duel." : won ? " is back, and has won the duel." : " is back from the duel."));
+			party();
+			saveSoon();
+		}
+	}
+
+	/** Ends the duel of this player, if they are in one, and puts them back. Their window has to be told. */
+	private boolean home(Player p) {
+		Lobby.Slot duel = lobby.slotOf(p.session);
+		if (duel == null || !duel.duel()) return false;
+		try {
+			lobby.together(duel);
+			return true;
+		} catch (RuntimeException e) {
+			failures++;
+			Game.reportException(e);
+			e.printStackTrace();
+			return false;
 		}
 	}
 
@@ -827,7 +917,7 @@ public final class GameServer implements AutoCloseable {
 
 		@Override public boolean waits(Hero h, Object cause) {
 			Player p = player(h);
-			if (p == null || p.using || Reviving.ankh(h) == null || !Reviving.friendStanding(lobby.slotOf(p.session).heroes(), h)) return false;
+			if (p == null || p.using || Reviving.ankh(h) == null || !Reviving.friendStanding(near(lobby.slotOf(p.session)), h)) return false;
 			if (cause instanceof Hero.Doom d) d.onDeath();
 			Reviving.fall(h);
 			questions.close(h);
@@ -887,7 +977,7 @@ public final class GameServer implements AutoCloseable {
 
 	/** Somebody lies there with an ankh: it is used when they say so, or when nobody could help them up any more. */
 	private void holds(Player p, Lobby.Slot slot, long now) {
-		if (!p.uses && Reviving.friendStanding(slot.heroes(), p.hero)) {
+		if (!p.uses && Reviving.friendStanding(near(slot), p.hero)) {
 			p.usedAt = 0;
 			return;
 		}
@@ -942,12 +1032,12 @@ public final class GameServer implements AutoCloseable {
 			}
 			if (risen.remove(p.hero)) raise(p, slot, Room.Rise.ANKH, now);
 			else if (p.riseAt > 0 && now >= p.riseAt) raise(p, slot, Room.Rise.STAIRS, now);
-			else if (p.alone && !p.dying && p.riseAt == 0 && !Reviving.friendStanding(slot.heroes(), p.hero)) {
+			else if (p.alone && !p.dying && p.riseAt == 0 && !Reviving.friendStanding(near(slot), p.hero)) {
 				p.riseAt = now + RESPAWN_MS;
 				send(p.session, new Messages.Respawn(RESPAWN_MS));
 				say(p, GLog.WARNING + "Nobody on this floor can help you, so you will be back at the stairs soon. That takes one of your extra lives. You have " + (Seat.RESPAWNS - p.seat.respawns) + " left.");
 			} else if (p.anewAt > 0 && now >= p.anewAt) anew(p, now);
-			else if (Rules.now().open() && !p.alone && !p.dying && p.anewAt == 0 && !Reviving.friendStanding(slot.heroes(), p.hero)) {
+			else if (Rules.now().open() && !p.alone && !p.dying && p.anewAt == 0 && !Reviving.friendStanding(near(slot), p.hero)) {
 				p.anewAt = now + OVER_MS;
 				send(p.session, new Messages.Respawn(OVER_MS));
 				say(p, GLog.NEGATIVE + "Nobody on this floor can help you, and this hero is lost. A new one starts on the first floor in " + OVER_MS / 1000 + " seconds.");
@@ -1051,6 +1141,7 @@ public final class GameServer implements AutoCloseable {
 	private void anew(Player p, HeroClass cls, long now) {
 		trips.remove(p.hero);
 		risen.remove(p.hero);
+		home(p);
 		lobby.drop(p.session);
 		for (Room r : lobby.rooms()) r.forget(p.hero);
 		again(p, cls, now);
@@ -1063,7 +1154,7 @@ public final class GameServer implements AutoCloseable {
 		slain.keySet().retainAll(lobby.rooms());
 		for (Lobby.Slot slot : lobby.slots()) {
 			Room room = slot.room();
-			if (!room.slain()) continue;
+			if (!room.slain() || slot.duel() || lobby.slots().stream().anyMatch(d -> d.from() == slot)) continue;
 			long since = slain.computeIfAbsent(room, r -> now);
 			if (slot.size() > 0 || now - since < BOSS_MS || packs(room)) continue;
 			lobby.close(slot);
@@ -1122,7 +1213,9 @@ public final class GameServer implements AutoCloseable {
 
 	/** Brings everyone else to where this hero is. */
 	void gather(Hero h) {
-		Room room = lobby.slotOf(player(h).session).room();
+		Lobby.Slot slot = lobby.slotOf(player(h).session);
+		if (slot.duel()) return;
+		Room room = slot.room();
 		for (Player p : players.values()) if (p.hero != h) trips.put(p.hero, new Trip(room.depth(), room.branch(), null, h.pos, false, false, false));
 	}
 
@@ -1131,6 +1224,7 @@ public final class GameServer implements AutoCloseable {
 		later.add(() -> {
 			Player by = player(h);
 			if (by == null) return;
+			for (Player p : players.values()) home(p);
 			Lobby.Slot slot = lobby.slotOf(by.session);
 			Trip in = new Trip(slot.room().depth(), slot.room().branch(), LevelTransition.Type.REGULAR_ENTRANCE, -1, false, false, true);
 			List<Player> all = new ArrayList<>();
@@ -1231,6 +1325,7 @@ public final class GameServer implements AutoCloseable {
 	void announce(String text) { everyone(new Messages.Event(new Messages.Text(GLog.HIGHLIGHT + text))); }
 
 	boolean saveNow() {
+		for (Player p : players.values()) if (home(p)) show(p.session, lobby.slotOf(p.session), time);
 		save();
 		return file != null && !saveFailed && Files.exists(file);
 	}
@@ -1239,6 +1334,10 @@ public final class GameServer implements AutoCloseable {
 	private void save() {
 		savedAt = time;
 		saveDue = false;
+		if (lobby.slots().stream().anyMatch(Lobby.Slot::duel)) { // it does not last long
+			saveDue = true;
+			return;
+		}
 		if (file == null || overAt > 0 || solo != null && !solo.begun()) return;
 		List<Seat> seats = new ArrayList<>(away.values());
 		for (Player p : players.values()) {
@@ -1284,6 +1383,7 @@ public final class GameServer implements AutoCloseable {
 		questions.forget(gone.hero);
 		trips.remove(gone.hero);
 		risen.remove(gone.hero);
+		home(gone);
 		where(gone);
 		try {
 			lobby.drop(s);
@@ -1486,7 +1586,13 @@ public final class GameServer implements AutoCloseable {
 			return;
 		}
 		// In the middle of a step this takes the place of what was to come after it.
-		if (h.handle(cell)) NextInput.begin(h);
+		if (!h.handle(cell)) return;
+		if (Stage.apart && (h.curAction instanceof HeroAction.LvlTransition || h.curAction instanceof HeroAction.Unlock || h.curAction instanceof HeroAction.Mine || h.curAction instanceof HeroAction.Alchemy)) {
+			h.curAction = null; // it would be of no use on the real floor, and the key would be gone
+			say(p, GLog.WARNING + "Not during the duel.");
+			return;
+		}
+		NextInput.begin(h);
 	}
 
 	/** Hits a friend. Only ever because the player picked them by hand, and only with attacks by hand. */

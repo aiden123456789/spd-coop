@@ -1268,8 +1268,20 @@ Every ability and talent below was run four ways: friend far away, friend beside
 - In multiplayer time stops for the whole floor, as with the hourglass. With a friend there it is called off after 15 seconds (`Questions`), so that nobody can hold up others for longer.
 - A host says how something is aimed in `Question.usable`: 99 for Feint, and from 100 on the number of steps.
 - **The duelist's ability button** can be changed like anybody's: hold it and pick an item, her second weapon too. It begins with the ability of the weapon in her hand, and picking that weapon goes back to it.
-  With a subclass, holding first asks: use the subclass ability now, put an item there, or put the subclass ability there. The extra abilities ask the same.
+  Whoever has a subclass with an ability (freerunner, monk, gladiator and so on) is first asked whether the button is for that or for an item, on every ability button. So it can move to an extra one.
 - Checks: `ClassCheck.places`, `TurnCheck.duelist` and `walks`. Not tried in a real window or with a controller.
+
+### Duels in a place of their own, 2026-12-31 (branch `stop-and-walk`)
+
+- In a game with a host the duelist's **Challenge** takes her and the enemy to a copy of the floor with nobody and nothing on it (`Room.copy`, `Lobby.apart`). To everybody else both have vanished.
+  Nobody is frozen any more (`ChallengeMixin`), which held up friends, and lasted longer than the duel in their windows.
+- It ends when the enemy or she falls, or after the 10 turns of the original (about 7 seconds), however far apart they are. Then each comes back to the tile they stood on, or the nearest free one, she first.
+- The enemy's things come back with her. Friends on the floor get their share of loot and experience, as if it had died there (`Stage.sharers`).
+- She falls: she lies on the real floor, where friends can help her up. She leaves the game or goes to another floor: the enemy is back at once. No stairs, locked doors or alchemy during a duel.
+- Fought on the spot, without freezing anybody: bosses, their minions, whatever cannot move, every fifth floor, and the mines and other side branches.
+- The run is not saved during a duel, but right after it.
+- Alone, without a host, it is as in the original.
+- Checks: `duel`, one in `debug`, and `TurnCheck.unfreezes`. Not tried in a real window.
 
 ## What is left
 

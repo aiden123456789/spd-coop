@@ -1,5 +1,7 @@
 package spdcoop.client;
 
+import com.shatteredpixel.shatteredpixeldungeon.effects.Speck;
+import com.shatteredpixel.shatteredpixeldungeon.effects.CellEmitter;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
@@ -303,6 +305,7 @@ public final class NetGame {
 				next = null;
 				if (s == null || current != NetGame.this) return;
 				int from = Dungeon.depth;
+				Class<?> floor = Dungeon.level == null ? null : Dungeon.level.getClass();
 				try {
 					Saves.load(s.depth(), s.floor(), s.hero());
 				} catch (IOException | RuntimeException e) {
@@ -316,7 +319,7 @@ public final class NetGame {
 				loaded();
 				for (int i = 0; i < slots.length; i++) slots[i] = Dungeon.quickslot.getItem(i);
 				// With this set, the dungeon screen says where the hero is and what the floor is like.
-				InterlevelScene.mode = Dungeon.depth > from ? InterlevelScene.Mode.DESCEND : InterlevelScene.Mode.ASCEND;
+				InterlevelScene.mode = Dungeon.depth == from && Dungeon.level.getClass() == floor ? InterlevelScene.Mode.NONE : Dungeon.depth > from ? InterlevelScene.Mode.DESCEND : InterlevelScene.Mode.ASCEND;
 				send(new Messages.Order(Messages.Order.ARRIVED, ""));
 			}
 			@Override public void afterCreate() {}
@@ -1088,6 +1091,7 @@ public final class NetGame {
 
 	private static void remove(Char c) {
 		CharSprite s = c.sprite;
+		boolean taken = c.alignment == Char.Alignment.ENEMY && c.HP > 0; // not dead: somebody has taken it along to a duel
 		if (c instanceof Mob m) {
 			Dungeon.level.mobs.remove(m);
 			m.HP = 0; // the host has no more to say about it, and its health bar would stay with the body
@@ -1098,7 +1102,8 @@ public final class NetGame {
 		TargetHealthIndicator bar = TargetHealthIndicator.instance;
 		if (bar != null && bar.target() == c) bar.target(null);
 		if (s == null) return;
-		if (c instanceof Mob) s.die();
+		if (taken && s.parent != null && s.visible) CellEmitter.get(c.pos).burst(Speck.factory(Speck.WOOL), 6);
+		if (c instanceof Mob && !taken) s.die();
 		else {
 			s.visible = false; // its health bar goes by this
 			s.killAndErase();

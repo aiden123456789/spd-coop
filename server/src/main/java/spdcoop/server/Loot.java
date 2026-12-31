@@ -420,6 +420,16 @@ public final class Loot {
 	/** This hero is lost for good, and so is what only they could find. */
 	void forget(Hero h) { views.remove(h.id()); }
 
+	/** What lies here goes to the same places of another floor, which is the current one, and stays whose it was. */
+	void moveTo(Loot there, List<Hero> heroes) {
+		for (Heap heap : List.copyOf(shared)) for (Item i : List.copyOf(heap.items)) there.level.drop(i, heap.pos);
+		for (Hero h : heroes) {
+			View mine = views.get(h.id());
+			if (mine == null) continue;
+			for (Heap heap : mine.valueList()) if (!shared.contains(heap)) for (Item i : List.copyOf(heap.items)) there.place(there.view(h), i, heap.pos);
+		}
+	}
+
 	private Heap place(View v, Item item, int cell) {
 		IntPredicate fits = c -> !level.pit[c] && (v.get(c) == null || !shared.contains(v.get(c)) && v.get(c).type == Heap.Type.HEAP);
 		if (!fits.test(cell)) cell = near(cell, fits);
@@ -539,7 +549,7 @@ public final class Loot {
 		// The luck was in the slayer's weapon.
 		Buff luck = mob.buff(Lucky.LuckProc.class);
 		if (luck != null) luck.detach();
-		for (Hero h : Stage.party.get()) if (h != slayer) about(h, mob::rollToDropLoot);
+		for (Hero h : Stage.sharers.get()) if (h != slayer) about(h, mob::rollToDropLoot);
 	}
 
 	private static void about(Hero h, Runnable what) {

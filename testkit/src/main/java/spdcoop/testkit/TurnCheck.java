@@ -1,5 +1,6 @@
 package spdcoop.testkit;
 
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.duelist.Challenge;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.GamesInProgress;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
@@ -81,6 +82,7 @@ final class TurnCheck {
 		c.classItem();
 		c.onTheButton();
 		c.duelist();
+		c.unfreezes();
 		c.acts();
 		c.heldKey();
 		c.heldThrough();
@@ -502,6 +504,45 @@ final class TurnCheck {
 		hero.heroClass = HeroClass.WARRIOR;
 		r.check("the ability button of a duelist uses her weapon, unless she puts something else there", usual && guards && asks && spent && blade && walks && bare,
 				usual + " " + guards + " " + asks + " " + spent + " (" + health + " to " + rat.HP + ") " + blade + " " + bare);
+	}
+
+	/** Alone, the other enemies are frozen for a duel, and not for longer than it lasts. */
+	void unfreezes() {
+		int row = open();
+		hero.HP = hero.HT = 1000;
+		Mob foe = rat(row + 1), other = rat(row + 4);
+		foe.HP = foe.HT = 10_000;
+		other.HP = other.HT = 10_000;
+		run(2);
+		other.pos = row + 4;
+		foe.pos = row + 1;
+		DuelCheck.activate(hero, foe.pos);
+		boolean froze = other.buff(Challenge.SpectatorFreeze.class) != null;
+		run(3);
+		int at = other.pos;
+		boolean still = at == row + 4 && other.buff(Challenge.SpectatorFreeze.class) != null;
+		foe.die(hero);
+		run(0.2f);
+		boolean free = other.buff(Challenge.SpectatorFreeze.class) == null;
+		float left = other.cooldown();
+		other.paralysed = 0;
+		other.aggro(hero);
+		run(3);
+		boolean goes = other.pos != at;
+		foe = rat(row + 1);
+		foe.HP = foe.HT = 10_000;
+		other.pos = row + 4;
+		other.paralysed = 1;
+		DuelCheck.activate(hero, foe.pos);
+		float waited = 0;
+		while (hero.buff(Challenge.DuelParticipant.class) != null && waited < 30) {
+			run(0.25f);
+			waited += 0.25f;
+		}
+		run(0.25f);
+		float over = other.cooldown();
+		boolean gone = other.buff(Challenge.SpectatorFreeze.class) == null;
+		r.check("alone, nobody stays frozen when a duel is over", froze && still && free && left <= 1.5f && goes && gone && over <= 1.5f, froze + " " + still + " " + free + " " + left + " " + goes + ", " + waited + " " + gone + " " + over);
 	}
 
 	/** Alone, a Sneak stops time, and the picture of the hero walks to where she goes at the next press. */

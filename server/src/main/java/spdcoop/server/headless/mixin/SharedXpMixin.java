@@ -35,7 +35,7 @@ abstract class SharedXpMixin {
 		spdcoop$paid = 0;
 		if (share <= 0 || Stage.party == null || Stage.turn == null) return;
 		Hero slayer = Dungeon.hero;
-		for (Hero other : Stage.party.get()) {
+		for (Hero other : Stage.sharers.get()) {
 			if (other == slayer || !other.isAlive() || ((RtHero) other).spdcoop$afk()) continue;
 			Stage.turn.accept(other, () -> other.earnExp(share, getClass()));
 		}
