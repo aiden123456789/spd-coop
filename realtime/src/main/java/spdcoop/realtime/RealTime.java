@@ -19,6 +19,7 @@ import java.util.function.Supplier;
 import spdcoop.api.WhenAllFall;
 import spdcoop.api.Balance;
 import spdcoop.api.StepAim;
+import spdcoop.api.Trinities;
 import spdcoop.realtime.logic.Beat;
 import spdcoop.realtime.logic.FixedStep;
 import spdcoop.realtime.logic.TurnMeter;
@@ -32,6 +33,8 @@ import spdcoop.realtime.mixin.ActorStatics;
  * animation, exactly as in the original, and is skipped until it does.
  */
 public final class RealTime {
+	static { Trinities.parts = new TrinityParts(); }
+
 	public static final float DT = 1 / 40f;
 	/** Acts one creature may take in a single step before it is assumed to be stuck. */
 	static final int LOOP_LIMIT = 200;

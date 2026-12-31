@@ -14,15 +14,10 @@ import com.shatteredpixel.shatteredpixeldungeon.items.weapon.Weapon;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.ui.HeroIcon;
-import com.shatteredpixel.shatteredpixeldungeon.ui.RedButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndOptions;
-import com.watabou.noosa.Gizmo;
-import com.watabou.noosa.Group;
 import com.watabou.utils.Bundlable;
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -32,7 +27,14 @@ import java.util.List;
  */
 public final class Trinities {
 	private static final List<ClericSpell> FORMS = List.of(BodyForm.INSTANCE, MindForm.INSTANCE, SpiritForm.INSTANCE);
-	private static final String[] HELD = {"bodyForm", "mindForm", "spiritForm"};
+	/** What the game keeps to itself. Set by the mod that may look there. */
+	public interface Parts {
+		/** What is assigned to the first, second or third form, or null. */
+		Bundlable held(Trinity t, int form);
+		/** Presses this one of the red buttons of a window that nobody sees. False if it cannot be pressed. */
+		boolean press(Window w, int button);
+	}
+	public static Parts parts;
 	/** The spell goes on as in the original: it assigns. */
 	private static boolean assigns;
 	/** It came from a quickslot, and nothing has to be asked. */
@@ -48,13 +50,7 @@ public final class Trinities {
 	public static Bundlable held(Hero h, ClericSpell s) {
 		int i = FORMS.indexOf(s);
 		if (i < 0 || h == null || !(h.armorAbility instanceof Trinity t)) return null;
-		try {
-			Field f = Trinity.class.getDeclaredField(HELD[i]);
-			f.setAccessible(true);
-			return (Bundlable) f.get(t);
-		} catch (ReflectiveOperationException e) {
-			throw new IllegalStateException(e);
-		}
+		return parts == null ? null : parts.held(t, i);
 	}
 
 	/** To use a form takes charge from the armor, and none from the tome. */
@@ -124,41 +120,13 @@ public final class Trinities {
 			if (held(h, other) != null) at++;
 		}
 		Window w = ((Trinity) h.armorAbility).new WndUseTrinity(armor);
-		for (Gizmo g : members(w)) {
-			if (!(g instanceof RedButton b) || at-- > 0) continue;
-			if (b.active) {
-				press(b); // it closes the window
-				return;
-			}
-			GLog.w(Messages.get(ClassArmor.class, "low_charge"));
-			Feel.refused.run();
-			break;
-		}
+		if (parts.press(w, at)) return; // which closes the window
+		GLog.w(Messages.get(ClassArmor.class, "low_charge"));
+		Feel.refused.run();
 		w.destroy();
 	}
 
 	private static String name(Bundlable held) {
 		return held instanceof Weapon.Enchantment e ? e.name() : held instanceof Armor.Glyph g ? g.name() : ((Item) held).name();
-	}
-
-	@SuppressWarnings("unchecked")
-	private static List<Gizmo> members(Group g) {
-		try {
-			Field f = Group.class.getDeclaredField("members");
-			f.setAccessible(true);
-			return new ArrayList<>((List<Gizmo>) f.get(g));
-		} catch (ReflectiveOperationException e) {
-			throw new IllegalStateException(e);
-		}
-	}
-
-	private static void press(RedButton b) {
-		try {
-			Method m = b.getClass().getDeclaredMethod("onClick");
-			m.setAccessible(true);
-			m.invoke(b);
-		} catch (ReflectiveOperationException e) {
-			throw new IllegalStateException(e);
-		}
 	}
 }
