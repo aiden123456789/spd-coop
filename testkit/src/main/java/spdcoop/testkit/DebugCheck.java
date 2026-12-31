@@ -1,6 +1,7 @@
 package spdcoop.testkit;
 
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MonkEnergy;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroSubClass;
@@ -9,8 +10,10 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Goo;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.items.KingsCrown;
 import com.shatteredpixel.shatteredpixeldungeon.items.TengusMask;
+import com.shatteredpixel.shatteredpixeldungeon.items.armor.ClassArmor;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.Artifact;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.CloakOfShadows;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MeleeWeapon;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.watabou.utils.PathFinder;
 import java.util.ArrayList;
@@ -156,15 +159,40 @@ final class DebugCheck {
 		}
 		f.check("every artifact is full again at once", no.isEmpty(), no);
 
+		// By its own button, as a player does it.
+		ClassArmor armor = (ClassArmor) ha.belongings.armor;
+		float[] left = new float[1];
+		room.withHero(ha, () -> {
+			armor.execute(ha, "ABILITY");
+			left[0] = armor.charge;
+		});
+		f.until(4, () -> false);
+		boolean worn = left[0] < 100 && armor.charge == 100;
+		no = press(a, "Change Character", "Duelist");
+		f.until(400, () -> hero(a) != null && hero(a).heroClass == HeroClass.DUELIST);
+		Hero duelist = hero(a);
+		MeleeWeapon.Charger blade = duelist.buff(MeleeWeapon.Charger.class);
+		if (blade != null) blade.charges = 0;
+		no += press(a, "My Hero", "Subclass", "Monk");
+		MonkEnergy monk = duelist.buff(MonkEnergy.class);
+		if (monk != null) monk.energy = 1;
+		f.until(4, () -> false);
+		f.check("hero armor, a duelist's weapon and a monk's energy are full again at once", no.isEmpty() && worn && blade != null && blade.charges == blade.chargeCap() && monk != null && monk.energy == monk.energyCap(),
+				no + "armor " + left[0] + " then " + armor.charge + ", blade " + (blade == null ? "none" : blade.charges) + ", monk " + (monk == null ? "none" : monk.energy));
+		no = press(a, "Change Character", "Warrior");
+		f.until(400, () -> hero(a) != null && hero(a).heroClass == HeroClass.WARRIOR);
+		Hero hw = hero(a);
+		press(a, "My Hero", "Subclass", "Gladiator");
+
 		CloakOfShadows cloak = new CloakOfShadows();
 		cloak.identify();
-		room.withHero(ha, () -> {
-			ha.belongings.artifact = cloak;
-			cloak.activate(ha);
-			cloak.execute(ha, CloakOfShadows.AC_STEALTH);
+		room.withHero(hw, () -> {
+			hw.belongings.artifact = cloak;
+			cloak.activate(hw);
+			cloak.execute(hw, CloakOfShadows.AC_STEALTH);
 		});
-		boolean hid = f.until(200, () -> ha.invisible > 0);
-		boolean ended = f.until(6000, () -> ha.invisible == 0);
+		boolean hid = f.until(200, () -> hw.invisible > 0);
+		boolean ended = f.until(6000, () -> hw.invisible == 0);
 		f.until(4, () -> false);
 		f.check("a cloak still runs out, and is full after that", hid && ended && charge(cloak, null) >= 3, hid + " " + ended + " " + charge(cloak, null));
 
@@ -179,14 +207,14 @@ final class DebugCheck {
 		a.send(new Messages.Order(Messages.Order.DEBUG, DebugRoom.RESET));
 		boolean anew = f.until(400, () -> room(a) != null && room(a) != room && room(b) == room(a));
 		f.until(80, () -> false);
-		f.check("a reset makes the room new and keeps the heroes", anew && room(a).level().map[grass] == Terrain.HIGH_GRASS && hero(a) == ha && ha.subClass == HeroSubClass.GLADIATOR && room(a).level().heaps.valueList().size() >= lying && !a.conn.closed() && !b.conn.closed(), "");
+		f.check("a reset makes the room new and keeps the heroes", anew && room(a).level().map[grass] == Terrain.HIGH_GRASS && hero(a) == hw && hw.subClass == HeroSubClass.GLADIATOR && room(a).level().heaps.valueList().size() >= lying && !a.conn.closed() && !b.conn.closed(), "");
 
 		// Falling, and back as somebody else.
 		Room now = room(a);
-		now.withHero(ha, () -> ha.damage(100_000, new Goo()));
+		now.withHero(hw, () -> hw.damage(100_000, new Goo()));
 		boolean asked = f.until(200, () -> a.question != null && a.question.prompt().startsWith("You Have Fallen"));
 		no = asked ? go(a, "As Cleric") : "not asked";
-		boolean other = f.until(400, () -> hero(a) != null && hero(a) != ha && hero(a).heroClass == HeroClass.CLERIC);
+		boolean other = f.until(400, () -> hero(a) != null && hero(a) != hw && hero(a).heroClass == HeroClass.CLERIC);
 		f.check("whoever falls can come back as another character with everything", no.isEmpty() && other && hero(a).lvl == 30 && hero(a).HP == 330 && room(a) == now, no);
 		Hero again = hero(a);
 		now.withHero(again, () -> again.damage(100_000, new Goo()));

@@ -32,7 +32,7 @@ Level 30, twice the health (330), 20 strength, own gear at +10, bags, 20 scrolls
 - **Change Character**.
 - **Go to a Floor**: the bosses and one floor of each region. Bring Everyone Here fetches your friends.
 - **Reset This Room**: enemies, doors, grass, traps, plants and items are as at the start. On a boss's floor the boss is back too.
-- **Cheats**: Cannot Fall, Instant Artifacts, Endless Charges, Difficulty. Instant Artifacts is on from the start: an artifact is full again as soon as it was used, or when its effect is over.
+- **Cheats**: Cannot Fall, Instant Recharge, Endless Charges, Difficulty. Instant Recharge is on from the start: artifacts, hero armor, the duelist's weapon charges and the monk's energy are full again as soon as they were used, or when the artifact's effect is over. Endless Charges does it for wands and hunger too.
 
 ## Worth trying
 
