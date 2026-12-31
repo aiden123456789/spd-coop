@@ -1,5 +1,7 @@
 package spdcoop.api;
 
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Combo;
+import com.shatteredpixel.shatteredpixeldungeon.ui.ActionIndicator;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.ClericSpell;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome;
 
@@ -46,6 +48,11 @@ public interface HeroControl {
 
 	/** Casts one spell of this tome, if somebody else has to do that. False if the rules here do. */
 	default boolean cast(HolyTome tome, ClericSpell spell) { return false; }
+
+	/** Does what this ability button does, if somebody else has to do that. False if the rules here do. */
+	default boolean ability(ActionIndicator.Action what) { return false; }
+	/** The same for one move of a combo. */
+	default boolean combo(Combo.ComboMove move) { return false; }
 
 	void attackMode(AttackMode mode);
 

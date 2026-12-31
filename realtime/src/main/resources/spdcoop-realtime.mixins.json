@@ -75,7 +75,9 @@
     "SmokeBombMixin",
     "SneakAimMixin",
     "StepAimMixin",
-    "DuelWordsMixin"
+    "DuelWordsMixin",
+    "WndComboMixin",
+    "ComboMoveMixin"
   ],
   "client": [
     "HeroSelectMixin",

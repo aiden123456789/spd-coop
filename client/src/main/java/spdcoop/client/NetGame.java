@@ -1,5 +1,7 @@
 package spdcoop.client;
 
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Combo;
+import com.shatteredpixel.shatteredpixeldungeon.ui.ActionIndicator;
 import com.shatteredpixel.shatteredpixeldungeon.effects.Speck;
 import com.shatteredpixel.shatteredpixeldungeon.effects.CellEmitter;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
@@ -52,6 +54,8 @@ import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import spdcoop.api.ComboTag;
+import spdcoop.api.KitSlot;
 import spdcoop.api.AttackMode;
 import spdcoop.api.Balance;
 import spdcoop.api.Difficulty;
@@ -580,7 +584,7 @@ public final class NetGame {
 		fallen(h);
 		AttackMode mode = Settings.attackMode();
 		for (int i = 0; i < slots.length; i++) {
-			Item now = Dungeon.quickslot.getItem(i) instanceof SpellSlot ? null : Dungeon.quickslot.getItem(i); // the host knows of no spells there
+			Item now = Dungeon.quickslot.getItem(i) instanceof KitSlot ? null : Dungeon.quickslot.getItem(i); // the host knows of no spells there
 			if (now == slots[i]) continue;
 			slots[i] = now;
 			int id = now == null ? 0 : known.id(now);
@@ -1154,6 +1158,15 @@ public final class NetGame {
 		@Override public boolean rangedAims() { return Ranged.aims(); }
 		@Override public boolean locksOn() { return Ranged.locksOn(); }
 		@Override public boolean hosted() { return true; }
+		@Override public boolean ability(ActionIndicator.Action what) {
+			if (what instanceof Combo || what instanceof ComboTag) return false; // its window needs nobody else, only what is picked there does
+			order(Messages.Order.ABILITY, what.getClass().getName());
+			return true;
+		}
+		@Override public boolean combo(Combo.ComboMove move) {
+			order(Messages.Order.ABILITY, Messages.Order.COMBO + move.name());
+			return true;
+		}
 		@Override public boolean classItem(String button) { return ClassButton.press(button); }
 		@Override public void attackMode(AttackMode mode) { Settings.attackMode(mode); }
 		@Override public AttackMode attackMode() { return Settings.attackMode(); }

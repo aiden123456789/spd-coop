@@ -1,5 +1,12 @@
 package spdcoop.testkit;
 
+import spdcoop.api.SpellSlots;
+import spdcoop.api.KitSlot;
+import spdcoop.api.AbilitySlot;
+import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Combo;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroSubClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.duelist.Challenge;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.GamesInProgress;
@@ -83,6 +90,7 @@ final class TurnCheck {
 		c.onTheButton();
 		c.duelist();
 		c.unfreezes();
+		c.comboSlots();
 		c.acts();
 		c.heldKey();
 		c.heldThrough();
@@ -504,6 +512,39 @@ final class TurnCheck {
 		hero.heroClass = HeroClass.WARRIOR;
 		r.check("the ability button of a duelist uses her weapon, unless she puts something else there", usual && guards && asks && spent && blade && walks && bare,
 				usual + " " + guards + " " + asks + " " + spent + " (" + health + " to " + rat.HP + ") " + blade + " " + bare);
+	}
+
+	/** The moves of a combo in quickslots: they say what is missing, and work once there is enough of it. */
+	private void comboSlots() {
+		int row = open();
+		hero.subClass = HeroSubClass.GLADIATOR;
+		SpellSlots.frame();
+		List<AbilitySlot> all = AbilitySlot.all(hero);
+		AbilitySlot parry = all.stream().filter(a -> a.move == Combo.ComboMove.PARRY).findAny().get(), slam = all.stream().filter(a -> a.move == Combo.ComboMove.SLAM).findAny().get();
+		SpellSlots.put(3, (KitSlot) parry);
+		SpellSlots.put(4, (KitSlot) slam);
+		Item three = Dungeon.quickslot.getItem(3), four = Dungeon.quickslot.getItem(4);
+		boolean there = all.size() == 6 && three instanceof AbilitySlot a && a.move == Combo.ComboMove.PARRY && four instanceof AbilitySlot b && b.move == Combo.ComboMove.SLAM;
+		three.execute(hero);
+		four.execute(hero);
+		boolean waits = hero.buff(Combo.ParryTracker.class) == null && !four.usesTargeting && "0/4".equals(four.status());
+		Mob rat = rat(row + 1);
+		Combo c = Buff.affect(hero, Combo.class);
+		for (int i = 0; i < 4; i++) c.hit(rat);
+		SpellSlots.frame();
+		boolean half = "4/6".equals(three.status()) && four.usesTargeting;
+		three.execute(hero);
+		half &= hero.buff(Combo.ParryTracker.class) == null;
+		for (int i = 0; i < 2; i++) c.hit(rat);
+		three.execute(hero);
+		boolean works = hero.buff(Combo.ParryTracker.class) != null;
+		hero.subClass = HeroSubClass.NONE;
+		SpellSlots.frame();
+		boolean gone = Dungeon.quickslot.getItem(3) == null && Dungeon.quickslot.getItem(4) == null;
+		SpellSlots.forget(3);
+		SpellSlots.forget(4);
+		for (Buff b2 : new ArrayList<>(hero.buffs())) if (b2 instanceof Combo || b2 instanceof Combo.ParryTracker) b2.detach();
+		r.check("a gladiator's moves can lie in quickslots, charged or not", there && waits && half && works && gone, there + " " + waits + " " + half + " " + works + " " + gone);
 	}
 
 	/** Alone, the other enemies are frozen for a duel, and not for longer than it lasts. */

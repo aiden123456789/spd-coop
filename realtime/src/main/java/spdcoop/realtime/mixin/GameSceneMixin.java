@@ -31,6 +31,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import spdcoop.api.ComboTag;
 import spdcoop.api.StepAim;
 import spdcoop.api.SpellSlots;
 import spdcoop.api.HeroControls;
@@ -85,8 +86,10 @@ public abstract class GameSceneMixin extends PixelScene {
 		if (RealTime.replica != null) {
 			RealTime.replicaTime += Game.elapsed;
 			RealTime.replica.run();
+			ComboTag.frame();
 			return true;
 		}
+		ComboTag.frame();
 		if (!RealTime.active()) return Actor.processing();
 		if (!(Settings.pauseInMenus() && GameScene.showingWindow())) RealTime.frame(Game.elapsed);
 		if (!GameScene.showingWindow()) NextInput.frame(Game.elapsed);

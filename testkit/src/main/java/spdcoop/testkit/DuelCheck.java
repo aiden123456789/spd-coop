@@ -1,5 +1,8 @@
 package spdcoop.testkit;
 
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Combo;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroSubClass;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
@@ -18,6 +21,7 @@ import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.watabou.utils.PathFinder;
 import java.lang.reflect.Method;
+import spdcoop.net.Messages;
 import spdcoop.server.Room;
 
 /** A duelist's Challenge takes her and one enemy to a copy of the floor, and everybody else plays on. */
@@ -29,7 +33,36 @@ final class DuelCheck {
 
 	private DuelCheck(FallCheck f) { this.f = f; }
 
-	static void run(NetCheck.Check check) { FallCheck.run(check, f -> new DuelCheck(f).all()); }
+	static void run(NetCheck.Check check) { 
+		FallCheck.run(check, f -> new DuelCheck(f).all());
+		FallCheck.run(check, f -> new DuelCheck(f).combo());
+	}
+
+	/** A gladiator picks a move in his own window, and the host makes it. */
+	private void combo() throws Exception {
+		ann = f.join("ann", "WARRIOR");
+		bob = f.join("bob", "MAGE");
+		a = f.hero(ann);
+		b = f.hero(bob);
+		room = f.room(a.id());
+		Mob[] two = set(100_000);
+		a.subClass = HeroSubClass.GLADIATOR;
+		ann.lines.clear();
+		ann.send(new Messages.Order(Messages.Order.ABILITY, Messages.Order.COMBO + "SLAM"));
+		boolean told = f.until(80, () -> ann.lines.stream().anyMatch(l -> l.contains("combo is over")));
+		room.withHero(a, () -> {
+			Combo c = Buff.affect(a, Combo.class);
+			for (int i = 0; i < 4; i++) c.hit(two[0]);
+		});
+		ann.question = null;
+		ann.send(new Messages.Order(Messages.Order.ABILITY, Messages.Order.COMBO + "SLAM"));
+		boolean asks = f.until(80, () -> ann.question != null && ann.question.kind() == Messages.Question.KIND_CELL);
+		int had = two[0].HP;
+		if (asks) ann.send(new Messages.Choose(ann.question.questionId(), two[0].pos));
+		boolean hit = f.until(120, () -> two[0].HP < had && a.buff(Combo.class) == null);
+		f.check("a gladiator's move is asked for by name, and made if the combo is long enough", told && asks && hit && f.failures() == 0, told + " " + asks + " " + hit + " " + f.failures());
+	}
+
 
 	private void all() throws Exception {
 		ann = f.join("ann", "DUELIST");
@@ -196,7 +229,7 @@ final class DuelCheck {
 		Level l = duel.level();
 		int down = l.getTransition(null).cell(), w = l.width();
 		duel.withHero(a, () -> a.pos = free(down));
-		ann.send(new spdcoop.net.Messages.Act(down % w, down / w));
+		ann.send(new Messages.Act(down % w, down / w));
 		f.until(60, () -> false);
 		boolean stays = f.room(a.id()) == duel;
 		duel.withHero(a, () -> com.shatteredpixel.shatteredpixeldungeon.levels.features.Chasm.heroFall(a.pos));

@@ -17,6 +17,7 @@ import com.shatteredpixel.shatteredpixeldungeon.windows.WndJournal;
 import com.watabou.input.ControllerHandler;
 import com.watabou.noosa.Game;
 import java.util.List;
+import spdcoop.api.ComboTag;
 import spdcoop.api.AbilityChoice;
 import spdcoop.api.Buttons.What;
 import spdcoop.api.RealTimeToggle;
@@ -181,7 +182,7 @@ public final class ControllerTutorial implements TutorialPart {
 		public void frame(Room room) {
 			if (GameScene.showingWindow()) return;
 			Combo c = Buff.affect(Dungeon.hero, Combo.class);
-			if (ActionIndicator.action == null) for (int i = c.getComboCount(); i < HITS; i++) c.hit(rat);
+			if (ActionIndicator.action == null || ComboTag.idle()) for (int i = c.getComboCount(); i < HITS; i++) c.hit(rat);
 			else c.addTime(Game.elapsed);
 		}
 
@@ -269,7 +270,7 @@ public final class ControllerTutorial implements TutorialPart {
 	@Override
 	public List<Tip> tips() {
 		return List.of(
-				new Tip("controller-ability", () -> playing() && ActionIndicator.action != null && has(ability()) && !AbilityChoice.made(Dungeon.hero), () -> "Your ability is ready. " + toDo(ability()) + " to use it."),
+				new Tip("controller-ability", () -> playing() && ActionIndicator.action != null && !ComboTag.idle() && has(ability()) && !AbilityChoice.made(Dungeon.hero), () -> "Your ability is ready. " + toDo(ability()) + " to use it."),
 				new Tip("controller-wheel", () -> playing() && Dungeon.hero.lvl >= 2 && has(PadAction.QUICK), () -> toDo(PadAction.QUICK) + " for a wheel with your quickslots."),
 				new Tip("controller-journal", () -> playing() && Dungeon.hero.lvl >= 3 && has(PadAction.JOURNAL), () -> toDo(PadAction.JOURNAL) + " for the journal."));
 	}

@@ -1,5 +1,6 @@
 package spdcoop.api;
 
+import com.shatteredpixel.shatteredpixeldungeon.ui.HeroIcon;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.ClericSpell;
@@ -17,7 +18,7 @@ import java.util.List;
  * One of a cleric's spells in a quickslot. Slots hold items, so this is one, but it is never in a bag, never saved and never
  * at a host: it stands for the holy tome, opened at that page. {@link SpellSlots} looks after them.
  */
-public final class SpellSlot extends Item {
+public final class SpellSlot extends Item implements KitSlot {
 	/** Begins the action that casts one spell of a tome. The name of the spell comes after it. */
 	public static final String ACTION = "SPELL:";
 
@@ -31,6 +32,10 @@ public final class SpellSlot extends Item {
 		bones = false;
 		usesTargeting = spell instanceof TargetedClericSpell && spell.targetingFlags() != -1;
 	}
+
+	@Override public String id() { return spell.getClass().getSimpleName(); }
+	@Override public boolean has(Hero h) { return tome(h) != null && SpellKind.tier(h, spell) > 0; }
+	@Override public HeroIcon icon() { return new HeroIcon(spell); }
 
 	/** The tome of this hero, or null. */
 	public static HolyTome tome(Hero h) { return h == null ? null : h.belongings.getItem(HolyTome.class); }

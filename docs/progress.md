@@ -1283,6 +1283,16 @@ Every ability and talent below was run four ways: friend far away, friend beside
 - Alone, without a host, it is as in the original.
 - Checks: `duel`, one in `debug`, and `TurnCheck.unfreezes`. Not tried in a real window.
 
+### The gladiator's combo, 2026-12-31 (branch `stop-and-walk`)
+
+- His button on the side stays when the combo is too short for a move: grey, with the hits so far (`ComboTag`). It opens the list of moves, each with the hits it takes, those out of reach greyed out.
+  The controller's ability button opens the same.
+- In a network game the list is the game's own window as well, no longer the host's plain one. The host is only told which move (`Order.COMBO`) and checks it.
+- Each move can lie in a quickslot, and so can the ability of any subclass that has a button (`AbilitySlot`). They are kept like the cleric's spells (`SpellSlots`, `KitSlot`).
+  A move shows its hits, as in 2/4, and is grey until it can be used. Used too early it says what is missing.
+- To put one there: "Put A Move In A Quickslot" at the end of the list, or hold a quickslot as for an item and choose from the list that comes first.
+- Checks: `TurnCheck.comboSlots`, and one in `duel`. Not tried in a real window.
+
 ## What is left
 
 - Phase 5: five people playing a run to its end. Playable monsters become a mod of their own, later.

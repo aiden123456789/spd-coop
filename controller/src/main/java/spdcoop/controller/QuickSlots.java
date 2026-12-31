@@ -2,7 +2,6 @@ package spdcoop.controller;
 
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndOptions;
 import com.shatteredpixel.shatteredpixeldungeon.ui.ActionIndicator;
-import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroSubClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
@@ -13,10 +12,9 @@ import com.shatteredpixel.shatteredpixeldungeon.ui.QuickSlotButton;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndBag;
 import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.List;
-import java.util.Set;
 import spdcoop.api.AbilityChoice;
+import spdcoop.api.AbilitySlot;
 import spdcoop.api.ClassItem;
 import spdcoop.api.SpellSlots;
 import spdcoop.controller.logic.PadAction;
@@ -54,7 +52,9 @@ final class QuickSlots {
 	}
 
 	/** Lets the player pick an item for this slot. */
-	static void choose(int slot) {
+	static void choose(int slot) { SpellSlots.pick(slot, () -> item(slot)); }
+
+	private static void item(int slot) {
 		GameScene.selectItem(new WndBag.ItemSelector() {
 			@Override public String textPrompt() { return Messages.get(QuickSlotButton.class, "select_item"); }
 			@Override public boolean itemSelectable(Item item) { return item.defaultAction() != null; }
@@ -68,18 +68,14 @@ final class QuickSlots {
 	/** The same for an extra ability. */
 	static void choose(PadAction extra, Runnable own) { choose(extra.name(), extra.title, "has nothing on it any more", own); }
 
-	/** The subclasses that have an ability to press a button for. */
-	private static final Set<HeroSubClass> ABLE = EnumSet.of(HeroSubClass.BERSERKER, HeroSubClass.GLADIATOR, HeroSubClass.ASSASSIN, HeroSubClass.FREERUNNER,
-			HeroSubClass.SNIPER, HeroSubClass.CHAMPION, HeroSubClass.MONK);
-
 	/** Whoever has an ability of their subclass can put that on a button as well as any item. {@code own} uses it now. */
 	private static void choose(String button, String name, String without, Runnable own) {
 		Hero h = Dungeon.hero;
-		if (h.subClass == null || !ABLE.contains(h.subClass)) {
+		if (!AbilitySlot.able(h)) {
 			choose(button, name, without);
 			return;
 		}
-		String title = Messages.titleCase(h.subClass.title()) + " Ability";
+		String title = AbilitySlot.title(h);
 		boolean there = AbilityChoice.own(h, button);
 		List<String> words = new ArrayList<>(List.of(there ? title + " (here now)" : title, "An Item Or Weapon"));
 		List<Runnable> does = new ArrayList<>(List.of(() -> {

@@ -19,10 +19,10 @@ import spdcoop.server.headless.Stage;
 @Mixin(Challenge.class)
 abstract class ChallengeMixin {
 	@Redirect(method = "activate", at = @At(value = "INVOKE", target = "Lcom/shatteredpixel/shatteredpixeldungeon/actors/Actor;delayChar(Lcom/shatteredpixel/shatteredpixeldungeon/actors/Char;F)V"))
-	private void spdcoop$goOn(Char c, float time) {}
+	private void spdcoop$goOn(Char c, float time) { if (Stage.duel == null) Actor.delayChar(c, time); }
 
 	@Redirect(method = "activate", at = @At(value = "INVOKE", target = "Lcom/shatteredpixel/shatteredpixeldungeon/actors/buffs/Buff;affect(Lcom/shatteredpixel/shatteredpixeldungeon/actors/Char;Ljava/lang/Class;F)Lcom/shatteredpixel/shatteredpixeldungeon/actors/buffs/FlavourBuff;"))
-	private FlavourBuff spdcoop$unfrozen(Char c, Class<? extends FlavourBuff> what, float time) { return null; }
+	private FlavourBuff spdcoop$unfrozen(Char c, Class<? extends FlavourBuff> what, float time) { return Stage.duel == null ? Buff.affect(c, what, time) : null; }
 
 	@Inject(method = "activate", at = @At("TAIL"))
 	private void spdcoop$away(ClassArmor armor, Hero hero, Integer target, CallbackInfo ci) {
