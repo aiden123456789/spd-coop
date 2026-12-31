@@ -13,19 +13,19 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import spdcoop.api.AbilitySlot;
+import spdcoop.api.SlotPick;
 import spdcoop.api.SpellSlots;
 import spdcoop.realtime.ui.WndSpellSlot;
 
-/** Whoever puts the holy tome into a quickslot is asked for which of its spells, and whoever fills one whether an ability goes there. */
+/** Whoever puts the holy tome into a quickslot is asked for which of its spells, and whoever fills one can pick an ability beside the bag. */
 @Mixin(QuickSlotButton.class)
 abstract class SpellSlotSetMixin {
 	@Shadow private int slotNum;
 
-	/** Whoever has abilities can put those there too. */
+	/** Whoever has an ability that is no item can put that there too. */
 	@WrapOperation(method = "onClick", at = @At(value = "INVOKE", target = "Lcom/shatteredpixel/shatteredpixeldungeon/scenes/GameScene;selectItem(Lcom/shatteredpixel/shatteredpixeldungeon/windows/WndBag$ItemSelector;)Lcom/shatteredpixel/shatteredpixeldungeon/windows/WndBag;"))
 	private WndBag spdcoop$item(WndBag.ItemSelector all, Operation<WndBag> rules) {
-		SpellSlots.pick(slotNum, () -> rules.call(all));
-		return null;
+		return rules.call(SlotPick.slot(slotNum));
 	}
 
 	@Inject(method = "set(ILcom/shatteredpixel/shatteredpixeldungeon/items/Item;)V", at = @At("HEAD"), cancellable = true)

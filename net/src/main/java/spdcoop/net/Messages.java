@@ -91,6 +91,8 @@ public final class Messages {
 	public record Order(int what, String name) implements Message {
 		/** Begins the name in an {@link #ABILITY} that is one move of a gladiator's combo. */
 		public static final String COMBO = "COMBO:";
+		/** The same for one of a monk's abilities. */
+		public static final String MONK = "MONK:";
 		public static final int TYPE = 0x0B;
 		/** Search the surroundings. */
 		public static final int SEARCH = 1;

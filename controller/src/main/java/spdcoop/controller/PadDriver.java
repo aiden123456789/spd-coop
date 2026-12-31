@@ -48,6 +48,7 @@ import spdcoop.api.Friends;
 import spdcoop.api.HeroControl;
 import spdcoop.api.HeroControls;
 import spdcoop.api.LockOn;
+import spdcoop.api.SlotPick;
 import spdcoop.api.Talk;
 import spdcoop.controller.logic.HighlightNav;
 import spdcoop.controller.logic.PadAction;
@@ -575,7 +576,7 @@ final class PadDriver {
 				soon(AbilityChoice.ABILITY);
 			}
 		} else if (pad.pressed(PadAction.CHOOSE_ABILITY)) {
-			QuickSlots.chooseAbility(this::classAbility);
+			QuickSlots.chooseAbility();
 		} else if (pad.pressed(PadAction.MODE) && !putAway(PadAction.MODE, PadAction.AIM_ABILITY, AbilityChoice.ABILITY)) {
 			useAbility(control);
 		}
@@ -618,7 +619,7 @@ final class PadDriver {
 		boolean item = duelist() || AbilityChoice.made(Dungeon.hero);
 		if (item && useItem(control, AbilityChoice.ABILITY) || classAbility() || !item && useItem(control, AbilityChoice.ABILITY)) return;
 		if (duelist()) GLog.i("You need a weapon in hand for that.");
-		else nothing(PadAction.CHOOSE_ABILITY, () -> QuickSlots.chooseAbility(this::classAbility));
+		else nothing(PadAction.CHOOSE_ABILITY, QuickSlots::chooseAbility);
 	}
 
 	/** Her weapon goes before the ability of her subclass. */
@@ -653,7 +654,7 @@ final class PadDriver {
 					soon(button);
 				}
 			} else if (pad.pressed(a.chooses())) {
-				QuickSlots.choose(a, () -> classAbility(button));
+				QuickSlots.choose(a);
 			} else if (pad.pressed(a) && !putAway(a, a.aims(), button)) {
 				useExtra(control, a);
 			}
@@ -663,7 +664,7 @@ final class PadDriver {
 	private void useExtra(HeroControl control, PadAction a) {
 		if (AbilityChoice.own(Dungeon.hero, a.name())) ownAbility(a.name());
 		else if (AbilityChoice.made(Dungeon.hero, a.name())) useItem(control, a.name());
-		else nothing(a.chooses(), () -> QuickSlots.choose(a, () -> classAbility(a.name())));
+		else nothing(a.chooses(), () -> QuickSlots.choose(a));
 	}
 
 	/** Uses the item that is on the button. False if there is none. */
@@ -1202,6 +1203,7 @@ final class PadDriver {
 		InventoryPane pane = InventoryPaneAccess.spdcoop$instance();
 		if (!inPane || pane == null || !pane.isVisible()) return null;
 		ToolRow.Tool t = ToolRow.under();
+		if (pane.isSelecting() && SlotPick.tag != null && PadCursor.over(SlotPick.tag)) return SlotPick.tag;
 		if (t != null && t.kind() == ToolRow.Kind.SLOT) return t.button();
 		for (Button b : WindowNav.buttonsIn(pane)) if (PadCursor.over(b)) return b;
 		return null;
@@ -1283,6 +1285,7 @@ final class PadDriver {
 		List<Button> all = slots(pane);
 		if (all.isEmpty()) return false;
 		if (!selecting) all.addAll(buttons(pane, Part.ROW));
+		else if (SlotPick.tag != null) all.add(SlotPick.tag); // the ability at the side of the screen
 		Part in = partUnder(pane);
 		if (selecting && in == Part.ROW) { // the item to pick is in the bag
 			goTo(pane, Part.ITEMS);

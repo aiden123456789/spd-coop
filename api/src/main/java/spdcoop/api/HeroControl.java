@@ -1,6 +1,7 @@
 package spdcoop.api;
 
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Combo;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MonkEnergy;
 import com.shatteredpixel.shatteredpixeldungeon.ui.ActionIndicator;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.ClericSpell;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome;
@@ -53,6 +54,8 @@ public interface HeroControl {
 	default boolean ability(ActionIndicator.Action what) { return false; }
 	/** The same for one move of a combo. */
 	default boolean combo(Combo.ComboMove move) { return false; }
+	/** Uses one of a monk's abilities, as picking it in their window would. */
+	default void monk(MonkEnergy.MonkAbility what) {}
 
 	void attackMode(AttackMode mode);
 

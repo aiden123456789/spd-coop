@@ -9,7 +9,9 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.GuidingLight;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.HolyWard;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.HolyWeapon;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroSubClass;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MeleeWeapon;
 import com.watabou.utils.GameSettings;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -28,16 +30,6 @@ public final class SpellSlots {
 	/** Shows the pages of a tome, to pick what goes into a slot. Set by the mod that has the window. */
 	public interface Pages { void show(int slot, Item tome); }
 	public static Pages pages;
-	/** Asks a hero with abilities whether one of those goes into the slot or an item, and has the item picked by what it is given. */
-	public interface Choice { void ask(int slot, Runnable item); }
-	public static Choice choice;
-
-	/** Lets the player pick what goes into this slot. {@code item} does it for an item. */
-	public static void pick(int slot, Runnable item) {
-		if (choice == null || AbilitySlot.all(Dungeon.hero).isEmpty()) item.run();
-		else choice.ask(slot, item);
-	}
-
 	private static final Map<String, Item> made = new HashMap<>();
 	/** What the setting was read as, and for whom. */
 	private static String read;
@@ -45,6 +37,8 @@ public final class SpellSlots {
 	private static Map<Integer, Item> now = Map.of();
 	/** The run whose cleric has set out already, so that the setting need not be read again. */
 	private static String began;
+	/** What a champion had in her hands, to see when she trades them. */
+	private static MeleeWeapon first, second;
 
 	private SpellSlots() {}
 
@@ -76,6 +70,7 @@ public final class SpellSlots {
 		Hero h = Dungeon.hero;
 		if (h == null || h.heroClass == null) return;
 		begin(h);
+		trades(h);
 		Map<Integer, Item> want = wanted();
 		boolean changed = false;
 		for (int i = 0; i < QuickSlot.SIZE; i++) {
@@ -121,6 +116,24 @@ public final class SpellSlots {
 		for (int i = first.size(); i < QuickSlot.SIZE && !others.isEmpty(); i++) if (Dungeon.quickslot.getItem(i) == null) Dungeon.quickslot.setSlot(i, others.remove(0));
 		Item.updateQuickslot();
 	}
+
+	/** A champion who trades her weapons finds each of them in the slot where it was, and only which one she strikes with is new. */
+	private static void trades(Hero h) {
+		MeleeWeapon a = h.belongings.weapon instanceof MeleeWeapon w ? w : null, b = h.belongings.secondWep instanceof MeleeWeapon w ? w : null;
+		boolean traded = h.subClass == HeroSubClass.CHAMPION && (a != null || b != null) && same(a, second) && same(b, first) && !same(a, b);
+		first = a;
+		second = b;
+		if (!traded) return;
+		List<String> all = all(), now = new ArrayList<>();
+		for (String s : all) {
+			int at = s.indexOf('=') + 1;
+			now.add(s.startsWith(run()) ? s.substring(0, at) + AbilitySlot.traded(s.substring(at)) : s);
+		}
+		if (!now.equals(all)) write(now);
+	}
+
+	/** In a network game there is another object after any news of it. */
+	private static boolean same(MeleeWeapon a, MeleeWeapon b) { return a == b || a != null && b != null && a.getClass() == b.getClass() && a.trueLevel() == b.trueLevel(); }
 
 	/** A duelist who sets out has her weapon in a slot. It is for whatever weapon she takes in hand later as well. */
 	private static void weapon(Hero h) {

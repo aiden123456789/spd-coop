@@ -53,6 +53,9 @@ import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndBag;
 import com.watabou.utils.GameSettings;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MonkEnergy;
+import spdcoop.realtime.Trade;
+import spdcoop.realtime.ui.DuelVeil;
 import java.util.ArrayList;
 import java.util.List;
 import spdcoop.api.StepAim;
@@ -111,6 +114,9 @@ final class TurnCheck {
 		c.comboSlots();
 		c.readied();
 		c.weaponSlots();
+		c.monkSlots();
+		c.trades();
+		c.veil();
 		c.trinity();
 		c.acts();
 		c.heldKey();
@@ -712,12 +718,12 @@ final class TurnCheck {
 		int row = open();
 		hero.subClass = HeroSubClass.GLADIATOR;
 		SpellSlots.frame();
-		List<AbilitySlot> all = AbilitySlot.all(hero);
+		List<AbilitySlot> all = AbilitySlot.parts(hero);
 		AbilitySlot parry = all.stream().filter(a -> a.move == Combo.ComboMove.PARRY).findAny().get(), slam = all.stream().filter(a -> a.move == Combo.ComboMove.SLAM).findAny().get();
 		SpellSlots.put(3, (KitSlot) parry);
 		SpellSlots.put(4, (KitSlot) slam);
 		Item three = Dungeon.quickslot.getItem(3), four = Dungeon.quickslot.getItem(4);
-		boolean there = all.size() == 6 && three instanceof AbilitySlot a && a.move == Combo.ComboMove.PARRY && four instanceof AbilitySlot b && b.move == Combo.ComboMove.SLAM;
+		boolean there = all.size() == 5 && AbilitySlot.own(hero).whole() && three instanceof AbilitySlot a && a.move == Combo.ComboMove.PARRY && four instanceof AbilitySlot b && b.move == Combo.ComboMove.SLAM;
 		three.execute(hero);
 		four.execute(hero);
 		boolean waits = hero.buff(Combo.ParryTracker.class) == null && !four.usesTargeting && "0/4".equals(four.status());
@@ -738,6 +744,91 @@ final class TurnCheck {
 		SpellSlots.forget(4);
 		for (Buff b2 : new ArrayList<>(hero.buffs())) if (b2 instanceof Combo || b2 instanceof Combo.ParryTracker) b2.detach();
 		r.check("a gladiator's moves can lie in quickslots, charged or not", there && waits && half && works && gone, there + " " + waits + " " + half + " " + works + " " + gone);
+	}
+
+	/** Each of a monk's abilities can go into a slot or on a button by itself, and be used from there. */
+	private void monkSlots() {
+		open();
+		hero.heroClass = HeroClass.DUELIST;
+		hero.subClass = HeroSubClass.MONK;
+		SpellSlots.frame();
+		List<AbilitySlot> all = AbilitySlot.parts(hero);
+		AbilitySlot focus = all.get(1), kick = all.get(3);
+		SpellSlots.put(3, (KitSlot) focus);
+		SpellSlots.put(4, (KitSlot) kick);
+		Item three = Dungeon.quickslot.getItem(3), four = Dungeon.quickslot.getItem(4);
+		boolean there = all.size() == 5 && three.name().equals(focus.name()) && four.name().equals(kick.name()) && !three.name().equals(four.name());
+		three.execute(hero); // without any energy
+		boolean waits = hero.buff(MonkEnergy.MonkAbility.Focus.FocusBuff.class) == null && "0/2".equals(three.status());
+		Buff.affect(hero, MonkEnergy.class).energy = 4;
+		SpellSlots.frame();
+		boolean full = "4/2".equals(three.status()) && "4/4".equals(four.status());
+		four.execute(hero);
+		full &= Readied.is(hero);
+		AbilityChoice.choosePart(hero, "EXTRA_2", focus);
+		boolean on = AbilityChoice.there(hero, "EXTRA_2", focus) && !AbilityChoice.there(hero, "EXTRA_2", kick) && !AbilityChoice.own(hero, "EXTRA_2");
+		ClassButton.press("EXTRA_2");
+		boolean works = hero.buff(MonkEnergy.MonkAbility.Focus.FocusBuff.class) != null && (int) hero.buff(MonkEnergy.class).energy == 2;
+		AbilityChoice.choose(hero, "EXTRA_2", null);
+		SpellSlots.forget(3);
+		SpellSlots.forget(4);
+		for (Buff b : new ArrayList<>(hero.buffs())) if (b instanceof MonkEnergy || b instanceof MonkEnergy.MonkAbility.Focus.FocusBuff) b.detach();
+		hero.subClass = HeroSubClass.NONE;
+		hero.heroClass = HeroClass.WARRIOR;
+		SpellSlots.frame();
+		r.check("each of a monk's abilities can lie in a quickslot or on a button", there && waits && full && on && works, there + " " + waits + " " + full + " " + on + " " + works);
+	}
+
+	/** Holding down the second weapon makes it the first, and each stays in its slot. */
+	private void trades() {
+		open();
+		hero.heroClass = HeroClass.DUELIST;
+		hero.subClass = HeroSubClass.CHAMPION;
+		hero.STR = 30;
+		Rapier rapier = new Rapier();
+		Dagger dagger = new Dagger();
+		hero.belongings.weapon = rapier;
+		hero.belongings.secondWep = dagger;
+		rapier.activate(hero);
+		run(1.5f);
+		SpellSlots.put(3, (KitSlot) AbilitySlot.of(hero, rapier));
+		SpellSlots.put(4, (KitSlot) AbilitySlot.of(hero, dagger));
+		boolean none = AbilitySlot.own(hero) == null && AbilitySlot.parts(hero).isEmpty();
+		boolean first = Trade.held(Dungeon.quickslot.getItem(3)); // she strikes with it already
+		boolean second = Trade.held(Dungeon.quickslot.getItem(4));
+		run(0.5f);
+		SpellSlots.frame();
+		boolean hands = hero.belongings.weapon == dagger && hero.belongings.secondWep == rapier;
+		boolean stay = Dungeon.quickslot.getItem(3).image == rapier.image && Dungeon.quickslot.getItem(4).image == dagger.image;
+		boolean back = Trade.held(Dungeon.quickslot.getItem(3));
+		run(0.5f);
+		SpellSlots.frame();
+		back &= hero.belongings.weapon == rapier && Dungeon.quickslot.getItem(3).image == rapier.image && Dungeon.quickslot.getItem(4).image == dagger.image;
+		SpellSlots.forget(3);
+		SpellSlots.forget(4);
+		hero.belongings.secondWep = null;
+		hero.belongings.weapon = null;
+		hero.subClass = HeroSubClass.NONE;
+		hero.heroClass = HeroClass.WARRIOR;
+		SpellSlots.frame();
+		r.check("a champion holds down the weapon that she wants to strike with", none && !first && second && hands && stay && back, none + " " + first + " " + second + " " + hands + " " + stay + " " + back);
+	}
+
+	/** It grows while a duel lasts, and shrinks afterwards. */
+	private void veil() {
+		open();
+		for (int i = 0; i < 20; i++) DuelVeil.pass(0.1f);
+		boolean none = DuelVeil.size() == 0;
+		Buff duel = Buff.affect(hero, Challenge.DuelParticipant.class);
+		DuelVeil.pass(0.3f);
+		boolean grows = DuelVeil.size() > 0.1f && DuelVeil.size() < 0.9f;
+		DuelVeil.pass(1);
+		grows &= DuelVeil.size() == 1;
+		duel.detach();
+		DuelVeil.pass(0.3f);
+		boolean shrinks = DuelVeil.size() > 0.1f && DuelVeil.size() < 0.9f;
+		DuelVeil.pass(1);
+		r.check("all is red as long as a duel lasts", none && grows && shrinks && DuelVeil.size() == 0, none + " " + grows + " " + shrinks);
 	}
 
 	/** Alone, the other enemies are frozen for a duel, and not for longer than it lasts. */

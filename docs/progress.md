@@ -1290,7 +1290,7 @@ Every ability and talent below was run four ways: friend far away, friend beside
 - In a network game the list is the game's own window as well, no longer the host's plain one. The host is only told which move (`Order.COMBO`) and checks it.
 - Each move can lie in a quickslot, and so can the ability of any subclass that has a button (`AbilitySlot`). They are kept like the cleric's spells (`SpellSlots`, `KitSlot`).
   A move shows its hits, as in 2/4, and is grey until it can be used. Used too early it says what is missing.
-- To put one there: "Put A Move In A Quickslot" at the end of the list, or hold a quickslot as for an item and choose from the list that comes first.
+- To put one there: hold a quickslot as for an item and pick the ability button beside the bag, then the move in the list (see "What goes into a slot").
 - Checks: `TurnCheck.comboSlots`, and one in `duel`. Not tried in a real window.
 
 ### The Trinity, reach, and moves held ready, 2026-12-31 (branch `stop-and-walk`)
@@ -1830,6 +1830,22 @@ Measured in the same short run (title, standing, walking, ten rats, the bag) wit
 - Ankhs work at every stage of his fight, also when he rebuilds the floor while the window is open: `ankh` (alone) and `ankhs` (two heroes).
 - `net` looked at the cells of a search before a window had heard of them, which failed once on GitHub.
 - Checks: `afk`, `ankh`, `ankhs`.
+
+### What goes into a slot, and the red place of a duel, 2026-12-31
+
+- Nothing asks "an item or an ability" any more. A quickslot, and a controller's button, open the bag at once (`SlotPick`). The ability of the
+  hero's subclass is in no bag, so its button stands at the right side of the window (`BesideBagMixin`, `PickTag`), or at the side of the
+  screen while the inventory at the bottom is in use (`PanePick`). The controller goes there like to any slot.
+- A gladiator's moves and a monk's abilities open the game's own list, with what each does (`WndAbilityPick`). The last entry is the whole list.
+- Each of a monk's abilities can lie in a slot or on a button (`AbilitySlot.monk`, `MonkMoves`). The host is asked by name, as for a combo.
+- A duelist's weapon goes there from the bag, and nothing else is offered for it. A champion's trade is not offered: she holds down the slot of
+  her second weapon, and it is her first (`Trade`). Both stay in the slots where they were (`SpellSlots.trades`). A right click still opens the bag.
+- "Use The ... Ability Now" crashed: it sent a key while the game went through the keys of that frame. Such a key waits for the next frame now
+  (`GameKeys.busy`, `KeysInTurnMixin`).
+- A Challenge fills the duelist's screen with red, in a circle out of her that shrinks back into her when she returns (`DuelVeil`). Only her window
+  has it. Whoever stays on the floor sees smoke where she and her enemy were.
+- Checks: `solo` (slots, trade, the red circle), `duel` (a monk's abilities by name, the smoke), `coop` parts of `ClassCheck` (the lists).
+- Not seen in a real window yet: where the button beside the bag stands on small windows, and the red circle.
 
 ### To try with a real controller
 

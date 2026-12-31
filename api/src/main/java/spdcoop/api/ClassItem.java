@@ -44,6 +44,7 @@ public final class ClassItem {
 
 	/** Whether using it asks where to. */
 	public static boolean aimed(Item i) {
+		if (i instanceof AbilitySlot) return false; // it asks by itself, if at all
 		if (ability(i)) return !Range.held(i) && ((MeleeWeapon) i).targetingPrompt() != null && Dungeon.hero.heroClass == HeroClass.DUELIST;
 		return i.usesTargeting || Item.AC_THROW.equals(i.defaultAction());
 	}
