@@ -95,6 +95,7 @@ public final class CodecTest {
         f.add(new Messages.Order(Messages.Order.PAUSE, ""));
         f.add(new Messages.Order(Messages.Order.GO_ON, ""));
         f.add(new Messages.Order(Messages.Order.DEBUG, "menu"));
+        f.add(new Messages.Order(Messages.Order.NOTE, "-7"));
         f.add(new Messages.Slot(5, 0));
         f.add(new Messages.Bag(new byte[] {1, 2}));
         f.add(new Messages.Self(new byte[0]));

@@ -12,6 +12,8 @@
     "ChatKeyMixin",
     "ChatKeyNameMixin",
     "CoilSparks",
+    "CustomNoteMixin",
+    "NotesMixin",
     "DebugMenuMixin",
     "DropAmountMixin",
     "DungeonMixin",

@@ -26,6 +26,8 @@ import com.watabou.utils.PathFinder;
 import java.lang.reflect.Method;
 import spdcoop.realtime.Readied;
 import spdcoop.net.Messages;
+import com.shatteredpixel.shatteredpixeldungeon.journal.Notes;
+import spdcoop.server.CustomNotes;
 import spdcoop.server.Room;
 
 /** A duelist's Challenge takes her and one enemy to a copy of the floor, and everybody else plays on. */
@@ -77,6 +79,17 @@ final class DuelCheck {
 		hit &= Readied.is(a);
 		room.withHero(a, () -> a.buff(Combo.class).detach());
 		hit &= f.until(20, () -> !Readied.is(a));
+
+		// One journal for everybody.
+		ann.send(new Messages.Order(Messages.Order.NOTE, "+77\nDEPTH\n3\n\nShop here\nBuy the armor\nlater"));
+		ann.send(new Messages.Order(Messages.Order.NOTE, "+78\nITEM_TYPE\n0\njava.lang.Runtime\nBad\n"));
+		ann.send(new Messages.Order(Messages.Order.NOTE, "nonsense"));
+		boolean wrote = f.until(80, () -> Notes.findCustomRecord(77) != null) && Notes.findCustomRecord(77).desc().equals("Buy the armor\nlater") && Notes.findCustomRecord(77).depth() == 3;
+		bob.send(new Messages.Order(Messages.Order.NOTE, CustomNotes.written(Notes.findCustomRecord(77)).replace("later", "now")));
+		boolean changed = f.until(80, () -> Notes.findCustomRecord(77).desc().endsWith("now")) && Notes.findCustomRecord(78) == null;
+		bob.send(new Messages.Order(Messages.Order.NOTE, CustomNotes.gone(Notes.findCustomRecord(77))));
+		boolean gone = f.until(80, () -> Notes.findCustomRecord(77) == null);
+		f.check("everybody writes into the same journal", wrote && changed && gone, wrote + " " + changed + " " + gone);
 
 		// What a monk can do is asked for by name as well.
 		room.withHero(a, () -> {

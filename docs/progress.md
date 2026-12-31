@@ -1854,6 +1854,13 @@ Measured in the same short run (title, standing, walking, ten rats, the bag) wit
 - Checks: `solo` (slots, trade, the red filter), `duel` (a monk's abilities by name, the smoke), `coop` parts of `ClassCheck` (the lists).
 - Not seen in a real window yet: where the button beside the bag stands on small windows, and the red filter.
 
+### One journal for everybody, 2026-12-31
+
+- The Adventuring Notes belong to the run: the host keeps and saves them, and sends them with the bags. What anybody finds was shared already.
+  What kind a floor is was not, since the game writes that down with the screen (`Room.feeling`).
+- Notes that players write go to the host now (`Order.NOTE`, `CustomNotes`) and from there to all, who can change and delete them. Before, the next
+  news of the bag wiped them. There is room for 20 instead of 5.
+
 ### To try with a real controller
 
 1. Inventory: L2 and R2 go between quick items, worn and bag; L1 and R1 change the bag.
