@@ -98,6 +98,7 @@ final class LivesCheck {
 			Lives.ask = ask;
 			Lives.used = 0;
 			WndResurrect.instance = null;
+			RealTime.start(false);
 			Settings.difficulty(before);
 			Settings.extraLives(lives);
 		}

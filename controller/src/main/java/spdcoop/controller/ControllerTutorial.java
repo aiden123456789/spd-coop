@@ -278,7 +278,7 @@ public final class ControllerTutorial implements TutorialPart {
 	}
 
 	/** A duelist has the ability of her weapon on the button, and that of her subclass behind it. */
-	private static PadAction ability() { return Dungeon.hero.heroClass == HeroClass.DUELIST ? PadAction.CHOOSE_ABILITY : PadAction.MODE; }
+	private static PadAction ability() { return Dungeon.hero != null && Dungeon.hero.heroClass == HeroClass.DUELIST ? PadAction.CHOOSE_ABILITY : PadAction.MODE; }
 
 	private static boolean playing() { return there() && ControllerHandler.controllerActive; }
 }
