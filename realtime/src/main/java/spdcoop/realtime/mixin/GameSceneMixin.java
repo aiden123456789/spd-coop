@@ -11,9 +11,6 @@ import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.ui.ActionIndicator;
-import com.shatteredpixel.shatteredpixeldungeon.ui.AttackIndicator;
-import com.shatteredpixel.shatteredpixeldungeon.ui.LootIndicator;
-import com.shatteredpixel.shatteredpixeldungeon.ui.Toolbar;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Button;
 import com.shatteredpixel.shatteredpixeldungeon.ui.InventoryPane;
 import com.shatteredpixel.shatteredpixeldungeon.ui.MenuPane;
@@ -72,10 +69,7 @@ public abstract class GameSceneMixin extends PixelScene {
 	@Shadow private MenuPane menu;
 	@Shadow private StatusPane status;
 	@Shadow private InventoryPane inventory;
-	@Shadow private Toolbar toolbar;
 	@Shadow private ActionIndicator action;
-	@Shadow private AttackIndicator attack;
-	@Shadow private LootIndicator loot;
 	@Shadow private static Thread actorThread;
 	@Shadow private Group overFogEffects;
 	@Shadow private Group terrain;
@@ -208,7 +202,7 @@ public abstract class GameSceneMixin extends PixelScene {
 		ranged.camera = uiCamera;
 		add(ranged);
 
-		PanePick beside = new PanePick(inventory, action, SPDSettings.flipTags() ? status : toolbar, attack, loot);
+		PanePick beside = new PanePick(inventory, action);
 		beside.camera = uiCamera;
 		add(beside); // last, over the buttons at the side
 

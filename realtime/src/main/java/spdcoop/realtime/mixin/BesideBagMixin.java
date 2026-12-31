@@ -24,6 +24,7 @@ abstract class BesideBagMixin extends WndTabbed {
 			hide();
 			pick.beside();
 		});
+		tag.flip(true); // its straight side is on the window
 		// The window only draws within its camera, so that has to become wider, or higher where there is no room at the side.
 		float more = Tag.SIZE * camera.zoom, wide = camera.screenWidth();
 		if (wide + more <= Game.width) {
