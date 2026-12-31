@@ -10,6 +10,8 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Combo;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Belongings;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.rogue.DeathMark;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.items.KindOfWeapon;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.Weapon;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Glaive;
@@ -31,6 +33,8 @@ public final class Range {
 	private static final int REACH = 0, SPIKE = 1, LUNGE = 2;
 	/** So many tiles, an attack or so many tiles. */
 	private static final int TILES = 3, REACH_OR_TILES = 4;
+	/** For a Death Mark: whoever has none yet, as long as there is somebody like that in sight. */
+	private static final int UNMARKED = 5;
 
 	private static CellSelector.Listener asking;
 	private static int code;
@@ -43,6 +47,9 @@ public final class Range {
 	public static int reach() { return code(REACH, 0); }
 	/** So many tiles, and for 0 nobody: it is meant for a place. */
 	public static int tiles(int n) { return code(TILES, n); }
+
+	/** An enemy without a death mark. */
+	public static int unmarked() { return code(UNMARKED, 0); }
 
 	/** The ability of this weapon of a duelist. */
 	public static int of(Hero h, MeleeWeapon w) {
@@ -83,8 +90,17 @@ public final class Range {
 			case LUNGE -> d > 1 && d - 1 <= reachOf(h, n == 1 ? h.belongings.secondWep() : h.belongings.weapon());
 			case TILES -> d <= n;
 			case REACH_OR_TILES -> d <= n || attack(h, c, false);
+			case UNMARKED -> !marked(c) || everyone();
 			default -> true; // from a newer host
 		};
+	}
+
+	private static boolean marked(Char c) { return c.buff(DeathMark.DeathMarkTracker.class) != null; }
+
+	/** Whether all enemies in sight are marked. */
+	private static boolean everyone() {
+		for (Mob m : Dungeon.level.mobs) if (m.alignment == Char.Alignment.ENEMY && m.isAlive() && m.invisible <= 0 && Dungeon.level.heroFOV[m.pos] && !marked(m)) return false;
+		return true;
 	}
 
 	private static int reachOf(Hero h, KindOfWeapon w) { return w instanceof Weapon x ? x.reachFactor(h) : 1; }

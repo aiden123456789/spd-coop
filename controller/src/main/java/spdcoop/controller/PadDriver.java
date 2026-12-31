@@ -12,7 +12,6 @@ import com.shatteredpixel.shatteredpixeldungeon.scenes.AlchemyScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.CellSelector;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.TitleScene;
-import com.shatteredpixel.shatteredpixeldungeon.ui.ActionIndicator;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Button;
 import com.shatteredpixel.shatteredpixeldungeon.ui.InventoryPane;
 import com.shatteredpixel.shatteredpixeldungeon.ui.InventorySlot;
@@ -44,6 +43,7 @@ import spdcoop.api.StepAim;
 import spdcoop.api.AbilityChoice;
 import spdcoop.api.AttackMode;
 import spdcoop.api.ClassItem;
+import spdcoop.api.ComboTag;
 import spdcoop.api.Friends;
 import spdcoop.api.HeroControl;
 import spdcoop.api.HeroControls;
@@ -605,7 +605,7 @@ final class PadDriver {
 	/** What this button is taking in hand is fired as soon as it can be aimed. Something that is not aimed is only used. */
 	private void soon(String button) {
 		Item item = ClassItem.onButton(Dungeon.hero, button);
-		boolean own = ActionIndicator.action != null && (AbilityChoice.own(Dungeon.hero, button) || button.equals(AbilityChoice.ABILITY) && !AbilityChoice.made(Dungeon.hero) && !duelist());
+		boolean own = ComboTag.works() && (AbilityChoice.own(Dungeon.hero, button) || button.equals(AbilityChoice.ABILITY) && !AbilityChoice.made(Dungeon.hero) && !duelist());
 		if (!own && (item == null || !ClassItem.aimed(item))) return;
 		fireSoon = true;
 		aimFor = AIM_WAITS;
@@ -638,7 +638,7 @@ final class PadDriver {
 	private boolean classAbility() { return classAbility(AbilityChoice.ABILITY); }
 
 	private boolean classAbility(String button) {
-		if (ActionIndicator.action == null) return false;
+		if (!ComboTag.works()) return false; // the item of the class then, if there is one
 		GameKeys.tap(SPDAction.TAG_ACTION);
 		aimedBy = button;
 		return true;
