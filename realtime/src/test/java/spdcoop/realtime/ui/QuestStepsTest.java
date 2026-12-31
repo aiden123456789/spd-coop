@@ -19,7 +19,7 @@ class QuestStepsTest {
 	private static Quest quest(String title, int... states) {
 		List<Step> steps = new ArrayList<>();
 		for (int i = 0; i < states.length; i++) steps.add(new Step(title + i, states[i]));
-		return new Quest(title, 5, steps);
+		return new Quest(null, title, 1, 5, steps);
 	}
 
 	private void see(float seconds, Quest... log) {

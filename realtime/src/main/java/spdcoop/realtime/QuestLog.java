@@ -15,17 +15,20 @@ import com.shatteredpixel.shatteredpixeldungeon.items.quest.CorpseDust;
 import com.shatteredpixel.shatteredpixeldungeon.items.quest.DarkGold;
 import com.shatteredpixel.shatteredpixeldungeon.items.quest.Embers;
 import com.shatteredpixel.shatteredpixeldungeon.items.quest.ImpStatue;
+import com.shatteredpixel.shatteredpixeldungeon.journal.Notes;
 import com.shatteredpixel.shatteredpixeldungeon.levels.VaultLevel;
 import com.shatteredpixel.shatteredpixeldungeon.plants.Rotberry;
 import com.watabou.utils.Bundle;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
- * The quests of the run as steps to tick off, for the line on the screen and the quest page of the hero window.
+ * The quests of the run as steps to tick off, for the line on the screen and the adventuring notes.
  *
  * <p>Nearly all of it is read from what the game keeps about its quests. Only what the game forgets is remembered here:
  * in which order they were begun, and what somebody once held in their hands. A host works it out for each hero and
@@ -39,8 +42,11 @@ public final class QuestLog {
 
 	public record Step(String text, int state) {}
 
-	/** {@code last} is the last floor on which it can still matter: beyond it, it does not belong on the screen any more. */
-	public record Quest(String title, int last, List<Step> steps) {
+	/**
+	 * {@code floor} is where whoever gave it is, or 0 if that is not known. {@code last} is the last floor on which it can
+	 * still matter: beyond it, it does not belong on the screen any more.
+	 */
+	public record Quest(Kind kind, String title, int floor, int last, List<Step> steps) {
 		/** The first step still to do, or -1. */
 		public int current() {
 			for (int i = 0; i < steps.size(); i++) if (steps.get(i).state == OPEN) return i;
@@ -48,7 +54,27 @@ public final class QuestLog {
 		}
 	}
 
-	public enum Kind { GHOST, WANDMAKER, SMITH, IMP }
+	public enum Kind {
+		GHOST, WANDMAKER, SMITH, IMP;
+
+		private Notes.Landmark landmark() {
+			return switch (this) {
+				case GHOST -> Notes.Landmark.GHOST;
+				case WANDMAKER -> Notes.Landmark.WANDMAKER;
+				case SMITH -> Notes.Landmark.TROLL;
+				case IMP -> Notes.Landmark.IMP;
+			};
+		}
+
+		private boolean gives(Mob m) {
+			return switch (this) {
+				case GHOST -> m instanceof Ghost;
+				case WANDMAKER -> m instanceof Wandmaker;
+				case SMITH -> m instanceof Blacksmith;
+				case IMP -> m instanceof Imp;
+			};
+		}
+	}
 
 	/** What a run with several heroes knows about them. Without one there is only the hero who plays. */
 	public interface Party {
@@ -118,11 +144,11 @@ public final class QuestLog {
 
 	// ---- what is remembered
 
-	private static final String NODE = "spdcoop_quests", ORDER = "order", SEEN = "seen";
+	private static final String NODE = "spdcoop_quests", ORDER = "order", FLOORS_OF = "floors_of", SEEN = "seen";
 	private static final String CANDLES = "candles", RITUAL = "ritual", DUST = "dust", GIFT = "gift", VAULT = "vault", STATUE = "statue", SLAIN = "slain", PAY = "pay";
 
-	/** The quests that were begun, the first one first. */
-	private static final Set<Kind> order = new LinkedHashSet<>();
+	/** The quests that were begun, the first one first, and on which floor whoever gave it is. */
+	private static final Map<Kind, Integer> order = new LinkedHashMap<>();
 	/** What has happened once, some of it to one hero. */
 	private static final Set<String> seen = new LinkedHashSet<>();
 
@@ -133,7 +159,8 @@ public final class QuestLog {
 
 	public static void store(Bundle quests) {
 		Bundle b = new Bundle();
-		b.put(ORDER, order.stream().map(Kind::name).toArray(String[]::new));
+		b.put(ORDER, order.keySet().stream().map(Kind::name).toArray(String[]::new));
+		b.put(FLOORS_OF, order.values().stream().mapToInt(Integer::intValue).toArray());
 		b.put(SEEN, seen.toArray(new String[0]));
 		quests.put(NODE, b);
 	}
@@ -142,7 +169,9 @@ public final class QuestLog {
 		forget();
 		if (!quests.contains(NODE)) return; // from before this was kept
 		Bundle b = quests.getBundle(NODE);
-		for (String kind : b.getStringArray(ORDER)) order.add(Kind.valueOf(kind));
+		String[] kinds = b.getStringArray(ORDER);
+		int[] floors = b.contains(FLOORS_OF) ? b.getIntArray(FLOORS_OF) : new int[kinds.length]; // the first saves had none
+		for (int i = 0; i < kinds.length; i++) order.put(Kind.valueOf(kinds[i]), floors[i]);
 		seen.addAll(List.of(b.getStringArray(SEEN)));
 	}
 
@@ -162,7 +191,7 @@ public final class QuestLog {
 		Party p = party != null ? party : ALONE;
 		look(h, p);
 		List<Quest> all = new ArrayList<>();
-		for (Kind quest : order) all.add(0, switch (quest) {
+		for (Kind quest : order.keySet()) all.add(0, switch (quest) {
 			case GHOST -> ghost(h, p);
 			case WANDMAKER -> wandmaker(h, p);
 			case SMITH -> smith(h, p);
@@ -172,7 +201,8 @@ public final class QuestLog {
 	}
 
 	private static void look(Hero h, Party p) {
-		for (Kind quest : Kind.values()) if (begun(quest)) order.add(quest);
+		for (Kind quest : Kind.values()) if (begun(quest)) order.putIfAbsent(quest, 0);
+		if (Dungeon.level != null && Dungeon.branch == 0) for (Mob m : Dungeon.level.mobs) for (Kind quest : order.keySet()) if (quest.gives(m)) order.put(quest, Dungeon.depth);
 		if (count(p, CeremonialCandle.class) >= 4) seen.add(CANDLES);
 		if (count(p, CorpseDust.class) > 0) seen.add(DUST);
 		if (gift(h) != null) seen.add(GIFT + h.id());
@@ -208,7 +238,7 @@ public final class QuestLog {
 			case 2 -> "gnoll trickster";
 			default -> "great crab";
 		};
-		return new Quest("The Sad Ghost", 5, List.of(
+		return new Quest(Kind.GHOST, "The Sad Ghost", number(GHOST_FLOOR), 5, List.of(
 				step("Defeat the " + foe + " on floor " + number(GHOST_FLOOR), Ghost.Quest.processed()),
 				step("Get your reward from the sad ghost", p.had(Kind.GHOST, h))));
 	}
@@ -222,7 +252,7 @@ public final class QuestLog {
 			steps.add(step("Find the corpse dust in the barricaded room", paid || seen.contains(DUST)));
 			steps.add(step("Bring the corpse dust to the Wandmaker", paid));
 			steps.add(step("Get your reward from the Wandmaker", had));
-			return new Quest("The Old Wandmaker", 10, steps);
+			return new Quest(Kind.WANDMAKER, "The Old Wandmaker", order.get(Kind.WANDMAKER), 10, steps);
 		}
 		boolean dead = had || seen.contains(SLAIN), raised = dead || seen.contains(RITUAL);
 		String gift = type == 2 ? "embers" : "seed";
@@ -238,7 +268,7 @@ public final class QuestLog {
 		// Who has used theirs for something else has chosen, unless they come by another.
 		boolean kept = !had && found && gift(h) == null && !excused;
 		steps.add(new Step("Get your reward from the Wandmaker (or keep the " + gift + ")", had ? DONE : kept ? OVER : OPEN));
-		return new Quest("The Old Wandmaker", 10, steps);
+		return new Quest(Kind.WANDMAKER, "The Old Wandmaker", order.get(Kind.WANDMAKER), 10, steps);
 	}
 
 	/** So much gold is all he pays for. */
@@ -247,7 +277,7 @@ public final class QuestLog {
 	private static Quest smith(Hero h, Party p) {
 		boolean done = Blacksmith.Quest.completed(), boss = Blacksmith.Quest.bossBeaten();
 		int gold = Math.min(GOLD, count(p, DarkGold.class));
-		return new Quest("The Troll Blacksmith", 15, List.of(
+		return new Quest(Kind.SMITH, "The Troll Blacksmith", order.get(Kind.SMITH), 15, List.of(
 				step("Go down into the old mine", done || Blacksmith.Quest.started()),
 				new Step("Mine dark gold" + (done ? "" : " (" + gold + "/" + GOLD + ")"), (done ? seen.contains(PAY) : gold >= GOLD) ? DONE : done ? OVER : OPEN),
 				new Step(Blacksmith.Quest.Type() == Blacksmith.Quest.GNOLL ? "Defeat the gnoll geomancer for extra pay" : "Break the giant crystal for extra pay", boss ? DONE : done ? OVER : OPEN),
@@ -257,7 +287,7 @@ public final class QuestLog {
 
 	private static Quest imp(Hero h, Party p) {
 		boolean had = p.had(Kind.IMP, h);
-		return new Quest("The Ambitious Imp", 20, List.of(
+		return new Quest(Kind.IMP, "The Ambitious Imp", order.get(Kind.IMP), 20, List.of(
 				step("Step into the dwarven vault", had || seen.contains(VAULT + h.id())),
 				new Step("Find the Imp's statuette", seen.contains(STATUE) ? DONE : had ? OVER : OPEN),
 				step("Use the escape crystal to get your reward from the Imp", had)));
@@ -265,7 +295,22 @@ public final class QuestLog {
 
 	// ---- in the windows
 
-	private static final String TITLES = "titles", FLOORS = "floors", COUNTS = "counts", TEXTS = "texts", STATES = "states";
+	/** The quest that this note is about, or null. */
+	public static Quest about(Notes.Record note) {
+		for (Quest q : shown()) if (new Notes.LandmarkRecord(q.kind.landmark(), note.depth()).equals(note)) return q;
+		return null;
+	}
+
+	/** The notes of a floor, and whoever gave a quest there that is done: the game takes them out. */
+	public static ArrayList<Notes.Record> withDone(ArrayList<Notes.Record> notes, int floor) {
+		for (Quest q : shown()) {
+			Notes.Record giver = new Notes.LandmarkRecord(q.kind.landmark(), floor);
+			if (q.floor == floor && !notes.contains(giver)) notes.add(giver);
+		}
+		return notes;
+	}
+
+	private static final String KINDS = "kinds", GIVERS = "givers", TITLES = "titles", FLOORS = "floors", COUNTS = "counts", TEXTS = "texts", STATES = "states";
 
 	private static List<Quest> told = List.of();
 
@@ -276,6 +321,8 @@ public final class QuestLog {
 		List<Step> steps = new ArrayList<>();
 		for (Quest q : log) steps.addAll(q.steps);
 		Bundle b = new Bundle();
+		b.put(KINDS, log.stream().map(q -> q.kind.name()).toArray(String[]::new));
+		b.put(GIVERS, log.stream().mapToInt(Quest::floor).toArray());
 		b.put(TITLES, log.stream().map(Quest::title).toArray(String[]::new));
 		b.put(FLOORS, log.stream().mapToInt(Quest::last).toArray());
 		b.put(COUNTS, log.stream().mapToInt(q -> q.steps.size()).toArray());
@@ -287,11 +334,14 @@ public final class QuestLog {
 	public static List<Quest> read(Bundle b) {
 		String[] titles = b.getStringArray(TITLES), texts = b.getStringArray(TEXTS);
 		int[] floors = b.getIntArray(FLOORS), counts = b.getIntArray(COUNTS), states = b.getIntArray(STATES);
+		if (!b.contains(KINDS)) return List.of(); // an older host
+		String[] kinds = b.getStringArray(KINDS);
+		int[] givers = b.getIntArray(GIVERS);
 		List<Quest> log = new ArrayList<>();
 		for (int i = 0, at = 0; i < titles.length; i++) {
 			List<Step> steps = new ArrayList<>();
 			for (int n = 0; n < counts[i]; n++, at++) steps.add(new Step(texts[at], states[at]));
-			log.add(new Quest(titles[i], floors[i], steps));
+			log.add(new Quest(Kind.valueOf(kinds[i]), titles[i], givers[i], floors[i], steps));
 		}
 		return log;
 	}

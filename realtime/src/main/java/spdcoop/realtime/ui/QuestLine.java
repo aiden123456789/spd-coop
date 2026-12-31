@@ -10,13 +10,13 @@ import com.shatteredpixel.shatteredpixeldungeon.ui.StatusPane;
 import com.watabou.noosa.Game;
 import com.watabou.noosa.Group;
 import com.watabou.noosa.Image;
+import java.util.List;
 import spdcoop.realtime.QuestLog;
-import spdcoop.realtime.RealTime;
 
-/** What to do next for the latest quest, left of the buttons at the top right. Only in a network game. */
+/** What to do next for the latest quest, left of the buttons at the top right. */
 public final class QuestLine extends Group {
 	private static final int WIDEST = 100, NARROWEST = 60, GAP = 2;
-	/** How often a game played alone looks at its quests, in seconds. */
+	/** How often it looks at the quests, in seconds. */
 	private static final float LOOKS = 0.25f;
 
 	/** Kept outside, since a new floor puts everything on the screen anew. */
@@ -26,6 +26,7 @@ public final class QuestLine extends Group {
 	private final MenuPane menu;
 	private RenderedTextBlock text;
 	private Image empty, checked;
+	private List<QuestLog.Quest> log = List.of();
 	private float look;
 
 	public QuestLine(StatusPane status, MenuPane menu) {
@@ -36,16 +37,12 @@ public final class QuestLine extends Group {
 	@Override
 	public void update() {
 		super.update();
-		if (RealTime.replica == null) {
-			// Nothing to show, but some of what the quest page tells later can only be seen while it happens.
-			hide();
-			if ((look -= Game.elapsed) <= 0) {
-				look = LOOKS;
-				QuestLog.shown();
-			}
-			return;
+		// Also while nothing is shown: some of what the notes tell later can only be seen while it happens.
+		if ((look -= Game.elapsed) <= 0) {
+			look = LOOKS;
+			log = QuestLog.shown();
 		}
-		steps.update(QuestLog.shown(), Dungeon.depth, Game.elapsed);
+		steps.update(log, Dungeon.depth, Game.elapsed);
 		if (steps.text() == null || BossHealthBar.isAssigned()) {
 			hide();
 			return;

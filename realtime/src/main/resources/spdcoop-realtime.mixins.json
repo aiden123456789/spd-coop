@@ -104,7 +104,8 @@
     "SpellSlotIconMixin",
     "SpellSlotSetMixin",
     "SlotPressMixin",
-    "WndHeroMixin"
+    "NotesListMixin",
+    "NoteClickMixin"
   ],
   "injectors": {
     "defaultRequire": 1
