@@ -2,6 +2,7 @@ package spdcoop.realtime.ui;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
+import com.shatteredpixel.shatteredpixeldungeon.ui.ActionIndicator;
 import com.shatteredpixel.shatteredpixeldungeon.ui.HeroIcon;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Tag;
 import spdcoop.api.AbilitySlot;
@@ -16,7 +17,14 @@ public class PickTag extends Tag {
 		this.picked = picked;
 		icon = AbilitySlot.own(Dungeon.hero).picture();
 		add(icon);
+		setColor(color()); // the game makes the background before it knows the color, and it is black until then
 		setSize(SIZE, SIZE);
+	}
+
+	/** That of the button at the side of the screen, if it is there now. */
+	private static int color() {
+		ActionIndicator.Action a = ActionIndicator.action;
+		return a != null ? a.indicatorColor() : AbilitySlot.color(Dungeon.hero);
 	}
 
 	@Override
