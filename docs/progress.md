@@ -1846,6 +1846,7 @@ Measured in the same short run (title, standing, walking, ten rats, the bag) wit
   has it. Whoever stays on the floor sees smoke where she and her enemy were.
 - After a Smoke Bomb or any other jump, what was seen from the old place stayed lit in a player's window: `Dungeon.observe` only draws what is
   near anew. All of the fog is drawn again now when the hero did not just take a step (`NetGame.jumped`).
+- Death Mark locks on to enemies who have no mark yet, as long as one is in sight (`Range.unmarked`). It stayed on the last one before.
 - Checks: `solo` (slots, trade, the red circle), `duel` (a monk's abilities by name, the smoke), `coop` parts of `ClassCheck` (the lists).
 - Not seen in a real window yet: where the button beside the bag stands on small windows, and the red circle.
 

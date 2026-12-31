@@ -56,6 +56,9 @@ import com.watabou.utils.GameSettings;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MonkEnergy;
 import spdcoop.realtime.Trade;
 import spdcoop.realtime.ui.DuelVeil;
+import com.shatteredpixel.shatteredpixeldungeon.items.armor.RogueArmor;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.rogue.DeathMark;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 import spdcoop.api.StepAim;
@@ -116,6 +119,7 @@ final class TurnCheck {
 		c.weaponSlots();
 		c.monkSlots();
 		c.trades();
+		c.deathMarks();
 		c.veil();
 		c.trinity();
 		c.acts();
@@ -812,6 +816,34 @@ final class TurnCheck {
 		hero.heroClass = HeroClass.WARRIOR;
 		SpellSlots.frame();
 		r.check("a champion holds down the weapon that she wants to strike with", none && !first && second && hands && stay && back, none + " " + first + " " + second + " " + hands + " " + stay + " " + back);
+	}
+
+	/** One Death Mark sets two with the talent: on the enemy it is aimed at, and on the nearest other. The next one goes for somebody else. */
+	private void deathMarks() {
+		int row = open();
+		Mob near = rat(row + 1), next = rat(row + 2), far = rat(row + 4);
+		run(0.1f);
+		near.pos = row + 1;
+		next.pos = row + 2;
+		far.pos = row + 4;
+		Dungeon.observe();
+		RogueArmor armor = new RogueArmor();
+		armor.charge = 100;
+		hero.talents.get(3).put(Talent.DOUBLE_MARK, 1);
+		boolean all = Range.fits(Range.unmarked(), near) && Range.fits(Range.unmarked(), far);
+		try {
+			Method m = DeathMark.class.getDeclaredMethod("activate", ClassArmor.class, Hero.class, Integer.class);
+			m.setAccessible(true);
+			m.invoke(new DeathMark(), armor, hero, near.pos);
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+		boolean two = near.buff(DeathMark.DeathMarkTracker.class) != null && next.buff(DeathMark.DeathMarkTracker.class) != null && far.buff(DeathMark.DeathMarkTracker.class) == null;
+		boolean other = !Range.fits(Range.unmarked(), near) && !Range.fits(Range.unmarked(), next) && Range.fits(Range.unmarked(), far);
+		Buff.affect(far, DeathMark.DeathMarkTracker.class, 5f);
+		boolean again = Range.fits(Range.unmarked(), near);
+		hero.talents.get(3).remove(Talent.DOUBLE_MARK);
+		r.check("a second death mark goes to the nearest enemy who has none", all && two && other && again, all + " " + two + " " + other + " " + again);
 	}
 
 	/** It grows while a duel lasts, and shrinks afterwards. */
