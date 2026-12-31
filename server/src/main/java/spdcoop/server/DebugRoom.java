@@ -229,20 +229,30 @@ public final class DebugRoom {
 	/** Fills up whatever abilities cost. */
 	private static void charge(Hero h) {
 		for (Item i : all(h)) {
-			if (i instanceof ClassArmor a) a.charge = 100;
 			if (i instanceof Wand w) w.curCharges = w.maxCharges;
 			if (i instanceof MagesStaff s) s.gainCharge(100);
 		}
-		artifacts(h);
-		MeleeWeapon.Charger blade = h.buff(MeleeWeapon.Charger.class);
-		if (blade != null) blade.charges = blade.chargeCap();
-		MonkEnergy monk = h.buff(MonkEnergy.class);
-		if (h.subClass == HeroSubClass.MONK) {
-			if (monk == null) monk = Buff.affect(h, MonkEnergy.class);
-			monk.energy = monk.energyCap();
-		}
+		instant(h);
 		Hunger food = h.buff(Hunger.class);
 		if (food != null) food.satisfy(Hunger.STARVING);
+	}
+
+	/** Fills up what is full again as soon as it was used: artifacts, the armor of a hero with a crown, a duelist's weapon and a monk's energy. */
+	private static void instant(Hero h) {
+		artifacts(h);
+		for (Item i : all(h)) if (i instanceof ClassArmor a && a.charge < 100) {
+			a.charge = 100;
+			Item.updateQuickslot();
+		}
+		MeleeWeapon.Charger blade = h.buff(MeleeWeapon.Charger.class);
+		if (blade != null && blade.charges < blade.chargeCap()) {
+			blade.charges = blade.chargeCap();
+			Item.updateQuickslot();
+		}
+		if (h.subClass == HeroSubClass.MONK) {
+			MonkEnergy monk = Buff.affect(h, MonkEnergy.class);
+			monk.energy = Math.max(monk.energy, monk.energyCap());
+		}
 	}
 
 	/** Fills up every artifact, but not while its effect goes on: a cloak or an hourglass runs out as always, and is full after that. */
@@ -308,7 +318,7 @@ public final class DebugRoom {
 			for (Hero h : slot.heroes()) {
 				if (!h.isAlive()) continue;
 				if (immortal && h.HP < h.HT) h.HP = Math.min(h.HT, h.HP + Math.max(1, h.HP < h.HT / 2 ? h.HT : h.HT / 40));
-				if (instant) room.withHero(h, () -> artifacts(h));
+				if (instant) room.withHero(h, () -> instant(h));
 				if (endless && second) room.withHero(h, () -> charge(h));
 			}
 		}
@@ -699,7 +709,7 @@ public final class DebugRoom {
 		new Menu().add("Cannot Fall: " + (immortal ? "On" : "Off"), () -> {
 			immortal = !immortal;
 			cheats();
-		}).add("Instant Artifacts: " + (instant ? "On" : "Off"), () -> {
+		}).add("Instant Recharge: " + (instant ? "On" : "Off"), () -> {
 			instant = !instant;
 			cheats();
 		}).add("Endless Charges: " + (endless ? "On" : "Off"), () -> {
@@ -709,6 +719,6 @@ public final class DebugRoom {
 			Difficulty[] all = Difficulty.values();
 			Settings.difficulty(all[(Settings.difficulty().ordinal() + 1) % all.length]);
 			cheats();
-		}).add("Back", this::menu).show("Cheats", "These count for everybody. Without health nobody falls while Cannot Fall is on, unless one blow takes it all. Instant Artifacts fills an artifact as soon as it was used. Endless Charges fills armor, wands, artifacts and energy every second.");
+		}).add("Back", this::menu).show("Cheats", "These count for everybody. Without health nobody falls while Cannot Fall is on, unless one blow takes it all. Instant Recharge fills artifacts, hero armor, the duelist's weapon charges and the monk's energy as soon as they were used. Endless Charges also fills wands and hunger, every second.");
 	}
 }
