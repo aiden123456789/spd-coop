@@ -9,18 +9,22 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.GuidingLight;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.HolyWard;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.HolyWeapon;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.RecallInscription;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat;
+import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.LeatherArmor;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Brimstone;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.Artifact;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.UnstableSpellbook;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.enchantments.Lucky;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Greatsword;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Sword;
 import com.watabou.utils.Bundle;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import spdcoop.realtime.HolyShare;
 import spdcoop.server.Room;
 import spdcoop.server.Server;
@@ -39,6 +43,7 @@ final class HolyCheck {
 		HolyCheck c = new HolyCheck(check);
 		c.lent();
 		c.light();
+		c.book();
 	}
 
 	private HolyCheck(NetCheck.Check check) {
@@ -55,6 +60,46 @@ final class HolyCheck {
 				h.STR = 14;
 			}
 		});
+	}
+
+	/** What is being used right now, which only items know. */
+	private static final class InHand extends Item {
+		static Item now() { return curItem; }
+	}
+
+	/** What the Unstable Spellbook reads out counts as a used scroll, and Recall Inscription brings back the last one. */
+	private void book() {
+		cleric.talents.get(1).put(Talent.RECALL_INSCRIPTION, 2);
+		UnstableSpellbook book = new UnstableSpellbook();
+		List<String> read = new ArrayList<>();
+		boolean[] last = {true};
+		int[] left = {0};
+		Class<?>[] recalled = {null, null};
+		room.withHero(cleric, () -> {
+			book.collect();
+			cleric.belongings.artifact = book;
+			// Three that ask nothing. What it reads is chance.
+			for (int i = 0; i < 300 && read.size() < 3; i++) {
+				RecallInscription.UsedItemTracker before = cleric.buff(RecallInscription.UsedItemTracker.class);
+				if (before != null) before.detach();
+				book.charge(cleric, 1000);
+				book.doReadEffect(cleric);
+				cleric.HP = cleric.HT;
+				RecallInscription.UsedItemTracker t = cleric.buff(RecallInscription.UsedItemTracker.class);
+				if (t == null) continue;
+				last[0] &= InHand.now().getClass() == t.item;
+				read.add(t.item.getSimpleName());
+			}
+			RecallInscription.UsedItemTracker t = cleric.buff(RecallInscription.UsedItemTracker.class);
+			if (t == null) return;
+			recalled[0] = t.item;
+			left[0] = Math.round(t.visualcooldown());
+			boolean can = RecallInscription.INSTANCE.chargeUse(cleric) > 0 && cleric.hasTalent(Talent.RECALL_INSCRIPTION);
+			RecallInscription.INSTANCE.onCast(tome, cleric);
+			recalled[1] = can && cleric.buff(RecallInscription.UsedItemTracker.class) == null ? InHand.now().getClass() : null;
+		});
+		check.check("a scroll read from the spellbook counts as used, and can be recalled once", read.size() == 3 && last[0] && left[0] >= 299 && recalled[0] == recalled[1],
+				"read " + read + ", for " + left[0] + " turns, recalled " + recalled[1]);
 	}
 
 	/** Puts the friend this many tiles from the cleric, wherever that is, and lets a moment pass. */

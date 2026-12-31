@@ -190,7 +190,7 @@ public final class RealTime {
 	/** The kinds of creature that waited for an animation nobody finished, and lost what it would have done. Tests expect none. */
 	public static Set<String> abandoned() { return clock.abandoned; }
 
-	/** Called when a floor is shown. Turns the clock on if the player wants real time. */
+	/** Called when a floor is shown. Turns the clock on; only tests leave it off. */
 	public static void start(boolean on) {
 		clock.active = on;
 		if (!inRoom()) {

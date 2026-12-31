@@ -9,7 +9,6 @@ import spdcoop.realtime.logic.LogFade;
 
 /** Player choices for real-time play, stored with the game's own settings. */
 public final class Settings {
-	private static final String REAL_TIME = "spdcoop_real_time";
 	private static final String ATTACK_MODE = "spdcoop_attack_mode";
 	private static final String DIFFICULTY = "spdcoop_difficulty";
 	private static final String EXTRA_LIVES = "spdcoop_extra_lives";
@@ -27,9 +26,6 @@ public final class Settings {
 	private static final String TIMER_OPACITY = "spdcoop_timer_opacity";
 
 	private Settings() {}
-
-	public static boolean realTime() { return GameSettings.getBoolean(REAL_TIME, true); }
-	public static void realTime(boolean on) { GameSettings.put(REAL_TIME, on); }
 
 	/** Auto by default. There once was a third one, Off; whoever had that did not want to swing by themselves either. */
 	public static AttackMode attackMode() {

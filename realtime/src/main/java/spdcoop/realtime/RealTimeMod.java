@@ -19,8 +19,6 @@ public final class RealTimeMod implements ModInitializer {
 		HeroControls.set(new SoloControl());
 		SpellSlots.pages = (slot, tome) -> GameScene.show(new WndSpellSlot(slot, tome));
 		RealTimeToggles.set(new RealTimeToggle() {
-			@Override public boolean realTime() { return Settings.realTime(); }
-			@Override public void setRealTime(boolean on) { Settings.realTime(on); }
 			@Override public Difficulty difficulty() { return Settings.difficulty(); }
 			@Override public void setDifficulty(Difficulty d) { Settings.difficulty(d); }
 			@Override public boolean extraLives() { return Settings.extraLives(); }

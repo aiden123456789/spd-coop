@@ -72,7 +72,9 @@
     "StasisSpellMixin",
     "SpellAccess",
     "SpellTipMixin",
-    "SpellbookMixin"
+    "SpellbookMixin",
+    "SpellbookReadsMixin",
+    "SpellbookLateReadMixin"
   ],
   "client": [
     "HeroSelectMixin",

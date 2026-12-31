@@ -90,7 +90,7 @@ public final class ControllerTutorial implements TutorialPart {
 
 	private static boolean real() {
 		RealTimeToggle t = RealTimeToggles.get();
-		return t != null && t.realTime();
+		return t != null;
 	}
 
 	// ---- lessons
