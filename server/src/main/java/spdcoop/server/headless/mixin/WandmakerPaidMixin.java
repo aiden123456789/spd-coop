@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import spdcoop.server.headless.Stage;
 
-/** One hero brings the Wandmaker what he wants, and then he lets the others choose a wand too. */
+/** Whom the Wandmaker owes a wand, or has given one, does not have to bring him anything: see {@code QuestRewards}. */
 @Mixin(Wandmaker.class)
 abstract class WandmakerPaidMixin {
 	@Inject(method = "interact", at = @At("HEAD"), cancellable = true)

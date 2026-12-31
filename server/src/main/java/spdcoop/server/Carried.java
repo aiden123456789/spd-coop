@@ -1,5 +1,6 @@
 package spdcoop.server;
 
+import spdcoop.realtime.QuestLog;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.RtHero;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
@@ -49,7 +50,7 @@ import java.util.WeakHashMap;
  */
 public final class Carried {
 	private static final String ID = "spdcoop_id", SLOTS = "spdcoop_slots", KNOWN = "spdcoop_known", NOTES = "spdcoop_notes";
-	private static final String GOLD = "spdcoop_gold", ENERGY = "spdcoop_energy", NOW = "spdcoop_now", PACE = "spdcoop_pace", STATE = "spdcoop_state";
+	private static final String GOLD = "spdcoop_gold", ENERGY = "spdcoop_energy", NOW = "spdcoop_now", PACE = "spdcoop_pace", STATE = "spdcoop_state", QUESTS = "spdcoop_quests";
 	/** The game's own keys. */
 	private static final String ITEMS = "inventory", BUFFS = "buffs", CLASS = "__className";
 	private static final String[] WORN = {"weapon", "armor", "artifact", "misc", "ring", "second_wep"};
@@ -118,6 +119,7 @@ public final class Carried {
 		for (String key : new String[] {"pos", "prev_pos", "HP", "time"}) b.remove(key);
 		b.put(STATE, new int[] {h.paralysed, h.rooted ? 1 : 0, h.flying ? 1 : 0, hidden(h), h.viewDistance});
 		b.put(PACE, RealTime.turnsPerSecond());
+		b.put(QUESTS, QuestLog.write(QuestLog.of(h)));
 		return b;
 	}
 
@@ -237,6 +239,7 @@ public final class Carried {
 		b.put(BUFFS, new ArrayList<Buff>());
 		Globals.now(b.getFloat(NOW));
 		RealTime.replicaPace = b.contains(PACE) ? b.getFloat(PACE) : 1; // older hosts do not say
+		QuestLog.tell(b.contains(QUESTS) ? b.getBundle(QUESTS) : null);
 		int pos = h.pos, hp = h.HP;
 		int[] s = b.getIntArray(STATE);
 		boolean hidden = h.invisible > 0;

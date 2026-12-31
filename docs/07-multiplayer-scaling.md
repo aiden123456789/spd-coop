@@ -94,19 +94,22 @@ Code: `server/BossHealth`, `OwnBossLootMixin`, `OwnMasksMixin`, `OwnCrownMixin`,
 
 ## Quests
 
-Code: `server/QuestRewards`, `RewardChoice`.
+Code: `server/QuestRewards`, `RewardChoice`, `realtime/QuestLog`.
 
 A quest is done once, by whoever does it, and then every hero of the run gets a reward. Two may choose the same thing.
 
 | Quest | What each hero gets |
 |---|---|
 | Ghost | One of the two things on offer. The Ghost leaves when all have chosen |
-| Wandmaker | One of the two wands, and one offering is enough for all |
+| Wandmaker, corpse dust | One of the two wands. There is one dust, and handing it in counts for all |
+| Wandmaker, embers or Rotberry seed | An ember or a seed of their own, to hand in for one of the two wands or to keep |
 | Imp | One thing out of the vault, which stays open until everybody has been through it. The statue counts for all; what stands on the pedestals is there once |
 | Blacksmith | Their own favour to spend, for the dark gold of all together, and a pickaxe of their own. The mine is done when the last one leaves it |
 
 - Who has not chosen yet is told. Nobody is rewarded twice for one quest. That is saved with the run.
-- The newborn elemental leaves an ember for each hero.
+- What a quest asks for is each hero's own if a recipe uses it. That is the newborn elemental's embers (Summon Elemental) and the rot heart's
+  Rotberry seed (Potion of Strength). Corpse dust and ceremonial candles are good for nothing else, so there is one set for the party.
+- The Wandmaker stays while anybody has not had a wand. Who joined after the embers or seeds were left gets a wand without one.
 
 ## Falling and getting up
 

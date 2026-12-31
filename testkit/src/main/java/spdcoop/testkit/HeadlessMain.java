@@ -81,6 +81,7 @@ public final class HeadlessMain {
 			LivesCheck.run(HeadlessMain::check, depth -> room(6200 + depth, depth, 1, 500).get(0));
 		});
 		part("party", () -> FallCheck.run(HeadlessMain::check, PartyCheck::run));
+		part("offerings", () -> FallCheck.run(HeadlessMain::check, PartyCheck::offerings));
 		part("boss", () -> FallCheck.run(HeadlessMain::check, BossCheck::doors));
 		part("ankh", () -> AnkhCheck.run(HeadlessMain::check, 1));
 		part("waits", () -> FallCheck.run(HeadlessMain::check, FallCheck::waiting));

@@ -74,7 +74,8 @@
     "SpellTipMixin",
     "SpellbookMixin",
     "SpellbookReadsMixin",
-    "SpellbookLateReadMixin"
+    "SpellbookLateReadMixin",
+    "QuestLogSavedMixin"
   ],
   "client": [
     "HeroSelectMixin",
@@ -102,7 +103,8 @@
     "AbilityTagMixin",
     "SpellSlotIconMixin",
     "SpellSlotSetMixin",
-    "SlotPressMixin"
+    "SlotPressMixin",
+    "WndHeroMixin"
   ],
   "injectors": {
     "defaultRequire": 1
