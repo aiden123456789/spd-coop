@@ -691,20 +691,26 @@ public final class Room {
 	private Hero heroFor(Actor a) {
 		if (a instanceof Hero h) return h;
 		if (a instanceof Buff b && b.target instanceof Hero h) return h;
-		// An effect belongs to whoever put it there, and an ally to whoever called it.
-		Hero owner = Owners.of(a);
+		// An effect belongs to whoever put it there, and an ally to whoever called it. A foe has no side: it is after whoever is nearest.
+		Hero owner = a instanceof Char c && c.alignment == Char.Alignment.ENEMY ? null : Owners.of(a);
 		if (owner == null && a instanceof Buff b) owner = Owners.of(b.target);
 		if (owner != null && (present(owner) || a instanceof Buff)) return owner;
 		Hero best = heroes.get(0);
 		if ((a instanceof Buff b ? b.target : a) instanceof Char c) {
-			for (Hero h : heroes) {
-				if (present(h) && (!present(best) || level.distance(c.pos, h.pos) < level.distance(c.pos, best.pos))) {
-					best = h;
-				}
-			}
+			for (Hero h : heroes) if (present(h) && (!present(best) || nearer(c, h, best))) best = h;
 		}
 		return best;
 	}
+
+	/** A foe looks for the one hero of the game. One it cannot see, behind a wall or invisible, does not hide the others from it. */
+	private boolean nearer(Char c, Hero h, Hero than) {
+		if (looks(c) && sees(c, h) != sees(c, than)) return sees(c, h);
+		return level.distance(c.pos, h.pos) < level.distance(c.pos, than.pos);
+	}
+
+	private static boolean looks(Char c) { return c instanceof Mob && c.alignment == Char.Alignment.ENEMY && c.fieldOfView != null; }
+
+	private boolean sees(Char c, Hero h) { return h.invisible <= 0 && h.pos < c.fieldOfView.length && c.fieldOfView[h.pos]; }
 
 	/**
 	 * This cell, or the free one the fewest steps from it when somebody is there. The cells right

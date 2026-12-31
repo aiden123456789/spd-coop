@@ -1239,6 +1239,21 @@ Measured over 60 turns of a fight, against what the original's rules say:
 - **Dodging:** the ray of Yog, DM-300's rocks, a ripper demon's leap and the newborn elemental's bolt miss a hero who is told to step out of the way up to 0.6 s after the warning, standing, walking or fighting. An evil eye keeps aiming until it fires, as in the original: only getting out of its sight helps.
 - Checks: `PaceCheck` +2. The one for the eye fails without the change.
 
+## Class abilities, second round (2026-12-31)
+
+Every ability and talent below was run four ways: friend far away, friend beside, and the hero with the ability first or second to join. The four must agree. `ClassCheck` keeps a check for each fix.
+
+- **Enemies see past a hidden hero** (`Room.nearer`). An enemy looks for "the hero", which was the nearest one. If that one was invisible or behind a wall, it did not notice a friend in plain view. Now those it can see come first. This is about all enemies, not only class abilities.
+- **Warp Beacon** could be placed but not used to go back: the host had no picture for its window (`Stage.blank`), and the player read "That went wrong on the host's side". A friend on the beacon is pushed aside, and Telefrag does not hurt them (`TelefragMixin`).
+- **Soul Mark** (`SoulMarkMixin`, `SoulMarks`): a friend's blow on the marked enemy healed the friend. It counts as an ally's blow now, so it heals the warlock if they have Soul Siphon. Necromancer's Minions works on a friend's kill, and the wraith is the warlock's.
+- **Endure** (`EndureMixin`): Shrug It Off counted only when the warrior was nearest to the attacker.
+- **Silent Steps** (`SilentStepsMixin`): it worked for whoever was near the sleeper, or for nobody, by who was nearest.
+- **Challenge** (`DuelEndsMixin`): the duelist gets Invigorating Victory and Elimination Match also if a friend strikes the last blow.
+- **Ratmogrify** (`OwnRatMixin`): Ratsistance counts for everybody the rat bites, and an allied rat follows who won it over.
+- **Nature's Aid** (`NaturesAidMixin`): also when a friend steps on the plant in view of the huntress.
+- **Hallowed Ground** goes by its priest and not by the first player to join. **Beaming Ray** and **Life Link** on a friend with the Power of Many go by the cleric's talents.
+- Found and left: two duels at the same time end each other, a monk's kick or a combo aimed at a friend hurts them, and two clerics who are ascended at once share one Divine Intervention on a friend, which ends with the first of them.
+
 ## What is left
 
 - Phase 5: five people playing a run to its end. Playable monsters become a mod of their own, later.

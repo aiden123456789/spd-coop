@@ -5,6 +5,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.PrismaticImage;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.Armor;
 import org.spongepowered.asm.mixin.Mixin;
@@ -23,7 +24,7 @@ abstract class AuraMixin {
 	@WrapOperation(method = "attack(Lcom/shatteredpixel/shatteredpixeldungeon/actors/Char;FFF)Z", at = @At(value = "INVOKE", target = "Lcom/shatteredpixel/shatteredpixeldungeon/actors/Char;defenseProc(Lcom/shatteredpixel/shatteredpixeldungeon/actors/Char;I)I"))
 	private int spdcoop$blow(Char hit, Char by, int damage, Operation<Integer> proc) {
 		Hero paladin = Owners.aura(hit), self = Owners.behind(hit);
-		int[] left = {Owners.lessened(damage, hit)};
+		int[] left = {Owners.lessened(Owners.beaming(damage, by, hit), hit)};
 		if (self == null) left[0] = proc.call(hit, by, left[0]);
 		else Players.as.accept(self, () -> left[0] = proc.call(hit, by, left[0]));
 		// For an ally the rules may have seen to the glyph just now. For a hero they never do.
@@ -53,6 +54,13 @@ abstract class AuraMixin {
 	/** Anything else that hurts. */
 	@ModifyVariable(method = "damage", at = @At("HEAD"), argsOnly = true)
 	private int spdcoop$harm(int damage, int same, Object src) { return src instanceof Char || damage < 0 ? damage : Owners.lessened(damage, (Char) (Object) this); }
+
+	/** Life Link protects an empowered friend by the talent of the cleric, whoever's turn it is. */
+	@WrapOperation(method = "damage", at = @At(value = "INVOKE", target = "Lcom/shatteredpixel/shatteredpixeldungeon/actors/hero/Hero;pointsInTalent(Lcom/shatteredpixel/shatteredpixeldungeon/actors/hero/Talent;)I"))
+	private int spdcoop$linked(Hero h, Talent t, Operation<Integer> points) {
+		Hero cleric = t == Talent.LIFE_LINK ? Owners.empowers((Char) (Object) this) : null;
+		return points.call(cleric != null ? cleric : h, t);
+	}
 
 	/** The glyphs that work in other ways than when being hit. */
 	@Inject(method = "glyphLevel", at = @At("RETURN"), cancellable = true)

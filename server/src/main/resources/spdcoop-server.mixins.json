@@ -88,7 +88,14 @@
     "OwnImageMixin",
     "OwnLogMixin",
     "OwnPowerMixin",
-    "OwnWardsMixin"
+    "OwnWardsMixin",
+    "DuelEndsMixin",
+    "EndureMixin",
+    "OwnRatMixin",
+    "SilentStepsMixin",
+    "SoulMarkMixin",
+    "NaturesAidMixin",
+    "TelefragMixin"
   ],
   "injectors": {
     "defaultRequire": 1
