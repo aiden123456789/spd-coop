@@ -1195,11 +1195,12 @@ Not checked: two computers, the firewall prompt.
   `QuestRewards.handed` has who was left one; the rot heart now leaves one for each (`OwnBossLootMixin`).
 - `realtime/QuestLog` makes steps of what the game knows about its quests, for each hero. What the game forgets it keeps itself, in the save. The host
   sends the steps along with the hero (`Carried.self`), so older windows and hosts still go together.
-- `ui/QuestLine`: in a network game the next step of the latest quest is left of the menu buttons with an empty box. When it is done it gets a green check
-  for 2 s, fades for 2.5 s and makes room for the next (`QuestSteps`). It is under the health bar where the screen is narrow, and away while
-  a boss has a health bar or when the quest's region is behind the hero.
-- `ui/QuestPage`: a fourth page of the hero window, also when playing alone. Latest quest first, its steps from first to last. A step that cannot be
-  done any more, such as gold after the mine is closed, is dim with an empty box.
+- `ui/QuestLine`: the next step of the latest quest is left of the menu buttons with an empty box, alone and in a network game. When it is done it
+  gets a green check for 2 s, fades for 2.5 s and makes room for the next (`QuestSteps`). It is under the health bar where the screen is narrow, and
+  away while a boss has a health bar or when the quest's region is behind the hero.
+- `ui/WndQuestNote`: whoever gave a quest tells its steps when clicked in the adventuring notes, below who they are (`NoteClickMixin`). The game takes
+  them out of the notes when the quest is done; here they stay (`NotesListMixin`). A step that cannot be done any more, such as gold after the mine is
+  closed, is dim with an empty box. A page in the hero window was there for a day.
 - Checks: `party`, `offerings`, `QuestStepsTest`. Nobody has seen the line and the page in a real window yet.
 
 ## Held steps and stairs on the way (2026-12-31)

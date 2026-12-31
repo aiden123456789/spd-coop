@@ -50,6 +50,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfTransfusion;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Greatsword;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Sword;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.darts.HealingDart;
+import com.shatteredpixel.shatteredpixeldungeon.journal.Notes;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.shatteredpixel.shatteredpixeldungeon.levels.features.LevelTransition;
@@ -565,7 +566,7 @@ final class PartyCheck {
 		f.check("nobody gets two, not even when the host starts again in between", !twice && !twiceToo && has(ha, WandOfFrost.class) == 0, twice + " " + twiceToo);
 	}
 
-	/** What this player's quest page says of a quest: a letter for each step, and which quest comes first. */
+	/** What this player's notes say of a quest: a letter for each step, and which quest comes first. */
 	private static String log(NetCheck.Client c, String title) {
 		StringBuilder s = new StringBuilder();
 		for (QuestLog.Quest q : c.quests) if (q.title().contains(title)) for (QuestLog.Step x : q.steps()) s.append("ODX".charAt(x.state()));
@@ -681,12 +682,22 @@ final class PartyCheck {
 		}
 	}
 
-	/** After all of them, the latest is on top, and everyone has had what there was. */
+	/** After all of them, the latest is on top, everyone has had what there was, and whoever gave them is still in the notes. */
 	private void quests() throws Exception {
 		wait(20);
 		List<String> titles = b.quests.stream().map(QuestLog.Quest::title).toList();
 		f.check("the quest log has the latest quest on top", titles.equals(List.of("The Ambitious Imp", "The Troll Blacksmith", "The Sad Ghost", "The Old Wandmaker")) && log(b, "Ghost").equals("DD"),
-				titles + " " + log(b, "Ghost") + " " + log(b, "Smith") + log(b, "Blacksmith") + " " + log(b, "Imp") + " " + b.quests);
+				titles + "");
+		int[] known = {0, 0};
+		room.withHero(hb, () -> {
+			for (QuestLog.Quest q : b.quests) {
+				if (q.floor() == 0) continue; // nobody saw them in this check
+				known[0]++;
+				ArrayList<Notes.Record> notes = QuestLog.withDone(QuestLog.withDone(new ArrayList<>(), q.floor()), q.floor()); // nobody twice
+				if (notes.stream().map(QuestLog::about).filter(x -> x != null && x.kind() == q.kind() && x.steps().equals(q.steps())).count() == 1) known[1]++;
+			}
+		});
+		f.check("whoever gave a quest stays in the notes with it", known[0] >= 3 && known[1] == known[0], known[1] + " of " + known[0] + " " + b.quests);
 	}
 
 	private void ghost() throws Exception {
@@ -694,6 +705,7 @@ final class PartyCheck {
 		place(npc);
 		for (String s : List.of("spawned", "given", "processed")) set(Ghost.Quest.class, null, s, true);
 		set(Ghost.Quest.class, null, "type", 1);
+		set(Ghost.Quest.class, null, "depth", room.depth());
 		Ghost.Quest.weapon = new Sword();
 		Ghost.Quest.armor = new LeatherArmor();
 		int before = has(ha, LeatherArmor.class);

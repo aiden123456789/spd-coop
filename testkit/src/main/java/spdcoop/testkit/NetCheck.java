@@ -96,7 +96,7 @@ final class NetCheck {
 		Hero own;
 		final QuickSlot slots = new QuickSlot();
 		Carried.Known known = new Carried.Known();
-		/** What their quest page would show. */
+		/** What their notes would say about quests. */
 		List<QuestLog.Quest> quests = List.of();
 		int gold, bags;
 		Messages.Question question;
