@@ -1234,6 +1234,9 @@ Measured over 60 turns of a fight, against what the original's rules say:
 - **Heroes:** daggers, scimitars, gauntlets, sai, spears and glaives, each as they are and some with the speed or damage augment, with too little strength and with a ring of furor; thrown weapons; the spirit bow with each augment. In Auto, with attack held and with it tapped. All as in the original. One turn is 0.75 s in a fight, so a gauntlet strikes every 0.38 s and a glaive every 1.13 s.
 - **Enemies:** nearly all of them, also with Adrenaline, Slow and Chill. Monks, thieves and ripper demons strike twice a turn, statues as fast as their weapon, everybody else once. On Easy it takes three times as long.
 - **Fixed:** in a fight, an evil eye fired its ray after one turn of charging. It is two in the original. `Combat.enemyAttack` took every attack to last as long as a normal one. What takes longer now keeps its time, also Goo's charge with the Badder Bosses challenge.
+- **Boss abilities**, next to the same fight run by the original's order of turns, 100 to 400 turns each: Yog's rays and summons in the first and last phase, DM-300's gas and rocks, Tengu's abilities, bombs (3 turns), fire and shocks, the six fists' bolts, the Dwarf King's summons in each phase, Goo's charge, necromancers' summons. As often, and with as much warning.
+- **Fixed:** DM-300 used its abilities one turn too rarely from a distance, about every 8 turns instead of 7. They take it no time there, so it goes on at once, and the original counts that as a turn too (`TurnCounters`).
+- **Dodging:** the ray of Yog, DM-300's rocks, a ripper demon's leap and the newborn elemental's bolt miss a hero who is told to step out of the way up to 0.6 s after the warning, standing, walking or fighting. An evil eye keeps aiming until it fires, as in the original: only getting out of its sight helps.
 - Checks: `PaceCheck` +2. The one for the eye fails without the change.
 
 ## What is left
