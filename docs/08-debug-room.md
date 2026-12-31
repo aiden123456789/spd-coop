@@ -32,7 +32,7 @@ Level 30, twice the health (330), 20 strength, own gear at +10, bags, 20 scrolls
 - **Change Character**.
 - **Go to a Floor**: the bosses and one floor of each region. Bring Everyone Here fetches your friends.
 - **Reset This Room**: enemies, doors, grass, traps, plants and items are as at the start. On a boss's floor the boss is back too.
-- **Cheats**: Cannot Fall, Endless Charges, Difficulty.
+- **Cheats**: Cannot Fall, Instant Artifacts, Endless Charges, Difficulty. Instant Artifacts is on from the start: an artifact is full again as soon as it was used, or when its effect is over.
 
 ## Worth trying
 
