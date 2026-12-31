@@ -5,6 +5,7 @@ import net.fabricmc.api.ModInitializer;
 import spdcoop.api.Difficulty;
 import spdcoop.api.HeroControls;
 import spdcoop.api.SpellSlots;
+import spdcoop.realtime.ui.WndAbilitySlot;
 import spdcoop.realtime.ui.WndSpellSlot;
 import spdcoop.api.RealTimeToggles;
 import spdcoop.api.RealTimeToggle;
@@ -17,6 +18,7 @@ public final class RealTimeMod implements ModInitializer {
 		Heal.register();
 		Ranged.register();
 		HeroControls.set(new SoloControl());
+		SpellSlots.choice = WndAbilitySlot::what;
 		SpellSlots.pages = (slot, tome) -> GameScene.show(new WndSpellSlot(slot, tome));
 		RealTimeToggles.set(new RealTimeToggle() {
 			@Override public Difficulty difficulty() { return Settings.difficulty(); }

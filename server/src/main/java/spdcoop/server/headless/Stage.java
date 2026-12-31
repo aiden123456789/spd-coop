@@ -84,6 +84,14 @@ public final class Stage {
 	/** All the heroes of the floor being run, for rules that share what one hero earned. Null in solo play. */
 	public static java.util.function.Supplier<java.util.List<Hero>> party;
 
+	/** Those and whoever else has a share in what is earned here: a duel is fought away from the floor, and its friends are paid all the same. */
+	public static java.util.function.Supplier<java.util.List<Hero>> sharers;
+
+	/** A duelist and the enemy she has just challenged. Null in solo play. */
+	public static java.util.function.BiConsumer<Hero, com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob> duel;
+	/** The floor being run is one of a duel, with nobody else on it. */
+	public static boolean apart;
+
 	/** A fight is about to seal behind the hero it is about: are all the other living heroes of
 	 *  the floor on cells that count as inside? True lets the seal go ahead; false holds it open. */
 	public static java.util.function.BiPredicate<Hero, java.util.function.IntPredicate> allInside;

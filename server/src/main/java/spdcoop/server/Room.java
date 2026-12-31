@@ -1,5 +1,7 @@
 package spdcoop.server;
 
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.duelist.Challenge;
+import com.watabou.utils.SparseArray;
 import com.shatteredpixel.shatteredpixeldungeon.Challenges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.QuickSlot;
@@ -24,9 +26,13 @@ import com.shatteredpixel.shatteredpixeldungeon.levels.features.LevelTransition;
 import com.shatteredpixel.shatteredpixeldungeon.plants.Plant;
 import com.watabou.utils.Bundle;
 import com.watabou.utils.PathFinder;
+import java.util.HashSet;
+import java.util.HashMap;
+import java.util.Collection;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 import java.util.WeakHashMap;
 import spdcoop.api.Players;
@@ -173,6 +179,116 @@ public final class Room {
 		return h;
 	}
 
+	// ---- duels
+
+	/** The floor this one is a copy of, for a duel, or null. */
+	private Room copied;
+	boolean apart() { return copied != null; }
+
+	/** Whether a duel with this enemy can be fought elsewhere. A boss belongs to its floor, as does whatever cannot move. */
+	boolean lends(Mob foe) {
+		return branch == 0 && !apart() && depth % 5 != 0 && !Char.hasProp(foe, Char.Property.BOSS) && !Char.hasProp(foe, Char.Property.BOSS_MINION)
+				&& !Char.hasProp(foe, Char.Property.IMMOVABLE);
+	}
+
+	/** The same floor once more, with nobody and nothing on it. */
+	Room copy() {
+		byte[][] out = {null};
+		withGlobals(() -> {
+			var mobs = level.mobs;
+			var blobs = level.blobs;
+			var heaps = level.heaps;
+			var plants = level.plants;
+			level.mobs = new HashSet<>();
+			level.blobs = new HashMap<>();
+			level.heaps = new SparseArray<>();
+			level.plants = new SparseArray<>();
+			try {
+				Bundle b = new Bundle();
+				b.put(FLOOR, level);
+				out[0] = Saves.bytes(b);
+			} finally {
+				level.mobs = mobs;
+				level.blobs = blobs;
+				level.heaps = heaps;
+				level.plants = plants;
+			}
+		});
+		try {
+			Room room = restore(depth, branch, 0, out[0], sink);
+			room.copied = this;
+			return room;
+		} catch (IOException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	/** Takes a hero and an enemy off this floor, to {@link #join} another. */
+	void part(Hero h, Collection<Mob> with) {
+		kept = null;
+		withHero(h, () -> {
+			for (Mob m : with) {
+				level.mobs.remove(m);
+				Globals.take(m);
+			}
+			Globals.take(h);
+			heroes.remove(h);
+			if (!heroes.isEmpty()) globals.hero(heroes.get(0));
+		});
+	}
+
+	/** The duel is over: ends what is left of it, and takes everybody off this floor. */
+	List<Mob> ended(Hero h) {
+		List<Mob> all = new ArrayList<>();
+		withHero(h, () -> {
+			Buff duel = h.buff(Challenge.DuelParticipant.class);
+			if (duel != null) duel.detach();
+			for (Mob m : level.mobs) if (m.isAlive() && Actor.chars().contains(m)) all.add(m);
+		});
+		part(h, all);
+		return all;
+	}
+
+	/** Puts them on this floor, each where they were on the other, or on the nearest free tile. The hero goes first. */
+	void join(Hero h, Collection<Mob> with) {
+		kept = null;
+		if (!heroes.contains(h)) heroes.add(h);
+		h.fieldOfView = new boolean[level.length()];
+		withHero(h, () -> {
+			globals.hero(h);
+			if (h.isAlive()) {
+				int at = h.pos;
+				h.pos = -1;
+				h.pos = freeCell(at);
+				Actor.add(h);
+			} // or else they lie where they fell, and take no turns
+			for (Mob m : with) {
+				int at = m.pos;
+				m.pos = -1;
+				m.pos = freeCell(at);
+				level.mobs.add(m);
+				Actor.add(m);
+				Globals.arrived(m);
+			}
+			Stands.standIns(level);
+			if (h.isAlive()) settle(h);
+		});
+	}
+
+	/** What lies on the floor of a duel goes to the floor it was a copy of. */
+	void hand(Room to) {
+		List<Hero> all = new ArrayList<>(to.heroes);
+		to.withGlobals(() -> loot.moveTo(to.loot, all));
+	}
+
+	/** The heroes here, and those of the floor a duel was taken from. */
+	private List<Hero> sharers() {
+		if (copied == null) return heroes;
+		List<Hero> all = new ArrayList<>(heroes);
+		all.addAll(copied.heroes);
+		return all;
+	}
+
 	/** Puts another hero on this floor beside the first, the way a second player joining does. */
 	public Hero addHero(HeroClass cls) {
 		globals.install();
@@ -250,9 +366,13 @@ public final class Room {
 				// It clears the floor's list of creatures, which in solo play nothing else holds yet.
 				for (Char c : new ArrayList<>(Actor.chars())) if (c instanceof Mob m && !level.mobs.contains(m)) Actor.remove(m);
 			}
+			Set<Mob> here = new HashSet<>(level.mobs);
 			Mob.restoreAllies(level, h.pos);
 			Actor.add(h);
-			for (Mob m : level.mobs) Actor.add(m);
+			for (Mob m : level.mobs) {
+				Actor.add(m);
+				if (!here.contains(m)) Globals.arrived(m);
+			}
 			Stands.standIns(level);
 			if (trip.fall()) Buff.affect(h, Chasm.Falling.class);
 			settle(h);
@@ -575,11 +695,13 @@ public final class Room {
 		withGlobals(() -> {
 			// A mob spawned or a gas created mid-fight arrives without a stand-in; see Stands.
 			Stands.standIns(level);
-			fallen();
-			// Whoever joins or leaves changes how soon the next enemy comes, also of the wait that has begun.
-			level.addRespawner();
+			if (!apart()) {
+				fallen();
+				// Whoever joins or leaves changes how soon the next enemy comes, also of the wait that has begun.
+				level.addRespawner();
+			}
 			RealTime.tick();
-			if (Rules.now().open()) refill.step(level, heroes);
+			if (Rules.now().open() && !apart()) refill.step(level, heroes);
 		});
 	}
 
@@ -594,6 +716,8 @@ public final class Room {
 		Stage.sink = sink;
 		Stage.turn = this::turn;
 		Stage.party = this::heroes;
+		Stage.sharers = this::sharers;
+		Stage.apart = apart();
 		Stage.gather = this::gather;
 		Stage.looted = refill::looted;
 		Stage.slain = () -> slain = true;
@@ -606,6 +730,8 @@ public final class Room {
 			Stage.sink = null;
 			Stage.turn = null;
 			Stage.party = null;
+			Stage.sharers = null;
+			Stage.apart = false;
 			Stage.gather = null;
 			Stage.looted = null;
 			Stage.slain = null;

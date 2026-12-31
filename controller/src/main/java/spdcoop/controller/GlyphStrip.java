@@ -4,6 +4,7 @@ import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
@@ -28,6 +29,7 @@ import spdcoop.api.AttackMode;
 import spdcoop.api.ClassItem;
 import spdcoop.api.HeroControl;
 import spdcoop.api.HeroControls;
+import spdcoop.api.StepAim;
 import spdcoop.api.RangedMenu;
 import spdcoop.controller.logic.PadAction;
 import spdcoop.controller.logic.PadMap;
@@ -146,8 +148,9 @@ public final class GlyphStrip extends Group {
 			String input = Pads.input(a);
 			if (input.isEmpty() || !AbilityChoice.made(Dungeon.hero, a.name())) continue;
 			Item item = AbilityChoice.item(Dungeon.hero, a.name());
+			boolean own = AbilityChoice.own(Dungeon.hero, a.name());
 			PadAction.Kind kind = Pads.map().kind(a);
-			out.add(after++, new Row((kind == PadAction.Kind.PRESS ? "" : kind.title + ": ") + (item == null ? "None left" : Messages.titleCase(item.name())), List.of(input), item == null));
+			out.add(after++, new Row((kind == PadAction.Kind.PRESS ? "" : kind.title + ": ") + (own ? "Class ability" : item == null ? "None left" : Messages.titleCase(item.name())), List.of(input), item == null && !own));
 		}
 		return out;
 	}
@@ -165,8 +168,9 @@ public final class GlyphStrip extends Group {
 		Hero h = Dungeon.hero;
 		boolean own = ActionIndicator.action != null;
 		PadMap map = Pads.map();
-		if (AbilityChoice.locked(h)) return ClassItem.of(h) == null ? own ? "Ability" : null : "Weapon ability" + (own ? PadTips.also(map, PadAction.MODE, "Class ability", PadAction.CHOOSE_ABILITY) : "");
 		String change = PadTips.also(map, PadAction.MODE, "Change", PadAction.CHOOSE_ABILITY);
+		if (AbilityChoice.own(h, AbilityChoice.ABILITY)) return "Class ability" + change;
+		if (!AbilityChoice.made(h) && h.heroClass == HeroClass.DUELIST && ClassItem.of(h) != null) return "Weapon ability" + change;
 		if (!AbilityChoice.made(h)) return own || ClassItem.of(h) != null ? "Ability" + change : "Choose item";
 		Item item = AbilityChoice.item(h);
 		return (item == null ? "None left" : Messages.titleCase(item.name())) + change;
@@ -180,7 +184,7 @@ public final class GlyphStrip extends Group {
 		if (w instanceof WndBag b) return ((WndBagAccess) b).spdcoop$selector() == null ? PadTips.Place.BAG : PadTips.Place.TABS;
 		if (w != null) return w instanceof WndTabbed ? PadTips.Place.TABS : PadTips.Place.WINDOW;
 		if (!Dungeon.hero.isAlive()) return PadTips.Place.FALLEN;
-		if (GameSceneAccess.spdcoop$cellSelector() != null && PadDriver.aiming()) return PadDriver.examining() ? PadTips.Place.EXAMINING : PadTips.Place.AIMING;
+		if (GameSceneAccess.spdcoop$cellSelector() != null && PadDriver.aiming()) return PadDriver.examining() ? PadTips.Place.EXAMINING : StepAim.beside() ? PadTips.Place.STEPPING : StepAim.active() ? PadTips.Place.PLACING : PadTips.Place.AIMING;
 		if (Pads.driver().putting()) return PadTips.Place.PUTTING;
 		if (Pads.inPane()) {
 			InventoryPane pane = InventoryPaneAccess.spdcoop$instance();

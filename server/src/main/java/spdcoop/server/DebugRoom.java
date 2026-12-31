@@ -308,7 +308,7 @@ public final class DebugRoom {
 			if (slot.size() == 0) continue;
 			Room room = slot.room();
 			room.withGlobals(() -> {
-				if (Dungeon.level instanceof DebugLevel) {
+				if (Dungeon.level instanceof DebugLevel && !room.apart()) {
 					if (stocked != Dungeon.level) stock();
 					else if (second) restock(now);
 					if (second && back) fill();
@@ -431,6 +431,7 @@ public final class DebugRoom {
 	private void fill() {
 		List<Class<?>> here = new ArrayList<>();
 		for (Mob m : Dungeon.level.mobs) if (ours.contains(m) && m.isAlive()) here.add(m.getClass());
+		for (Lobby.Slot s : server.lobby().slots()) if (s.duel() && s.foe.isAlive()) here.add(s.foe.getClass());
 		for (Class<? extends Mob> c : wanted) if (!here.remove(c)) spawn(c);
 	}
 

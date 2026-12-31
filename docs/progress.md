@@ -883,7 +883,7 @@ Not checked: two computers, the firewall prompt.
 
 ## The ability button on a controller (2026-12-27)
 
-- A duelist's button (right stick pressed in, `PadAction.MODE`) uses the ability of the weapon she holds. It did nothing, as she has no class item. It cannot be changed; holding it uses the ability of her subclass (monk, champion) if there is one.
+- A duelist's button (right stick pressed in, `PadAction.MODE`) uses the ability of the weapon she holds. It did nothing, as she has no class item. Since 2026-12-31 it can be changed (see _Walking to a place_ below). Holding it used the ability of her subclass (monk, champion) if there is one.
 - Everybody else can hold it to pick an item from the bag, which a press then uses as a quickslot would. Picking the same item again undoes that (`AbilityChoice`). It is kept for each hero of each run in the settings; a new run begins with the usual.
 - What has to be aimed is aimed at the first press and fired at the second, or with Select.
 - Whoever puts an item there still reaches the class ability by its symbol on the screen, or by a button for "Class ability" in the control settings.
@@ -1224,7 +1224,7 @@ The game has one hero, and asks "the hero" whose summon, spell or mark something
 - **Feint:** the image is on the tile the duelist left. On a host it was on the one she went to.
 - **Flurry**, alone too: once a turn. It had no limit in real time.
 - **The dwarf monk** was measured too. He lands two blows a turn (0.375 s apart in a fight), never more, also after a stun and with two heroes, and parries once in 7 turns. That is the original's pace, so he is as he was.
-- Not changed: abilities that need an empty tile (Smoke Bomb, Feint, a monk's Dash, Flash) are still hard to aim with a controller.
+- Abilities that need an empty tile were hard to aim with a controller. Smoke Bomb, Sneak and Feint are not any more (see _Walking to a place_ below); a monk's Dash still is.
 - Checks: `ClassCheck`, two heroes on a host without a window. Not played with two people.
 
 ## Attack speeds (2026-12-31)
@@ -1257,6 +1257,62 @@ Every ability and talent below was run four ways: friend far away, friend beside
 ## Debug room (2026-12-31, to be removed again)
 
 "Debug Room" at the top left of the title screen hosts or joins a game for trying things out. `docs/08-debug-room.md` says what is in it and what is worth trying. It is a server started with `spdcoop.debug`; nothing else about a game changes, and nothing is saved. To remove it, delete `DebugRoom`, `DebugLevel`, `DebugDummy`, `DebugMenuMixin`, `DebugCheck` and that page, and what then does not compile.
+
+### Walking to a place, 2026-12-31 (branch `stop-and-walk`)
+
+- **Smoke Bomb** and the duelist's **Sneak** lock on to nobody. Time stands still from the first press to the second (`StepAim`). In between the keys and the stick
+  walk only the picture of the hero, through what they saw when it began, so nothing on the way happens to them. The same button again goes there, and so does a click on any place.
+  Back cancels, at no cost.
+- Smoke Bomb goes anywhere in view, not only 6 tiles (`SmokeBombMixin`). Sneak goes as far as the weapon says: 3 (assassin's blade), 4 (dirk), 5 (dagger).
+- **Feint** locks on to nobody either, and the next tile beside her that she moves to, or clicks, is the one. Time goes on. The stick does not feint into traps and pits; a click does.
+- In multiplayer time stops for the whole floor, as with the hourglass. With a friend there it is called off after 5 seconds, at no cost, and the prompt says so (`Questions`), so that nobody can hold up others for longer.
+- A host says how something is aimed in `Question.usable`: 99 for Feint, and from 100 on the number of steps.
+- **The duelist's ability button** can be changed like anybody's: hold it and pick an item, her second weapon too. It begins with the ability of the weapon in her hand, and picking that weapon goes back to it.
+  Whoever has a subclass with an ability (freerunner, monk, gladiator and so on) is first asked whether the button is for that or for an item, on every ability button. So it can move to an extra one.
+- Checks: `ClassCheck.places`, `TurnCheck.duelist` and `walks`. Not tried in a real window or with a controller.
+
+### Duels in a place of their own, 2026-12-31 (branch `stop-and-walk`)
+
+- In a game with a host the duelist's **Challenge** takes her and the enemy to a copy of the floor with nobody and nothing on it (`Room.copy`, `Lobby.apart`). To everybody else both have vanished.
+  Nobody is frozen any more (`ChallengeMixin`), which held up friends, and lasted longer than the duel in their windows.
+- It ends when the enemy or she falls, or after the 10 turns of the original (about 7 seconds), however far apart they are. Then each comes back to the tile they stood on, or the nearest free one, she first.
+- The enemy's things come back with her. Friends on the floor get their share of loot and experience, as if it had died there (`Stage.sharers`).
+- She falls: she lies on the real floor, where friends can help her up. She leaves the game or goes to another floor: the enemy is back at once. No stairs, locked doors or alchemy during a duel.
+- Fought on the spot, without freezing anybody: bosses, their minions, whatever cannot move, every fifth floor, and the mines and other side branches.
+- The run is not saved during a duel, but right after it.
+- Alone, without a host, it is as in the original.
+- Checks: `duel`, one in `debug`, and `TurnCheck.unfreezes`. Not tried in a real window.
+
+### The gladiator's combo, 2026-12-31 (branch `stop-and-walk`)
+
+- His button on the side stays when the combo is too short for a move: grey, with the hits so far (`ComboTag`). It opens the list of moves, each with the hits it takes, those out of reach greyed out.
+  The controller's ability button opens the same.
+- In a network game the list is the game's own window as well, no longer the host's plain one. The host is only told which move (`Order.COMBO`) and checks it.
+- Each move can lie in a quickslot, and so can the ability of any subclass that has a button (`AbilitySlot`). They are kept like the cleric's spells (`SpellSlots`, `KitSlot`).
+  A move shows its hits, as in 2/4, and is grey until it can be used. Used too early it says what is missing.
+- To put one there: "Put A Move In A Quickslot" at the end of the list, or hold a quickslot as for an item and choose from the list that comes first.
+- Checks: `TurnCheck.comboSlots`, and one in `duel`. Not tried in a real window.
+
+### The Trinity, reach, and moves held ready, 2026-12-31 (branch `stop-and-walk`)
+
+- **Trinity:** its three forms are a group of their own in the spellbook, in the middle above the other four, for whoever has that ability. Picking one offers _Use_ and _Assign_, and only _Assign_ as long as nothing is (`Trinities`).
+  From a quickslot it uses what is assigned at once, or asks to assign something. Using takes charge from the armor as before, so it works with an empty tome.
+- **Flash** is aimed like a Smoke Bomb: time stands still, walk there and press again, or click. It goes as far as before.
+- **Reach** (`Range`): what only goes so far locks on to nobody further away: a duelist's weapon abilities, Challenge, Smite, a gladiator's moves, an assassin's blink, a monk's kick, the thief's armband.
+  A monk's Dash, which needs an empty tile, locks on to nobody. Lay on Hands went for friends right beside the cleric only already. A host sends numbers from 10000 on for it.
+- **Held ready** (`Readied`): every ability of a duelist's weapon that hits somebody (lunge, spike, harvest, heavy blow, cleave, combo strike and the others) and a monk's flurry and kick are not aimed any more. Pressed, they wait for the first enemy who comes into reach and hit them,
+  at once if there is somebody. A Combo Strike waits until she has hit somebody. She can walk and fight meanwhile. Pressed again it is called off, and it costs nothing until it hits.
+- Whoever has pressed an ability in a quickslot that then asked for no target can use it again after 2 seconds; the crosshair used to stay.
+- Gripping and flashing traps stay armed after they went off. That is how the original has them, and was not changed.
+- Checks: `TurnCheck.readied` and `trinity`, `ClassCheck.places`. Not tried in a real window.
+
+### Enemies that never struck again, and weapons in quickslots, 2026-12-31 (branch `stop-and-walk`)
+
+- **Enemies who stand there for ever:** the time of an enemy's next blow became "not a number" when a floor ran for the first time (`RealTime.resetClocks`), so whoever was on it from the start could come close and never strike.
+  It also hit enemies who changed floors. Their own times now go along with them (`Globals.take`, `arrived`).
+- **A duelist's weapon in a quickslot** stands for whatever she holds in that hand, and a champion's second weapon has a slot of its own (`AbilitySlot`). With nothing there it cannot be used.
+  A new duelist begins with it. An ability button that was given a weapon she holds follows the hand as well.
+- Check `crowd`: every class with each subclass and hero ability, in a crowd with a friend, uses everything at random. Nobody may get stuck and no rule may break. `TurnCheck.weaponSlots`.
 
 ## What is left
 

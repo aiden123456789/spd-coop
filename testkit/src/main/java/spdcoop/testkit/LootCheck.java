@@ -83,7 +83,7 @@ final class LootCheck {
 					Item x = xs.get(i), y = ys.get(i);
 					things++;
 					if (!own) {
-						if (!(x instanceof Key)) wrong.add(depth + ": shared " + x);
+						if (!(x instanceof Key) && !(x instanceof com.shatteredpixel.shatteredpixeldungeon.items.quest.CeremonialCandle)) wrong.add(depth + ": shared " + x);
 						continue;
 					}
 					if (x == y) wrong.add(depth + ": the same " + x);

@@ -71,7 +71,19 @@
     "DoubleMarkMixin",
     "DoubleMarkWordsMixin",
     "FeintMixin",
-    "FlurryMixin"
+    "FlurryMixin",
+    "SmokeBombMixin",
+    "SneakAimMixin",
+    "StepAimMixin",
+    "DuelWordsMixin",
+    "WndComboMixin",
+    "ComboMoveMixin",
+    "TrinityFormMixin",
+    "TrinityChargeMixin",
+    "ComboReachMixin",
+    "PreparationReachMixin",
+    "MonkReachMixin",
+    "GearReachMixin"
   ],
   "client": [
     "HeroSelectMixin",

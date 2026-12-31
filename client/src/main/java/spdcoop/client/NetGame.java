@@ -1,5 +1,9 @@
 package spdcoop.client;
 
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Combo;
+import com.shatteredpixel.shatteredpixeldungeon.ui.ActionIndicator;
+import com.shatteredpixel.shatteredpixeldungeon.effects.Speck;
+import com.shatteredpixel.shatteredpixeldungeon.effects.CellEmitter;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
@@ -50,10 +54,14 @@ import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import spdcoop.api.Range;
+import spdcoop.api.ComboTag;
+import spdcoop.api.KitSlot;
 import spdcoop.api.AttackMode;
 import spdcoop.api.Balance;
 import spdcoop.api.Difficulty;
 import spdcoop.api.Friends;
+import spdcoop.api.StepAim;
 import spdcoop.api.GameRules;
 import spdcoop.api.HeroControl;
 import spdcoop.api.HeroControls;
@@ -302,6 +310,7 @@ public final class NetGame {
 				next = null;
 				if (s == null || current != NetGame.this) return;
 				int from = Dungeon.depth;
+				Class<?> floor = Dungeon.level == null ? null : Dungeon.level.getClass();
 				try {
 					Saves.load(s.depth(), s.floor(), s.hero());
 				} catch (IOException | RuntimeException e) {
@@ -315,7 +324,7 @@ public final class NetGame {
 				loaded();
 				for (int i = 0; i < slots.length; i++) slots[i] = Dungeon.quickslot.getItem(i);
 				// With this set, the dungeon screen says where the hero is and what the floor is like.
-				InterlevelScene.mode = Dungeon.depth > from ? InterlevelScene.Mode.DESCEND : InterlevelScene.Mode.ASCEND;
+				InterlevelScene.mode = Dungeon.depth == from && Dungeon.level.getClass() == floor ? InterlevelScene.Mode.NONE : Dungeon.depth > from ? InterlevelScene.Mode.DESCEND : InterlevelScene.Mode.ASCEND;
 				send(new Messages.Order(Messages.Order.ARRIVED, ""));
 			}
 			@Override public void afterCreate() {}
@@ -572,11 +581,11 @@ public final class NetGame {
 			redecorate = false;
 			Decor.repaint(Dungeon.level);
 		}
-		if (GameSceneParts.showing()) astray.check(creatures.values(), RealTime.replicaTime);
+		if (GameSceneParts.showing() && !StepAim.active()) astray.check(creatures.values(), RealTime.replicaTime);
 		fallen(h);
 		AttackMode mode = Settings.attackMode();
 		for (int i = 0; i < slots.length; i++) {
-			Item now = Dungeon.quickslot.getItem(i) instanceof SpellSlot ? null : Dungeon.quickslot.getItem(i); // the host knows of no spells there
+			Item now = Dungeon.quickslot.getItem(i) instanceof KitSlot ? null : Dungeon.quickslot.getItem(i); // the host knows of no spells there
 			if (now == slots[i]) continue;
 			slots[i] = now;
 			int id = now == null ? 0 : known.id(now);
@@ -905,7 +914,8 @@ public final class NetGame {
 				@Override public void onSelect(Integer cell) { answer(q, cell == null ? -1 : cell); }
 				@Override public String prompt() { return q.prompt(); }
 			};
-			GameScene.selectCell(q.usable().isEmpty() ? l : Friends.ask(l, Friends.Aim.of(q.usable().get(0))));
+			int whom = q.usable().isEmpty() ? 0 : q.usable().get(0);
+			GameScene.selectCell(whom == 0 ? l : whom >= Range.CODE ? Range.ask(l, whom) : whom >= StepAim.BESIDE ? StepAim.begin(l, whom, (int) (q.timeoutMs() / 1000)) : Friends.ask(l, Friends.Aim.of(whom)));
 		} else if (q.kind() == Messages.Question.KIND_ITEM) {
 			asking = GameScene.selectItem(new WndBag.ItemSelector() {
 				@Override public String textPrompt() { return q.prompt(); }
@@ -1086,6 +1096,7 @@ public final class NetGame {
 
 	private static void remove(Char c) {
 		CharSprite s = c.sprite;
+		boolean taken = c.alignment == Char.Alignment.ENEMY && c.HP > 0; // not dead: somebody has taken it along to a duel
 		if (c instanceof Mob m) {
 			Dungeon.level.mobs.remove(m);
 			m.HP = 0; // the host has no more to say about it, and its health bar would stay with the body
@@ -1096,7 +1107,8 @@ public final class NetGame {
 		TargetHealthIndicator bar = TargetHealthIndicator.instance;
 		if (bar != null && bar.target() == c) bar.target(null);
 		if (s == null) return;
-		if (c instanceof Mob) s.die();
+		if (taken && s.parent != null && s.visible) CellEmitter.get(c.pos).burst(Speck.factory(Speck.WOOL), 6);
+		if (c instanceof Mob && !taken) s.die();
 		else {
 			s.visible = false; // its health bar goes by this
 			s.killAndErase();
@@ -1146,6 +1158,16 @@ public final class NetGame {
 		@Override public void rangedWheel() { RangedWheel.open(); }
 		@Override public boolean rangedAims() { return Ranged.aims(); }
 		@Override public boolean locksOn() { return Ranged.locksOn(); }
+		@Override public boolean hosted() { return true; }
+		@Override public boolean ability(ActionIndicator.Action what) {
+			if (what instanceof Combo || what instanceof ComboTag) return false; // its window needs nobody else, only what is picked there does
+			order(Messages.Order.ABILITY, what.getClass().getName());
+			return true;
+		}
+		@Override public boolean combo(Combo.ComboMove move) {
+			order(Messages.Order.ABILITY, Messages.Order.COMBO + move.name());
+			return true;
+		}
 		@Override public boolean classItem(String button) { return ClassButton.press(button); }
 		@Override public void attackMode(AttackMode mode) { Settings.attackMode(mode); }
 		@Override public AttackMode attackMode() { return Settings.attackMode(); }

@@ -89,6 +89,8 @@ public final class Messages {
 
 	/** An order that needs neither an item nor a cell. {@code name} is empty where unused. */
 	public record Order(int what, String name) implements Message {
+		/** Begins the name in an {@link #ABILITY} that is one move of a gladiator's combo. */
+		public static final String COMBO = "COMBO:";
 		public static final int TYPE = 0x0B;
 		/** Search the surroundings. */
 		public static final int SEARCH = 1;

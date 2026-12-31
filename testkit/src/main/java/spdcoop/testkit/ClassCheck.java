@@ -1,5 +1,11 @@
 package spdcoop.testkit;
 
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.Flash;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MeleeWeapon;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Dirk;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Dagger;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.AssassinsBlade;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.rogue.SmokeBomb;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
@@ -50,6 +56,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
+import spdcoop.api.StepAim;
 import spdcoop.realtime.Owners;
 import spdcoop.realtime.RealTime;
 import spdcoop.server.Room;
@@ -97,6 +104,7 @@ final class ClassCheck {
 		c.others();
 		c.sight();
 		c.beacon();
+		c.places();
 	}
 
 	private ClassCheck(NetCheck.Check check) {
@@ -556,5 +564,98 @@ final class ClassCheck {
 			Stage.asker = was;
 		}
 		check.check("Warp Beacon brings the mage back, and pushes a friend aside unhurt", second.pos == at && first.pos != at && first.HP == 1000, second.pos + " for " + at + ", friend " + first.HP + broke);
+	}
+
+	/** Smoke Bomb and Sneak stop time until a place is picked, the one anywhere in sight and the other as far as the weapon goes. Feint takes the next tile. */
+	private void places() {
+		calm();
+		var was = StepAim.host;
+		Stage.Asker before = Stage.asker;
+		CellSelector.Listener[] asked = new CellSelector.Listener[1];
+		boolean[] stops = new boolean[1];
+		Stage.asker = new Stage.Asker() {
+			@Override public void cell(CellSelector.Listener l) {
+				asked[0] = l;
+				stops[0] = StepAim.stops(l);
+			}
+			@Override public void item(WndBag.ItemSelector s) {}
+			@Override public void window(Window w) {}
+		};
+		StepAim.host = h -> h == first && stops[0];
+		try {
+			Buff.affect(second, Barrier.class).setShield(50);
+			int[] to = {-1};
+			room.withHero(first, () -> { // from wherever something in sight is further than the 6 steps of the original
+				boolean[] way = new boolean[room.level().length()];
+				for (int c = 0; c < way.length; c++) way[c] = room.level().passable[c] || room.level().avoid[c];
+				for (int from = 0; from < way.length && to[0] < 0; from++) {
+					if (!clear(from) || from == second.pos) continue;
+					first.pos = from;
+					Dungeon.observe();
+					PathFinder.buildDistanceMap(from, way);
+					for (int c = 0; c < way.length; c++) if (room.level().heroFOV[c] && clear(c) && c != second.pos && PathFinder.distance[c] != Integer.MAX_VALUE && PathFinder.distance[c] > 6) to[0] = c;
+				}
+				ClassArmor armor = armor(first);
+				armor.charge = 100;
+				new SmokeBomb().use(armor, first);
+			});
+			int at = first.pos;
+			boolean stopped = stops[0];
+			float shield = second.shielding();
+			for (int i = 0; i < 200; i++) server.step();
+			boolean still = second.shielding() == shield;
+			stops[0] = false;
+			for (int i = 0; i < 200; i++) server.step();
+			boolean on = second.shielding() < shield;
+			room.withHero(first, () -> {
+				Dungeon.observe();
+				asked[0].onSelect(to[0]);
+			});
+			check.check("a Smoke Bomb stops time until a place is picked, however far away", stopped && still && on && to[0] >= 0 && first.pos == to[0],
+					stopped + " " + still + " " + on + ", from " + at + " to " + to[0] + ": " + first.pos);
+
+			calm();
+			first.heroClass = HeroClass.DUELIST;
+			AssassinsBlade blade = new AssassinsBlade();
+			first.STR = 30;
+			first.belongings.weapon = blade;
+			blade.activate(first);
+			asked[0] = null;
+			room.withHero(first, () -> {
+				Buff.affect(first, MeleeWeapon.Charger.class).charges = 5;
+				blade.execute(first, "ABILITY");
+			});
+			boolean sneaks = stops[0];
+			stops[0] = false;
+			int three = spot - 3, from = first.pos;
+			room.withHero(first, () -> {
+				Dungeon.observe();
+				asked[0].onSelect(three);
+			});
+			check.check("a Sneak stops time as well, and goes as far as the weapon says", sneaks && StepAim.steps(blade) == 3 && StepAim.steps(new Dirk()) == 4 && StepAim.steps(new Dagger()) == 5 && first.pos == three,
+					sneaks + ", from " + from + " to " + three + ": " + first.pos);
+
+			calm();
+			asked[0] = null;
+			room.withHero(first, () -> new Feint().use(armor(first), first));
+			check.check("a Feint waits for the next step and does not stop time", asked[0] != null && StepAim.wants(asked[0]) && !stops[0] && StepAim.code() == StepAim.BESIDE, asked[0] + " " + stops[0]);
+
+			calm();
+			asked[0] = null;
+			second.talents.get(3).put(Talent.FLASH, 2);
+			Buff.affect(second, AscendedForm.AscendBuff.class).reset();
+			int[] code = {0};
+			room.withHero(second, () -> {
+				Flash.INSTANCE.onCast(second.belongings.getItem(com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome.class), second);
+				code[0] = StepAim.code();
+			});
+			check.check("a Flash stops time and goes 4 tiles with two points", asked[0] != null && stops[0] && code[0] == 1004, stops[0] + " " + code[0]);
+			second.talents.get(3).remove(Talent.FLASH);
+		} finally {
+			first.heroClass = HeroClass.WARRIOR;
+			first.belongings.weapon = null;
+			Stage.asker = before;
+			StepAim.host = was;
+		}
 	}
 }

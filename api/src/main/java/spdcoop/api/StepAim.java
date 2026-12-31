@@ -1,0 +1,206 @@
+package spdcoop.api;
+
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.Flash;
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.duelist.Feint;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.rogue.SmokeBomb;
+import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.items.armor.ClassArmor;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.AssassinsBlade;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Dagger;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Dirk;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.CellSelector;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
+import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
+import com.watabou.utils.PathFinder;
+import java.util.function.Predicate;
+
+/**
+ * Picks the place for a Smoke Bomb, a duelist's Sneak or a cleric's Flash by walking there. Time stands still from the first press of the
+ * button to the second. In between only the picture of the hero walks, through all they saw when it began, so that
+ * nothing on the way happens to them. A click on a place does both at once.
+ *
+ * <p>A Feint is simpler: time goes on, and the next tile beside her that the duelist moves to is the one.
+ */
+public final class StepAim {
+	/** A host says this and the number of steps in place of whom something is for. No limit is 0. */
+	private static final int CODE = 100;
+	/** From here on, how far away the place may be instead, whatever the way there is like. */
+	private static final int WITHIN = 1000;
+	/** The lowest of these, for the next tile beside the hero. */
+	public static final int BESIDE = 99;
+	/** Set by a host: which of its heroes are picking a place. */
+	public static Predicate<Hero> host;
+
+	/** What the rules last asked in this way, on a host. */
+	private static CellSelector.Listener asked;
+	private static int asks;
+
+	private static CellSelector.Listener asking;
+	/** Where the picture of the hero is. */
+	private static int at;
+	private static boolean stays, walks, beside, within;
+	private static boolean[] open;
+	/** How long the player has, in words, if friends have to wait for it. */
+	private static String limit = "";
+
+	private StepAim() {}
+
+	// ---- the rules
+
+	/** Called for what the rules ask: a host passes it on to the player, and anywhere else it begins here. */
+	public static CellSelector.Listener ask(CellSelector.Listener l, int steps, boolean mayStay) { return ask(l, CODE + steps * 2 + (mayStay ? 1 : 0)); }
+
+	/** The same for the next tile that the hero moves to. */
+	public static CellSelector.Listener askBeside(CellSelector.Listener l) { return ask(l, BESIDE); }
+
+	/** For a cleric's Flash: every known place that is no further away than this. */
+	public static CellSelector.Listener askWithin(CellSelector.Listener l, int tiles) { return ask(l, WITHIN + tiles); }
+
+	private static CellSelector.Listener ask(CellSelector.Listener l, int code) {
+		if (host == null) {
+			limit = "";
+			return begin(l, code);
+		}
+		asked = l;
+		asks = code;
+		return l;
+	}
+
+	public static boolean wants(CellSelector.Listener l) { return l != null && l == asked; }
+	/** What a host says of what was asked last. */
+	public static int code() { return asks; }
+	/** Whether time stands still for it. */
+	public static boolean stops(CellSelector.Listener l) { return wants(l) && asks >= CODE; }
+
+	/** How far this weapon's Sneak goes, or 0 if it has none. */
+	public static int steps(Item i) { return i instanceof AssassinsBlade ? 3 : i instanceof Dirk ? 4 : i instanceof Dagger ? 5 : 0; }
+
+	/** Whether using this item asks in this way. */
+	public static boolean from(Item i) {
+		Hero h = Dungeon.hero;
+		if (h == null) return false;
+		if (i instanceof SpellSlot s) return s.spell instanceof Flash;
+		if (i instanceof HolyTome) return within;
+		if (i instanceof AbilitySlot a) return steps(a.weapon()) > 0;
+		return i instanceof ClassArmor ? h.armorAbility instanceof SmokeBomb || h.armorAbility instanceof Feint : h.heroClass == HeroClass.DUELIST && steps(i) > 0;
+	}
+
+	/** Whether time stands still because this hero is picking a place. */
+	public static boolean still(Hero h) { return h.isAlive() && (host != null ? host.test(h) : active() && !beside && h == Dungeon.hero); }
+
+	// ---- the window
+
+	/** The same from what a host has said. */
+	public static CellSelector.Listener begin(CellSelector.Listener l, int code, int seconds) {
+		limit = seconds < 30 && code >= CODE ? " (" + seconds + " seconds)" : "";
+		return begin(l, code);
+	}
+
+	private static CellSelector.Listener begin(CellSelector.Listener l, int code) {
+		beside = code < CODE;
+		within = code >= WITHIN;
+		if (within) return begin(l, code - WITHIN, false);
+		return begin(l, beside ? 1 : (code - CODE) / 2, !beside && (code - CODE) % 2 == 1);
+	}
+
+	private static CellSelector.Listener begin(CellSelector.Listener l, int steps, boolean mayStay) {
+		Hero h = Dungeon.hero;
+		at = h.pos;
+		stays = mayStay;
+		walks = false;
+		boolean[] way = new boolean[Dungeon.level.length()];
+		for (int i = 0; i < way.length; i++) way[i] = Dungeon.level.passable[i] || Dungeon.level.avoid[i];
+		PathFinder.buildDistanceMap(h.pos, way, steps == 0 || within ? way.length : steps);
+		open = new boolean[way.length];
+		for (int i = 0; i < way.length; i++) open[i] = PathFinder.distance[i] != Integer.MAX_VALUE
+				&& (within ? Dungeon.level.distance(h.pos, i) <= steps && !Dungeon.level.solid[i] && (Dungeon.level.visited[i] || Dungeon.level.mapped[i]) : Dungeon.level.heroFOV[i]);
+		return asking = new CellSelector.Listener() {
+			@Override public void onSelect(Integer cell) {
+				if (asking == this) asking = null; // time goes on
+				if (cell == null) home();
+				l.onSelect(cell);
+				// The rules may have said no. A host's answer takes a moment, and until then the hero stays where they are going.
+				if (cell != null && HeroControls.get() != null && !HeroControls.get().hosted()) home();
+			}
+			@Override public String prompt() { return beside ? "Move to a tile next to you to feint" : "Time stands still. Walk to a place and press again, or click one" + limit; }
+		};
+	}
+
+	/** The player is picking a place in this window. */
+	public static boolean active() { return asking != null; }
+
+	/** The next tile that the hero moves to is the one. */
+	public static boolean beside() { return active() && beside; }
+
+	/** The screen is made anew, and what asked is gone. */
+	public static void forget() { asking = null; }
+
+	private static void home() {
+		Hero h = Dungeon.hero;
+		if (beside || h == null || h.sprite == null || h.sprite.parent == null || at == h.pos) return;
+		h.sprite.interruptMotion();
+		h.sprite.place(h.pos);
+		h.sprite.idle();
+		at = h.pos;
+	}
+
+	/** One step, unless the last one is not over yet. */
+	public static void step(int dx, int dy) {
+		Hero h = Dungeon.hero;
+		if (!active() || dx == 0 && dy == 0) return;
+		if (beside) {
+			int to = h.pos + dx + dy * Dungeon.level.width();
+			// Nobody means to go into a pit or a trap with the stick. A click still does it.
+			if (free(h, to) && (Dungeon.level.passable[to] && !Dungeon.level.avoid[to] || h.flying)) GameScene.handleCell(to);
+			return;
+		}
+		if (h.sprite == null || h.sprite.isMoving) return;
+		int to = at + dx + dy * Dungeon.level.width();
+		if (!open(to)) { // along the wall
+			if (dx != 0 && dy != 0 && open(at + dx)) to = at + dx;
+			else if (dx != 0 && dy != 0 && open(at + dy * Dungeon.level.width())) to = at + dy * Dungeon.level.width();
+			else return;
+		}
+		h.sprite.move(at, to);
+		at = to;
+		walks = true;
+	}
+
+	/** Called every frame: a hero who has stopped stands. */
+	public static void frame() {
+		if (!active() || !walks || Dungeon.hero.sprite == null || Dungeon.hero.sprite.isMoving) return;
+		walks = false;
+		Dungeon.hero.sprite.idle();
+	}
+
+	private static boolean free(Hero h, int cell) { return Dungeon.level.adjacent(h.pos, cell) && !Dungeon.level.solid[cell] && Actor.findChar(cell) == null; }
+
+	private static boolean open(int cell) { return cell >= 0 && cell < open.length && open[cell]; }
+
+	/** Where the hero would go now. */
+	public static int at() { return at; }
+
+	/** Whether the hero can go there. Says why not. */
+	public static boolean fits(int cell) {
+		String no = beside ? free(Dungeon.hero, cell) ? null : "Pick a free tile next to you."
+				: !open(cell) ? "You cannot get there."
+				: cell == Dungeon.hero.pos ? stays ? null : "Walk to another place first."
+				: Actor.findChar(cell) != null ? "Somebody is standing there." : null;
+		if (no == null) return true;
+		GLog.w(no);
+		Feel.refused.run();
+		return false;
+	}
+
+	/** The button again: go where the picture of the hero stands. A Feint is called off. */
+	public static void confirm() {
+		if (!active()) return;
+		if (beside) GameScene.cancel();
+		else if (fits(at)) GameScene.handleCell(at);
+	}
+}

@@ -21,6 +21,7 @@ import java.util.Comparator;
 import java.util.List;
 import spdcoop.api.ClassItem;
 import spdcoop.api.Feel;
+import spdcoop.api.StepAim;
 import spdcoop.realtime.mixin.StaffAccess;
 
 /**
@@ -230,8 +231,15 @@ public final class Ranged {
 			GameScene.handleCell(shotCell);
 			return;
 		}
+		if (StepAim.active()) {
+			if (!soon) StepAim.confirm();
+			return;
+		}
 		Char c = again && Lock.inSight(shotAt) ? shotAt : Lock.target();
-		if (c == null) return;
+		if (c == null) {
+			if (locksOn()) GLog.w("Nobody is in reach.");
+			return;
+		}
 		int cell = Lock.cell(c, using);
 		if (cell < 0) Feel.refused.run(); // something will stop it
 		firingAt = c; // the cell may be beside them

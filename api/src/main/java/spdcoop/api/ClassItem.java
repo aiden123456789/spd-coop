@@ -44,7 +44,7 @@ public final class ClassItem {
 
 	/** Whether using it asks where to. */
 	public static boolean aimed(Item i) {
-		if (ability(i)) return ((MeleeWeapon) i).targetingPrompt() != null && Dungeon.hero.heroClass == HeroClass.DUELIST;
+		if (ability(i)) return !Range.held(i) && ((MeleeWeapon) i).targetingPrompt() != null && Dungeon.hero.heroClass == HeroClass.DUELIST;
 		return i.usesTargeting || Item.AC_THROW.equals(i.defaultAction());
 	}
 

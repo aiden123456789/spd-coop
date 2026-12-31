@@ -90,6 +90,7 @@
     "OwnPowerMixin",
     "OwnWardsMixin",
     "DuelEndsMixin",
+    "ChallengeMixin",
     "EndureMixin",
     "OwnRatMixin",
     "SilentStepsMixin",

@@ -16,6 +16,8 @@ import spdcoop.api.Friends;
 import spdcoop.api.HeroControl;
 import spdcoop.api.HeroControls;
 import spdcoop.api.LockOn;
+import spdcoop.api.Range;
+import spdcoop.api.StepAim;
 import spdcoop.api.TargetStep;
 import spdcoop.realtime.mixin.ActorStatics;
 import spdcoop.realtime.mixin.SelectorAccess;
@@ -38,10 +40,14 @@ public final class Lock {
 	private static Item began;
 	public static void begin(Item item) { began = item; }
 	/** Whether what is being aimed at a friend came from the slot with this item. */
-	public static boolean begun(Item item) { return item != null && item == began && friendly(); }
+	public static boolean begun(Item item) { return item != null && (item == began && friendly() || StepAim.active() && StepAim.from(item)); }
 
 	/** Gives what is meant for a friend to the one it is locked on to, or puts it beside the hero if it needs a place. False if nothing of the kind is being aimed. */
 	public static boolean give() {
+		if (StepAim.active()) {
+			StepAim.confirm();
+			return true;
+		}
 		Char c = friendly() ? target() : null;
 		if (c == null) {
 			int place = friendly() ? Friends.place() : -1;
@@ -70,22 +76,46 @@ public final class Lock {
 	 * button and for a quickslot, whose second press fires.
 	 */
 	public static Char target() {
-		if (Dungeon.hero == null || Dungeon.level == null || !Dungeon.hero.isAlive() || !asks()) return null;
+		if (Dungeon.hero == null || Dungeon.level == null || !Dungeon.hero.isAlive() || !asks() || StepAim.active()) return null;
 		if (friendly()) return ControllerHandler.controllerActive && LockOn.byHand ? null : Friends.target();
 		if (!Ranged.locksOn()) return null;
 		boolean own = Ranged.aims() || ControllerHandler.controllerActive;
 		if (ControllerHandler.controllerActive ? LockOn.byHand : !own && QuickSlotButton.targetingSlot < 0) return null;
 		Char last = QuickSlotButton.lastTarget;
-		if (own ? inSight(last) : seen(last)) return last;
+		if ((own ? inSight(last) : seen(last)) && reaches(last)) return last;
 		Mob near = own ? nearest() : null; // the last one is gone
 		if (near != null) QuickSlotButton.target(near);
 		return near;
 	}
 
+	/** Whether what is being aimed goes that far. */
+	private static boolean reaches(Char c) { return Range.fits(SelectorAccess.spdcoop$selector(), c); }
+
+	/** Seconds since the crosshair of a quickslot has had anything to aim. */
+	private static float idle;
+
+	/** Called every frame: the crosshair of a quickslot goes to somebody within reach as well, and away if there is nobody or nothing to aim. */
+	public static void frame(float elapsed) {
+		if (QuickSlotButton.targetingSlot < 0 || Dungeon.hero == null || Dungeon.level == null) {
+			idle = 0;
+			return;
+		}
+		if (!asks()) {
+			if ((idle += elapsed) > 2) QuickSlotButton.cancel(); // nobody has asked for a target, so the next press uses the item again
+			return;
+		}
+		idle = 0;
+		Char last = QuickSlotButton.lastTarget;
+		if (friendly() || StepAim.active() || last == null || reaches(last)) return;
+		Mob near = nearest();
+		if (near != null) QuickSlotButton.target(near);
+		else QuickSlotButton.cancel();
+	}
+
 	private static Mob nearest() {
 		Mob near = null;
 		for (Mob m : Dungeon.level.mobs)
-			if (inSight(m) && (near == null || Dungeon.level.distance(m.pos, Dungeon.hero.pos) < Dungeon.level.distance(near.pos, Dungeon.hero.pos))) near = m;
+			if (inSight(m) && reaches(m) && (near == null || Dungeon.level.distance(m.pos, Dungeon.hero.pos) < Dungeon.level.distance(near.pos, Dungeon.hero.pos))) near = m;
 		return near;
 	}
 
@@ -98,7 +128,7 @@ public final class Lock {
 		Char now = target();
 		int w = Dungeon.level.width(), at = Dungeon.hero.pos;
 		List<TargetStep.Foe> foes = new ArrayList<>();
-		for (Mob m : Dungeon.level.mobs) if (inSight(m)) foes.add(new TargetStep.Foe(m.id(), m.pos % w - at % w, m.pos / w - at / w));
+		for (Mob m : Dungeon.level.mobs) if (inSight(m) && reaches(m)) foes.add(new TargetStep.Foe(m.id(), m.pos % w - at % w, m.pos / w - at / w));
 		int id = TargetStep.next(foes, now == null ? -1 : now.id(), dx, dy);
 		if (id < 0 || !(Actor.findById(id) instanceof Char c)) return;
 		QuickSlotButton.target(c);

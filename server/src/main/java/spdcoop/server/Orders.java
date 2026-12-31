@@ -1,5 +1,7 @@
 package spdcoop.server;
 
+import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Combo;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.ClericSpell;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
@@ -39,6 +41,15 @@ final class Orders {
 		switch (x.what()) {
 			case Messages.Order.SEARCH -> h.search(true);
 			case Messages.Order.ABILITY -> {
+				if (x.name().startsWith(Messages.Order.COMBO)) {
+					Combo c = h.buff(Combo.class);
+					for (Combo.ComboMove m : Combo.ComboMove.values()) if (c != null && m.name().equals(x.name().substring(Messages.Order.COMBO.length())) && c.canUseMove(m)) {
+						c.useMove(m);
+						return;
+					}
+					GLog.w("Your combo is over."); // since they pressed it
+					return;
+				}
 				for (Buff b : new ArrayList<>(h.buffs())) {
 					if (b instanceof ActionIndicator.Action a && b.getClass().getName().equals(x.name())) {
 						a.doAction();

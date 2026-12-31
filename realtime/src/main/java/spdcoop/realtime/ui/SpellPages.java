@@ -1,5 +1,7 @@
 package spdcoop.realtime.ui;
 
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.cleric.Trinity;
+import com.shatteredpixel.shatteredpixeldungeon.ui.HeroIcon;
 import com.shatteredpixel.shatteredpixeldungeon.Chrome;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
@@ -30,7 +32,7 @@ import spdcoop.api.SpellKind;
  * shows other parts of it.
  */
 public final class SpellPages {
-	private static final int CELL = 26, BUTTON = 20, LABEL = 7, WIDTH = 126, GAP = 2, KIND = 24, BACK = 16;
+	private static final int CELL = 26, BUTTON = 20, LABEL = 7, WIDTH = 126, GAP = 2, KIND = 24, BACK = 16, TOP = 78;
 
 	private final Window in;
 	private final boolean low;
@@ -64,6 +66,8 @@ public final class SpellPages {
 		float y = top;
 		int half = (WIDTH - GAP) / 2, i = 0;
 		for (SpellKind k : SpellKind.values()) {
+			boolean above = k == SpellKind.TRINITY; // in the middle over the other four, for whoever has that ability
+			if (above && !spells.containsKey(k)) continue;
 			StyledButton b = new StyledButton(Chrome.Type.GREY_BUTTON_TR, k.title, 9) {
 				@Override
 				protected void onClick() {
@@ -75,10 +79,12 @@ public final class SpellPages {
 			b.textColor(k.color);
 			b.leftJustify = true;
 			in.add(b);
-			b.setRect(i % 2 * (half + GAP), y, half, KIND);
+			if (above) b.setRect((WIDTH - TOP) / 2f, y, TOP, KIND);
+			else b.setRect(i % 2 * (half + GAP), y, half, KIND);
 			b.enable(spells.containsKey(k)); // there are none of some kinds to begin with
 			page.add(b);
-			if (i++ % 2 == 1) y += KIND + GAP;
+			if (above) y += KIND + 2 * GAP;
+			else if (i++ % 2 == 1) y += KIND + GAP;
 		}
 		if (last != null) {
 			last.setRect(0, y, WIDTH, BACK);
@@ -172,9 +178,10 @@ public final class SpellPages {
 		return t;
 	}
 
-	/** A sword, a shield, a cross and a scroll. */
+	/** The sign of the ability, a sword, a shield, a cross and a scroll. */
 	private static Image picture(SpellKind k) {
 		return switch (k) {
+			case TRINITY -> new HeroIcon(new Trinity());
 			case ATTACKS -> new ItemSprite(ItemSpriteSheet.SWORD);
 			case BUFFS -> new ItemSprite(ItemSpriteSheet.ROUND_SHIELD);
 			case HEALING -> new BuffIcon(BuffIndicator.HEALING, true);

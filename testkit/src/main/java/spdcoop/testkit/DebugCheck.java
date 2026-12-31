@@ -1,5 +1,6 @@
 package spdcoop.testkit;
 
+import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MonkEnergy;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
@@ -179,6 +180,24 @@ final class DebugCheck {
 		f.until(4, () -> false);
 		f.check("hero armor, a duelist's weapon and a monk's energy are full again at once", no.isEmpty() && worn && blade != null && blade.charges == blade.chargeCap() && monk != null && monk.energy == monk.energyCap(),
 				no + "armor " + left[0] + " then " + armor.charge + ", blade " + (blade == null ? "none" : blade.charges) + ", monk " + (monk == null ? "none" : monk.energy));
+		no = press(a, "Enemies", "Remove All") + press(a, "Enemies", "Add Enemies", "Sewers", "Gnoll");
+		f.until(100, () -> false);
+		int gnolls = foes(room).size();
+		Mob foe = foes(room).get(0);
+		foe.HP = foe.HT = 100_000;
+		room.withHero(duelist, () -> {
+			for (int next : PathFinder.NEIGHBOURS8) if (room.level().passable[foe.pos + next] && Actor.findChar(foe.pos + next) == null) duelist.pos = foe.pos + next;
+			com.shatteredpixel.shatteredpixeldungeon.Dungeon.observe();
+			DuelCheck.activate(duelist, foe.pos);
+		});
+		boolean went = f.until(40, () -> room(a) != room);
+		f.until(150, () -> false);
+		int during = foes(room).size(), taken = foes(room(a)).size();
+		boolean back = f.until(1200, () -> room(a) == room);
+		f.until(60, () -> false);
+		f.check("a duel in the debug room leaves the others there, and nobody comes in the enemy's place", no.isEmpty() && went && back && gnolls > 1 && during == gnolls - 1 && taken == 1 && foes(room).size() == gnolls,
+				no + went + " " + back + " " + gnolls + ", then " + during + " and " + taken + ", then " + foes(room).size());
+		press(a, "Enemies", "Remove All");
 		no = press(a, "Change Character", "Warrior");
 		f.until(400, () -> hero(a) != null && hero(a).heroClass == HeroClass.WARRIOR);
 		Hero hw = hero(a);

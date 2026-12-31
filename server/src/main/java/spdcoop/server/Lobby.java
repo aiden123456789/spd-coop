@@ -1,5 +1,6 @@
 package spdcoop.server;
 
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import java.util.ArrayList;
@@ -38,6 +39,11 @@ public final class Lobby {
 	 */
 	public static final class Slot {
 		private final Room room;
+		/** The floor its player comes from and goes back to, for a duel. */
+		private Slot from;
+		/** Whom the duel is with, and when it was over, or 0. */
+		Mob foe;
+		long overAt;
 		private final List<Session> players = new ArrayList<>();
 		private final List<Hero> heroes = new ArrayList<>();
 
@@ -47,6 +53,8 @@ public final class Lobby {
 		public List<Session> players() { return List.copyOf(players); }
 		public List<Hero> heroes() { return List.copyOf(heroes); }
 		public int size() { return players.size(); }
+		boolean duel() { return room.apart(); }
+		Slot from() { return from; }
 
 		/** The hero on this floor belonging to {@code s}, or null when they are not on it. */
 		public Hero heroOf(Session s) {
@@ -76,7 +84,7 @@ public final class Lobby {
 		Slot slot = null;
 		// Whoever comes to a public dungeon, or starts over in it, begins at the top like everybody before them.
 		if (!Rules.now().open() && !DebugRoom.on) for (Slot each : slots) {
-			if (each.size() > 0 && (slot == null || each.room.depth() < slot.room.depth())) slot = each;
+			if (each.size() > 0 && !each.duel() && (slot == null || each.room.depth() < slot.room.depth())) slot = each;
 		}
 		// With nobody else playing, a new hero starts at the top of the run.
 		if (slot == null) slot = at(START_DEPTH, 0);
@@ -119,6 +127,38 @@ public final class Lobby {
 		return to;
 	}
 
+	/** Takes a player and an enemy to a copy of their floor, where nobody else is. */
+	Slot apart(Session s, Mob foe) {
+		Slot from = slotOf(s);
+		Hero h = from.heroOf(s);
+		Slot to = new Slot(from.room.copy());
+		to.from = from;
+		to.foe = foe;
+		from.players.remove(s);
+		from.heroes.remove(h);
+		from.room.part(h, List.of(foe));
+		to.players.add(s);
+		to.heroes.add(h);
+		slots.add(to);
+		to.room.join(h, List.of(foe));
+		return to;
+	}
+
+	/** Ends a duel. Its player is back on the floor they came from, and so is all that is left there. */
+	Slot together(Slot duel) {
+		slots.remove(duel);
+		Session s = duel.players.remove(0);
+		Hero h = duel.heroes.remove(0);
+		List<Mob> left = duel.room.ended(h);
+		Slot to = duel.from;
+		if (!slots.contains(to)) return enter(s, h, new Trip(duel.room.depth(), duel.room.branch(), null, h.pos, false, false, true)); // that floor has closed
+		to.players.add(s);
+		to.heroes.add(h);
+		to.room.join(h, left);
+		duel.room.hand(to.room);
+		return to;
+	}
+
 	/** How many heroes of the run are up and at the keyboard, on any floor. */
 	int playing() {
 		int n = 0;
@@ -127,7 +167,7 @@ public final class Lobby {
 	}
 
 	private Slot at(int depth, int branch) {
-		for (Slot each : slots) if (each.room.depth() == depth && each.room.branch() == branch) return each;
+		for (Slot each : slots) if (!each.duel() && each.room.depth() == depth && each.room.branch() == branch) return each;
 		return null;
 	}
 
@@ -184,10 +224,10 @@ public final class Lobby {
 		return all;
 	}
 
-	/** Every open floor, in the order they were opened. */
+	/** Every open floor, in the order they were opened. Not those of duels, which are only copies. */
 	public List<Room> rooms() {
 		List<Room> all = new ArrayList<>();
-		for (Slot slot : slots) all.add(slot.room);
+		for (Slot slot : slots) if (!slot.duel()) all.add(slot.room);
 		return all;
 	}
 

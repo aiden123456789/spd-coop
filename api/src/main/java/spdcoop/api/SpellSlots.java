@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Which quickslots hold a single spell. Each hero of each run has their own, kept in the settings of this window like the item on
+ * Which quickslots hold a single spell, or an ability. Each hero of each run has their own, kept in the settings of this window like the item on
  * the ability button. Neither a save nor a host knows of them, so {@link #frame} puts them back whenever the slots were filled anew.
  */
 public final class SpellSlots {
@@ -28,25 +28,37 @@ public final class SpellSlots {
 	/** Shows the pages of a tome, to pick what goes into a slot. Set by the mod that has the window. */
 	public interface Pages { void show(int slot, Item tome); }
 	public static Pages pages;
+	/** Asks a hero with abilities whether one of those goes into the slot or an item, and has the item picked by what it is given. */
+	public interface Choice { void ask(int slot, Runnable item); }
+	public static Choice choice;
 
-	private static final Map<String, SpellSlot> made = new HashMap<>();
+	/** Lets the player pick what goes into this slot. {@code item} does it for an item. */
+	public static void pick(int slot, Runnable item) {
+		if (choice == null || AbilitySlot.all(Dungeon.hero).isEmpty()) item.run();
+		else choice.ask(slot, item);
+	}
+
+	private static final Map<String, Item> made = new HashMap<>();
 	/** What the setting was read as, and for whom. */
 	private static String read;
 	private static String whose;
-	private static Map<Integer, SpellSlot> now = Map.of();
+	private static Map<Integer, Item> now = Map.of();
 	/** The run whose cleric has set out already, so that the setting need not be read again. */
 	private static String began;
 
 	private SpellSlots() {}
 
 	/** Puts this spell into a quickslot. It leaves any other. */
-	public static void put(int slot, ClericSpell spell) {
-		String name = spell.getClass().getSimpleName();
+	public static void put(int slot, ClericSpell spell) { put(slot, spell.getClass().getSimpleName()); }
+	/** The same for an ability. */
+	public static void put(int slot, KitSlot what) { put(slot, what.id()); }
+
+	private static void put(int slot, String name) {
 		List<String> all = all();
 		all.removeIf(s -> s.startsWith(key(slot)) || s.startsWith(run()) && s.endsWith("=" + name));
 		all.add(key(slot) + name);
 		write(all);
-		for (int i = 0; i < QuickSlot.SIZE; i++) if (Dungeon.quickslot.getItem(i) instanceof SpellSlot s && s.spell == spell) Dungeon.quickslot.clearSlot(i);
+		for (int i = 0; i < QuickSlot.SIZE; i++) if (Dungeon.quickslot.getItem(i) instanceof KitSlot s && s.id().equals(name)) Dungeon.quickslot.clearSlot(i);
 		Dungeon.quickslot.clearSlot(slot);
 		frame();
 		Item.updateQuickslot();
@@ -64,14 +76,16 @@ public final class SpellSlots {
 		Hero h = Dungeon.hero;
 		if (h == null || h.heroClass == null) return;
 		begin(h);
-		Map<Integer, SpellSlot> want = wanted();
+		Map<Integer, Item> want = wanted();
 		boolean changed = false;
-		boolean tome = !want.isEmpty() && SpellSlot.tome(h) != null;
 		for (int i = 0; i < QuickSlot.SIZE; i++) {
-			SpellSlot s = want.get(i);
+			Item s = want.get(i);
 			Item there = Dungeon.quickslot.getItem(i);
-			if (s != null && (!tome || SpellKind.tier(h, s.spell) == 0)) s = null; // it may come back
-			if (s == null ? !(there instanceof SpellSlot) : there == s) continue;
+			if (s instanceof KitSlot k) {
+				if (!k.has(h)) s = null; // it may come back
+				else changed |= k.changed(h);
+			}
+			if (s == null ? !(there instanceof KitSlot) : there == s) continue;
 			if (s == null) Dungeon.quickslot.clearSlot(i);
 			else Dungeon.quickslot.setSlot(i, s);
 			changed = true;
@@ -84,7 +98,9 @@ public final class SpellSlots {
 	 * What else was there moves on to the next free slot. Whatever the player does with the slots afterwards stays.
 	 */
 	private static void begin(Hero h) {
-		if (h.heroClass != HeroClass.CLERIC || h.lvl > 1 || run().equals(began)) return;
+		if (h.lvl > 1 || run().equals(began)) return;
+		if (h.heroClass == HeroClass.DUELIST) weapon(h);
+		if (h.heroClass != HeroClass.CLERIC) return;
 		HolyTome tome = SpellSlot.tome(h);
 		if (tome == null) return; // in a network game the bag may still be on its way
 		began = run();
@@ -99,14 +115,23 @@ public final class SpellSlots {
 		List<Item> others = new ArrayList<>();
 		for (int i = 0; i < first.size(); i++) {
 			Item there = Dungeon.quickslot.getItem(i);
-			if (there != null && !(there instanceof SpellSlot)) others.add(there);
+			if (there != null && !(there instanceof KitSlot)) others.add(there);
 			put(i, first.get(i));
 		}
 		for (int i = first.size(); i < QuickSlot.SIZE && !others.isEmpty(); i++) if (Dungeon.quickslot.getItem(i) == null) Dungeon.quickslot.setSlot(i, others.remove(0));
 		Item.updateQuickslot();
 	}
 
-	private static Map<Integer, SpellSlot> wanted() {
+	/** A duelist who sets out has her weapon in a slot. It is for whatever weapon she takes in hand later as well. */
+	private static void weapon(Hero h) {
+		int at = h.belongings.weapon == null ? -1 : Dungeon.quickslot.getSlot(h.belongings.weapon);
+		AbilitySlot hers = at < 0 ? null : AbilitySlot.of(h, h.belongings.weapon);
+		if (hers == null) return;
+		began = run();
+		if (all().stream().noneMatch(s -> s.startsWith(began))) put(at, hers);
+	}
+
+	private static Map<Integer, Item> wanted() {
 		String setting = GameSettings.getString(SETTING, "", 12000), run = run();
 		if (setting.equals(read) && run.equals(whose)) return now;
 		read = setting;
@@ -116,13 +141,18 @@ public final class SpellSlots {
 			if (!s.startsWith(run)) continue;
 			int at = s.indexOf('=');
 			try {
-				ClericSpell spell = SpellKind.named(s.substring(at + 1));
-				if (spell != null) now.put(Integer.parseInt(s.substring(run.length(), at)), made.computeIfAbsent(s.substring(at + 1), n -> new SpellSlot(spell)));
+				Item what = made.computeIfAbsent(s.substring(at + 1), SpellSlots::named);
+				if (what != null) now.put(Integer.parseInt(s.substring(run.length(), at)), what);
 			} catch (RuntimeException e) {
 				// not one of ours
 			}
 		}
 		return now;
+	}
+
+	private static Item named(String id) {
+		ClericSpell spell = SpellKind.named(id);
+		return spell != null ? new SpellSlot(spell) : AbilitySlot.named(id);
 	}
 
 	/** Whether this hero has spells to put there at all. */

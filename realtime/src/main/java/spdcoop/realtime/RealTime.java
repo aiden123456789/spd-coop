@@ -18,6 +18,8 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import spdcoop.api.WhenAllFall;
 import spdcoop.api.Balance;
+import spdcoop.api.StepAim;
+import spdcoop.api.Trinities;
 import spdcoop.realtime.logic.Beat;
 import spdcoop.realtime.logic.FixedStep;
 import spdcoop.realtime.logic.TurnMeter;
@@ -31,6 +33,8 @@ import spdcoop.realtime.mixin.ActorStatics;
  * animation, exactly as in the original, and is skipped until it does.
  */
 public final class RealTime {
+	static { Trinities.parts = new TrinityParts(); }
+
 	public static final float DT = 1 / 40f;
 	/** Acts one creature may take in a single step before it is assumed to be stuck. */
 	static final int LOOP_LIMIT = 200;
@@ -196,6 +200,7 @@ public final class RealTime {
 		if (!inRoom()) {
 			Shots.clear();
 			NextInput.clear();
+			StepAim.forget();
 		}
 		clock.hits.clear();
 		clock.acts.clear();
@@ -214,6 +219,7 @@ public final class RealTime {
 	 * whose next attack stayed at the old time would stand still until the clock is there again.
 	 */
 	private static void resetClocks(List<Hero> all, float by) {
+		if (Float.isNaN(by)) by = 0; // a floor that has not run yet: nothing here counts from an earlier time. Without this no enemy who was there from the start would ever strike
 		for (Hero h : all) ((RtHero) h).spdcoop$resetClocks();
 		for (Actor a : ActorStatics.spdcoop$rtAll()) {
 			if (!(a instanceof RtMob m)) continue;
@@ -238,6 +244,8 @@ public final class RealTime {
 				for (Mob m : new ArrayList<>(Dungeon.level.mobs)) if (m instanceof WhenAllFall w) w.allFell();
 			return;
 		}
+		// Not even the clocks that go on in frozen time: the player is only looking for a place.
+		if (all.stream().anyMatch(StepAim::still)) return;
 		// In a room nothing really flies: a server has no screen, and shots land at once.
 		if (!inRoom() && Shots.hold(Dungeon.hero)) return;
 		// The game moves "now" itself when a floor loads; follow it.
@@ -258,6 +266,7 @@ public final class RealTime {
 		for (Hero h : all) {
 			c.hero(h);
 			Combat.beforeStep(h, c.world, c.real);
+			Readied.step(h);
 		}
 		runActors(frozen, all);
 
@@ -340,7 +349,7 @@ public final class RealTime {
 	}
 
 	/** Whether one of the heroes here has stopped time. */
-	public static boolean frozen() { return heroes().stream().anyMatch(RealTime::freezesTime); }
+	public static boolean frozen() { return heroes().stream().anyMatch(h -> freezesTime(h) || StepAim.still(h)); }
 
 	public static boolean freezesTime(Hero h) {
 		return h.buff(TimekeepersHourglass.timeFreeze.class) != null || h.buff(Swiftthistle.TimeBubble.class) != null;
