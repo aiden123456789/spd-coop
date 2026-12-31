@@ -3,34 +3,46 @@ package spdcoop.testkit;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Barkskin;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Barrier;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Invisibility;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MonkEnergy;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.SoulMark;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Weakness;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroSubClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.ArmorAbility;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.Ratmogrify;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.cleric.AscendedForm;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.duelist.Challenge;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.duelist.Feint;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.huntress.SpiritHawk;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.mage.WarpBeacon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.rogue.DeathMark;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.rogue.ShadowClone;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.warrior.Endure;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.AuraOfProtection;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.Cleanse;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.DivineIntervention;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Elemental;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Gnoll;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Wraith;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.ClassArmor;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.ClothArmor;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome;
 import com.shatteredpixel.shatteredpixeldungeon.items.spells.SummonElemental;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfLivingEarth;
 import com.shatteredpixel.shatteredpixeldungeon.mechanics.Ballistica;
+import com.shatteredpixel.shatteredpixeldungeon.plants.Sungrass;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.CellSelector;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
+import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndBag;
 import com.watabou.utils.Bundle;
 import com.watabou.utils.PathFinder;
 import java.lang.reflect.Method;
@@ -43,6 +55,7 @@ import spdcoop.realtime.RealTime;
 import spdcoop.server.Room;
 import spdcoop.server.Server;
 import spdcoop.server.Stands;
+import spdcoop.server.headless.Stage;
 
 /** Class abilities and spells with two heroes on a floor: who they help, and whose a summon is. */
 final class ClassCheck {
@@ -81,6 +94,9 @@ final class ClassCheck {
 		c.summons();
 		c.feint();
 		c.flurry();
+		c.others();
+		c.sight();
+		c.beacon();
 	}
 
 	private ClassCheck(NetCheck.Check check) {
@@ -146,6 +162,17 @@ final class ClassCheck {
 			Method m = ability.getClass().getDeclaredMethod("activate", ClassArmor.class, Hero.class, Integer.class);
 			m.setAccessible(true);
 			m.invoke(ability, armor, h, at);
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	/** The first choice of a window. */
+	private static void press(Window w) {
+		try {
+			Method m = w.getClass().getDeclaredMethod("onSelect", int.class);
+			m.setAccessible(true);
+			m.invoke(w, 0);
 		} catch (ReflectiveOperationException e) {
 			throw new IllegalStateException(e);
 		}
@@ -398,5 +425,136 @@ final class ClassCheck {
 		}
 		float turns = Actor.now() - before;
 		check.check("a monk's flurry works about once a turn", used >= turns - 1.5f && used <= turns + 1, used + " in " + turns + " turns");
+	}
+
+	// ---- talents that count on somebody else's turn
+
+	/** Hits for exactly 100 and always does. */
+	private Gnoll bully(int cell) {
+		Gnoll r = new Gnoll() {
+			@Override protected boolean act() {
+				spend(TICK);
+				return true;
+			}
+			@Override public int damageRoll() { return 100; }
+			@Override public int attackSkill(Char target) { return INFINITE_ACCURACY; }
+		};
+		r.HP = r.HT = 100_000;
+		r.pos = cell;
+		room.withGlobals(() -> GameScene.add(r));
+		return r;
+	}
+
+	/** The second hero has the talent, and the rules are about the first when it counts. */
+	private void others() {
+		calm();
+		talent(second, Talent.SHRUG_IT_OFF, 4);
+		Gnoll r = bully(spot - 1);
+		room.withHero(second, () -> use(new Endure(), armor(second), second, second.pos));
+		room.withHero(first, () -> r.attack(second));
+		check.check("Shrug It Off protects the warrior on whoever's turn", second.HP >= 1000 - 25, "" + second.HP);
+
+		calm();
+		second.subClass = HeroSubClass.WARLOCK;
+		talent(second, Talent.SOUL_SIPHON, 3);
+		Gnoll marked = bully(spot - 1);
+		first.HP = second.HP = 500;
+		room.withHero(second, () -> Buff.affect(marked, SoulMark.class, 50f));
+		room.withHero(first, () -> marked.defenseProc(first, 100));
+		check.check("a friend's blow on a soul mark heals the warlock as an ally's does, and not the friend", first.HP == 500 && second.HP == 516, first.HP + " and " + second.HP);
+		talent(second, Talent.NECROMANCERS_MINIONS, 3);
+		int wraiths = 0;
+		for (int i = 0; i < 40; i++) {
+			Rat dies = rat(spot - 1);
+			room.withHero(second, () -> Buff.affect(dies, SoulMark.class, 50f));
+			room.withHero(first, () -> dies.damage(100_000, first));
+			for (Wraith w : all(Wraith.class)) {
+				if (Owners.id(w) == second.id()) wraiths++;
+				room.withGlobals(() -> w.destroy());
+			}
+		}
+		check.check("and a friend's kill can raise a wraith for the warlock", wraiths > 3, wraiths + " of 40");
+
+		calm();
+		talent(second, Talent.RATSISTANCE, 4);
+		Gnoll big = bully(spot - 1);
+		room.withHero(second, () -> use(new Ratmogrify(), armor(second), second, big.pos));
+		Ratmogrify.TransmogRat small = all(Ratmogrify.TransmogRat.class).get(0);
+		int[] roll = new int[1];
+		room.withHero(first, () -> roll[0] = small.damageRoll());
+		check.check("Ratsistance weakens the rat for everybody", roll[0] >= 64 && roll[0] <= 67, "" + roll[0]);
+		talent(second, Talent.RATLOMACY, 1);
+		room.withHero(second, () -> use(new Ratmogrify(), armor(second), second, small.pos));
+		check.check("and an allied rat belongs to who won it over", small.alignment == Char.Alignment.ALLY && Owners.id(small) == second.id(), small.alignment + " of " + Owners.id(small));
+
+		calm();
+		talent(second, Talent.INVIGORATING_VICTORY, 4);
+		second.HP = 100;
+		Gnoll foe = bully(spot - 1);
+		room.withHero(second, () -> use(new Challenge(), armor(second), second, foe.pos));
+		room.withHero(first, () -> foe.damage(1_000_000, first));
+		check.check("a duel is won for the duelist, also by a friend's blow", second.HP >= 120 && first.HP == 1000, second.HP + "");
+
+		calm();
+		talent(second, Talent.NATURES_AID, 2);
+		room.withHero(second, Dungeon::observe);
+		room.withHero(first, () -> {
+			Sungrass p = new Sungrass();
+			p.pos = first.pos;
+			room.level().plants.put(p.pos, p);
+			p.trigger();
+		});
+		check.check("Nature's Aid works when a friend steps on the plant", second.buff(Barkskin.class) != null && first.buff(Barkskin.class) == null, second.buffs().toString());
+	}
+
+	/** A foe goes after the nearest hero. One it cannot see is no cover for the other. */
+	private void sight() {
+		calm();
+		first.pos = spot - 1;
+		second.pos = spot + 1;
+		room.withHero(first, () -> Buff.affect(first, Invisibility.class, 500f));
+		int saw = 0;
+		for (int i = 0; i < 6; i++) {
+			Rat r = new Rat() { @Override public float speed() { return 0.01f; } };
+			r.HP = r.HT = 100_000;
+			r.pos = spot - 2;
+			r.state = r.WANDERING;
+			room.withGlobals(() -> GameScene.add(r));
+			for (int n = 0; n < 10 / RealTime.DT && r.state != r.HUNTING; n++) server.step();
+			if (r.state == r.HUNTING) saw++;
+			room.withGlobals(() -> Actor.remove(r));
+			room.level().mobs.remove(r);
+		}
+		check.check("an invisible hero does not hide the friend behind them", saw > 0, saw + " of 6 saw the friend");
+	}
+
+	/** The mage goes back to a beacon that a friend stands on. */
+	private void beacon() {
+		calm();
+		second.pos = spot + 3;
+		talent(second, Talent.TELEFRAG, 4);
+		int at = first.pos;
+		List<Window> asked = new ArrayList<>();
+		Stage.Asker was = Stage.asker;
+		Stage.asker = new Stage.Asker() {
+			@Override public void cell(CellSelector.Listener l) {}
+			@Override public void item(WndBag.ItemSelector s) {}
+			@Override public void window(Window w) { asked.add(w); }
+		};
+		String broke = "";
+		try {
+			talent(second, Talent.REMOTE_BEACON, 4);
+			room.withHero(second, () -> {
+				Dungeon.observe();
+				use(new WarpBeacon(), armor(second), second, at);
+				use(new WarpBeacon(), armor(second), second, at);
+				press(asked.get(0));
+			});
+		} catch (RuntimeException e) {
+			broke = " " + e;
+		} finally {
+			Stage.asker = was;
+		}
+		check.check("Warp Beacon brings the mage back, and pushes a friend aside unhurt", second.pos == at && first.pos != at && first.HP == 1000, second.pos + " for " + at + ", friend " + first.HP + broke);
 	}
 }

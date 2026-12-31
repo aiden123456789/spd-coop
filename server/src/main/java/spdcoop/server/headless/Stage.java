@@ -11,6 +11,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.HallowedGround;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM100;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM300;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Eye;
@@ -37,6 +38,7 @@ import com.watabou.utils.FileUtils;
 import com.watabou.utils.GameSettings;
 import com.watabou.utils.PathFinder;
 import com.watabou.utils.PointF;
+import com.watabou.utils.RectF;
 import com.watabou.utils.Reflection;
 import java.io.File;
 import java.io.InputStream;
@@ -164,6 +166,7 @@ public final class Stage {
 	}
 
 	public static void add(Blob gas) {
+		if (gas instanceof HallowedGround.HallowedTerrain) Owners.claim(gas); // it heals and shields by its priest's talents
 		Actor.add(gas);
 		emit(gas);
 	}
@@ -411,7 +414,8 @@ public final class Stage {
 				for (Field f : b.getDeclaredFields()) {
 					if (java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
 					f.setAccessible(true);
-					f.set(s, f.get(base));
+					// A window can show the picture of a creature, as the one of the warp beacon does, and copies this.
+					f.set(s, f.getType() == RectF.class ? new RectF() : f.get(base));
 				}
 			}
 			return s;

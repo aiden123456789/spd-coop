@@ -29,7 +29,8 @@ public final class TurnCounters {
 		RtMob r = (RtMob) m;
 		float last = r.spdcoop$lastTurn();
 		r.spdcoop$lastTurn(time);
-		double seconds = (Float.isNaN(last) ? 1 : time - last) * Combat.timeScale(m);
+		// Some things take a creature no time, like DM-300's rocks from afar. It then goes on at once, which counts as a turn.
+		double seconds = Float.isNaN(last) || time == last ? 1 : (time - last) * Combat.timeScale(m);
 		r.spdcoop$turnSeconds((float) Math.max(0, seconds));
 		boolean heals = HEALS.computeIfAbsent(m.getClass(), k -> Balance.get().healsEachTurn(k.getSimpleName()));
 		int hpBefore = m.HP;

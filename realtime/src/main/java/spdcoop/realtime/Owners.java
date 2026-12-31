@@ -9,6 +9,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.cleric.PowerOfMany;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.AuraOfProtection;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.BeamingRay;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.LifeLinkSpell;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import java.util.HashSet;
@@ -37,6 +38,9 @@ public final class Owners {
 	}
 
 	private static void by(Actor a) { if (RealTime.inRoom() && Dungeon.hero != null) BY.putIfAbsent(a, Dungeon.hero.id()); }
+
+	/** From now on it is the current hero's, whosever it was. */
+	public static void claim(Actor a) { if (RealTime.inRoom() && Dungeon.hero != null) BY.put(a, Dungeon.hero.id()); }
 
 	/** The hero's id, or 0 if nobody knows. */
 	public static int id(Actor a) { return a == null ? 0 : BY.getOrDefault(a, 0); }
@@ -97,9 +101,24 @@ public final class Owners {
 	public static boolean seen(Hero about, Char c) { return about != null && covers(about, c); }
 
 	/** Who a character answers a blow as: a hero as themselves, an ally with the talents of its own hero. Null for all others. */
-	public static Hero behind(Char c) { return !RealTime.inRoom() ? null : c instanceof Hero h ? h : of(c); }
+	public static Hero behind(Char c) { return !RealTime.inRoom() ? null : c instanceof Hero h ? h : c.alignment == Char.Alignment.ALLY ? of(c) : null; }
 
 	private static int points(Hero h) { return h.pointsInTalent(Talent.AURA_OF_PROTECTION); }
+
+	/** Beaming Ray makes the blows of an empowered friend stronger by the talent of the cleric, not by their own. */
+	public static int beaming(int damage, Char by, Char enemy) {
+		BeamingRay.BeamingRayBoost boost = by.buff(BeamingRay.BeamingRayBoost.class);
+		if (!RealTime.inRoom() || boost == null || boost.object != enemy.id() || Dungeon.hero == null) return damage;
+		Hero cleric = empowers(by);
+		if (cleric == null || cleric == Dungeon.hero) return damage;
+		return Math.round(damage * (1.3f + 0.05f * cleric.pointsInTalent(Talent.BEAMING_RAY)) / (1.3f + 0.05f * Dungeon.hero.pointsInTalent(Talent.BEAMING_RAY)));
+	}
+
+	/** The cleric who has given this one the Power of Many, or null. */
+	public static Hero empowers(Char c) {
+		Hero cleric = of(c.buff(PowerOfMany.PowerBuff.class));
+		return cleric != null || c instanceof Hero ? cleric : of(c);
+	}
 
 	/** What is left of a blow for this character, after an aura that the rules overlook. */
 	public static int lessened(int damage, Char c) {
