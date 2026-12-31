@@ -12,6 +12,7 @@
     "ChatKeyMixin",
     "ChatKeyNameMixin",
     "CoilSparks",
+    "DebugMenuMixin",
     "DropAmountMixin",
     "DungeonMixin",
     "GameSceneMixin",

@@ -322,7 +322,7 @@ public final class Codec {
     }
 
     private static int order(int v) {
-        if (v < Messages.Order.SEARCH || v > Messages.Order.GO_ON) {
+        if (v < Messages.Order.SEARCH || v > Messages.Order.DEBUG) {
             throw new ProtocolException("rule 7: bad order");
         }
         return v;

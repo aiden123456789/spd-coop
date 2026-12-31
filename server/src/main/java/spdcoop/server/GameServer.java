@@ -13,6 +13,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroAction;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
+import com.shatteredpixel.shatteredpixeldungeon.levels.features.LevelTransition;
 import com.shatteredpixel.shatteredpixeldungeon.items.Amulet;
 import com.shatteredpixel.shatteredpixeldungeon.items.Ankh;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.AlchemyScene;
@@ -242,6 +243,10 @@ public final class GameServer implements AutoCloseable {
 	/** Since when the boss of a floor of a public dungeon has been dead. */
 	private final Map<Room, Long> slain = new HashMap<>();
 	private int beats, failures;
+	/** Null in every game but the debug room. */
+	private final DebugRoom debug = DebugRoom.on ? new DebugRoom(this) : null;
+	/** What the debug room has yet to do between two steps. */
+	private final List<Runnable> later = new ArrayList<>();
 	private LongConsumer after = now -> { };
 	private volatile boolean stopped;
 
@@ -478,6 +483,7 @@ public final class GameServer implements AutoCloseable {
 			travel(now);
 			rise(now);
 			if (Rules.now().open()) bosses(now);
+			if (debug != null) debug(now);
 		}
 		party(false);
 		broadcasters.keySet().retainAll(lobby.rooms());
@@ -634,6 +640,7 @@ public final class GameServer implements AutoCloseable {
 		} else {
 			slot = lobby.join(s, g.cls);
 			seat = new Seat(name, g.cls, slot.heroOf(s));
+			if (debug != null) outfit(slot, seat.hero);
 		}
 		if (seat.owner.isEmpty()) seat.owner = Seat.print(g.token);
 		Player p = new Player(s, seat, now);
@@ -643,9 +650,10 @@ public final class GameServer implements AutoCloseable {
 		if (saveFailed) say(p, GLog.WARNING + NOT_SAVED);
 		send(s, new Messages.Welcome(s.id(), Protocol.VERSION, p.hero.id()));
 		show(s, slot, now);
+		if (debug != null) send(s, new Messages.Event(new Messages.Pose(p.hero.id(), Messages.Pose.DEBUG, List.of())));
 		if (!Rules.now().words().isEmpty()) say(p, GLog.HIGHLIGHT + "In this game: " + String.join("; ", Rules.now().words()) + ".");
 		if (back) say(p, GLog.POSITIVE + "Welcome back, " + seat.name + ".");
-		say(p, lives(p));
+		say(p, debug != null ? DebugRoom.welcome() : lives(p));
 		// They left while they lay there, so they fall again, ankh and all.
 		if (!p.hero.isAlive()) slot.room().withHero(p.hero, () -> attempt(p, () -> p.hero.die(null)));
 		party();
@@ -855,8 +863,10 @@ public final class GameServer implements AutoCloseable {
 		p.helps = null;
 		p.riseAt = p.anewAt = 0;
 		p.alone = !boss && !noLives() && p.seat.respawns < Seat.RESPAWNS;
+		if (debug != null) p.alone = false;
 		send(p.session, new Messages.Respawn(0));
-		say(p, GLog.NEGATIVE + "You have fallen. A friend can help you up." + (p.alone ? "" : noLives() ? " Extra lives are off." : boss ? " Nobody gets up alone on a boss floor." : " You have no extra lives left."));
+		if (debug != null) say(p, GLog.NEGATIVE + "You have fallen.");
+		else say(p, GLog.NEGATIVE + "You have fallen. A friend can help you up." + (p.alone ? "" : noLives() ? " Extra lives are off." : boss ? " Nobody gets up alone on a boss floor." : " You have no extra lives left."));
 		mourn(p);
 		party();
 	}
@@ -991,7 +1001,7 @@ public final class GameServer implements AutoCloseable {
 			send(p.session, new Messages.Respawn(0));
 			say(p, GLog.POSITIVE + "You are back on your feet." + (pack != null ? " The rest of your things are in your backpack, where you fell."
 					: leaves ? " The rest of your things are still in your backpack, where it was." : ""));
-			say(p, lives(p));
+			if (debug == null) say(p, lives(p));
 		} catch (RuntimeException e) {
 			failures++;
 			Game.reportException(e);
@@ -1004,7 +1014,7 @@ public final class GameServer implements AutoCloseable {
 
 	/** When nobody is left who could go on or help, the run is lost and the next one starts. */
 	private void over(long now) {
-		if (!won && Rules.now().open()) return; // it goes on, whoever falls
+		if (!won && (Rules.now().open() || debug != null)) return; // it goes on, whoever falls
 		boolean lost = won || !players.isEmpty();
 		if (!won) {
 			for (Player p : players.values()) lost &= p.down && !p.dying && !p.holds && p.riseAt == 0;
@@ -1033,12 +1043,14 @@ public final class GameServer implements AutoCloseable {
 	}
 
 	/** Gives a player whose hero is lost another, in the same public dungeon. */
-	private void anew(Player p, long now) {
+	private void anew(Player p, long now) { anew(p, p.seat.cls, now); }
+
+	private void anew(Player p, HeroClass cls, long now) {
 		trips.remove(p.hero);
 		risen.remove(p.hero);
 		lobby.drop(p.session);
 		for (Room r : lobby.rooms()) r.forget(p.hero);
-		again(p, now);
+		again(p, cls, now);
 		party();
 		saveSoon();
 	}
@@ -1065,17 +1077,74 @@ public final class GameServer implements AutoCloseable {
 	}
 
 	/** Gives a player of the last run a new hero of the same class in the next one. */
-	private void again(Player p, long now) {
+	private void again(Player p, long now) { again(p, p.seat.cls, now); }
+
+	private void again(Player p, HeroClass cls, long now) {
 		questions.forget(p.hero);
-		Lobby.Slot slot = lobby.join(p.session, p.seat.cls);
-		Seat seat = new Seat(p.seat.name, p.seat.cls, slot.heroOf(p.session));
+		Lobby.Slot slot = lobby.join(p.session, cls);
+		Seat seat = new Seat(p.seat.name, cls, slot.heroOf(p.session));
+		if (debug != null) outfit(slot, seat.hero);
 		seat.owner = p.seat.owner;
 		Player again = new Player(p.session, seat, now);
 		startOver(again);
 		players.put(p.session, again);
 		show(p.session, slot, now);
-		say(again, GLog.POSITIVE + (Rules.now().open() ? "A new hero sets out." : "A new run begins."));
-		say(again, lives(again));
+		say(again, GLog.POSITIVE + (Rules.now().open() || debug != null ? "A new hero sets out." : "A new run begins."));
+		say(again, debug != null ? DebugRoom.welcome() : lives(again));
+	}
+
+	// ---- for the debug room ----
+
+	private void outfit(Lobby.Slot slot, Hero h) { slot.room().withHero(h, () -> debug.outfit(h)); }
+
+	private void debug(long now) {
+		List<Runnable> all = new ArrayList<>(later);
+		later.clear();
+		all.forEach(Runnable::run);
+		debug.beat(now);
+		for (Player p : players.values())
+			if (p.down && !p.dying && !p.holds && !questions.asks(p.hero)) lobby.slotOf(p.session).room().withHero(p.hero, () -> debug.fallen(p.hero, p.seat.cls));
+	}
+
+	/** Gives the player of this hero a new one of any class. */
+	void anew(Hero h, HeroClass cls) {
+		later.add(() -> {
+			Player p = player(h);
+			if (p != null) anew(p, cls, time);
+		});
+	}
+
+	/** Takes a hero to another floor, if they are up. */
+	void send(Hero h, Trip to) { trips.put(h, to); }
+
+	/** Brings everyone else to where this hero is. */
+	void gather(Hero h) {
+		Room room = lobby.slotOf(player(h).session).room();
+		for (Player p : players.values()) if (p.hero != h) trips.put(p.hero, new Trip(room.depth(), room.branch(), null, h.pos, false, false, false));
+	}
+
+	/** Makes the floor this hero is on anew, with everyone who is on it at its entrance. */
+	void renew(Hero h) {
+		later.add(() -> {
+			Player by = player(h);
+			if (by == null) return;
+			Lobby.Slot slot = lobby.slotOf(by.session);
+			Trip in = new Trip(slot.room().depth(), slot.room().branch(), LevelTransition.Type.REGULAR_ENTRANCE, -1, false, false, true);
+			List<Player> all = new ArrayList<>();
+			for (Session s : slot.players()) all.add(players.get(s));
+			for (Player p : all) {
+				trips.remove(p.hero);
+				questions.forget(p.hero);
+				startOver(p);
+				lobby.drop(p.session);
+			}
+			lobby.close(slot);
+			for (Player p : all) {
+				show(p.session, lobby.enter(p.session, p.hero, in), time);
+				say(p, GLog.HIGHLIGHT + capital(by.seat.name) + " has reset the room.");
+			}
+			party();
+		});
 	}
 
 	private void say(Player p, String line) { send(p.session, new Messages.Event(new Messages.Text(line))); }
@@ -1294,6 +1363,10 @@ public final class GameServer implements AutoCloseable {
 		RtHero r = (RtHero) h;
 		HeroInput in = r.spdcoop$input();
 		int w = level.width();
+		if (m instanceof Messages.Order o && o.what() == Messages.Order.DEBUG) {
+			if (debug != null) debug.open(o.name());
+			return;
+		}
 		// Said in the lobby, just before the game started.
 		if (m instanceof Messages.Order o && (o.what() == Messages.Order.ENTER || o.what() >= Messages.Order.READY)) return;
 		if (p.away && (m instanceof Messages.Move || m instanceof Messages.Act)) return;

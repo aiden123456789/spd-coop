@@ -52,6 +52,7 @@ public final class ServerMain {
 		// Only this computer can connect unless the player asked to be reachable.
 		boolean open = !practice && Boolean.getBoolean("spdcoop.open");
 		StageLevel.only = practice;
+		DebugRoom.on = !practice && Boolean.getBoolean("spdcoop.debug");
 		Stage.boot();
 		if (!practice) Rules.use(Rules.parse(System.getProperty(Rules.PROPERTY)));
 		String difficulty = System.getProperty("spdcoop.difficulty");
@@ -62,7 +63,7 @@ public final class ServerMain {
 		try {
 			GameServer server = new GameServer(port, open ? null : InetAddress.getLoopbackAddress(),
 					System.getenv(PASSWORD), Long.getLong("spdcoop.seed", DungeonSeed.randomSeed()),
-					practice ? null : Path.of(System.getProperty("spdcoop.save", "saves/multiplayer.dat")), !Boolean.getBoolean("spdcoop.new"), solo());
+					practice || DebugRoom.on ? null : Path.of(System.getProperty("spdcoop.save", "saves/multiplayer.dat")), !Boolean.getBoolean("spdcoop.new"), solo());
 			String room = System.getenv(ROOM);
 			server.list(room == null ? "" : room, ports(System.getProperty("spdcoop.beside", "")));
 			server.limit(Integer.getInteger("spdcoop.players", Lobby.MAX_PLAYERS));

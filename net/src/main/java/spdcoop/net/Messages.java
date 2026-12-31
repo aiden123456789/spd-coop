@@ -115,6 +115,8 @@ public final class Messages {
 		public static final int KICK = 10;
 		/** A window covers the dungeon, or no longer. Time stands still meanwhile, but only for a player who has the dungeon to themselves. */
 		public static final int PAUSE = 11, GO_ON = 12;
+		/** Only in a debug room: what its menu asks for, by {@code name}. */
+		public static final int DEBUG = 13;
 	}
 
 	/** Put an item in a quickslot; item 0 empties the slot. */
@@ -333,6 +335,8 @@ public final class Messages {
 	public record Pose(int actorId, String name, List<Integer> args) implements GameEvent {
 		/** Not a pose: the creature looked at cells, which light up blue. The first is where they spread from. */
 		public static final String CHECKED = "checked cells";
+		/** Not a pose either: this game is a debug room, and its menu may show. */
+		public static final String DEBUG = "debug room";
 		public static final int SUBTYPE = 7;
 		@Override public int subtype() { return SUBTYPE; }
 	}

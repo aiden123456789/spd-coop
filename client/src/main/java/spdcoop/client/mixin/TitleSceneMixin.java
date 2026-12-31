@@ -1,5 +1,7 @@
 package spdcoop.client.mixin;
 
+import com.shatteredpixel.shatteredpixeldungeon.Chrome;
+import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.TitleScene;
 import com.shatteredpixel.shatteredpixeldungeon.ui.StyledButton;
@@ -17,6 +19,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import spdcoop.client.NetGame;
 import spdcoop.client.TitleButton;
+import spdcoop.client.WndMultiplayer;
 
 /** Puts Multiplayer among the title screen's buttons, and explains there why a network game ended. */
 @Mixin(TitleScene.class)
@@ -32,6 +35,8 @@ abstract class TitleSceneMixin extends PixelScene {
 	@Shadow private float uiAlpha;
 
 	@Unique private TitleButton spdcoop$multiplayer;
+	/** Only for now, for trying things out. */
+	@Unique private StyledButton spdcoop$debug;
 
 	@Inject(method = "create", at = @At("TAIL"))
 	private void spdcoop$multiplayer(CallbackInfo ci) {
@@ -40,6 +45,13 @@ abstract class TitleSceneMixin extends PixelScene {
 		else b.joinTall(Camera.main.height - getCommonInsets().bottom - 14, btnPlay, btnSupport, btnRankings, btnJournal, btnNews, btnChanges, btnSettings, btnAbout);
 		add(b);
 		spdcoop$multiplayer = b;
+		StyledButton d = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Debug Room", 6) {
+			@Override protected void onClick() { ShatteredPixelDungeon.scene().addToFront(new WndMultiplayer(true)); }
+		};
+		d.setRect(getCommonInsets().left + 2, getCommonInsets().top + 2, 52, 15);
+		align(d);
+		add(d);
+		spdcoop$debug = d;
 		String notice = NetGame.takeNotice();
 		if (notice != null) addToFront(new WndMessage(notice));
 		// The game's congratulations after a first win were there before the button, and belong over it.
@@ -53,6 +65,10 @@ abstract class TitleSceneMixin extends PixelScene {
 		if (spdcoop$multiplayer != null) {
 			spdcoop$multiplayer.enable(alpha != 0);
 			spdcoop$multiplayer.alpha(alpha);
+		}
+		if (spdcoop$debug != null) {
+			spdcoop$debug.enable(alpha != 0);
+			spdcoop$debug.alpha(alpha);
 		}
 	}
 }
