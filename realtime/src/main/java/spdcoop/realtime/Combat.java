@@ -280,8 +280,10 @@ public final class Combat {
 			((RtChar) m).spdcoop$spend(wait * timeScale(m));
 			return true;
 		}
+		float before = ((RtActor) m).spdcoop$rtTime();
 		boolean result = attack.getAsBoolean();
-		float cooldown = enemyCooldown(m);
+		// What takes longer than an attack keeps its time. An evil eye charges for two, which is the time to get out of its way.
+		float cooldown = Math.max(enemyCooldown(m), ((RtActor) m).spdcoop$rtTime() - before);
 		gate.attacked(world, beat ? ((RtMob) m).spdcoop$beat().end(world, cooldown) - world : cooldown);
 		return result;
 	}
