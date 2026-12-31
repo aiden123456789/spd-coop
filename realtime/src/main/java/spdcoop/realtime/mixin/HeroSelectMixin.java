@@ -27,21 +27,16 @@ abstract class HeroSelectMixin extends PixelScene {
 
 	@Inject(method = "create", at = @At("TAIL"))
 	private void spdcoop$offer(CallbackInfo ci) {
-		float high = DifficultyButton.HEIGHT, both = LivesButton.WIDTH;
-		if (Settings.realTime()) {
-			spdcoop$difficulty = new DifficultyButton();
-			both += DifficultyButton.WIDTH + 1;
-		}
+		float high = DifficultyButton.HEIGHT, both = DifficultyButton.WIDTH + 1 + LivesButton.WIDTH;
+		spdcoop$difficulty = new DifficultyButton();
 		spdcoop$lives = new LivesButton();
 		// Wide screens: the end of the start row. Tall ones: in the middle, over the start button.
 		float x = landscape() ? btnOptions.right() + 1 : (Camera.main.width - both) / 2f;
 		float y = landscape() ? btnOptions.top() : btnOptions.top() - high - 6;
-		if (spdcoop$difficulty != null) {
-			spdcoop$difficulty.setRect(x, y, DifficultyButton.WIDTH, high);
-			align(spdcoop$difficulty);
-			add(spdcoop$difficulty);
-			x += DifficultyButton.WIDTH + 1;
-		}
+		spdcoop$difficulty.setRect(x, y, DifficultyButton.WIDTH, high);
+		align(spdcoop$difficulty);
+		add(spdcoop$difficulty);
+		x += DifficultyButton.WIDTH + 1;
 		spdcoop$lives.setRect(x, y, LivesButton.WIDTH, high);
 		align(spdcoop$lives);
 		add(spdcoop$lives);

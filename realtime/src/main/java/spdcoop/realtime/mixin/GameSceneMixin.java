@@ -152,16 +152,14 @@ public abstract class GameSceneMixin extends PixelScene {
 	private void spdcoop$start(CallbackInfo ci) {
 		add(new LivesNote());
 		Lives.shown();
-		boolean on = Settings.realTime() || RealTime.replica != null;
-		if (on && actorThread != null && actorThread.isAlive()) GameScene.endActorThread();
-		RealTime.start(on);
-		if (on) WarmUp.begin();
+		if (actorThread != null && actorThread.isAlive()) GameScene.endActorThread();
+		RealTime.start(true);
+		WarmUp.begin();
 
 		spdcoop$modeButton = new AttackModeButton();
 		spdcoop$modeButton.camera = uiCamera;
 		// Below the menu, 21 high; the enemy count that used to sit here now goes under this button (MenuPaneMixin).
 		spdcoop$modeButton.setRect(menu.left(), menu.top() + 22, AttackModeButton.WIDTH, AttackModeButton.HEIGHT);
-		spdcoop$modeButton.visible = spdcoop$modeButton.active = on;
 		add(spdcoop$modeButton);
 
 		add(new TurnTrack());

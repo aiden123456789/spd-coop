@@ -56,7 +56,6 @@ public final class RealTimeTutorial implements TutorialPart {
 		private int from, steps;
 		Walk() { super(20, "realtime-walk", "Time Goes On"); }
 
-		@Override public boolean offered() { return Settings.realTime(); }
 		@Override public String text() { return "Walk around with " + Buttons.moving() + ". Everything else moves at the same time, even while you stand still."; }
 
 		@Override
@@ -78,7 +77,6 @@ public final class RealTimeTutorial implements TutorialPart {
 		private Char rat;
 		Fight() { super(30, "realtime-fight", "Fighting"); }
 
-		@Override public boolean offered() { return Settings.realTime(); }
 		@Override public String text() { return "When the rat is beside you, " + attack() + ". In _Auto_ you only strike the first blow. After that your weapon swings by itself for as long as the rat is in reach."; }
 
 		@Override
@@ -96,7 +94,6 @@ public final class RealTimeTutorial implements TutorialPart {
 		private int health, hits;
 		Modes() { super(40, "realtime-modes", "Auto And Manual"); }
 
-		@Override public boolean offered() { return Settings.realTime(); }
 
 		@Override
 		public String text() {
@@ -181,7 +178,7 @@ public final class RealTimeTutorial implements TutorialPart {
 	public List<GuidePage> pages() {
 		return List.of(
 				new GuidePage("Real Time", ItemSpriteSheet.ARTIFACT_HOURGLASS, () -> "The dungeon runs on a clock. What took a turn before takes about a second now, for you and for everyone else, whether you do something or not.\n\n"
-						+ "While a window such as the bag is open, time stands still when you play alone. You can change that, or switch real time off, in the _Gameplay Settings_."),
+						+ "While a window such as the bag is open, time stands still when you play alone. You can change that in the _Gameplay Settings_."),
 				new GuidePage("Auto And Manual", ItemSpriteSheet.SHORTSWORD, () -> "In _Auto_ you strike the first blow, and then your weapon swings by itself while that enemy is in reach. In _Manual_ it only does when you " + attack().replace("click on it", "click on an enemy")
 						+ ". To switch, " + modeKey() + ".\n\nThe bar on the _Auto_ button fills until you can strike again. Items and abilities are always up to you."),
 				new GuidePage("Reading A Fight", ItemSpriteSheet.SOMETHING, () -> "The list beside the dungeon shows who acts next, and the bar over your hero how long your own move takes. "

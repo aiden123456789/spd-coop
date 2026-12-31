@@ -33,7 +33,7 @@ public final class GameplayTab extends Component {
 
 	private RenderedTextBlock title, note;
 	private ColorBlock line;
-	private CheckBox realTime, pause, tile;
+	private CheckBox pause, tile;
 	private Choice difficulty, lives, turns, timer;
 	private OptionSlider opacity;
 	private Heading fight, mods;
@@ -61,13 +61,7 @@ public final class GameplayTab extends Component {
 		if (t == null) return; // without the real-time mod there is nothing to choose
 		GameRules rules = GameRules.get();
 		boolean alone = rules.role() == GameRules.Role.ALONE;
-		if (alone) {
-			add(realTime = box("Real Time", t.realTime(), on -> {
-				t.setRealTime(on);
-				usable(on);
-			}));
-			add(pause = box("Pause In Menus", t.pauseInMenus(), t::setPauseInMenus));
-		}
+		if (alone) add(pause = box("Pause In Menus", t.pauseInMenus(), t::setPauseInMenus));
 		if (rules.role() == GameRules.Role.JOINED) {
 			add(note = PixelScene.renderTextBlock("The host sets the game's rules.", 6));
 			note.hardlight(0x888888);
@@ -97,16 +91,6 @@ public final class GameplayTab extends Component {
 		opacity.setSelectedValue(Math.round(t.timerOpacity() / 10f));
 		Rows.small(opacity);
 		add(tile = box("Blue Target Tile", t.targetTile(), t::setTargetTile));
-		if (alone) usable(t.realTime());
-	}
-
-	/** Turn-based play has none of the rest. */
-	private void usable(boolean on) {
-		pause.enable(on);
-		difficulty.enable(on);
-		turns.enable(on);
-		timer.enable(on);
-		opacity.enable(on);
 	}
 
 	private static CheckBox box(String name, boolean on, Consumer<Boolean> change) {
@@ -129,7 +113,7 @@ public final class GameplayTab extends Component {
 			PixelScene.align(note);
 			r.space(note.height() + 4);
 		}
-		r.row(realTime, pause).row(difficulty, lives).row(fight).row(turns).row(timer).row(opacity, tile).row(mods).row(modsButton, checkUpdates).row(tutorial, tips);
+		r.row(difficulty, lives).row(pause).row(fight).row(turns).row(timer).row(opacity, tile).row(mods).row(modsButton, checkUpdates).row(tutorial, tips);
 		height = r.bottom();
 	}
 }

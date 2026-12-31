@@ -1181,6 +1181,14 @@ Not checked: two computers, the firewall prompt.
 - `Players` (api) are the heroes of the floor, for mods that do not know the server.
 - Checks: `shop` with four players, new; `ShopkeeperCheck` +1. Not seen in a window.
 
+## Always real time, and the spellbook counts, 2026-12-31
+
+- The Real Time box is gone from the Gameplay Settings. With the real-time mod the game always runs in real time, also for who had it switched off:
+  the old setting is not read any more. Auto and Manual attacks and Pause In Menus are as they were.
+- Reading from the Unstable Spellbook counts as using the scroll it gives, also a stronger one it was given a scroll for (`SpellbookReadsMixin`).
+  So Recall Inscription brings back the last one, for the usual charges and within the usual time. Every other talent about used scrolls goes by it too.
+- Checks: `HolyCheck` +1, which fails without the change. The settings page was not seen in a window.
+
 ## What is left
 
 - Phase 5: five people playing a run to its end. Playable monsters become a mod of their own, later.
