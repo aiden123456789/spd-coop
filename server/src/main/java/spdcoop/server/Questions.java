@@ -33,7 +33,7 @@ final class Questions implements Stage.Asker {
 	/** How long a player has. The floor keeps running, so a slow answer hurts nobody else. */
 	static final long TIMEOUT_MS = 120_000;
 	/** The same while time stands still for others too. */
-	private static final long STILL_MS = 15_000;
+	private static final long STILL_MS = 5_000;
 
 	/** Which item the rules are using, and who uses it: one of each for the whole game. */
 	private static final Field[] CONTEXT = {field(Item.class, "curUser"), field(Item.class, "curItem"),

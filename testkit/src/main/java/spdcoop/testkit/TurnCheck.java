@@ -110,6 +110,7 @@ final class TurnCheck {
 		c.unfreezes();
 		c.comboSlots();
 		c.readied();
+		c.weaponSlots();
 		c.trinity();
 		c.acts();
 		c.heldKey();
@@ -499,6 +500,9 @@ final class TurnCheck {
 		hero.belongings.secondWep = second;
 		AbilityChoice.choose(hero, "EXTRA_1", second);
 		boolean usual = other && own && !AbilityChoice.made(hero) && ClassItem.onButton(hero) == shield && ClassItem.onButton(hero, "EXTRA_1") == second;
+		Sword swapped = new Sword();
+		hero.belongings.secondWep = swapped;
+		usual &= ClassItem.onButton(hero, "EXTRA_1") == swapped;
 		AbilityChoice.choose(hero, "EXTRA_1", null);
 		hero.belongings.secondWep = null;
 		ClassButton.press();
@@ -523,7 +527,7 @@ final class TurnCheck {
 		ClassButton.press();
 		run(1);
 		Stage.asker = before;
-		boolean asks = asked[0] == 1 && ClassItem.aimed(sword) && ClassItem.atEnemies(sword);
+		boolean asks = asked[0] == 0 && !ClassItem.aimed(sword) && rat.HP < health;
 		boolean spent = hero.buff(MeleeWeapon.Charger.class).charges < 2;
 		boolean blade = !ClassItem.atEnemies(new Dagger()) && ClassItem.aimed(new Dagger());
 		boolean walks = walks();
@@ -532,6 +536,49 @@ final class TurnCheck {
 		hero.heroClass = HeroClass.WARRIOR;
 		r.check("the ability button of a duelist uses her weapon, unless she puts something else there", usual && guards && asks && spent && blade && walks && bare,
 				usual + " " + guards + " " + asks + " " + spent + " (" + health + " to " + rat.HP + ") " + blade + " " + bare);
+	}
+
+	/** Her weapon in a quickslot stands for whatever she holds in that hand. */
+	private void weaponSlots() {
+		open();
+		hero.heroClass = HeroClass.DUELIST;
+		hero.subClass = HeroSubClass.CHAMPION;
+		hero.STR = 30;
+		Rapier rapier = new Rapier();
+		Dagger dagger = new Dagger();
+		hero.belongings.weapon = rapier;
+		hero.belongings.secondWep = dagger;
+		rapier.activate(hero);
+		run(1.5f);
+		hero.buff(MeleeWeapon.Charger.class).charges = 5;
+		SpellSlots.put(3, (KitSlot) AbilitySlot.of(hero, rapier));
+		SpellSlots.put(4, (KitSlot) AbilitySlot.of(hero, dagger));
+		Item first = Dungeon.quickslot.getItem(3), second = Dungeon.quickslot.getItem(4);
+		boolean there = first instanceof AbilitySlot && second instanceof AbilitySlot && first.image == rapier.image && second.image == dagger.image && AbilitySlot.of(hero, new Rapier()) == null;
+		first.execute(hero);
+		boolean lunge = Readied.is(hero);
+		first.execute(hero);
+		boolean off = !Readied.is(hero);
+		RoundShield shield = new RoundShield();
+		hero.belongings.weapon = shield;
+		SpellSlots.frame();
+		boolean new1 = Dungeon.quickslot.getItem(3) == first && first.image == shield.image;
+		first.execute(hero);
+		run(0.5f);
+		boolean guards = hero.buff(RoundShield.GuardTracker.class) != null;
+		run(2);
+		hero.belongings.weapon = null;
+		int charges = hero.buff(MeleeWeapon.Charger.class).charges;
+		first.execute(hero);
+		SpellSlots.frame();
+		boolean none = first.image != shield.image && hero.buff(MeleeWeapon.Charger.class).charges == charges && first.status() == null;
+		SpellSlots.forget(3);
+		SpellSlots.forget(4);
+		hero.belongings.secondWep = null;
+		hero.subClass = HeroSubClass.NONE;
+		hero.heroClass = HeroClass.WARRIOR;
+		SpellSlots.frame();
+		r.check("a duelist's weapon in a quickslot is whatever she holds", there && lunge && off && new1 && guards && none, there + " " + lunge + " " + off + " " + new1 + " " + guards + " " + none);
 	}
 
 	/** What needs no aiming is held ready until somebody comes into its reach. Everything else locks on to those in reach only. */

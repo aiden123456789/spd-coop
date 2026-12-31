@@ -92,6 +92,7 @@ public final class HeadlessMain {
 		part("shop", () -> FallCheck.run(HeadlessMain::check, ShopFightCheck::play));
 		part("scaling", () -> FallCheck.run(HeadlessMain::check, ScaleCheck::play));
 		part("duel", () -> DuelCheck.run(HeadlessMain::check));
+		part("crowd", () -> CrowdCheck.run(HeadlessMain::check));
 		part("debug", () -> DebugCheck.run(HeadlessMain::check));
 		part("public", () -> FallCheck.run(HeadlessMain::check, PublicCheck::play));
 		part("effects", () -> FallCheck.run(HeadlessMain::check, FxCheck::play));

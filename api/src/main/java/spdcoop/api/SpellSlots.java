@@ -34,7 +34,7 @@ public final class SpellSlots {
 
 	/** Lets the player pick what goes into this slot. {@code item} does it for an item. */
 	public static void pick(int slot, Runnable item) {
-		if (choice == null || !AbilitySlot.able(Dungeon.hero)) item.run();
+		if (choice == null || AbilitySlot.all(Dungeon.hero).isEmpty()) item.run();
 		else choice.ask(slot, item);
 	}
 
@@ -98,7 +98,9 @@ public final class SpellSlots {
 	 * What else was there moves on to the next free slot. Whatever the player does with the slots afterwards stays.
 	 */
 	private static void begin(Hero h) {
-		if (h.heroClass != HeroClass.CLERIC || h.lvl > 1 || run().equals(began)) return;
+		if (h.lvl > 1 || run().equals(began)) return;
+		if (h.heroClass == HeroClass.DUELIST) weapon(h);
+		if (h.heroClass != HeroClass.CLERIC) return;
 		HolyTome tome = SpellSlot.tome(h);
 		if (tome == null) return; // in a network game the bag may still be on its way
 		began = run();
@@ -118,6 +120,15 @@ public final class SpellSlots {
 		}
 		for (int i = first.size(); i < QuickSlot.SIZE && !others.isEmpty(); i++) if (Dungeon.quickslot.getItem(i) == null) Dungeon.quickslot.setSlot(i, others.remove(0));
 		Item.updateQuickslot();
+	}
+
+	/** A duelist who sets out has her weapon in a slot. It is for whatever weapon she takes in hand later as well. */
+	private static void weapon(Hero h) {
+		int at = h.belongings.weapon == null ? -1 : Dungeon.quickslot.getSlot(h.belongings.weapon);
+		AbilitySlot hers = at < 0 ? null : AbilitySlot.of(h, h.belongings.weapon);
+		if (hers == null) return;
+		began = run();
+		if (all().stream().noneMatch(s -> s.startsWith(began))) put(at, hers);
 	}
 
 	private static Map<Integer, Item> wanted() {

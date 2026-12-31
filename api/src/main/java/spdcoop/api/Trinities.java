@@ -44,11 +44,11 @@ public final class Trinities {
 
 	private Trinities() {}
 
-	public static boolean is(ClericSpell s) { return FORMS.contains(s); }
+	public static boolean is(ClericSpell s) { return s != null && FORMS.contains(s); }
 
 	/** What this hero has assigned to that form, or null. */
 	public static Bundlable held(Hero h, ClericSpell s) {
-		int i = FORMS.indexOf(s);
+		int i = s == null ? -1 : FORMS.indexOf(s);
 		if (i < 0 || h == null || !(h.armorAbility instanceof Trinity t)) return null;
 		return parts == null ? null : parts.held(t, i);
 	}

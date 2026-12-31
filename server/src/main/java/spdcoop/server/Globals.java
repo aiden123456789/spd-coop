@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import spdcoop.realtime.RtActor;
+import spdcoop.realtime.RtMob;
 
 /**
  * One room's share of the game's mutable static state. A room installs its share before a step
@@ -111,6 +112,7 @@ public final class Globals {
 	 */
 	static void take(Char c) {
 		if (!((HashSet<Actor>) read(ALL, null)).contains(c)) return;
+		moved(c, -Actor.now());
 		c.clearTime();
 		List<Actor> parts = new ArrayList<>(c.buffs());
 		parts.add(c);
@@ -120,6 +122,16 @@ public final class Globals {
 			((RtActor) a).spdcoop$parked(false);
 		}
 		((HashSet<Char>) read(CHARS, null)).remove(c);
+	}
+
+	/** An enemy or ally from another floor has joined the queue here: its own times count from this floor's clock now, as those of the game do. */
+	static void arrived(Char c) { moved(c, Actor.now()); }
+
+	private static void moved(Char c, float by) {
+		if (!(c instanceof RtMob m)) return;
+		m.spdcoop$turn().clear();
+		m.spdcoop$gate().move(by);
+		m.spdcoop$lastTurn(m.spdcoop$lastTurn() + by);
 	}
 
 	/** Sets the current floor's clock. For a window that shows a floor it does not run. */

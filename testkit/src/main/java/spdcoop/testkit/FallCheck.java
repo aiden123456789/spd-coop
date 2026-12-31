@@ -110,7 +110,7 @@ final class FallCheck {
 
 	boolean until(int beats, BooleanSupplier done) throws IOException, InterruptedException {
 		for (int i = 0; i < beats; i++) {
-			if (i % 80 == 79) for (NetCheck.Client c : clients) if (!c.conn.closed()) c.send(new Messages.Ping(now));
+			if (now / 25 % 80 == 79) for (NetCheck.Client c : clients) if (!c.conn.closed()) c.send(new Messages.Ping(now));
 			server.beat(now += 25);
 			for (NetCheck.Client c : clients) c.read();
 			if (done.getAsBoolean()) return true;

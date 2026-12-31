@@ -45,6 +45,8 @@ public final class StepAim {
 	private static int at;
 	private static boolean stays, walks, beside, within;
 	private static boolean[] open;
+	/** How long the player has, in words, if friends have to wait for it. */
+	private static String limit = "";
 
 	private StepAim() {}
 
@@ -60,7 +62,10 @@ public final class StepAim {
 	public static CellSelector.Listener askWithin(CellSelector.Listener l, int tiles) { return ask(l, WITHIN + tiles); }
 
 	private static CellSelector.Listener ask(CellSelector.Listener l, int code) {
-		if (host == null) return begin(l, code);
+		if (host == null) {
+			limit = "";
+			return begin(l, code);
+		}
 		asked = l;
 		asks = code;
 		return l;
@@ -81,6 +86,7 @@ public final class StepAim {
 		if (h == null) return false;
 		if (i instanceof SpellSlot s) return s.spell instanceof Flash;
 		if (i instanceof HolyTome) return within;
+		if (i instanceof AbilitySlot a) return steps(a.weapon()) > 0;
 		return i instanceof ClassArmor ? h.armorAbility instanceof SmokeBomb || h.armorAbility instanceof Feint : h.heroClass == HeroClass.DUELIST && steps(i) > 0;
 	}
 
@@ -90,7 +96,12 @@ public final class StepAim {
 	// ---- the window
 
 	/** The same from what a host has said. */
-	public static CellSelector.Listener begin(CellSelector.Listener l, int code) {
+	public static CellSelector.Listener begin(CellSelector.Listener l, int code, int seconds) {
+		limit = seconds < 30 && code >= CODE ? " (" + seconds + " seconds)" : "";
+		return begin(l, code);
+	}
+
+	private static CellSelector.Listener begin(CellSelector.Listener l, int code) {
 		beside = code < CODE;
 		within = code >= WITHIN;
 		if (within) return begin(l, code - WITHIN, false);
@@ -116,7 +127,7 @@ public final class StepAim {
 				// The rules may have said no. A host's answer takes a moment, and until then the hero stays where they are going.
 				if (cell != null && HeroControls.get() != null && !HeroControls.get().hosted()) home();
 			}
-			@Override public String prompt() { return beside ? "Move to a tile next to you to feint" : "Time stands still. Walk to a place and press again, or click one"; }
+			@Override public String prompt() { return beside ? "Move to a tile next to you to feint" : "Time stands still. Walk to a place and press again, or click one" + limit; }
 		};
 	}
 

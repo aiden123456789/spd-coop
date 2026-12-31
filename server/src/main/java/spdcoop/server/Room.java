@@ -32,6 +32,7 @@ import java.util.Collection;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 import java.util.WeakHashMap;
 import spdcoop.api.Players;
@@ -267,6 +268,7 @@ public final class Room {
 				m.pos = freeCell(at);
 				level.mobs.add(m);
 				Actor.add(m);
+				Globals.arrived(m);
 			}
 			Stands.standIns(level);
 			if (h.isAlive()) settle(h);
@@ -364,9 +366,13 @@ public final class Room {
 				// It clears the floor's list of creatures, which in solo play nothing else holds yet.
 				for (Char c : new ArrayList<>(Actor.chars())) if (c instanceof Mob m && !level.mobs.contains(m)) Actor.remove(m);
 			}
+			Set<Mob> here = new HashSet<>(level.mobs);
 			Mob.restoreAllies(level, h.pos);
 			Actor.add(h);
-			for (Mob m : level.mobs) Actor.add(m);
+			for (Mob m : level.mobs) {
+				Actor.add(m);
+				if (!here.contains(m)) Globals.arrived(m);
+			}
 			Stands.standIns(level);
 			if (trip.fall()) Buff.affect(h, Chasm.Falling.class);
 			settle(h);

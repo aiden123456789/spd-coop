@@ -9,6 +9,7 @@ public interface KitSlot {
 	String id();
 	/** Whether this hero can do that at all. */
 	boolean has(Hero h);
+	/** Null if it looks like the item it is. */
 	HeroIcon icon();
 	/** Called every frame while it is in a slot. Returns whether it looks different now. */
 	default boolean changed(Hero h) { return false; }

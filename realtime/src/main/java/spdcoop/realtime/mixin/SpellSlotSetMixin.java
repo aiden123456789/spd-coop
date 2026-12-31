@@ -12,6 +12,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import spdcoop.api.AbilitySlot;
 import spdcoop.api.SpellSlots;
 import spdcoop.realtime.ui.WndSpellSlot;
 
@@ -31,6 +32,12 @@ abstract class SpellSlotSetMixin {
 	private static void spdcoop$which(int slot, Item item, CallbackInfo ci) {
 		if (item instanceof HolyTome && !WndSpellSlot.whole && SpellSlots.reads(Dungeon.hero)) {
 			SpellSlots.pages.show(slot, item);
+			ci.cancel();
+			return;
+		}
+		AbilitySlot hers = AbilitySlot.of(Dungeon.hero, item); // the weapon in her hand stands for any that she will hold there
+		if (hers != null) {
+			SpellSlots.put(slot, hers);
 			ci.cancel();
 			return;
 		}

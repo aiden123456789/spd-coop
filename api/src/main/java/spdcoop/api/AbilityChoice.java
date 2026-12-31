@@ -1,5 +1,6 @@
 package spdcoop.api;
 
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
@@ -32,6 +33,9 @@ public final class AbilityChoice {
 
 	/** Whether the ability of the subclass has been put on it. */
 	public static boolean own(Hero h, String button) { return name(h, button).equals(OWN); }
+	/** Stand for the weapon a duelist holds, whichever that is, and for a champion's second one. */
+	private static final String FIRST = "*1", SECOND = "*2";
+
 	public static void chooseOwn(Hero h, String button) { put(h, button, OWN); }
 
 	/** Whether they have put something on it, even if none of that is left. */
@@ -44,6 +48,8 @@ public final class AbilityChoice {
 	public static Item item(Hero h, String button) {
 		String name = name(h, button);
 		if (name.isEmpty() || name.equals(OWN)) return null;
+		if (name.equals(FIRST)) return h.belongings.weapon();
+		if (name.equals(SECOND)) return h.belongings.secondWep();
 		Item found = null;
 		for (Item i : h.belongings) {
 			if (!i.getClass().getName().equals(name) || i.quantity() <= 0 || h.belongings.lostInventory() && !i.keptThroughLostInventory()) continue;
@@ -58,7 +64,8 @@ public final class AbilityChoice {
 
 	public static void choose(Hero h, String button, Item item) {
 		picked.put(button, item);
-		put(h, button, item == null ? null : item.getClass().getName());
+		boolean hers = h != null && h.heroClass == HeroClass.DUELIST && item != null;
+		put(h, button, item == null ? null : hers && item == h.belongings.weapon() ? FIRST : hers && item == h.belongings.secondWep() ? SECOND : item.getClass().getName());
 	}
 
 	private static void put(Hero h, String button, String what) {

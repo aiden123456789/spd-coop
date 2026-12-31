@@ -17,6 +17,7 @@ abstract class SpellSlotIconMixin {
 		if (!(item instanceof KitSlot s)) return;
 		ItemSprite self = (ItemSprite) (Object) this;
 		HeroIcon icon = s.icon();
+		if (icon == null) return;
 		self.texture = icon.texture;
 		self.frame(icon.frame());
 		self.rm = icon.rm;

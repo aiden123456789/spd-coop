@@ -219,6 +219,7 @@ public final class RealTime {
 	 * whose next attack stayed at the old time would stand still until the clock is there again.
 	 */
 	private static void resetClocks(List<Hero> all, float by) {
+		if (Float.isNaN(by)) by = 0; // a floor that has not run yet: nothing here counts from an earlier time. Without this no enemy who was there from the start would ever strike
 		for (Hero h : all) ((RtHero) h).spdcoop$resetClocks();
 		for (Actor a : ActorStatics.spdcoop$rtAll()) {
 			if (!(a instanceof RtMob m)) continue;

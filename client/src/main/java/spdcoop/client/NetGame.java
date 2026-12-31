@@ -915,7 +915,7 @@ public final class NetGame {
 				@Override public String prompt() { return q.prompt(); }
 			};
 			int whom = q.usable().isEmpty() ? 0 : q.usable().get(0);
-			GameScene.selectCell(whom == 0 ? l : whom >= Range.CODE ? Range.ask(l, whom) : whom >= StepAim.BESIDE ? StepAim.begin(l, whom) : Friends.ask(l, Friends.Aim.of(whom)));
+			GameScene.selectCell(whom == 0 ? l : whom >= Range.CODE ? Range.ask(l, whom) : whom >= StepAim.BESIDE ? StepAim.begin(l, whom, q.timeoutMs() / 1000) : Friends.ask(l, Friends.Aim.of(whom)));
 		} else if (q.kind() == Messages.Question.KIND_ITEM) {
 			asking = GameScene.selectItem(new WndBag.ItemSelector() {
 				@Override public String textPrompt() { return q.prompt(); }

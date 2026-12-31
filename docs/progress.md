@@ -1265,7 +1265,7 @@ Every ability and talent below was run four ways: friend far away, friend beside
   Back cancels, at no cost.
 - Smoke Bomb goes anywhere in view, not only 6 tiles (`SmokeBombMixin`). Sneak goes as far as the weapon says: 3 (assassin's blade), 4 (dirk), 5 (dagger).
 - **Feint** locks on to nobody either, and the next tile beside her that she moves to, or clicks, is the one. Time goes on. The stick does not feint into traps and pits; a click does.
-- In multiplayer time stops for the whole floor, as with the hourglass. With a friend there it is called off after 15 seconds (`Questions`), so that nobody can hold up others for longer.
+- In multiplayer time stops for the whole floor, as with the hourglass. With a friend there it is called off after 5 seconds, at no cost, and the prompt says so (`Questions`), so that nobody can hold up others for longer.
 - A host says how something is aimed in `Question.usable`: 99 for Feint, and from 100 on the number of steps.
 - **The duelist's ability button** can be changed like anybody's: hold it and pick an item, her second weapon too. It begins with the ability of the weapon in her hand, and picking that weapon goes back to it.
   Whoever has a subclass with an ability (freerunner, monk, gladiator and so on) is first asked whether the button is for that or for an item, on every ability button. So it can move to an extra one.
@@ -1300,11 +1300,19 @@ Every ability and talent below was run four ways: friend far away, friend beside
 - **Flash** is aimed like a Smoke Bomb: time stands still, walk there and press again, or click. It goes as far as before.
 - **Reach** (`Range`): what only goes so far locks on to nobody further away: a duelist's weapon abilities, Challenge, Smite, a gladiator's moves, an assassin's blink, a monk's kick, the thief's armband.
   A monk's Dash, which needs an empty tile, locks on to nobody. Lay on Hands went for friends right beside the cleric only already. A host sends numbers from 10000 on for it.
-- **Held ready** (`Readied`): a duelist's Lunge, Spike, Harvest, Heavy Blow and Combo Strike are not aimed any more. Pressed, they wait for the first enemy who comes into reach and hit them,
+- **Held ready** (`Readied`): every ability of a duelist's weapon that hits somebody (lunge, spike, harvest, heavy blow, cleave, combo strike and the others) and a monk's flurry and kick are not aimed any more. Pressed, they wait for the first enemy who comes into reach and hit them,
   at once if there is somebody. A Combo Strike waits until she has hit somebody. She can walk and fight meanwhile. Pressed again it is called off, and it costs nothing until it hits.
 - Whoever has pressed an ability in a quickslot that then asked for no target can use it again after 2 seconds; the crosshair used to stay.
 - Gripping and flashing traps stay armed after they went off. That is how the original has them, and was not changed.
 - Checks: `TurnCheck.readied` and `trinity`, `ClassCheck.places`. Not tried in a real window.
+
+### Enemies that never struck again, and weapons in quickslots, 2026-12-31 (branch `stop-and-walk`)
+
+- **Enemies who stand there for ever:** the time of an enemy's next blow became "not a number" when a floor ran for the first time (`RealTime.resetClocks`), so whoever was on it from the start could come close and never strike.
+  It also hit enemies who changed floors. Their own times now go along with them (`Globals.take`, `arrived`).
+- **A duelist's weapon in a quickslot** stands for whatever she holds in that hand, and a champion's second weapon has a slot of its own (`AbilitySlot`). With nothing there it cannot be used.
+  A new duelist begins with it. An ability button that was given a weapon she holds follows the hand as well.
+- Check `crowd`: every class with each subclass and hero ability, in a crowd with a friend, uses everything at random. Nobody may get stuck and no rule may break. `TurnCheck.weaponSlots`.
 
 ## What is left
 

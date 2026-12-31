@@ -1,7 +1,5 @@
 package spdcoop.api;
 
-import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.WarScythe;
-import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Sickle;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Gauntlet;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Gloves;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Sai;
@@ -14,11 +12,6 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
 import com.shatteredpixel.shatteredpixeldungeon.items.KindOfWeapon;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.Weapon;
-import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Mace;
-import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.HandAxe;
-import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.BattleAxe;
-import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.WarHammer;
-import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Cudgel;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Glaive;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Katana;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MeleeWeapon;
@@ -56,15 +49,8 @@ public final class Range {
 		return code(w instanceof Rapier || w instanceof Katana ? LUNGE : w instanceof Spear || w instanceof Glaive ? SPIKE : REACH, w == h.belongings.secondWep() ? 1 : 0);
 	}
 
-	/** Whether that one is not aimed at all, but held ready for whoever comes into its reach: a lunge, a spike, a combo strike, a harvest and a heavy blow. */
-	public static boolean held(Item i) {
-		return i instanceof Rapier || i instanceof Katana || i instanceof Spear || i instanceof Glaive || strikes(i) || i instanceof Sickle || i instanceof WarScythe || blows(i);
-	}
-
-	/** A heavy blow. */
-	private static boolean blows(Item i) {
-		return i instanceof Mace || i instanceof HandAxe || i instanceof BattleAxe || i instanceof WarHammer || i instanceof Cudgel;
-	}
+	/** Whether that one is not aimed at all, but held ready for whoever comes into its reach. That is every ability of a weapon that hits somebody, but not a Sneak, which needs a place. */
+	public static boolean held(Item i) { return i instanceof MeleeWeapon w && w.targetingPrompt() != null && StepAim.steps(w) == 0; }
 
 	/** A combo strike, which is the stronger the more she has hit just before. */
 	public static boolean strikes(Item i) { return i instanceof Sai || i instanceof Gloves || i instanceof Gauntlet; }
