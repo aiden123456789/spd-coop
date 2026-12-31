@@ -892,8 +892,7 @@ Not checked: two computers, the firewall prompt.
 ## A cleric's spells for the whole party (2026-12-27)
 
 - Guiding light: whoever makes the next physical attack on an enemy that a cleric has lit is sure to hit, unless their weapon is too heavy. It was so for the cleric only, and a friend's blow put the light out for nothing. The enemy remembers who lit it and how good they were then (`IlluminatedMixin`), so the talent Searing Light (+3 / +5) counts for a friend's blow, and a priest's flare (level + 5) goes off for a friend's blow, wand or artifact.
-- Holy weapon and holy ward: `HolyShare.frame` puts the same effect on every hero within 5 tiles of a cleric who has it, on every beat, and takes it off when they leave or it ends. It has the cleric's time left and strength: 2 damage and 1 block, or a paladin's 6 and 3. A paladin's other spells make it longer for all.
-- What is lent never turns off a friend's own enchantment or glyph, which the spell does to a cleric who is no paladin.
+- Holy weapon and holy ward were lent to heroes nearby at first. Since 2026-12-31 they are the cleric's alone, as their descriptions say.
 - Checked without a window in `HolyCheck`. Not played with two people.
 
 ## More boss music (2026-12-27)
@@ -1210,6 +1209,23 @@ Not checked: two computers, the firewall prompt.
   after 0.1 s if nothing is in the way (`HeldWay.lost`), for keys and the stick, alone and in a network game.
 - Stairs only take a hero who was sent to them. The way to anywhere else goes around them, or over them if there is no other way (`Stairs.around`).
 - Checks: `turns` ("a held key goes on after a hit"), `qol` ("a walk to somewhere else never takes the stairs on the way").
+
+## Class abilities with several players (2026-12-31)
+
+The game has one hero, and asks "the hero" whose summon, spell or mark something is. On a host that is whoever's turn it is, or the hero nearest to a creature, so much of this went to the wrong player or to nobody.
+
+- **Whose it is.** `Owners` remembers for each ally and each effect which hero made it. `Room.heroFor` goes by that: an ally follows its own hero and has that hero's talents, and what an effect does when it ends counts for whoever put it there. An ally is saved with its owner. If the owner is not on the floor or AFK, the ally goes with the nearest hero, as before.
+- **One each.** Spirit hawk, shadow clone, ninja log, summoned elemental, earth guardian, prismatic image, a wand's wards and the ally with the Power of Many are looked for among the hero's own only (`Own...Mixin`). A creature can have the power of one cleric at a time.
+- **Which spells help other players.** Those whose original description says allies: Cleanse, Divine Intervention, Aura of Protection, Hallowed Ground, Bless, Lay on Hands, Mnemonic Prayer, Life Link. Holy Weapon and Holy Ward do not any more. A lit enemy (Guiding Light) can still be hit by everybody, which its description says too.
+- **Divine Intervention:** the shield lasts as long as the cleric who gave it is ascended and on the floor.
+- **Aura of Protection:** counts for whoever stands in it, whoever's turn it is, with the paladin's glyph (`AuraMixin`).
+- **Deathly Durability** and **Fear the Reaper** go by the rogue who set the mark.
+- **Double Mark**, alone too: the second mark was cheaper only if no time passed, which nobody can do here. It now goes to the nearest unmarked enemy in sight by itself, if there is enough charge.
+- **Feint:** the image is on the tile the duelist left. On a host it was on the one she went to.
+- **Flurry**, alone too: once a turn. It had no limit in real time.
+- **The dwarf monk** was measured too. He lands two blows a turn (0.375 s apart in a fight), never more, also after a stun and with two heroes, and parries once in 7 turns. That is the original's pace, so he is as he was.
+- Not changed: abilities that need an empty tile (Smoke Bomb, Feint, a monk's Dash, Flash) are still hard to aim with a controller.
+- Checks: `ClassCheck`, two heroes on a host without a window. Not played with two people.
 
 ## What is left
 

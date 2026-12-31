@@ -13,24 +13,19 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.RecallInscrip
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
-import com.shatteredpixel.shatteredpixeldungeon.items.armor.LeatherArmor;
-import com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Brimstone;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.Artifact;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.UnstableSpellbook;
-import com.shatteredpixel.shatteredpixeldungeon.items.weapon.enchantments.Lucky;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Greatsword;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Sword;
-import com.watabou.utils.Bundle;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import spdcoop.realtime.HolyShare;
 import spdcoop.server.Room;
 import spdcoop.server.Server;
 import spdcoop.server.Stands;
 
-/** What a cleric's holy weapon, holy ward and guiding light do for the heroes beside them. */
+/** What a cleric's guiding light does for the heroes beside them, and what holy weapon and holy ward do not. */
 final class HolyCheck {
 	private final NetCheck.Check check;
 	private final Server server = new Server();
@@ -41,7 +36,7 @@ final class HolyCheck {
 
 	static void run(NetCheck.Check check) {
 		HolyCheck c = new HolyCheck(check);
-		c.lent();
+		c.own();
 		c.light();
 		c.book();
 	}
@@ -102,82 +97,21 @@ final class HolyCheck {
 				"read " + read + ", for " + left[0] + " turns, recalled " + recalled[1]);
 	}
 
-	/** Puts the friend this many tiles from the cleric, wherever that is, and lets a moment pass. */
-	private void apart(int tiles) {
-		int w = room.level().width();
-		for (int cell = 0; cell < room.level().length(); cell++)
-			if (cell % w > 0 && room.level().distance(cleric.pos, cell) == tiles && room.level().passable[cell]) friend.pos = cell;
-		server.step();
-	}
-
-	private boolean has(Class<? extends Buff> what) { return friend.buff(what) instanceof HolyShare.Lent b && b.spdcoop$lent(); }
-	private boolean both() { return has(HolyWeapon.HolyWepBuff.class) && has(HolyWard.HolyArmBuff.class); }
-
-	private void lent() {
-		Sword sword = new Sword();
-		LeatherArmor armor = new LeatherArmor();
-		sword.enchant(new Lucky());
-		armor.inscribe(new Brimstone());
-		friend.belongings.weapon = sword;
-		friend.belongings.armor = armor;
-		apart(5);
-		boolean none = friend.buff(HolyWeapon.HolyWepBuff.class) == null;
+	/** Holy Weapon and Holy Ward say they are for the cleric, so a friend right beside them has nothing of it. */
+	private void own() {
 		room.withHero(cleric, () -> {
+			friend.pos = cleric.pos + 1;
 			HolyWeapon.INSTANCE.onCast(tome, cleric);
 			HolyWard.INSTANCE.onCast(tome, cleric);
 		});
-		server.step();
-		boolean near = both();
-		apart(6);
-		boolean far = friend.buff(HolyWeapon.HolyWepBuff.class) == null && friend.buff(HolyWard.HolyArmBuff.class) == null;
-		apart(5);
-		boolean back = both();
-		int[] weak = blow(sword, armor);
-		boolean stays = room(() -> sword.hasEnchant(Lucky.class, friend) && armor.hasGlyph(Brimstone.class, friend));
-		cleric.subClass = HeroSubClass.PALADIN;
-		server.step();
-		int[] strong = blow(sword, armor);
-		cleric.buff(HolyWeapon.HolyWepBuff.class).extend(30);
-		server.step();
-		float theirs = friend.buff(HolyWeapon.HolyWepBuff.class).cooldown(), own = cleric.buff(HolyWeapon.HolyWepBuff.class).cooldown();
-		Bundle b = new Bundle();
-		friend.buff(HolyWeapon.HolyWepBuff.class).storeInBundle(b);
-		HolyWeapon.HolyWepBuff read = new HolyWeapon.HolyWepBuff();
-		read.restoreFromBundle(b);
-		boolean kept = ((HolyShare.Lent) read).spdcoop$lent() && ((HolyShare.Lent) read).spdcoop$strong();
-		check.check("a cleric's holy weapon and ward are on everyone within 5 tiles", none && near && far && back, none + " " + near + " " + far + " " + back);
-		check.check("they are as strong as the cleric's own, and leave enchantments alone",
-				Arrays.equals(weak, new int[] {2, 9}) && Arrays.equals(strong, new int[] {6, 7}) && stays && kept, Arrays.toString(weak) + " " + Arrays.toString(strong) + " " + stays + " " + kept);
-		check.check("they last as long, also when a paladin makes them longer", own > 70 && Math.abs(own - theirs) < 0.2f, theirs + " of " + own);
-		friend.heroClass = HeroClass.CLERIC;
-		room.withHero(friend, () -> HolyWeapon.INSTANCE.onCast(tome, friend));
-		float mine = friend.buff(HolyWeapon.HolyWepBuff.class).cooldown();
-		check.check("another cleric's own spell takes the place of what was lent", !has(HolyWeapon.HolyWepBuff.class) && mine > 49 && mine < 52, "" + mine);
-		friend.heroClass = HeroClass.WARRIOR;
-		for (Hero h : room.heroes()) room.withHero(h, () -> {
-			for (Buff x : h.buffs()) if (x instanceof HolyShare.Lent) x.detach();
+		for (int i = 0; i < 10; i++) server.step();
+		check.check("a cleric's holy weapon and holy ward are theirs alone",
+				cleric.buff(HolyWeapon.HolyWepBuff.class) != null && cleric.buff(HolyWard.HolyArmBuff.class) != null
+						&& friend.buff(HolyWeapon.HolyWepBuff.class) == null && friend.buff(HolyWard.HolyArmBuff.class) == null, friend.buffs().toString());
+		room.withHero(cleric, () -> {
+			Buff.detach(cleric, HolyWeapon.HolyWepBuff.class);
+			Buff.detach(cleric, HolyWard.HolyArmBuff.class);
 		});
-		cleric.subClass = HeroSubClass.NONE;
-		server.step();
-		check.check("they end when the cleric's do", friend.buff(HolyWeapon.HolyWepBuff.class) == null && friend.buff(HolyWard.HolyArmBuff.class) == null, "");
-	}
-
-	/** What a blow of the friend's deals on top, and what is left of 10 points on the friend. */
-	private int[] blow(Sword sword, LeatherArmor armor) {
-		int[] out = new int[2];
-		room.withHero(friend, () -> {
-			rat();
-			int before = rat.HP;
-			sword.enchantment = null;
-			armor.glyph = null;
-			sword.proc(friend, rat, 0);
-			out[0] = before - rat.HP;
-			out[1] = armor.proc(rat, friend, 10);
-			sword.enchant(new Lucky());
-			armor.inscribe(new Brimstone());
-			clear();
-		});
-		return out;
 	}
 
 	private void light() {
@@ -240,16 +174,5 @@ final class HolyCheck {
 			rat.pos = friend.pos + 1;
 			com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene.add(rat);
 		});
-	}
-
-	private void clear() {
-		Actor.remove(rat);
-		room.level().mobs.remove(rat);
-	}
-
-	private boolean room(java.util.function.BooleanSupplier what) {
-		boolean[] is = new boolean[1];
-		room.withHero(friend, () -> is[0] = what.getAsBoolean());
-		return is[0];
 	}
 }

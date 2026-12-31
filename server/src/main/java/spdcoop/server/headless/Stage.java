@@ -46,6 +46,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.Map;
 import java.util.WeakHashMap;
+import spdcoop.realtime.Owners;
 import spdcoop.server.Fx;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.HeroSprite;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.RatSprite;
@@ -174,6 +175,7 @@ public final class Stage {
 
 	public static void add(Mob mob, float delay) {
 		Dungeon.level.mobs.add(mob);
+		Owners.made(mob);
 		dress(mob);
 		Actor.addDelayed(mob, (float) Math.ceil(Actor.now() + delay) - Actor.now());
 		mob.spendToWhole();

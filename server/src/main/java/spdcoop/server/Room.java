@@ -31,6 +31,7 @@ import java.util.Map;
 import java.util.WeakHashMap;
 import spdcoop.api.Players;
 import spdcoop.realtime.HeroInput;
+import spdcoop.realtime.Owners;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.RtActor;
 import spdcoop.realtime.RtHero;
@@ -215,9 +216,9 @@ public final class Room {
 		});
 	}
 
-	/** Whom an ally goes with: the ghost with whoever carries its rose, any other with the nearest hero. */
+	/** Whom an ally goes with: the ghost with whoever carries its rose, any other with its own hero. */
 	private Hero leader(Mob ally) {
-		if (ally instanceof DriedRose.GhostHero) {
+		if (ally instanceof DriedRose.GhostHero && Owners.of(ally) == null) {
 			for (Hero h : heroes) if (h.belongings.getItem(DriedRose.class) != null) return h;
 		}
 		return heroFor(ally);
@@ -690,8 +691,12 @@ public final class Room {
 	private Hero heroFor(Actor a) {
 		if (a instanceof Hero h) return h;
 		if (a instanceof Buff b && b.target instanceof Hero h) return h;
+		// An effect belongs to whoever put it there, and an ally to whoever called it.
+		Hero owner = Owners.of(a);
+		if (owner == null && a instanceof Buff b) owner = Owners.of(b.target);
+		if (owner != null && (present(owner) || a instanceof Buff)) return owner;
 		Hero best = heroes.get(0);
-		if (a instanceof Char c) {
+		if ((a instanceof Buff b ? b.target : a) instanceof Char c) {
 			for (Hero h : heroes) {
 				if (present(h) && (!present(best) || level.distance(c.pos, h.pos) < level.distance(c.pos, best.pos))) {
 					best = h;

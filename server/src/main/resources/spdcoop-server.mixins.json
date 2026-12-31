@@ -72,7 +72,23 @@
     "VaultOpenMixin",
     "VaultStayMixin",
     "WandmakerPaidMixin",
-    "WandmakerRewardMixin"
+    "WandmakerRewardMixin",
+    "AscendEndsMixin",
+    "AuraMixin",
+    "CleanseMixin",
+    "DeathMarkEndsMixin",
+    "DeathMarkOwnerMixin",
+    "OwnAllyMixin",
+    "OwnBuffMixin",
+    "OwnCloneMixin",
+    "OwnElementalMixin",
+    "OwnGuardianBlastMixin",
+    "OwnGuardianMixin",
+    "OwnHawkMixin",
+    "OwnImageMixin",
+    "OwnLogMixin",
+    "OwnPowerMixin",
+    "OwnWardsMixin"
   ],
   "injectors": {
     "defaultRequire": 1
