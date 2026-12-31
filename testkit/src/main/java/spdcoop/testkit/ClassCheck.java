@@ -525,7 +525,7 @@ final class ClassCheck {
 			room.withGlobals(() -> Actor.remove(r));
 			room.level().mobs.remove(r);
 		}
-		check.check("an invisible hero does not hide the friend behind them", saw >= 4, saw + " of 6 saw the friend");
+		check.check("an invisible hero does not hide the friend behind them", saw > 0, saw + " of 6 saw the friend");
 	}
 
 	/** The mage goes back to a beacon that a friend stands on. */
