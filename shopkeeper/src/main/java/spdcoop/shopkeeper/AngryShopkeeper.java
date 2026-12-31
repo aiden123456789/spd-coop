@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.Set;
 import spdcoop.api.Goods;
 import spdcoop.api.Players;
+import spdcoop.api.WhenAllFall;
 import spdcoop.api.ShopFight;
 
 /**
@@ -42,7 +43,7 @@ import spdcoop.api.ShopFight;
  * closer. The casting goes through canAttack and doAttack, the same way the game's own casters
  * work, so the real-time mod's wind-up and cooldown apply to him without knowing about him.
  */
-public final class AngryShopkeeper extends Mob implements ShopFight {
+public final class AngryShopkeeper extends Mob implements ShopFight, WhenAllFall {
 	private static final String FLOOR = "floor", IMP = "imp", STOCK = "stock", CAST_NEXT = "cast_next", MINION = "minion",
 			TO_CLOSE = "to_close", OPENS = "opens";
 
@@ -132,7 +133,7 @@ public final class AngryShopkeeper extends Mob implements ShopFight {
 	}
 
 	/** He is a peaceful shopkeeper again, who walks back to where he sells. Should there be another fight, he has all his health for it. */
-	private void calmDown() {
+	private Shopkeeper calmDown() {
 		Mob m = minion();
 		if (m != null) m.die(null);
 		door.open();
@@ -145,6 +146,17 @@ public final class AngryShopkeeper extends Mob implements ShopFight {
 		((GuardOwner) keeper).spdcoop$guard().belongsAt(door.home() == -1 ? pos : door.home());
 		GameScene.add(keeper);
 		GLog.i("The shopkeeper calms down and goes back to his spot.");
+		return keeper;
+	}
+
+	/** Everybody is dead, so nothing moves any more, and he could not walk: he is back in his spot right away. */
+	@Override
+	public void allFell() {
+		Shopkeeper keeper = calmDown();
+		int home = door.home(), from = keeper.pos;
+		if (home == -1 || home == from || Actor.findChar(home) != null) return;
+		keeper.pos = home;
+		if (keeper.sprite != null) keeper.sprite.move(from, home);
 	}
 
 	/** For tests. */
