@@ -157,8 +157,15 @@ public final class AbilitySlot extends Item implements KitSlot {
 
 	/** What the button for it looks like in the game, whether it can be used now or not. The moves have the color they have there. */
 	public HeroIcon picture() {
-		HeroSubClass of = Dungeon.hero.subClass;
-		HeroIcon icon = new HeroIcon(new Picture(move != null ? HeroIcon.COMBO : monk != null ? HeroIcon.MONK_ABILITIES : switch (of) {
+		HeroIcon icon = new HeroIcon(new Picture(move != null ? HeroIcon.COMBO : monk != null ? HeroIcon.MONK_ABILITIES : icon(Dungeon.hero.subClass)));
+		if (move != null) icon.hardlight(move.tintColor);
+		if (monk != null) icon.hardlight(MONK[Math.min(MONK.length, monk.energyCost()) - 1]);
+		return icon;
+	}
+
+	/** The symbol on the button of a subclass. */
+	static int icon(HeroSubClass of) {
+		return switch (of) {
 			case BERSERKER -> HeroIcon.BERSERK;
 			case GLADIATOR -> HeroIcon.COMBO;
 			case ASSASSIN -> HeroIcon.PREPARATION;
@@ -166,10 +173,7 @@ public final class AbilitySlot extends Item implements KitSlot {
 			case SNIPER -> HeroIcon.SNIPERS_MARK;
 			case MONK -> HeroIcon.MONK_ABILITIES;
 			default -> of.icon();
-		}));
-		if (move != null) icon.hardlight(move.tintColor);
-		if (monk != null) icon.hardlight(MONK[Math.min(MONK.length, monk.energyCost()) - 1]);
-		return icon;
+		};
 	}
 
 	/** The color of the button for it, as in the game. */

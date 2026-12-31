@@ -1846,6 +1846,8 @@ Measured in the same short run (title, standing, walking, ten rats, the bag) wit
   has it. Whoever stays on the floor sees smoke where she and her enemy were.
 - After a Smoke Bomb or any other jump, what was seen from the old place stayed lit in a player's window: `Dungeon.observe` only draws what is
   near anew. All of the fog is drawn again now when the hero did not just take a step (`NetGame.jumped`).
+- The ability button of every subclass that has one is always there (`ComboTag`, before only a gladiator's): grey and with its number while there is
+  nothing to use it for. In a network game it kept the last number instead of going to 0, since only the host's rules take it away (`Carried.readSelf`).
 - A time bubble ends after 7 turns of 0.75 seconds, whatever the hero does (`TimeStop`). It went by their actions, so one who stood still froze everybody
   for good. The hourglass takes a turn for each 0.75 seconds of doing nothing while friends are on the floor.
 - Death Mark locks on to enemies who have no mark yet, as long as one is in sight (`Range.unmarked`). It stayed on the last one before.

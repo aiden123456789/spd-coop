@@ -7,7 +7,11 @@ import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.QuickSlot;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Berserk;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Combo;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Momentum;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MonkEnergy;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Frost;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.LostInventory;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Belongings;
@@ -254,6 +258,9 @@ public final class Carried {
 			}
 			h.pos = pos;
 			h.HP = hp;
+			// These put themselves on the ability button as they are read, if they can be used. The game takes them off by its rules, which a window does not run.
+			if (ActionIndicator.action instanceof Momentum || ActionIndicator.action instanceof Berserk || ActionIndicator.action instanceof MonkEnergy || ActionIndicator.action instanceof Combo)
+				ActionIndicator.clearAction();
 			mergeBuffs(h, buffs, s[3]);
 		});
 		h.paralysed = s[0];
