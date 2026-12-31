@@ -16,6 +16,15 @@ import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Dagger;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.watabou.utils.PathFinder;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Eye;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Statue;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.Weapon;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Gauntlet;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Glaive;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MeleeWeapon;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Scimitar;
+import java.lang.reflect.Field;
+import java.util.List;
 import java.util.ArrayList;
 import spdcoop.api.AttackMode;
 import spdcoop.api.Difficulty;
@@ -238,6 +247,16 @@ final class PaceCheck {
 		r.check("the wait costs no food", ate <= 2, ate + " turns of hunger for a swing and a step");
 	}
 
+	private static boolean charged(Eye eye) {
+		try {
+			Field f = Eye.class.getDeclaredField("beamCharged");
+			f.setAccessible(true);
+			return f.getBoolean(eye);
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
 	/** Attacks and effects follow the same 0.75 s turn. */
 	private void attacks() {
 		StringBuilder bad = new StringBuilder();
@@ -269,6 +288,65 @@ final class PaceCheck {
 		}
 		Settings.difficulty(Difficulty.NORMAL);
 		r.check("swings and bites take turns: 0.75 s on Normal, and on Easy 1 s for the hero and 3 s for enemies", bad.length() == 0, bad.toString());
+
+		// Speeds that are no whole turns, for a hero and for a statue with the same weapon, over 60 turns.
+		StringBuilder odd = new StringBuilder();
+		for (MeleeWeapon w : new MeleeWeapon[] {new Scimitar(), new Gauntlet(), new Glaive(), new Dagger()}) for (Weapon.Augment how : Weapon.Augment.values()) {
+			int at = open(1);
+			w.identify();
+			w.augment = how;
+			hero.STR = 20;
+			hero.HP = hero.HT = 1_000_000;
+			hero.belongings.weapon = w;
+			Statue m = new Statue();
+			m.createWeapon(false);
+			try {
+				Field held = Statue.class.getDeclaredField("weapon");
+				held.setAccessible(true);
+				held.set(m, w);
+			} catch (ReflectiveOperationException e) {
+				throw new IllegalStateException(e);
+			}
+			m.HP = m.HT = 1_000_000;
+			m.pos = at + 1;
+			level.mobs.add(m);
+			Stage.dress(m);
+			Actor.add(m);
+			m.aggro(hero);
+			m.state = m.HUNTING;
+			run(1.5f);
+			click(m.pos);
+			run(1);
+			int mine = Stage.attacks(hero), its = Stage.attacks(m);
+			run(45);
+			float want = 60 / hero.attackDelay();
+			if (Math.abs(Stage.attacks(hero) - mine - want) > 1.5f || Math.abs(Stage.attacks(m) - its - want) > 1.5f)
+				odd.append(' ').append(w.getClass().getSimpleName()).append(' ').append(how).append(' ').append(Stage.attacks(hero) - mine).append(" and ").append(Stage.attacks(m) - its).append(" not ").append(want);
+		}
+		r.check("a weapon strikes as often in 60 turns as in the original, in a hero's hands and in a statue's", odd.length() == 0, odd.toString());
+
+		int near = open(1);
+		hero.HP = hero.HT = 1_000_000;
+		Eye eye = new Eye();
+		eye.HP = eye.HT = 1_000_000;
+		eye.pos = near + 1;
+		level.mobs.add(eye);
+		Stage.dress(eye);
+		Actor.add(eye);
+		eye.aggro(hero);
+		eye.state = eye.HUNTING;
+		List<Float> charges = new ArrayList<>();
+		float since = -1;
+		for (int i = 0; i < 1200; i++) {
+			run(1 / 40f);
+			boolean on = charged(eye);
+			if (on && since < 0) since = Actor.now();
+			if (!on && since >= 0) {
+				charges.add(Actor.now() - since);
+				since = -1;
+			}
+		}
+		r.check("an evil eye charges for two turns before its ray, as in the original", charges.size() >= 3 && charges.stream().allMatch(t -> Math.abs(t - 2) < 0.1f), charges.toString());
 
 		int row = open(1);
 		Buff.prolong(hero, Light.class, 20);

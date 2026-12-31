@@ -1227,6 +1227,15 @@ The game has one hero, and asks "the hero" whose summon, spell or mark something
 - Not changed: abilities that need an empty tile (Smoke Bomb, Feint, a monk's Dash, Flash) are still hard to aim with a controller.
 - Checks: `ClassCheck`, two heroes on a host without a window. Not played with two people.
 
+## Attack speeds (2026-12-31)
+
+Measured over 60 turns of a fight, against what the original's rules say:
+
+- **Heroes:** daggers, scimitars, gauntlets, sai, spears and glaives, each as they are and some with the speed or damage augment, with too little strength and with a ring of furor; thrown weapons; the spirit bow with each augment. In Auto, with attack held and with it tapped. All as in the original. One turn is 0.75 s in a fight, so a gauntlet strikes every 0.38 s and a glaive every 1.13 s.
+- **Enemies:** nearly all of them, also with Adrenaline, Slow and Chill. Monks, thieves and ripper demons strike twice a turn, statues as fast as their weapon, everybody else once. On Easy it takes three times as long.
+- **Fixed:** in a fight, an evil eye fired its ray after one turn of charging. It is two in the original. `Combat.enemyAttack` took every attack to last as long as a normal one. What takes longer now keeps its time, also Goo's charge with the Badder Bosses challenge.
+- Checks: `PaceCheck` +2. The one for the eye fails without the change.
+
 ## What is left
 
 - Phase 5: five people playing a run to its end. Playable monsters become a mod of their own, later.
