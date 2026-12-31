@@ -3,20 +3,25 @@ package spdcoop.realtime.ui;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.ui.ActionIndicator;
-import com.shatteredpixel.shatteredpixeldungeon.ui.HeroIcon;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Tag;
+import com.watabou.noosa.BitmapText;
+import com.watabou.noosa.Visual;
 import spdcoop.api.AbilitySlot;
 
 /** The ability button of the hero's subclass, as it looks at the side of the screen, to be picked instead of an item. */
 public class PickTag extends Tag {
 	private final Runnable picked;
-	private final HeroIcon icon;
+	/** The symbol, and the small number or picture in its corner, which not all have. */
+	private final Visual icon, corner;
 
 	public PickTag(Runnable picked) {
 		super(AbilitySlot.color(Dungeon.hero));
 		this.picked = picked;
-		icon = AbilitySlot.own(Dungeon.hero).picture();
+		ActionIndicator.Action a = ActionIndicator.action;
+		icon = a != null ? a.primaryVisual() : AbilitySlot.own(Dungeon.hero).picture();
 		add(icon);
+		corner = a != null ? a.secondaryVisual() : null;
+		if (corner != null) add(corner);
 		setColor(color()); // the game makes the background before it knows the color, and it is black until then
 		setSize(SIZE, SIZE);
 	}
@@ -34,6 +39,10 @@ public class PickTag extends Tag {
 		icon.x = x + (width - icon.width()) / 2 + (flipped ? -1 : 1);
 		icon.y = y + (height - icon.height()) / 2;
 		PixelScene.align(icon);
+		if (corner == null) return;
+		corner.x = corner.width() > 16 ? icon.center().x - corner.width() / 2 : icon.center().x + 8 - corner.width();
+		corner.y = icon.center().y + 8 - (corner instanceof BitmapText t ? t.baseLine() : corner.height());
+		PixelScene.align(corner);
 	}
 
 	@Override protected void onPointerDown() { brightnessWithColor(1.5f); }
