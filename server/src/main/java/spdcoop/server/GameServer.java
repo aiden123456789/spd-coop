@@ -1,5 +1,6 @@
 package spdcoop.server;
 
+import spdcoop.api.StepAim;
 import spdcoop.api.AttackMode;
 import spdcoop.realtime.Lives;
 import spdcoop.realtime.Pace;
@@ -271,6 +272,7 @@ public final class GameServer implements AutoCloseable {
 		this.file = file;
 		this.solo = solo;
 		Thrown.Party.names(this::nameOf);
+		StepAim.host = questions::still;
 		this.password = password == null ? "" : password;
 		if (GamesInProgress.selectedClass == null) GamesInProgress.selectedClass = HeroClass.WARRIOR;
 		server.start(seed);
@@ -431,6 +433,7 @@ public final class GameServer implements AutoCloseable {
 	public void stop() { stopped = true; }
 
 	@Override public void close() {
+		StepAim.host = null;
 		save();
 		listing.close();
 		socket.close();

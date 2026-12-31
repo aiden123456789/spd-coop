@@ -54,6 +54,7 @@ import spdcoop.api.AttackMode;
 import spdcoop.api.Balance;
 import spdcoop.api.Difficulty;
 import spdcoop.api.Friends;
+import spdcoop.api.StepAim;
 import spdcoop.api.GameRules;
 import spdcoop.api.HeroControl;
 import spdcoop.api.HeroControls;
@@ -572,7 +573,7 @@ public final class NetGame {
 			redecorate = false;
 			Decor.repaint(Dungeon.level);
 		}
-		if (GameSceneParts.showing()) astray.check(creatures.values(), RealTime.replicaTime);
+		if (GameSceneParts.showing() && !StepAim.active()) astray.check(creatures.values(), RealTime.replicaTime);
 		fallen(h);
 		AttackMode mode = Settings.attackMode();
 		for (int i = 0; i < slots.length; i++) {
@@ -905,7 +906,8 @@ public final class NetGame {
 				@Override public void onSelect(Integer cell) { answer(q, cell == null ? -1 : cell); }
 				@Override public String prompt() { return q.prompt(); }
 			};
-			GameScene.selectCell(q.usable().isEmpty() ? l : Friends.ask(l, Friends.Aim.of(q.usable().get(0))));
+			int whom = q.usable().isEmpty() ? 0 : q.usable().get(0);
+			GameScene.selectCell(whom == 0 ? l : whom >= StepAim.BESIDE ? StepAim.begin(l, whom) : Friends.ask(l, Friends.Aim.of(whom)));
 		} else if (q.kind() == Messages.Question.KIND_ITEM) {
 			asking = GameScene.selectItem(new WndBag.ItemSelector() {
 				@Override public String textPrompt() { return q.prompt(); }
@@ -1146,6 +1148,7 @@ public final class NetGame {
 		@Override public void rangedWheel() { RangedWheel.open(); }
 		@Override public boolean rangedAims() { return Ranged.aims(); }
 		@Override public boolean locksOn() { return Ranged.locksOn(); }
+		@Override public boolean hosted() { return true; }
 		@Override public boolean classItem(String button) { return ClassButton.press(button); }
 		@Override public void attackMode(AttackMode mode) { Settings.attackMode(mode); }
 		@Override public AttackMode attackMode() { return Settings.attackMode(); }

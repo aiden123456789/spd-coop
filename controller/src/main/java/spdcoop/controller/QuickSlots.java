@@ -1,5 +1,10 @@
 package spdcoop.controller;
 
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndOptions;
+import com.shatteredpixel.shatteredpixeldungeon.ui.ActionIndicator;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroSubClass;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
@@ -8,6 +13,7 @@ import com.shatteredpixel.shatteredpixeldungeon.ui.QuickSlotButton;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndBag;
 import spdcoop.api.AbilityChoice;
+import spdcoop.api.ClassItem;
 import spdcoop.api.SpellSlots;
 import spdcoop.controller.logic.PadAction;
 
@@ -53,10 +59,35 @@ final class QuickSlots {
 	}
 
 	/** Lets the player pick an item for the ability button. The one that is there already gives the button back its usual work. */
-	static void chooseAbility() { choose(AbilityChoice.ABILITY, "The ability button", "does what it usually does again"); }
+	static void chooseAbility(Runnable own) { choose(AbilityChoice.ABILITY, "The ability button", "does what it usually does again", own); }
 
 	/** The same for an extra ability. */
-	static void choose(PadAction extra) { choose(extra.name(), extra.title, "has nothing on it any more"); }
+	static void choose(PadAction extra, Runnable own) { choose(extra.name(), extra.title, "has nothing on it any more", own); }
+
+	/** A duelist with a subclass has two kinds of ability, and is asked which. {@code own} uses that of her subclass now. */
+	private static void choose(String button, String name, String without, Runnable own) {
+		Hero h = Dungeon.hero;
+		if (h.heroClass != HeroClass.DUELIST || h.subClass == null || h.subClass == HeroSubClass.NONE) {
+			choose(button, name, without);
+			return;
+		}
+		String title = Messages.titleCase(h.subClass.title());
+		boolean there = AbilityChoice.own(h, button);
+		GameScene.show(new WndOptions(name, "What should this button do?", "Use the " + title + " ability now", "Put an item or weapon on it", there ? "Take the " + title + " ability off it" : "Put the " + title + " ability on it") {
+			@Override protected void onSelect(int i) {
+				if (i == 0) own.run();
+				else if (i == 1) choose(button, name, without);
+				else if (there) {
+					AbilityChoice.choose(h, button, null);
+					GLog.i(name + " " + without + ".");
+				} else {
+					AbilityChoice.chooseOwn(h, button);
+					GLog.i(name + " now uses the " + title + " ability.");
+				}
+			}
+			@Override protected boolean enabled(int i) { return i != 0 || ActionIndicator.action != null; }
+		});
+	}
 
 	private static void choose(String button, String name, String without) {
 		Item now = AbilityChoice.item(Dungeon.hero, button);
@@ -66,7 +97,9 @@ final class QuickSlots {
 			@Override public boolean itemSelectable(Item item) { return item.defaultAction() != null; }
 			@Override public void onSelect(Item item) {
 				if (item == null) return;
-				boolean same = made && now != null && item.getClass() == now.getClass();
+				// Her own weapon is what the button uses anyway, and then also the next one she takes in hand.
+				boolean same = made && now != null && item.getClass() == now.getClass()
+						|| button.equals(AbilityChoice.ABILITY) && Dungeon.hero.heroClass == HeroClass.DUELIST && item == ClassItem.of(Dungeon.hero);
 				AbilityChoice.choose(Dungeon.hero, button, same ? null : item);
 				GLog.i(same ? name + " " + without + "." : name + " now uses: " + item.name() + ".");
 			}

@@ -5,6 +5,7 @@ import com.shatteredpixel.shatteredpixeldungeon.SPDAction;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.AlchemyScene;
@@ -38,6 +39,7 @@ import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import spdcoop.api.StepAim;
 import spdcoop.api.AbilityChoice;
 import spdcoop.api.AttackMode;
 import spdcoop.api.ClassItem;
@@ -556,14 +558,14 @@ final class PadDriver {
 			case HEAL, CHOOSE_HEAL, RANGED, AIM_RANGED -> control != null;
 			// While something is aimed or thrown the button goes on with that, and at once.
 			case CHOOSE_RANGED -> control != null && !aiming() && sinceRanged >= SPAM;
-			case CHOOSE_ABILITY -> !(aiming() && AbilityChoice.ABILITY.equals(aimedBy)) && !(AbilityChoice.locked(Dungeon.hero) && ActionIndicator.action == null);
+			case CHOOSE_ABILITY -> !(aiming() && AbilityChoice.ABILITY.equals(aimedBy));
 			default -> a.with() == null || a != a.with().chooses() || !a.with().extra() || !(aiming() && a.with().name().equals(aimedBy));
 		};
 	}
 
 	/**
 	 * The class ability, the item of the class, or whatever the player has put there instead. A duelist has the ability of her
-	 * weapon there for good, and what chooses the item for others is for that of her subclass.
+	 * weapon there to begin with.
 	 */
 	private void abilityButton(PadReader pad, HeroControl control) {
 		if (pad.pressed(PadAction.AIM_ABILITY)) {
@@ -572,8 +574,7 @@ final class PadDriver {
 				soon(AbilityChoice.ABILITY);
 			}
 		} else if (pad.pressed(PadAction.CHOOSE_ABILITY)) {
-			if (AbilityChoice.locked(Dungeon.hero)) classAbility();
-			else QuickSlots.chooseAbility();
+			QuickSlots.chooseAbility(this::classAbility);
 		} else if (pad.pressed(PadAction.MODE) && !putAway(PadAction.MODE, PadAction.AIM_ABILITY, AbilityChoice.ABILITY)) {
 			useAbility(control);
 		}
@@ -592,7 +593,7 @@ final class PadDriver {
 
 	/** Pressed again while its item is aimed: fires if the button is for that as well, however long ago the first press was, and otherwise puts it away. */
 	private boolean putAway(PadAction a, PadAction aims, String button) {
-		if (aiming() && button.equals(aimedBy) && !Pads.map().same(a, aims)) {
+		if (!StepAim.active() && aiming() && button.equals(aimedBy) && !Pads.map().same(a, aims)) {
 			GameScene.cancel();
 			return true;
 		}
@@ -602,18 +603,28 @@ final class PadDriver {
 	/** What this button is taking in hand is fired as soon as it can be aimed. Something that is not aimed is only used. */
 	private void soon(String button) {
 		Item item = ClassItem.onButton(Dungeon.hero, button);
-		boolean own = button.equals(AbilityChoice.ABILITY) && !AbilityChoice.made(Dungeon.hero) && ActionIndicator.action != null;
+		boolean own = ActionIndicator.action != null && (AbilityChoice.own(Dungeon.hero, button) || button.equals(AbilityChoice.ABILITY) && !AbilityChoice.made(Dungeon.hero) && !duelist());
 		if (!own && (item == null || !ClassItem.aimed(item))) return;
 		fireSoon = true;
 		aimFor = AIM_WAITS;
 	}
 
 	private void useAbility(HeroControl control) {
-		boolean item = AbilityChoice.locked(Dungeon.hero) || AbilityChoice.made(Dungeon.hero);
+		if (AbilityChoice.own(Dungeon.hero, AbilityChoice.ABILITY)) {
+			ownAbility(AbilityChoice.ABILITY);
+			return;
+		}
+		boolean item = duelist() || AbilityChoice.made(Dungeon.hero);
 		if (item && useItem(control, AbilityChoice.ABILITY) || classAbility() || !item && useItem(control, AbilityChoice.ABILITY)) return;
-		if (AbilityChoice.locked(Dungeon.hero)) GLog.i("You need a weapon in hand for that.");
-		else nothing(PadAction.CHOOSE_ABILITY, QuickSlots::chooseAbility);
+		if (duelist()) GLog.i("You need a weapon in hand for that.");
+		else nothing(PadAction.CHOOSE_ABILITY, () -> QuickSlots.chooseAbility(this::classAbility));
 	}
+
+	/** Her weapon goes before the ability of her subclass. */
+	private static boolean duelist() { return Dungeon.hero.heroClass == HeroClass.DUELIST; }
+
+	/** The ability of the subclass, put on this button by the player. */
+	private void ownAbility(String button) { if (!classAbility(button)) GLog.i("Your class ability is not ready."); }
 
 	/** Says how to put an item there, or asks for one if no button does. */
 	private static void nothing(PadAction chooses, Runnable choose) {
@@ -622,10 +633,12 @@ final class PadDriver {
 		else GLog.i("Nothing is on this button yet. " + Character.toUpperCase(how.charAt(0)) + how.substring(1) + " to choose an item.");
 	}
 
-	private boolean classAbility() {
+	private boolean classAbility() { return classAbility(AbilityChoice.ABILITY); }
+
+	private boolean classAbility(String button) {
 		if (ActionIndicator.action == null) return false;
 		GameKeys.tap(SPDAction.TAG_ACTION);
-		aimedBy = AbilityChoice.ABILITY;
+		aimedBy = button;
 		return true;
 	}
 
@@ -639,7 +652,7 @@ final class PadDriver {
 					soon(button);
 				}
 			} else if (pad.pressed(a.chooses())) {
-				QuickSlots.choose(a);
+				QuickSlots.choose(a, () -> classAbility(button));
 			} else if (pad.pressed(a) && !putAway(a, a.aims(), button)) {
 				useExtra(control, a);
 			}
@@ -647,8 +660,9 @@ final class PadDriver {
 	}
 
 	private void useExtra(HeroControl control, PadAction a) {
-		if (AbilityChoice.made(Dungeon.hero, a.name())) useItem(control, a.name());
-		else nothing(a.chooses(), () -> QuickSlots.choose(a));
+		if (AbilityChoice.own(Dungeon.hero, a.name())) ownAbility(a.name());
+		else if (AbilityChoice.made(Dungeon.hero, a.name())) useItem(control, a.name());
+		else nothing(a.chooses(), () -> QuickSlots.choose(a, () -> classAbility(a.name())));
 	}
 
 	/** Uses the item that is on the button. False if there is none. */
@@ -684,7 +698,7 @@ final class PadDriver {
 		boolean again = aims || Pads.map().same(PadAction.RANGED, PadAction.AIM_RANGED);
 		sinceRanged = 0;
 		if (aiming()) {
-			if (again) shootAimed();
+			if (again || StepAim.active()) shootAimed();
 			else GameScene.cancel();
 			return;
 		}
@@ -697,7 +711,8 @@ final class PadDriver {
 
 	/** The button that took it in hand was pressed again. A cursor has to be moved first: it begins on the hero. */
 	private void shootAimed() {
-		if (!LockOn.byHand) fire(-1);
+		if (StepAim.active()) StepAim.confirm();
+		else if (!LockOn.byHand) fire(-1);
 		else if (pointed) clickUnderCursor();
 	}
 
@@ -719,6 +734,7 @@ final class PadDriver {
 	 * original the stick only calls the shot off. It still does with no enemy in sight.
 	 */
 	private boolean pickTarget(PadReader pad) {
+		if (StepAim.active()) return false;
 		HeroControl control = HeroControls.get();
 		if (ControllerHandler.controllerActive && aiming() && !examining() && Foes.places()) {
 			pickPlace(pad);
@@ -993,7 +1009,7 @@ final class PadDriver {
 			aimed = true;
 			aimFor = 0;
 			// Whoever was thrown at may be gone by now: then it is aimed as usual.
-			if (fireSoon && !examining() && !(again && shotAt != null && !Foes.inSight(shotAt))) fire(-1);
+			if (fireSoon && !StepAim.active() && !examining() && !(again && shotAt != null && !Foes.inSight(shotAt))) fire(-1);
 			fireSoon = again = false;
 			return;
 		}
@@ -1013,6 +1029,11 @@ final class PadDriver {
 		walkedIn = true;
 		pointed = false;
 		if (!ControllerHandler.controllerActive || examining()) return;
+		if (StepAim.active()) { // the left stick walks there
+			onRow = false;
+			PadCursor.hide();
+			return;
+		}
 		Char c = Foes.best();
 		HeroControl control = HeroControls.get();
 		if (control != null && control.rangedAims() && (c == null || !control.locksOn())) {
@@ -1030,6 +1051,10 @@ final class PadDriver {
 
 	/** Fires what is being aimed without aiming any further. With nobody to hit it is put away again. */
 	private void fire(int slot) {
+		if (StepAim.active()) {
+			StepAim.confirm();
+			return;
+		}
 		HeroControl control = HeroControls.get();
 		if (control != null && control.rangedAims()) {
 			control.rangedAgain();
@@ -1081,7 +1106,7 @@ final class PadDriver {
 
 	private static Char aimAt() {
 		Char c = Foes.best();
-		return c != null ? c : Dungeon.hero;
+		return c != null && !StepAim.active() ? c : Dungeon.hero;
 	}
 
 	// ---- the toolbar

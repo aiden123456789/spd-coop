@@ -16,6 +16,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import spdcoop.api.StepAim;
 import spdcoop.realtime.HeldWay;
 import spdcoop.realtime.Lock;
 import spdcoop.realtime.NextInput;
@@ -86,6 +87,26 @@ abstract class CellSelectorMixin {
 
 	@Unique
 	private int spdcoop$cell() { return Dungeon.hero.pos + spdcoop$taps.x() + spdcoop$taps.y() * Dungeon.level.width(); }
+
+	/** While a place is picked by walking, the keys and the stick move the picture of the hero and nothing else. */
+	@Inject(method = "moveFromActions", at = @At("HEAD"), cancellable = true)
+	private void spdcoop$walkThere(GameAction[] actions, CallbackInfoReturnable<Boolean> cir) {
+		if (!StepAim.active()) return;
+		int x = 0, y = 0;
+		for (GameAction a : actions) {
+			Point way = directionFromAction(a);
+			x += way.x;
+			y += way.y;
+		}
+		StepAim.step(Integer.signum(x), Integer.signum(y));
+		cir.setReturnValue(false);
+	}
+
+	/** A click where the hero cannot go says so, and the place can still be picked. */
+	@Inject(method = "select(II)V", at = @At("HEAD"), cancellable = true)
+	private void spdcoop$notThere(int cell, int button, CallbackInfo ci) {
+		if (StepAim.active() && cell >= 0 && button != PointerEvent.RIGHT && !StepAim.fits(cell)) ci.cancel();
+	}
 
 	/** While an enemy is locked on, the stick and the keys pick another one. In the original they call the shot off. */
 	@Inject(method = "moveFromActions", at = @At("HEAD"), cancellable = true)

@@ -7,7 +7,7 @@ import java.util.Locale;
 /** What the buttons do right now, most useful first: the text of the row along the bottom of the screen. */
 public final class PadTips {
 	/** What the controller is busy with. */
-	public enum Place { WINDOW, TABS, BAG, WHEEL, HEALING, RANGED, PUTTING, FALLEN, AIMING, EXAMINING, PANE, CHOOSING, SLOT, CURSOR, WALKING }
+	public enum Place { WINDOW, TABS, BAG, WHEEL, HEALING, RANGED, PUTTING, FALLEN, AIMING, PLACING, STEPPING, EXAMINING, PANE, CHOOSING, SLOT, CURSOR, WALKING }
 
 	/** One or two buttons and what they do. {@code off}: nothing right now. */
 	public record Tip(String label, List<PadAction> buttons, boolean off) {
@@ -62,6 +62,16 @@ public final class PadTips {
 			}
 			case PUTTING -> {
 				out.add(new Tip("Put here", PadAction.SELECT));
+				out.add(new Tip("Cancel", PadAction.BACK));
+			}
+			case PLACING -> { // time stands still until the hero is where they want to go
+				out.add(new Tip("Walk", PadAction.MOVE_LEFT, PadAction.MOVE_RIGHT));
+				out.add(new Tip("Go there", PadAction.SELECT));
+				out.add(new Tip("Pick by hand", PadAction.CURSOR_LEFT, PadAction.CURSOR_RIGHT));
+				out.add(new Tip("Cancel", PadAction.BACK));
+			}
+			case STEPPING -> {
+				out.add(new Tip("Feint there", PadAction.MOVE_LEFT, PadAction.MOVE_RIGHT));
 				out.add(new Tip("Cancel", PadAction.BACK));
 			}
 			case EXAMINING -> {

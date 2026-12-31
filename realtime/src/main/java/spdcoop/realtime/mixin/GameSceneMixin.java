@@ -31,6 +31,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import spdcoop.api.StepAim;
 import spdcoop.api.SpellSlots;
 import spdcoop.api.HeroControls;
 import spdcoop.realtime.ClassButton;
@@ -79,6 +80,7 @@ public abstract class GameSceneMixin extends PixelScene {
 		HoldKey.HEAL.frame(Game.elapsed);
 		HoldKey.RANGED.frame(Game.elapsed);
 		Ranged.frame(Game.elapsed);
+		StepAim.frame();
 		SpellSlots.frame();
 		if (RealTime.replica != null) {
 			RealTime.replicaTime += Game.elapsed;
@@ -207,7 +209,7 @@ public abstract class GameSceneMixin extends PixelScene {
 				spdcoop$ranged(event.pressed);
 				return true;
 			}
-			if (event.pressed && Lock.friendly() && spdcoop$gives(KeyBindings.getActionForKey(event)) && Lock.give()) return true;
+			if (event.pressed && (Lock.friendly() || StepAim.active()) && spdcoop$gives(KeyBindings.getActionForKey(event)) && Lock.give()) return true;
 			if (event.pressed && (Ranged.aims() || Lock.friendly()) && Lock.target() != null) {
 				Point way = spdcoop$way(KeyBindings.getActionForKey(event));
 				if (way != null) {

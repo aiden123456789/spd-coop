@@ -16,6 +16,7 @@ import spdcoop.api.Friends;
 import spdcoop.api.HeroControl;
 import spdcoop.api.HeroControls;
 import spdcoop.api.LockOn;
+import spdcoop.api.StepAim;
 import spdcoop.api.TargetStep;
 import spdcoop.realtime.mixin.ActorStatics;
 import spdcoop.realtime.mixin.SelectorAccess;
@@ -38,10 +39,14 @@ public final class Lock {
 	private static Item began;
 	public static void begin(Item item) { began = item; }
 	/** Whether what is being aimed at a friend came from the slot with this item. */
-	public static boolean begun(Item item) { return item != null && item == began && friendly(); }
+	public static boolean begun(Item item) { return item != null && (item == began && friendly() || StepAim.active() && StepAim.from(item)); }
 
 	/** Gives what is meant for a friend to the one it is locked on to, or puts it beside the hero if it needs a place. False if nothing of the kind is being aimed. */
 	public static boolean give() {
+		if (StepAim.active()) {
+			StepAim.confirm();
+			return true;
+		}
 		Char c = friendly() ? target() : null;
 		if (c == null) {
 			int place = friendly() ? Friends.place() : -1;
@@ -70,7 +75,7 @@ public final class Lock {
 	 * button and for a quickslot, whose second press fires.
 	 */
 	public static Char target() {
-		if (Dungeon.hero == null || Dungeon.level == null || !Dungeon.hero.isAlive() || !asks()) return null;
+		if (Dungeon.hero == null || Dungeon.level == null || !Dungeon.hero.isAlive() || !asks() || StepAim.active()) return null;
 		if (friendly()) return ControllerHandler.controllerActive && LockOn.byHand ? null : Friends.target();
 		if (!Ranged.locksOn()) return null;
 		boolean own = Ranged.aims() || ControllerHandler.controllerActive;

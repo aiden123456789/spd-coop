@@ -54,6 +54,9 @@ public interface HeroControl {
 	/** True while the real-time clock runs (on a floor, with real time switched on). */
 	boolean realTime();
 
+	/** Whether the rules run somewhere else, so that what is asked for here takes a moment. */
+	default boolean hosted() { return false; }
+
 	/** Whether the view of another player is on the screen. */
 	default boolean watching() { return false; }
 

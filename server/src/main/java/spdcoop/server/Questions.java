@@ -16,6 +16,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
 import spdcoop.api.Friends;
+import spdcoop.api.Players;
+import spdcoop.api.StepAim;
 import spdcoop.net.Message;
 import spdcoop.net.Messages;
 import spdcoop.server.headless.Stage;
@@ -29,12 +31,15 @@ import spdcoop.server.headless.Stage;
 final class Questions implements Stage.Asker {
 	/** How long a player has. The floor keeps running, so a slow answer hurts nobody else. */
 	static final long TIMEOUT_MS = 120_000;
+	/** The same while time stands still for others too. */
+	private static final long STILL_MS = 15_000;
 
 	/** Which item the rules are using, and who uses it: one of each for the whole game. */
 	private static final Field[] CONTEXT = {field(Item.class, "curUser"), field(Item.class, "curItem"),
 			field(InventoryScroll.class, "identifiedByUse"), field(Chasm.class, "heroPos")};
 
-	private record Open(int id, int kind, Object listener, Object[] context, long deadline) {}
+	/** @param still time stands still until it is answered */
+	private record Open(int id, int kind, Object listener, Object[] context, long deadline, boolean still) {}
 
 	private final Map<Hero, Open> open = new HashMap<>();
 	/** Every window still open for a hero, the one in front last. */
@@ -50,7 +55,7 @@ final class Questions implements Stage.Asker {
 	// ---- asked by the rules, about Dungeon.hero ----
 
 	@Override public void cell(CellSelector.Listener l) {
-		ask(Messages.Question.KIND_CELL, l, l.prompt(), List.of(), !Friends.wants(l) ? List.of() : List.of(Friends.aim().code()));
+		ask(Messages.Question.KIND_CELL, l, l.prompt(), List.of(), StepAim.wants(l) ? List.of(StepAim.code()) : !Friends.wants(l) ? List.of() : List.of(Friends.aim().code()));
 	}
 
 	@Override public void item(WndBag.ItemSelector s) {
@@ -90,8 +95,11 @@ final class Questions implements Stage.Asker {
 		// A window stays open under what comes up over it. Picking something does not.
 		if (before != null && before.kind != Messages.Question.KIND_BUTTON) give(h, before, -1);
 		int id = nextId++;
-		open.put(h, new Open(id, kind, listener, context(null), now + TIMEOUT_MS));
-		send.accept(h, new Messages.Question(id, kind, prompt == null ? "" : prompt, choices, usable, TIMEOUT_MS));
+		// Friends on the floor wait as long as time stands still.
+		boolean still = listener instanceof CellSelector.Listener l && StepAim.stops(l);
+		long time = still && Players.here.get().size() > 1 ? STILL_MS : TIMEOUT_MS;
+		open.put(h, new Open(id, kind, listener, context(null), now + time, still));
+		send.accept(h, new Messages.Question(id, kind, prompt == null ? "" : prompt, choices, usable, time));
 	}
 
 	// ---- answered by the player; call these with the hero current ----
@@ -129,6 +137,9 @@ final class Questions implements Stage.Asker {
 
 	/** Whether something waits for this hero's answer. */
 	boolean asks(Hero h) { return open.containsKey(h); }
+
+	/** Whether time stands still because this hero is picking a place. */
+	boolean still(Hero h) { return open.containsKey(h) && open.get(h).still; }
 
 	void forget(Hero h) {
 		open.remove(h);

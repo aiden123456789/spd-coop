@@ -883,7 +883,7 @@ Not checked: two computers, the firewall prompt.
 
 ## The ability button on a controller (2026-12-27)
 
-- A duelist's button (right stick pressed in, `PadAction.MODE`) uses the ability of the weapon she holds. It did nothing, as she has no class item. It cannot be changed; holding it uses the ability of her subclass (monk, champion) if there is one.
+- A duelist's button (right stick pressed in, `PadAction.MODE`) uses the ability of the weapon she holds. It did nothing, as she has no class item. Since 2026-12-31 it can be changed (see _Walking to a place_ below). Holding it used the ability of her subclass (monk, champion) if there is one.
 - Everybody else can hold it to pick an item from the bag, which a press then uses as a quickslot would. Picking the same item again undoes that (`AbilityChoice`). It is kept for each hero of each run in the settings; a new run begins with the usual.
 - What has to be aimed is aimed at the first press and fired at the second, or with Select.
 - Whoever puts an item there still reaches the class ability by its symbol on the screen, or by a button for "Class ability" in the control settings.
@@ -1224,7 +1224,7 @@ The game has one hero, and asks "the hero" whose summon, spell or mark something
 - **Feint:** the image is on the tile the duelist left. On a host it was on the one she went to.
 - **Flurry**, alone too: once a turn. It had no limit in real time.
 - **The dwarf monk** was measured too. He lands two blows a turn (0.375 s apart in a fight), never more, also after a stun and with two heroes, and parries once in 7 turns. That is the original's pace, so he is as he was.
-- Not changed: abilities that need an empty tile (Smoke Bomb, Feint, a monk's Dash, Flash) are still hard to aim with a controller.
+- Abilities that need an empty tile were hard to aim with a controller. Smoke Bomb, Sneak and Feint are not any more (see _Walking to a place_ below); a monk's Dash and Flash still are.
 - Checks: `ClassCheck`, two heroes on a host without a window. Not played with two people.
 
 ## Attack speeds (2026-12-31)
@@ -1257,6 +1257,19 @@ Every ability and talent below was run four ways: friend far away, friend beside
 ## Debug room (2026-12-31, to be removed again)
 
 "Debug Room" at the top left of the title screen hosts or joins a game for trying things out. `docs/08-debug-room.md` says what is in it and what is worth trying. It is a server started with `spdcoop.debug`; nothing else about a game changes, and nothing is saved. To remove it, delete `DebugRoom`, `DebugLevel`, `DebugDummy`, `DebugMenuMixin`, `DebugCheck` and that page, and what then does not compile.
+
+### Walking to a place, 2026-12-31 (branch `stop-and-walk`)
+
+- **Smoke Bomb** and the duelist's **Sneak** lock on to nobody. Time stands still from the first press to the second (`StepAim`). In between the keys and the stick
+  walk only the picture of the hero, through what they saw when it began, so nothing on the way happens to them. The same button again goes there, and so does a click on any place.
+  Back cancels, at no cost.
+- Smoke Bomb goes anywhere in view, not only 6 tiles (`SmokeBombMixin`). Sneak goes as far as the weapon says: 3 (assassin's blade), 4 (dirk), 5 (dagger).
+- **Feint** locks on to nobody either, and the next tile beside her that she moves to, or clicks, is the one. Time goes on. The stick does not feint into traps and pits; a click does.
+- In multiplayer time stops for the whole floor, as with the hourglass. With a friend there it is called off after 15 seconds (`Questions`), so that nobody can hold up others for longer.
+- A host says how something is aimed in `Question.usable`: 99 for Feint, and from 100 on the number of steps.
+- **The duelist's ability button** can be changed like anybody's: hold it and pick an item, her second weapon too. It begins with the ability of the weapon in her hand, and picking that weapon goes back to it.
+  With a subclass, holding first asks: use the subclass ability now, put an item there, or put the subclass ability there. The extra abilities ask the same.
+- Checks: `ClassCheck.places`, `TurnCheck.duelist` and `walks`. Not tried in a real window or with a controller.
 
 ## What is left
 

@@ -71,7 +71,10 @@
     "DoubleMarkMixin",
     "DoubleMarkWordsMixin",
     "FeintMixin",
-    "FlurryMixin"
+    "FlurryMixin",
+    "SmokeBombMixin",
+    "SneakAimMixin",
+    "StepAimMixin"
   ],
   "client": [
     "HeroSelectMixin",

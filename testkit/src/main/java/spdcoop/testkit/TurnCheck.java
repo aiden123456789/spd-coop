@@ -29,6 +29,7 @@ import com.shatteredpixel.shatteredpixeldungeon.windows.WndBag;
 import com.watabou.utils.GameSettings;
 import java.util.ArrayList;
 import java.util.List;
+import spdcoop.api.StepAim;
 import spdcoop.api.AbilityChoice;
 import spdcoop.api.ClassItem;
 import spdcoop.api.Difficulty;
@@ -447,7 +448,7 @@ final class TurnCheck {
 				none + " " + usual + " " + there + " " + drunk + " " + left + " " + says + " " + again + " " + others + " " + runs + " " + back);
 	}
 
-	/** Hers is the ability of the weapon in her hand, whatever that is, and nothing else can be put there. */
+	/** Hers is the ability of the weapon in her hand, whatever that is, until she puts something else there. */
 	private void duelist() {
 		int row = open();
 		hero.heroClass = HeroClass.DUELIST;
@@ -456,11 +457,20 @@ final class TurnCheck {
 		PotionOfHaste potion = new PotionOfHaste();
 		potion.collect();
 		AbilityChoice.choose(hero, potion);
+		boolean other = ClassItem.onButton(hero) == potion;
+		AbilityChoice.chooseOwn(hero, "EXTRA_1");
+		boolean own = AbilityChoice.own(hero, "EXTRA_1") && AbilityChoice.made(hero, "EXTRA_1") && ClassItem.onButton(hero, "EXTRA_1") == null;
+		AbilityChoice.choose(hero, null);
 		hero.STR = 30;
 		hero.belongings.weapon = shield;
 		shield.activate(hero);
 		run(1.5f);
-		boolean locked = !AbilityChoice.made(hero) && ClassItem.onButton(hero) == shield;
+		Dagger second = new Dagger();
+		hero.belongings.secondWep = second;
+		AbilityChoice.choose(hero, "EXTRA_1", second);
+		boolean usual = other && own && !AbilityChoice.made(hero) && ClassItem.onButton(hero) == shield && ClassItem.onButton(hero, "EXTRA_1") == second;
+		AbilityChoice.choose(hero, "EXTRA_1", null);
+		hero.belongings.secondWep = null;
 		ClassButton.press();
 		run(0.5f);
 		boolean guards = hero.buff(RoundShield.GuardTracker.class) != null;
@@ -486,11 +496,47 @@ final class TurnCheck {
 		boolean asks = asked[0] == 1 && ClassItem.aimed(sword) && ClassItem.atEnemies(sword);
 		boolean spent = hero.buff(MeleeWeapon.Charger.class).charges < 2;
 		boolean blade = !ClassItem.atEnemies(new Dagger()) && ClassItem.aimed(new Dagger());
+		boolean walks = walks();
 		hero.belongings.weapon = null;
 		boolean bare = !ClassButton.press();
 		hero.heroClass = HeroClass.WARRIOR;
-		r.check("the ability button of a duelist uses her weapon", locked && guards && asks && spent && blade && bare,
-				locked + " " + guards + " " + asks + " " + spent + " (" + health + " to " + rat.HP + ") " + blade + " " + bare);
+		r.check("the ability button of a duelist uses her weapon, unless she puts something else there", usual && guards && asks && spent && blade && walks && bare,
+				usual + " " + guards + " " + asks + " " + spent + " (" + health + " to " + rat.HP + ") " + blade + " " + bare);
+	}
+
+	/** Alone, a Sneak stops time, and the picture of the hero walks to where she goes at the next press. */
+	private boolean walks() {
+		Dagger dagger = new Dagger();
+		hero.belongings.weapon = dagger;
+		dagger.activate(hero);
+		run(2);
+		hero.buff(MeleeWeapon.Charger.class).charges = 2;
+		CellSelector.Listener[] asked = new CellSelector.Listener[1];
+		var before = Stage.asker;
+		Stage.asker = new Stage.Asker() {
+			@Override public void cell(CellSelector.Listener listener) { asked[0] = listener; }
+			@Override public void item(WndBag.ItemSelector selector) {}
+			@Override public void window(Window window) {}
+		};
+		dagger.execute(hero, "ABILITY");
+		Stage.asker = before;
+		int from = hero.pos;
+		float world = RealTime.world();
+		boolean active = StepAim.active() && StepAim.from(dagger);
+		run(2);
+		boolean still = RealTime.world() == world && hero.pos == from;
+		int[] way = {1, 1, 1, 1, 1, 1, 1};
+		for (int dx : way) {
+			StepAim.step(dx, 0);
+			hero.sprite.isMoving = false;
+		}
+		int to = StepAim.at();
+		boolean near = to > from && to <= from + 5 && hero.pos == from && StepAim.fits(to) && !StepAim.fits(from + 6);
+		if (asked[0] != null) asked[0].onSelect(to);
+		run(2);
+		boolean there = hero.pos == to && !StepAim.active() && RealTime.world() > world;
+		r.check("a Sneak is aimed by walking while time stands still", active && still && near && there, active + " " + still + " " + near + " " + there + ", from " + from + " to " + to + ": " + hero.pos);
+		return there;
 	}
 
 	/** The ability button of a rogue without an ability. */

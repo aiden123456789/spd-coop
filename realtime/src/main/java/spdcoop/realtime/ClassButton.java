@@ -7,6 +7,7 @@ import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import spdcoop.api.AbilityChoice;
 import spdcoop.api.ClassItem;
 import spdcoop.api.Feel;
+import spdcoop.api.StepAim;
 
 /** A button that uses an item: the ability button, with what the player has put on it, a duelist's weapon or the item of the class, or any other one the player has put something on. */
 public final class ClassButton {
@@ -32,7 +33,8 @@ public final class ClassButton {
 			Feel.refused.run();
 			return true;
 		}
-		if (ClassItem.aimed(item)) Ranged.take(item);
+		if (StepAim.active() && StepAim.from(item)) StepAim.confirm();
+		else if (ClassItem.aimed(item)) Ranged.take(item);
 		else if (h.ready || RealTime.replica != null) item.execute(h); // the host waits by itself
 		else if (RealTime.active()) {
 			last = button;

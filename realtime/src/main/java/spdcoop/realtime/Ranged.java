@@ -21,6 +21,7 @@ import java.util.Comparator;
 import java.util.List;
 import spdcoop.api.ClassItem;
 import spdcoop.api.Feel;
+import spdcoop.api.StepAim;
 import spdcoop.realtime.mixin.StaffAccess;
 
 /**
@@ -228,6 +229,10 @@ public final class Ranged {
 	private static void fire() {
 		if (again && shotAt == null) {
 			GameScene.handleCell(shotCell);
+			return;
+		}
+		if (StepAim.active()) {
+			if (!soon) StepAim.confirm();
 			return;
 		}
 		Char c = again && Lock.inSight(shotAt) ? shotAt : Lock.target();
