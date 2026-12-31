@@ -50,6 +50,13 @@ final class HostProcess {
 		return start(port, password, open, room, fresh, save(), null, "");
 	}
 
+	/** The same for a debug room, which is never saved. */
+	static int debug(int port, String password, boolean open, String room) throws IOException {
+		return launch("server.log", null, () -> 0, false,
+				Map.of(ServerMain.PASSWORD, password, ServerMain.ROOM, room, ServerMain.HOST, GameServer.fingerprint(Identity.token())),
+				List.of("-Dspdcoop.debug=true", "-Dspdcoop.port=" + port, "-Dspdcoop.open=" + open, "-Dspdcoop.new=true", "-Dspdcoop.difficulty=" + Settings.chosenDifficulty().name(), "-Dspdcoop.lives=false"));
+	}
+
 	/** The same for a run that this player has played alone so far, on this computer only. {@code folder} is its slot, and {@code others} where the heroes of the others are kept. */
 	static int start(Path folder, Path others, String name) throws IOException {
 		return start(0, "", false, "", false, others, folder, name);

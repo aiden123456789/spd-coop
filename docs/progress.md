@@ -1254,6 +1254,10 @@ Every ability and talent below was run four ways: friend far away, friend beside
 - **Hallowed Ground** goes by its priest and not by the first player to join. **Beaming Ray** and **Life Link** on a friend with the Power of Many go by the cleric's talents.
 - Found and left: two duels at the same time end each other, a monk's kick or a combo aimed at a friend hurts them, and two clerics who are ascended at once share one Divine Intervention on a friend, which ends with the first of them.
 
+## Debug room (2026-12-31, to be removed again)
+
+"Debug Room" at the top left of the title screen hosts or joins a game for trying things out. `docs/08-debug-room.md` says what is in it and what is worth trying. It is a server started with `spdcoop.debug`; nothing else about a game changes, and nothing is saved. To remove it, delete `DebugRoom`, `DebugLevel`, `DebugDummy`, `DebugMenuMixin`, `DebugCheck` and that page, and what then does not compile.
+
 ## What is left
 
 - Phase 5: five people playing a run to its end. Playable monsters become a mod of their own, later.

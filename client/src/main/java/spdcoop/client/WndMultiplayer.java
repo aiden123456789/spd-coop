@@ -53,6 +53,10 @@ public final class WndMultiplayer extends WndTabbed {
 		}
 	};
 
+	/** The window of the debug room, with nothing to go on with and no rules to change. */
+	private final boolean debug;
+	/** Which of the two was open last, for coming back to it. */
+	private static boolean debugLast;
 	private final int wide = Rows.window();
 	private final FieldBox.Fields fields = new FieldBox.Fields();
 	private final Component joinPage = new Component(), hostPage = new Component();
@@ -62,8 +66,11 @@ public final class WndMultiplayer extends WndTabbed {
 	private RenderedTextBlock note;
 	private String saved;
 
-	public WndMultiplayer() {
-		RenderedTextBlock title = PixelScene.renderTextBlock("Multiplayer", 9);
+	public WndMultiplayer() { this(false); }
+
+	public WndMultiplayer(boolean debug) {
+		this.debug = debugLast = debug;
+		RenderedTextBlock title = PixelScene.renderTextBlock(debug ? "Debug Room" : "Multiplayer", 9);
 		title.hardlight(TITLE_COLOR);
 		add(title);
 		ColorBlock line = new ColorBlock(1, 1, 0xFF000000);
@@ -75,8 +82,10 @@ public final class WndMultiplayer extends WndTabbed {
 				Tutorials.begin(CoopTutorial.class);
 			}
 		};
-		tutorial.setRect(wide - TUTORIAL, 0, TUTORIAL, line.y - 1);
-		add(tutorial);
+		if (!debug) {
+			tutorial.setRect(wide - TUTORIAL, 0, TUTORIAL, line.y - 1);
+			add(tutorial);
+		}
 
 		nameBox = new FieldBox(fields, "Name", WndMultiplayer::name, Protocol.NAME_MAX, v -> GameSettings.put(NAME, v), false, true);
 		add(nameBox);
@@ -102,7 +111,7 @@ public final class WndMultiplayer extends WndTabbed {
 
 		joinTab = add(new LabeledTab("Join"));
 		hostTab = add(new LabeledTab("Host"));
-		select(joinTab);
+		select(debug ? hostTab : joinTab);
 
 		resize(wide, (int) Math.ceil(Math.max(joinBottom, hostBottom)) + END);
 		layoutTabs();
@@ -196,9 +205,11 @@ public final class WndMultiplayer extends WndTabbed {
 				ShatteredPixelDungeon.scene().addToFront(new WndRules(WndMultiplayer.this::refreshNote));
 			}
 		};
-		rules.setRect(0, y, wide, ROW);
-		hostPage.add(rules);
-		y = rules.bottom() + 1;
+		if (!debug) {
+			rules.setRect(0, y, wide, ROW);
+			hostPage.add(rules);
+			y = rules.bottom() + 1;
+		}
 
 		portBoxHost = new FieldBox(fields, "Port", () -> Integer.toString(port()), 5, v -> {
 			PORT_SET.accept(v);
@@ -217,6 +228,14 @@ public final class WndMultiplayer extends WndTabbed {
 		refreshNote();
 		y = note.bottom() + 3;
 
+		if (debug) {
+			RedButton open = new RedButton("Start Debug Room", 6) {
+				@Override protected void onClick() { host(true); }
+			};
+			open.setRect(0, y, wide, 20);
+			hostPage.add(open);
+			return open.bottom();
+		}
 		saved = RunSave.summary(HostProcess.save());
 		RedButton cont = new Continue(saved == null ? null : rearrange(saved));
 		hostPage.add(cont);
@@ -307,7 +326,7 @@ public final class WndMultiplayer extends WndTabbed {
 			what = at.isEmpty() ? "Hosting on port " + port() + "."
 					: "Others join at " + String.join(" or ", at) + ", port " + port() + ".";
 		}
-		note.text(what + (Settings.chosenExtraLives() ? "" : " Without extra lives the run is over once everyone has fallen."), wide - 4);
+		note.text(what + (debug ? " Everybody starts at level 30 with everything to choose from. It is not saved, and your saved game stays as it is." : Settings.chosenExtraLives() ? "" : " Without extra lives the run is over once everyone has fallen."), wide - 4);
 	}
 
 	/** "Ann, Bob - floor 4" as "Floor 4: Ann, Bob", for the button that goes on with it. */
@@ -343,13 +362,13 @@ public final class WndMultiplayer extends WndTabbed {
 
 	/** The player gave up on a game before it began, and is back where they chose it. Not in the tutorial, and not in another player's part of the screen. */
 	static void back() {
-		if (!Practice.on() && Game.scene() instanceof TitleScene && LocalPlayers.mod.token() == null) ShatteredPixelDungeon.scene().addToFront(new WndMultiplayer());
+		if (!Practice.on() && Game.scene() instanceof TitleScene && LocalPlayers.mod.token() == null) ShatteredPixelDungeon.scene().addToFront(new WndMultiplayer(debugLast));
 	}
 
 	/** The list has changed under the window; open it again so the change is seen. */
 	private void reopen() {
 		hide();
-		ShatteredPixelDungeon.scene().addToFront(new WndMultiplayer());
+		ShatteredPixelDungeon.scene().addToFront(new WndMultiplayer(debug));
 	}
 
 	private void joinNew() {
@@ -413,7 +432,7 @@ public final class WndMultiplayer extends WndTabbed {
 		int port = port();
 		boolean open = open();
 		String pass = password;
-		String room = open && listed() ? name() + "'s game" : "";
+		String room = open && listed() ? name() + (debug ? "'s debug room" : "'s game") : "";
 		List<String> greetings = new ArrayList<>();
 		if (open) {
 			List<String> at = HostProcess.addresses();
@@ -425,7 +444,7 @@ public final class WndMultiplayer extends WndTabbed {
 		hide();
 		LocalPlayers.mod.begin("127.0.0.1", port, pass, name());
 		ShatteredPixelDungeon.scene().addToFront(new WndConnecting("Starting the game...",
-				new Arrival(() -> WsConnection.connect("127.0.0.1", HostProcess.start(port, pass, open, room, fresh), 10_000),
+				new Arrival(() -> WsConnection.connect("127.0.0.1", debug ? HostProcess.debug(port, pass, open, room) : HostProcess.start(port, pass, open, room, fresh), 10_000),
 						name(), pass, heroClass(), greetings),
 				null, LocalPlayers.mod::joined));
 	}

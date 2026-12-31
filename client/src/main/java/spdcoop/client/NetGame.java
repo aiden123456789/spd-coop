@@ -167,6 +167,12 @@ public final class NetGame {
 	/** The window it is in, or null when it is about a cell or in the side panel. */
 	private Window asking;
 
+	/** The host has said that this is a debug room. */
+	private boolean debug;
+
+	/** Whether this window is showing a debug room. */
+	public static boolean debugging() { return current != null && current.debug; }
+
 	/** Whether this window is showing a network game. */
 	public static boolean active() { return current != null; }
 
@@ -842,6 +848,10 @@ public final class NetGame {
 
 	/** Runs the sprite method the host's copy of the game called, by name and packed arguments. */
 	private void pose(Messages.Pose p) {
+		if (p.name().equals(Messages.Pose.DEBUG)) {
+			debug = true;
+			return;
+		}
 		if (p.name().equals(Messages.Pose.CHECKED)) {
 			boolean mine = p.actorId() == Dungeon.hero.id();
 			List<Integer> cells = p.args();

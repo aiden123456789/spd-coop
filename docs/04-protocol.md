@@ -78,7 +78,7 @@ server does it only if that hero carries the item and the item offers the action
 class ability whose action button is of class `name`, `5` this window now shows the floor of the last
 `Snapshot`, `6` go down into the dungeon, `7` go away from the keyboard or come back,
 `8` ready for the game to start, `9` not ready after all, `10` send the player called `name` away (in the lobby, and only
-from somebody whose `op` is set), `11` a window covers the dungeon there and `12` no longer: the server stands still
+from somebody whose `op` is set), `11` a window covers the dungeon there and `12` no longer, `13` what `name` says of the debug menu (only a debug room listens): the server stands still
 in between as long as that player is the only one.
 Order 7 is refused with a line of text while an enemy is in the hero's sight or after them; walking,
 acting, attacking, using an item or any other order but a talent ends it too. `Member.afk` tells everyone. Any other value is invalid.

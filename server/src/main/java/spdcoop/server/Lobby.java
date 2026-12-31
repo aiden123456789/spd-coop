@@ -75,7 +75,7 @@ public final class Lobby {
 		if (cls == null) throw new IllegalArgumentException("hero class");
 		Slot slot = null;
 		// Whoever comes to a public dungeon, or starts over in it, begins at the top like everybody before them.
-		if (!Rules.now().open()) for (Slot each : slots) {
+		if (!Rules.now().open() && !DebugRoom.on) for (Slot each : slots) {
 			if (each.size() > 0 && (slot == null || each.room.depth() < slot.room.depth())) slot = each;
 		}
 		// With nobody else playing, a new hero starts at the top of the run.
