@@ -1202,6 +1202,14 @@ Not checked: two computers, the firewall prompt.
   done any more, such as gold after the mine is closed, is dim with an empty box.
 - Checks: `party`, `offerings`, `QuestStepsTest`. Nobody has seen the line and the page in a real window yet.
 
+## Held steps and stairs on the way (2026-12-31)
+
+- A hit or an enemy coming into sight does not call off a single step onto open floor (`NextInput.stepping`). A longer walk by click still ends then.
+- The original gives a held key's order for a cell once. If the hero forgot it, the key or stick had to be let go. Now it is asked for again
+  after 0.1 s if nothing is in the way (`HeldWay.lost`), for keys and the stick, alone and in a network game.
+- Stairs only take a hero who was sent to them. The way to anywhere else goes around them, or over them if there is no other way (`Stairs.around`).
+- Checks: `turns` ("a held key goes on after a hit"), `qol` ("a walk to somewhere else never takes the stairs on the way").
+
 ## What is left
 
 - Phase 5: five people playing a run to its end. Playable monsters become a mod of their own, later.

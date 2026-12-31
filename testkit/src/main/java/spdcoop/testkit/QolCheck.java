@@ -116,6 +116,7 @@ final class QolCheck {
 		c.order();
 		c.dressed();
 		c.stairs();
+		c.pastStairs();
 		RealTime.start(false);
 	}
 
@@ -313,6 +314,62 @@ final class QolCheck {
 		r.check("a step on the stairs down takes the hero down, enemies or not", tried >= 8 && down == tried, down + "/" + tried + off);
 		r.check("so does one on the stairs up, but not on the way out, nor down with the Amulet, nor from one of their cells to the next", up >= 8 && out == 1 && amulet >= 8 && wide >= 8 && off.length() == 0,
 				up + ", " + out + ", " + amulet + ", " + wide + off);
+	}
+
+	/** A walk to somewhere else goes around the stairs, and over them without taking them if there is no other way. */
+	private void pastStairs() {
+		int tried = 0, around = 0, arrived = 0, over = 0, blocked = 0;
+		StringBuilder off = new StringBuilder();
+		BiPredicate<Hero, LevelTransition> real = Stairs.take;
+		int[] taken = {0};
+		Stairs.take = (h, t) -> {
+			taken[0]++;
+			return true;
+		};
+		try {
+			for (int depth : new int[] {1, 2, 3, 4, 6, 7, 8, 9, 11, 12, 13, 16, 17, 18, 21, 22, 23}) {
+				for (int way = 0; way < 3; way++) {
+					load(depth);
+					RealTime.start(true);
+					LevelTransition t = level.getTransition(way != 1 ? LevelTransition.Type.REGULAR_EXIT : LevelTransition.Type.REGULAR_ENTRANCE);
+					if (t == null) continue;
+					// Two cells with the stairs between them, on the shortest way.
+					int from = -1, to = -1;
+					for (int o : PathFinder.NEIGHBOURS8) {
+						int a = t.cell() + o, b = t.cell() - o;
+						if (from < 0 && level.passable[a] && level.passable[b] && !level.pit[a] && !level.pit[b] && level.heaps.get(b) == null && level.plants.get(b) == null) {
+							from = a;
+							to = b;
+						}
+					}
+					if (from < 0) continue;
+					for (int c = 0; c < level.length(); c++) level.visited[c] = true;
+					tried++;
+					taken[0] = 0;
+					hero.pos = from;
+					Dungeon.observe();
+					if (way == 2) for (int c = 0; c < level.length(); c++) level.passable[c] &= c == from || c == to || t.inside(c); // a corridor
+					boolean[] free = Stairs.around(hero, to, level.passable);
+					boolean another = PathFinder.find(from, to, free) != null;
+					if (!another) blocked++;
+					boolean on = false;
+					click(to);
+					for (int i = 0; i < 1200 && hero.pos != to; i++) {
+						RealTime.tick();
+						if (hero.curAction == null && hero.ready && hero.pos != to) click(to);
+						on |= t.inside(hero.pos);
+					}
+					if (hero.pos == to && taken[0] == 0) arrived++;
+					else off.append(String.format(" %d/%d at %d of %d, taken %d", depth, way, hero.pos, to, taken[0]));
+					if (another && !on) around++;
+					if (!another && on) over++;
+				}
+			}
+		} finally {
+			Stairs.take = real;
+		}
+		r.check("a walk to somewhere else never takes the stairs on the way", tried >= 4 && arrived == tried, arrived + "/" + tried + off);
+		r.check("it goes around them, and over them only if there is no other way", blocked > 0 && around == tried - blocked && over == blocked, around + " around, " + over + " over, " + blocked + " without another way");
 	}
 
 	private void hunger() {

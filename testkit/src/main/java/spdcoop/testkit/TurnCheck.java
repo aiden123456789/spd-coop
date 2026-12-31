@@ -82,6 +82,7 @@ final class TurnCheck {
 		c.duelist();
 		c.acts();
 		c.heldKey();
+		c.heldThrough();
 		RealTime.start(false);
 	}
 
@@ -605,6 +606,45 @@ final class TurnCheck {
 		r.check("a held key goes on to the next enemy, or walks on", ok, seen.toString());
 	}
 
+	/** Being hit does not stop a held key: neither before the step has begun, nor when the hero has forgotten it. */
+	private void heldThrough() {
+		int row = open();
+		hero.handle(row + 1);
+		hero.interrupt(); // the blow comes before the step has begun
+		boolean kept = hero.curAction != null;
+		hero.curAction = null;
+		hero.handle(row + 4);
+		hero.interrupt();
+		boolean far = hero.curAction == null; // a long walk still ends, as in the original
+		HeldWay way = new HeldWay();
+		int last = -1, forgotten = 0;
+		for (int i = 0; i < 900 && hero.pos < row + 5; i++) {
+			int front = hero.pos + 1;
+			if (hero.ready) {
+				if (last >= 0 && (way.changed(last) || way.lost(last))) last = -1;
+				if (last != front) {
+					last = front;
+					way.ordered(front);
+					if (hero.handle(front)) hero.next();
+					if (forgotten < 3 && hero.pos == row + forgotten) {
+						hero.curAction = null;
+						forgotten++;
+					}
+				}
+			}
+			RealTime.tick();
+		}
+		r.check("a held key goes on after a hit", kept && far && forgotten == 3 && hero.pos == row + 5, "kept " + kept + ", long walk ended " + far + ", forgotten " + forgotten + ", got " + (hero.pos - row) + " of 5");
+
+		row = open();
+		Rat rat = after(rat(row + level.width() + 1));
+		way = new HeldWay();
+		way.ordered(rat.pos);
+		run(1);
+		boolean once = !way.lost(rat.pos);
+		r.check("but a key held against somebody still gives its order once", once, "" + once);
+	}
+
 	/** As in the original: whoever is struck strikes back in the same turn, and a hero who only walks off is not hit. */
 	private void hitAndRun() {
 		int hits = 0, blows = 0, unanswered = 0, chased = 0;
@@ -634,6 +674,7 @@ final class TurnCheck {
 			// From here on only walking: back to the start, past nobody.
 			rat.pos = row + 1;
 			hero.pos = row + 2;
+			hero.curAction = null; // the last step was for where they stood before
 			run(1.5f);
 			for (int to = row + 3; to <= row + 5; to++) {
 				if (hero.handle(to)) NextInput.begin(hero);
