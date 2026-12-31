@@ -59,6 +59,7 @@ import spdcoop.realtime.ui.DuelVeil;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.RogueArmor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.rogue.DeathMark;
 import java.lang.reflect.Method;
+import com.shatteredpixel.shatteredpixeldungeon.plants.Swiftthistle;
 import java.util.ArrayList;
 import java.util.List;
 import spdcoop.api.StepAim;
@@ -120,6 +121,7 @@ final class TurnCheck {
 		c.monkSlots();
 		c.trades();
 		c.deathMarks();
+		c.bubble();
 		c.veil();
 		c.trinity();
 		c.acts();
@@ -816,6 +818,17 @@ final class TurnCheck {
 		hero.heroClass = HeroClass.WARRIOR;
 		SpellSlots.frame();
 		r.check("a champion holds down the weapon that she wants to strike with", none && !first && second && hands && stay && back, none + " " + first + " " + second + " " + hands + " " + stay + " " + back);
+	}
+
+	/** A time bubble ends by the clock, though the hero only stands there. */
+	private void bubble() {
+		open();
+		Buff.affect(hero, Swiftthistle.TimeBubble.class).reset();
+		run(4.9f);
+		boolean lasts = hero.buff(Swiftthistle.TimeBubble.class) != null && RealTime.frozen();
+		run(0.6f);
+		boolean over = hero.buff(Swiftthistle.TimeBubble.class) == null && !RealTime.frozen();
+		r.check("a time bubble lasts 7 turns of three quarters of a second, also for who stands still", lasts && over, lasts + " " + over);
 	}
 
 	/** One Death Mark sets two with the talent: on the enemy it is aimed at, and on the nearest other. The next one goes for somebody else. */

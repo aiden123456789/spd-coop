@@ -30,6 +30,8 @@
     "BuffMixin",
     "BuffWordsMixin",
     "CountedMixin",
+    "BubbleMixin",
+    "HourglassMixin",
     "PetrifyMixin",
     "PotionMixin",
     "StasisEndsMixin",

@@ -265,6 +265,7 @@ public final class RealTime {
 
 		for (Hero h : all) {
 			c.hero(h);
+			if (h.isAlive()) TimeStop.pass(h, DT, living.size() > 1);
 			Combat.beforeStep(h, c.world, c.real);
 			Readied.step(h);
 		}
