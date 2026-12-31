@@ -124,8 +124,8 @@ final class ShopFightCheck {
 		put(heroes.get(3), beyond);
 		int post = keeper.pos;
 		boolean[] no = {false, false, false};
+		Rat r = new Rat();
 		room.withHero(heroes.get(0), () -> {
-			Rat r = new Rat();
 			int cell = -1;
 			ShopRoom shop = (ShopRoom) ((RegularLevel) level).room(post);
 			for (int i = 0; i < level.length(); i++) if (level.passable[i] && shop.inside(level.cellToPoint(i)) && level.distance(i, post) == 2 && Actor.findChar(i) == null) cell = i;
@@ -137,7 +137,7 @@ final class ShopFightCheck {
 		});
 		boolean away = f.until(400, () -> keeper.pos != post);
 		room.withHero(heroes.get(0), () -> no[1] = Provoke.start(keeper) == null);
-		boolean killed = f.until(800, () -> level.mobs.size() == 1);
+		boolean killed = f.until(800, () -> !level.mobs.contains(r)); // others may have come to the floor meanwhile
 		if (keeper.pos != post) room.withHero(heroes.get(0), () -> no[2] = Provoke.start(keeper) == null);
 		else no[2] = true;
 		boolean home = f.until(800, () -> keeper.pos == post && ((GuardOwner) keeper).spdcoop$guard().ready());
@@ -194,7 +194,7 @@ final class ShopFightCheck {
 
 		int punches = spdcoop.server.headless.Stage.attacks(k);
 		boolean cast = f.until(400, () -> { keep(); return k.casts() > 0 || spdcoop.server.headless.Stage.attacks(k) > punches; });
-		f.check.check("his first move is to call for help", cast && k.casts() == 1 && k.lastSpell().summons() && level.mobs.size() == 2, k.lastSpell() + ", " + level.mobs.size() + " creatures");
+		f.check.check("his first move is to call for help", cast && k.casts() == 1 && k.lastSpell().summons() && level.mobs.size() >= 2, k.lastSpell() + ", " + level.mobs.size() + " creatures");
 		boolean fights = f.until(800, () -> { keep(); return spdcoop.server.headless.Stage.attacks(k) > punches + 2; });
 		f.until(20, () -> false);
 		f.check.check("then he fights as ever, and the door stays shut", fights && level.map[door] == Terrain.WALL && f.differs() == null, f.differs());
@@ -219,8 +219,10 @@ final class ShopFightCheck {
 		boolean back = f.until(400, () -> level.map[door] != Terrain.WALL);
 		f.until(4, () -> false);
 		f.check.check("the door is back when nobody in the shop is alive", back && level.map[door] == Terrain.DOOR || level.map[door] == Terrain.OPEN_DOOR, "terrain " + level.map[door]);
-		boolean calm = angry() == null && level.mobs.size() == 1 && level.mobs.iterator().next() instanceof Shopkeeper;
-		Shopkeeper again = calm ? (Shopkeeper) level.mobs.iterator().next() : null;
+		List<Shopkeeper> keepers = new ArrayList<>();
+		for (Mob m : level.mobs) if (m instanceof Shopkeeper s) keepers.add(s);
+		boolean calm = angry() == null && keepers.size() == 1;
+		Shopkeeper again = calm ? keepers.get(0) : null;
 		boolean refuses = calm && again.pos != post;
 		boolean[] no = {!refuses};
 		if (refuses) room.withHero(heroes.get(3), () -> no[0] = Provoke.start(again) == null);
