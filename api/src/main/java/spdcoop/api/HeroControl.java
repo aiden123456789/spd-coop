@@ -61,6 +61,9 @@ public interface HeroControl {
 	/** True while the real-time clock runs (on a floor, with real time switched on). */
 	boolean realTime();
 
+	/** Whether an ability is held ready, to be used by itself. */
+	default boolean readied() { return false; }
+
 	/** Whether the rules run somewhere else, so that what is asked for here takes a moment. */
 	default boolean hosted() { return false; }
 

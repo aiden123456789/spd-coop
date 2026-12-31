@@ -167,6 +167,7 @@ public final class Combat {
 
 	/** Runs the original attack on a target in reach. Keeps the hero idle afterwards so aiming is not cancelled. */
 	static void swing(Hero h, Char target) {
+		if (Readied.instead(h, target)) return;
 		RtActor r = (RtActor) h;
 		((RtHero) h).spdcoop$current(target.id());
 		// An automatic swing is a hero action: buffs waiting for "the hero's next action"

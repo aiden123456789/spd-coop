@@ -1,5 +1,6 @@
 package spdcoop.testkit;
 
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndMonkAbilities;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.Flash;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MeleeWeapon;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Dirk;
@@ -170,6 +171,23 @@ final class ClassCheck {
 			Method m = ability.getClass().getDeclaredMethod("activate", ClassArmor.class, Hero.class, Integer.class);
 			m.setAccessible(true);
 			m.invoke(ability, armor, h, at);
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	/** Presses the button of a window whose words begin with this. */
+	private static void press(Window w, String words) {
+		try {
+			var f = com.watabou.noosa.Group.class.getDeclaredField("members");
+			f.setAccessible(true);
+			for (Object o : new ArrayList<>((List<?>) f.get(w))) {
+				if (!(o instanceof com.shatteredpixel.shatteredpixeldungeon.ui.RedButton b) || !b.text().replace("_", "").startsWith(words)) continue;
+				Method m = b.getClass().getDeclaredMethod("onClick");
+				m.setAccessible(true);
+				m.invoke(b);
+				return;
+			}
 		} catch (ReflectiveOperationException e) {
 			throw new IllegalStateException(e);
 		}
@@ -585,15 +603,15 @@ final class ClassCheck {
 		try {
 			Buff.affect(second, Barrier.class).setShield(50);
 			int[] to = {-1};
-			room.withHero(first, () -> { // from wherever something in sight is further than the 6 steps of the original
+			room.withHero(first, () -> {
 				boolean[] way = new boolean[room.level().length()];
 				for (int c = 0; c < way.length; c++) way[c] = room.level().passable[c] || room.level().avoid[c];
-				for (int from = 0; from < way.length && to[0] < 0; from++) {
-					if (!clear(from) || from == second.pos) continue;
-					first.pos = from;
-					Dungeon.observe();
-					PathFinder.buildDistanceMap(from, way);
-					for (int c = 0; c < way.length; c++) if (room.level().heroFOV[c] && clear(c) && c != second.pos && PathFinder.distance[c] != Integer.MAX_VALUE && PathFinder.distance[c] > 6) to[0] = c;
+				Dungeon.observe();
+				PathFinder.buildDistanceMap(first.pos, way);
+				int most = 1;
+				for (int c = 0; c < way.length; c++) if (room.level().heroFOV[c] && clear(c) && c != second.pos && PathFinder.distance[c] <= 6 && PathFinder.distance[c] > most) {
+					most = PathFinder.distance[c];
+					to[0] = c;
 				}
 				ClassArmor armor = armor(first);
 				armor.charge = 100;
@@ -601,6 +619,7 @@ final class ClassCheck {
 			});
 			int at = first.pos;
 			boolean stopped = stops[0];
+			int steps = StepAim.code(); // 6 steps, and the place where the hero stands will do
 			float shield = second.shielding();
 			for (int i = 0; i < 200; i++) server.step();
 			boolean still = second.shielding() == shield;
@@ -611,7 +630,7 @@ final class ClassCheck {
 				Dungeon.observe();
 				asked[0].onSelect(to[0]);
 			});
-			check.check("a Smoke Bomb stops time until a place is picked, however far away", stopped && still && on && to[0] >= 0 && first.pos == to[0],
+			check.check("a Smoke Bomb stops time until a place up to 6 steps away is picked", steps == 113 && stopped && still && on && to[0] >= 0 && first.pos == to[0],
 					stopped + " " + still + " " + on + ", from " + at + " to " + to[0] + ": " + first.pos);
 
 			calm();
@@ -651,6 +670,19 @@ final class ClassCheck {
 			});
 			check.check("a Flash stops time and goes 4 tiles with two points", asked[0] != null && stops[0] && code[0] == 1004, stops[0] + " " + code[0]);
 			second.talents.get(3).remove(Talent.FLASH);
+
+			calm();
+			asked[0] = null;
+			first.subClass = HeroSubClass.MONK;
+			room.withHero(first, () -> {
+				Buff.affect(first, MonkEnergy.class).energy = 5;
+				StepAim.ask(null, 1, false); // anything else before
+				Window w = new WndMonkAbilities(first.buff(MonkEnergy.class));
+				press(w, "Dash");
+				code[0] = StepAim.code();
+			});
+			check.check("a Dash stops time as well, for a straight way of 4 tiles", asked[0] != null && stops[0] && code[0] == 2004, asked[0] + " " + code[0]);
+			first.subClass = HeroSubClass.NONE;
 		} finally {
 			first.heroClass = HeroClass.WARRIOR;
 			first.belongings.weapon = null;

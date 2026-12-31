@@ -83,6 +83,7 @@ final class TutorialCheck {
 			GamesInProgress.curSlot = 1;
 			Badges.loadGlobal();
 			Journal.loadGlobal();
+			Catalog.unload(); // other checks, or an earlier run, may have seen everything
 			Dungeon.initSeed();
 			Dungeon.init();
 			Dungeon.newLevel();

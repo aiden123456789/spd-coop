@@ -17,6 +17,7 @@ import com.shatteredpixel.shatteredpixeldungeon.windows.WndJournal;
 import com.watabou.input.ControllerHandler;
 import com.watabou.noosa.Game;
 import java.util.List;
+import spdcoop.api.HeroControls;
 import spdcoop.api.ComboTag;
 import spdcoop.api.AbilityChoice;
 import spdcoop.api.Buttons.What;
@@ -165,6 +166,7 @@ public final class ControllerTutorial implements TutorialPart {
 		@Override
 		public String text() {
 			if (PadDriver.topWindow(Game.scene()) instanceof WndCombo) return "These are the moves of your combo. Pick one that is lit with " + press(PadAction.SELECT) + ".";
+			if (HeroControls.get() != null && HeroControls.get().readied()) return "The move is readied. Now " + does(PadAction.ATTACK) + " to strike the rat, and it takes the place of your attack.";
 			if (PadDriver.aiming()) return "Now press " + press(PadAction.SELECT) + " to use it on the rat.";
 			if (!Dungeon.level.adjacent(Dungeon.hero.pos, rat.pos)) return "Go back to the rat first.";
 			return "Later on your class gets an ability, and its symbol shows when it is ready. For now you are a gladiator with a combo: " + does(PadAction.MODE) + ", and use a move on the rat.";
@@ -276,7 +278,7 @@ public final class ControllerTutorial implements TutorialPart {
 	}
 
 	/** A duelist has the ability of her weapon on the button, and that of her subclass behind it. */
-	private static PadAction ability() { return Dungeon.hero.heroClass == HeroClass.DUELIST ? PadAction.CHOOSE_ABILITY : PadAction.MODE; }
+	private static PadAction ability() { return Dungeon.hero != null && Dungeon.hero.heroClass == HeroClass.DUELIST ? PadAction.CHOOSE_ABILITY : PadAction.MODE; }
 
 	private static boolean playing() { return there() && ControllerHandler.controllerActive; }
 }

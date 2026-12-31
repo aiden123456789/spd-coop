@@ -1,5 +1,6 @@
 package spdcoop.api;
 
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.Smite;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.ClassArmor;
 import com.shatteredpixel.shatteredpixeldungeon.ui.HeroIcon;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
@@ -31,7 +32,7 @@ public final class SpellSlot extends Item implements KitSlot {
 		defaultAction = ACTION;
 		unique = true;
 		bones = false;
-		usesTargeting = spell instanceof TargetedClericSpell && spell.targetingFlags() != -1;
+		usesTargeting = spell instanceof TargetedClericSpell && spell.targetingFlags() != -1 && !(spell instanceof Smite); // which is held ready
 	}
 
 	@Override public String id() { return spell.getClass().getSimpleName(); }

@@ -74,6 +74,9 @@ public final class AbilitySlot extends Item implements KitSlot {
 		return (hand == 1 ? h.belongings.weapon() : h.belongings.secondWep()) instanceof MeleeWeapon w && MeleeWeapon.AC_ABILITY.equals(w.defaultAction()) ? w : null;
 	}
 
+	/** Whether it is all that the subclass can do. */
+	boolean whole() { return hand == 0 && move == null; }
+
 	/** The weapon whose ability this is now, or null. */
 	MeleeWeapon weapon() { return hand == 0 || Dungeon.hero == null ? null : weapon(Dungeon.hero, hand); }
 
@@ -105,7 +108,7 @@ public final class AbilitySlot extends Item implements KitSlot {
 		Combo c = h.buff(Combo.class);
 		int now = move == null ? 0 : ComboTag.count(h);
 		boolean can = move == null ? ActionIndicator.action != null && !ComboTag.idle() : c != null && c.canUseMove(move);
-		usesTargeting = can && move != null && move != Combo.ComboMove.PARRY;
+		usesTargeting = can && move != null && move != Combo.ComboMove.PARRY && Range.leaps(h); // or else it is held ready, and not aimed
 		if (now == count && can == ready) return false;
 		count = now;
 		ready = can;

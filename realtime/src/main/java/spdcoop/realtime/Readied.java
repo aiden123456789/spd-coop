@@ -1,5 +1,9 @@
 package spdcoop.realtime;
 
+import java.lang.reflect.Field;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.Smite;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Combo;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MonkEnergy;
@@ -18,12 +22,14 @@ import java.util.WeakHashMap;
 import spdcoop.api.Range;
 
 /**
- * Abilities of a duelist that nobody has to aim: those of her weapons that hit somebody, and a monk's flurry and kick. A Lunge or
+ * Abilities that nobody has to aim. For a duelist: those of her weapons that hit somebody, and a monk's flurry and kick. A Lunge or
  * Spike needs a gap to the enemy, which in real time is there for a moment only. So she holds it ready, does what she likes
  * meanwhile, and it goes to the first enemy who comes into its reach. A Combo Strike begins once she has begun to hit somebody.
+ * A paladin's Smite is the same. A move of a gladiator's combo takes the place of his next ordinary attack. What is readied stays
+ * so until it is used, or cannot be used any more.
  */
 public final class Readied {
-	/** @param key the weapon, or the monk's ability */
+	/** @param key the weapon, or the ability of a monk or paladin, or the move of a combo, which comes with the next attack */
 	private record Move(Object key, String name, IntSupplier reach, BooleanSupplier can, boolean strikes, CellSelector.Listener hit) {}
 	private static final Map<Hero, Move> BY = new WeakHashMap<>();
 
@@ -31,7 +37,7 @@ public final class Readied {
 
 	public static boolean is(Hero h) { return BY.containsKey(h); }
 
-	/** The ability of a weapon asks whom to hit. True if it is one of these, and is held ready or called off. */
+	/** The ability of a weapon asks whom to hit. True if it is one of these, and is held ready. */
 	public static boolean ready(Hero h, MeleeWeapon w, CellSelector.Listener hit) {
 		if (!RealTime.active() || !Range.held(w)) return false;
 		w.usesTargeting = false;
@@ -50,16 +56,53 @@ public final class Readied {
 		}, false, hit));
 	}
 
+	/** The same for a paladin's Smite. */
+	public static boolean ready(Hero h, Smite spell, HolyTome tome, CellSelector.Listener hit) {
+		if (!RealTime.active() || tome == null) return false;
+		return hold(h, new Move(spell, Messages.titleCase(spell.name()), Range::reach, () -> tome.canCast(h, spell), false, hit));
+	}
+
+	/** The same for a move of a combo that needs him right beside the enemy. False if his moves leap, and have to be aimed. */
+	public static boolean ready(Hero h, Combo c, Combo.ComboMove move, CellSelector.Listener hit) {
+		if (!RealTime.active() || Range.leaps(h)) return false;
+		return hold(h, new Move(move, Messages.titleCase(move.title()), Range::reach, () -> h.buff(Combo.class) == c && c.canUseMove(move), false, new CellSelector.Listener() {
+			@Override
+			public void onSelect(Integer cell) {
+				uses(move); // the game remembers only one, and somebody else may have picked another since
+				hit.onSelect(cell);
+			}
+			@Override public String prompt() { return hit.prompt(); }
+		}));
+	}
+
+	private static void uses(Combo.ComboMove move) {
+		try {
+			Field f = Combo.class.getDeclaredField("moveBeingUsed");
+			f.setAccessible(true);
+			f.set(null, move);
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
 	private static boolean hold(Hero h, Move m) {
-		Move now = BY.remove(h);
-		if (now != null && now.key == m.key) {
-			GLog.i(m.name + " is not readied any more.");
+		Move now = BY.get(h);
+		if (now != null && now.can.getAsBoolean()) {
+			GLog.i(now.name + " is readied already.");
 			return true;
 		}
 		BY.put(h, m);
 		if (step(h)) return true;
-		GLog.p(m.strikes ? m.name + " is readied, and begins once you hit somebody. Use it again to call it off."
-				: m.name + " is readied for the next enemy who comes into reach. Use it again to call it off.");
+		GLog.p(m.name + (m.key instanceof Combo.ComboMove ? " is readied for your next attack." : m.strikes ? " is readied, and begins once you hit somebody." : " is readied for the next enemy who comes into reach."));
+		return true;
+	}
+
+	/** The hero attacks somebody. True if a move of a combo takes the place of that. */
+	static boolean instead(Hero h, Char target) {
+		Move move = BY.get(h);
+		if (move == null || !(move.key instanceof Combo.ComboMove) || target.alignment != Char.Alignment.ENEMY || !move.can.getAsBoolean() || !Range.fits(move.reach.getAsInt(), target)) return false;
+		BY.remove(h);
+		move.hit.onSelect(target.pos);
 		return true;
 	}
 
@@ -86,6 +129,13 @@ public final class Readied {
 		if (move == null) return false;
 		if (!h.isAlive() || move.key instanceof MeleeWeapon w && !w.isEquipped(h)) {
 			BY.remove(h);
+			return false;
+		}
+		if (move.key instanceof Combo.ComboMove) {
+			if (!move.can.getAsBoolean()) {
+				BY.remove(h);
+				GLog.w("Your combo is over, and " + move.name + " is not readied any more.");
+			}
 			return false;
 		}
 		if (h.paralysed > 0 || h.rooted || !move.can.getAsBoolean() || move.strikes && !hits(h)) return false;
