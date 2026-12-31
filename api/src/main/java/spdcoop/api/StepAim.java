@@ -1,5 +1,6 @@
 package spdcoop.api;
 
+import com.shatteredpixel.shatteredpixeldungeon.mechanics.Ballistica;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.Flash;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
@@ -20,17 +21,19 @@ import com.watabou.utils.PathFinder;
 import java.util.function.Predicate;
 
 /**
- * Picks the place for a Smoke Bomb, a duelist's Sneak or a cleric's Flash by walking there. Time stands still from the first press of the
+ * Picks the place for a Smoke Bomb, a duelist's Sneak, a monk's Dash or a cleric's Flash by walking there. Time stands still from the first press of the
  * button to the second. In between only the picture of the hero walks, through all they saw when it began, so that
  * nothing on the way happens to them. A click on a place does both at once.
  *
  * <p>A Feint is simpler: time goes on, and the next tile beside her that the duelist moves to is the one.
  */
 public final class StepAim {
-	/** A host says this and the number of steps in place of whom something is for. No limit is 0. */
+	/** A host says this and the number of steps in place of whom something is for. */
 	private static final int CODE = 100;
 	/** From here on, how far away the place may be instead, whatever the way there is like. */
 	private static final int WITHIN = 1000;
+	/** From here on the same, but in a straight line with nothing in the way. */
+	private static final int LINE = 2000;
 	/** The lowest of these, for the next tile beside the hero. */
 	public static final int BESIDE = 99;
 	/** Set by a host: which of its heroes are picking a place. */
@@ -43,7 +46,7 @@ public final class StepAim {
 	private static CellSelector.Listener asking;
 	/** Where the picture of the hero is. */
 	private static int at;
-	private static boolean stays, walks, beside, within;
+	private static boolean stays, walks, beside, within, line;
 	private static boolean[] open;
 	/** How long the player has, in words, if friends have to wait for it. */
 	private static String limit = "";
@@ -60,6 +63,9 @@ public final class StepAim {
 
 	/** For a cleric's Flash: every known place that is no further away than this. */
 	public static CellSelector.Listener askWithin(CellSelector.Listener l, int tiles) { return ask(l, WITHIN + tiles); }
+
+	/** For a monk's Dash: every place in sight that is no further away than this, and that nothing is in the way of. */
+	public static CellSelector.Listener askLine(CellSelector.Listener l, int tiles) { return ask(l, LINE + tiles); }
 
 	private static CellSelector.Listener ask(CellSelector.Listener l, int code) {
 		if (host == null) {
@@ -86,7 +92,7 @@ public final class StepAim {
 		if (h == null) return false;
 		if (i instanceof SpellSlot s) return s.spell instanceof Flash;
 		if (i instanceof HolyTome) return within;
-		if (i instanceof AbilitySlot a) return steps(a.weapon()) > 0;
+		if (i instanceof AbilitySlot a) return steps(a.weapon()) > 0 || line && a.whole();
 		return i instanceof ClassArmor ? h.armorAbility instanceof SmokeBomb || h.armorAbility instanceof Feint : h.heroClass == HeroClass.DUELIST && steps(i) > 0;
 	}
 
@@ -103,8 +109,9 @@ public final class StepAim {
 
 	private static CellSelector.Listener begin(CellSelector.Listener l, int code) {
 		beside = code < CODE;
-		within = code >= WITHIN;
-		if (within) return begin(l, code - WITHIN, false);
+		line = code >= LINE;
+		within = code >= WITHIN && !line;
+		if (line || within) return begin(l, code - (line ? LINE : WITHIN), false);
 		return begin(l, beside ? 1 : (code - CODE) / 2, !beside && (code - CODE) % 2 == 1);
 	}
 
@@ -115,10 +122,11 @@ public final class StepAim {
 		walks = false;
 		boolean[] way = new boolean[Dungeon.level.length()];
 		for (int i = 0; i < way.length; i++) way[i] = Dungeon.level.passable[i] || Dungeon.level.avoid[i];
-		PathFinder.buildDistanceMap(h.pos, way, steps == 0 || within ? way.length : steps);
+		PathFinder.buildDistanceMap(h.pos, way, within || line ? way.length : steps);
 		open = new boolean[way.length];
 		for (int i = 0; i < way.length; i++) open[i] = PathFinder.distance[i] != Integer.MAX_VALUE
-				&& (within ? Dungeon.level.distance(h.pos, i) <= steps && !Dungeon.level.solid[i] && (Dungeon.level.visited[i] || Dungeon.level.mapped[i]) : Dungeon.level.heroFOV[i]);
+				&& (line ? Dungeon.level.distance(h.pos, i) <= steps && Dungeon.level.heroFOV[i] && Dungeon.level.passable[i] && (i == h.pos || new Ballistica(h.pos, i, Ballistica.PROJECTILE).collisionPos == i)
+				: within ? Dungeon.level.distance(h.pos, i) <= steps && !Dungeon.level.solid[i] && (Dungeon.level.visited[i] || Dungeon.level.mapped[i]) : Dungeon.level.heroFOV[i]);
 		return asking = new CellSelector.Listener() {
 			@Override public void onSelect(Integer cell) {
 				if (asking == this) asking = null; // time goes on

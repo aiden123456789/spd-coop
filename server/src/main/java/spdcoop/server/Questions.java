@@ -1,5 +1,6 @@
 package spdcoop.server;
 
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Combo;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
@@ -37,7 +38,7 @@ final class Questions implements Stage.Asker {
 
 	/** Which item the rules are using, and who uses it: one of each for the whole game. */
 	private static final Field[] CONTEXT = {field(Item.class, "curUser"), field(Item.class, "curItem"),
-			field(InventoryScroll.class, "identifiedByUse"), field(Chasm.class, "heroPos")};
+			field(InventoryScroll.class, "identifiedByUse"), field(Chasm.class, "heroPos"), field(Combo.class, "moveBeingUsed")};
 
 	/** @param still time stands still until it is answered */
 	private record Open(int id, int kind, Object listener, Object[] context, long deadline, boolean still) {}

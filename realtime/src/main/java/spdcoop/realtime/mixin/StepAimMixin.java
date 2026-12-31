@@ -25,14 +25,14 @@ abstract class StepAimMixin {
 
 	@ModifyArg(method = "use", at = @At(value = "INVOKE", target = "Lcom/shatteredpixel/shatteredpixeldungeon/scenes/GameScene;selectCell(Lcom/shatteredpixel/shatteredpixeldungeon/scenes/CellSelector$Listener;)V"))
 	private CellSelector.Listener spdcoop$walk(CellSelector.Listener l) {
-		return (Object) this instanceof SmokeBomb ? StepAim.ask(l, 0, true) : (Object) this instanceof Feint ? StepAim.askBeside(l)
+		return (Object) this instanceof SmokeBomb ? StepAim.ask(l, 6, true) : (Object) this instanceof Feint ? StepAim.askBeside(l)
 				: (Object) this instanceof Challenge ? Range.ask(l, Range.tiles(5 + (Dungeon.hero.hasTalent(Talent.CLOSE_THE_GAP) ? 1 + Dungeon.hero.pointsInTalent(Talent.CLOSE_THE_GAP) : 0))) : l;
 	}
 
 	@Inject(method = "desc", at = @At("RETURN"), cancellable = true)
 	private void spdcoop$words(CallbackInfoReturnable<String> cir) {
 		if ((Object) this instanceof SmokeBomb) cir.setReturnValue(cir.getReturnValue().replace("blinks up to 6 tiles away.",
-				"blinks to any place in view. Time stands still while you pick it: walk there and use the ability again, or click the place."));
+				"blinks up to 6 tiles away. Time stands still while you pick it: walk there and use the ability again, or click the place."));
 		if ((Object) this instanceof Challenge && RealTime.replica != null) cir.setReturnValue("The Duelist takes a nearby enemy to a copy of this floor where nobody else is, and fights it alone. Her friends and the other enemies go on without the two of them.\n\n"
 				+ "The target must be reachable and within 5 tiles of the Duelist. The duel lasts until 10 turns pass or one of them falls. Then each comes back to the nearest free tile.\n\n"
 				+ "Bosses, their minions and whatever cannot move are fought on the spot.\n\n" + Messages.get(this, "cost", (int) baseChargeUse));

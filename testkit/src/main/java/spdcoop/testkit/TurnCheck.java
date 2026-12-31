@@ -558,7 +558,7 @@ final class TurnCheck {
 		first.execute(hero);
 		boolean lunge = Readied.is(hero);
 		first.execute(hero);
-		boolean off = !Readied.is(hero);
+		boolean stays = Readied.is(hero);
 		RoundShield shield = new RoundShield();
 		hero.belongings.weapon = shield;
 		SpellSlots.frame();
@@ -578,7 +578,7 @@ final class TurnCheck {
 		hero.subClass = HeroSubClass.NONE;
 		hero.heroClass = HeroClass.WARRIOR;
 		SpellSlots.frame();
-		r.check("a duelist's weapon in a quickslot is whatever she holds", there && lunge && off && new1 && guards && none, there + " " + lunge + " " + off + " " + new1 + " " + guards + " " + none);
+		r.check("a duelist's weapon in a quickslot is whatever she holds", there && lunge && stays && new1 && guards && none, there + " " + lunge + " " + stays + " " + new1 + " " + guards + " " + none);
 	}
 
 	/** What needs no aiming is held ready until somebody comes into its reach. Everything else locks on to those in reach only. */
@@ -620,9 +620,9 @@ final class TurnCheck {
 			w.execute(hero, "ABILITY");
 			boolean on = Readied.is(hero);
 			w.execute(hero, "ABILITY");
-			boolean off = !Readied.is(hero);
-			all &= waits && hits && on && off;
-			what.append(w.getClass().getSimpleName()).append(' ').append(waits).append(' ').append(hits).append(' ').append(on).append(' ').append(off).append(", ");
+			boolean stays = Readied.is(hero);
+			all &= waits && hits && on && stays;
+			what.append(w.getClass().getSimpleName()).append(' ').append(waits).append(' ').append(hits).append(' ').append(on).append(' ').append(stays).append(", ");
 		}
 		row = open();
 		hero.heroClass = HeroClass.DUELIST;
@@ -725,7 +725,7 @@ final class TurnCheck {
 		Combo c = Buff.affect(hero, Combo.class);
 		for (int i = 0; i < 4; i++) c.hit(rat);
 		SpellSlots.frame();
-		boolean half = "4/6".equals(three.status()) && four.usesTargeting;
+		boolean half = "4/6".equals(three.status()) && !four.usesTargeting;
 		three.execute(hero);
 		half &= hero.buff(Combo.ParryTracker.class) == null;
 		for (int i = 0; i < 2; i++) c.hit(rat);

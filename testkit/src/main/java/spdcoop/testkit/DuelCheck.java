@@ -1,5 +1,6 @@
 package spdcoop.testkit;
 
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.Smite;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Combo;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroSubClass;
@@ -21,6 +22,7 @@ import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.watabou.utils.PathFinder;
 import java.lang.reflect.Method;
+import spdcoop.realtime.Readied;
 import spdcoop.net.Messages;
 import spdcoop.server.Room;
 
@@ -56,11 +58,43 @@ final class DuelCheck {
 		});
 		ann.question = null;
 		ann.send(new Messages.Order(Messages.Order.ABILITY, Messages.Order.COMBO + "SLAM"));
-		boolean asks = f.until(80, () -> ann.question != null && ann.question.kind() == Messages.Question.KIND_CELL);
+		boolean holds = f.until(80, () -> Readied.is(a));
+		f.until(40, () -> false);
+		holds &= ann.question == null && two[0].HP == two[0].HT && Readied.is(a);
+		ann.send(new Messages.Order(Messages.Order.ABILITY, Messages.Order.COMBO + "SLAM")); // which does not call it off
+		f.until(10, () -> false);
+		holds &= Readied.is(a);
 		int had = two[0].HP;
-		if (asks) ann.send(new Messages.Choose(ann.question.questionId(), two[0].pos));
-		boolean hit = f.until(120, () -> two[0].HP < had && a.buff(Combo.class) == null);
-		f.check("a gladiator's move is asked for by name, and made if the combo is long enough", told && asks && hit && f.failures() == 0, told + " " + asks + " " + hit + " " + f.failures());
+		ann.send(new Messages.Act(two[0].pos % room.level().width(), two[0].pos / room.level().width()));
+		boolean hit = f.until(120, () -> two[0].HP < had && a.buff(Combo.class) == null && !Readied.is(a));
+		room.withHero(a, () -> {
+			Combo c = Buff.affect(a, Combo.class);
+			for (int i = 0; i < 4; i++) c.hit(two[0]);
+			c.useMove(Combo.ComboMove.SLAM);
+		});
+		hit &= Readied.is(a);
+		room.withHero(a, () -> a.buff(Combo.class).detach());
+		hit &= f.until(20, () -> !Readied.is(a));
+
+		// A paladin's blow comes by itself.
+		com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome tome = new com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome();
+		room.withHero(a, () -> {
+			a.subClass = HeroSubClass.PALADIN;
+			tome.identify();
+			a.belongings.artifact = tome;
+			tome.activate(a);
+			tome.directCharge(5);
+			two[0].pos = a.pos + (Dungeon.level.passable[a.pos + 3] ? 3 : -3);
+			two[1].pos = two[0].pos + Dungeon.level.width();
+			Smite.INSTANCE.onCast(tome, a);
+		});
+		f.until(60, () -> false);
+		boolean waits = Readied.is(a);
+		int left = two[0].HP;
+		room.withHero(a, () -> two[0].pos = a.pos + (Dungeon.level.passable[a.pos + 1] ? 1 : -1));
+		boolean smites = f.until(80, () -> two[0].HP < left && !Readied.is(a));
+		f.check("a Smite is held ready for the next enemy in reach", waits && smites, waits + " " + smites);
+		f.check("a gladiator's move is asked for by name, and made with the next attack if the combo is long enough", told && holds && hit && f.failures() == 0, told + " " + holds + " " + hit + " " + f.failures());
 	}
 
 

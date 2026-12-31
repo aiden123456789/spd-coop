@@ -1314,6 +1314,17 @@ Every ability and talent below was run four ways: friend far away, friend beside
   A new duelist begins with it. An ability button that was given a weapon she holds follows the hand as well.
 - Check `crowd`: every class with each subclass and hero ability, in a crowd with a friend, uses everything at random. Nobody may get stuck and no rule may break. `TurnCheck.weaponSlots`.
 
+### More moves held ready, 2026-12-31 (branch `ready-moves`)
+
+- **Smoke Bomb** goes 6 steps again, as in the original. How it is aimed stays.
+- **A monk's Dash** is aimed like a Smoke Bomb: 4 tiles, or 8 with enough energy for the talent, in sight and in a straight line with nothing in the way (`StepAim.askLine`).
+- **Smite** is held ready for the next enemy in reach.
+- **A gladiator's** Clobber, Slam, Crush and Fury are held ready, and take the place of his next ordinary attack (`Readied.instead`). If the combo ends first, that is over as well, and he is told.
+  Parry works at once as before. With three points in Enhanced Combo his moves leap at somebody further away, so then they are aimed as before.
+- What is readied stays so. Pressing again does not call it off, and nothing else can be readied meanwhile. It ends when it is used, or when it cannot be: the weapon is put away or the combo is over.
+- Two gladiators who aimed at the same time could get each other's move. A host remembers it for each of them now.
+- Checks: `ClassCheck.places`, `TurnCheck.readied`, `duel`, `crowd`. Not tried in a real window.
+
 ## What is left
 
 - Phase 5: five people playing a run to its end. Playable monsters become a mod of their own, later.

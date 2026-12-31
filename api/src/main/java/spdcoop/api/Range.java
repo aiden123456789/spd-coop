@@ -55,8 +55,11 @@ public final class Range {
 	/** A combo strike, which is the stronger the more she has hit just before. */
 	public static boolean strikes(Item i) { return i instanceof Sai || i instanceof Gloves || i instanceof Gauntlet; }
 
+	/** Whether the moves of this hero's combo leap at somebody further away. */
+	public static boolean leaps(Hero h) { return h.pointsInTalent(Talent.ENHANCED_COMBO) >= 3; }
+
 	/** A move of a combo, which leaps with the right talent. */
-	public static int of(Combo c, Hero h) { return code(REACH_OR_TILES, h.pointsInTalent(Talent.ENHANCED_COMBO) < 3 ? 0 : 1 + c.getComboCount() / 3); }
+	public static int of(Combo c, Hero h) { return code(REACH_OR_TILES, !leaps(h) ? 0 : 1 + c.getComboCount() / 3); }
 
 	public static CellSelector.Listener ask(CellSelector.Listener l, int how) {
 		asking = l;

@@ -10,6 +10,8 @@ import spdcoop.api.HeroControl;
 
 /** Solo play: input acts on the local hero straight away. */
 public final class SoloControl implements HeroControl {
+	@Override public boolean readied() { return Dungeon.hero != null && Readied.is(Dungeon.hero); }
+
 	@Override
 	public void move(int dx, int dy) {
 		Hero h = Dungeon.hero;
