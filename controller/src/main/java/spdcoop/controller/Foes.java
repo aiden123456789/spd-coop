@@ -11,6 +11,7 @@ import com.watabou.utils.PointF;
 import java.util.ArrayList;
 import java.util.List;
 import spdcoop.api.Friends;
+import spdcoop.api.Range;
 import spdcoop.api.HeroControl;
 import spdcoop.api.HeroControls;
 import spdcoop.api.TargetStep;
@@ -34,13 +35,16 @@ public final class Foes {
 				&& ActorAccess.spdcoop$chars().contains(c) && Dungeon.level.heroFOV[c.pos];
 	}
 
+	/** Whether what is being aimed goes that far. */
+	private static boolean reaches(Char c) { return Range.fits(GameSceneAccess.spdcoop$cellSelector(), c); }
+
 	/** Visible living enemies, as offsets from the hero. */
 	public static List<TargetStep.Foe> all() {
 		List<TargetStep.Foe> out = new ArrayList<>();
 		if (Dungeon.level == null || Dungeon.hero == null) return out;
 		int w = Dungeon.level.width(), at = Dungeon.hero.pos;
 		for (Mob m : new ArrayList<>(Dungeon.level.mobs))
-			if (inSight(m)) out.add(new TargetStep.Foe(m.id(), m.pos % w - at % w, m.pos / w - at / w));
+			if (inSight(m) && reaches(m)) out.add(new TargetStep.Foe(m.id(), m.pos % w - at % w, m.pos / w - at / w));
 		return out;
 	}
 
@@ -48,8 +52,8 @@ public final class Foes {
 	static Char best() {
 		if (friendly()) return Friends.target();
 		if (Dungeon.level == null || Dungeon.hero == null) return null;
-		if (picked >= 0 && Actor.findById(picked) instanceof Char c && inSight(c)) return c;
-		if (inSight(QuickSlotButton.lastTarget)) return QuickSlotButton.lastTarget;
+		if (picked >= 0 && Actor.findById(picked) instanceof Char c && inSight(c) && reaches(c)) return c;
+		if (inSight(QuickSlotButton.lastTarget) && reaches(QuickSlotButton.lastTarget)) return QuickSlotButton.lastTarget;
 		return nearest();
 	}
 
@@ -73,7 +77,7 @@ public final class Foes {
 	private static Mob nearest() {
 		Mob near = null;
 		for (Mob m : Dungeon.level.mobs)
-			if (inSight(m) && (near == null || Dungeon.level.distance(m.pos, Dungeon.hero.pos) < Dungeon.level.distance(near.pos, Dungeon.hero.pos))) near = m;
+			if (inSight(m) && reaches(m) && (near == null || Dungeon.level.distance(m.pos, Dungeon.hero.pos) < Dungeon.level.distance(near.pos, Dungeon.hero.pos))) near = m;
 		return near;
 	}
 

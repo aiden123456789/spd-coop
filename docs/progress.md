@@ -1224,7 +1224,7 @@ The game has one hero, and asks "the hero" whose summon, spell or mark something
 - **Feint:** the image is on the tile the duelist left. On a host it was on the one she went to.
 - **Flurry**, alone too: once a turn. It had no limit in real time.
 - **The dwarf monk** was measured too. He lands two blows a turn (0.375 s apart in a fight), never more, also after a stun and with two heroes, and parries once in 7 turns. That is the original's pace, so he is as he was.
-- Abilities that need an empty tile were hard to aim with a controller. Smoke Bomb, Sneak and Feint are not any more (see _Walking to a place_ below); a monk's Dash and Flash still are.
+- Abilities that need an empty tile were hard to aim with a controller. Smoke Bomb, Sneak and Feint are not any more (see _Walking to a place_ below); a monk's Dash still is.
 - Checks: `ClassCheck`, two heroes on a host without a window. Not played with two people.
 
 ## Attack speeds (2026-12-31)
@@ -1292,6 +1292,19 @@ Every ability and talent below was run four ways: friend far away, friend beside
   A move shows its hits, as in 2/4, and is grey until it can be used. Used too early it says what is missing.
 - To put one there: "Put A Move In A Quickslot" at the end of the list, or hold a quickslot as for an item and choose from the list that comes first.
 - Checks: `TurnCheck.comboSlots`, and one in `duel`. Not tried in a real window.
+
+### The Trinity, reach, and moves held ready, 2026-12-31 (branch `stop-and-walk`)
+
+- **Trinity:** its three forms are a group of their own in the spellbook, in the middle above the other four, for whoever has that ability. Picking one offers _Use_ and _Assign_, and only _Assign_ as long as nothing is (`Trinities`).
+  From a quickslot it uses what is assigned at once, or asks to assign something. Using takes charge from the armor as before, so it works with an empty tome.
+- **Flash** is aimed like a Smoke Bomb: time stands still, walk there and press again, or click. It goes as far as before.
+- **Reach** (`Range`): what only goes so far locks on to nobody further away: a duelist's weapon abilities, Challenge, Smite, a gladiator's moves, an assassin's blink, a monk's kick, the thief's armband.
+  A monk's Dash, which needs an empty tile, locks on to nobody. Lay on Hands went for friends right beside the cleric only already. A host sends numbers from 10000 on for it.
+- **Held ready** (`Readied`): a duelist's Lunge, Spike, Harvest, Heavy Blow and Combo Strike are not aimed any more. Pressed, they wait for the first enemy who comes into reach and hit them,
+  at once if there is somebody. A Combo Strike waits until she has hit somebody. She can walk and fight meanwhile. Pressed again it is called off, and it costs nothing until it hits.
+- Whoever has pressed an ability in a quickslot that then asked for no target can use it again after 2 seconds; the crosshair used to stay.
+- Gripping and flashing traps stay armed after they went off. That is how the original has them, and was not changed.
+- Checks: `TurnCheck.readied` and `trinity`, `ClassCheck.places`. Not tried in a real window.
 
 ## What is left
 

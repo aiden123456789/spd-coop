@@ -7,9 +7,11 @@ import java.util.Set;
 
 /** What a cleric's spell is for. The spellbook is sorted by it. */
 public enum SpellKind {
+	/** The forms of the Trinity ability, above all others in the book. */
+	TRINITY("Trinity", 0xFFCC66, BodyForm.class, MindForm.class, SpiritForm.class),
 	ATTACKS("Attacks", 0xFF7755, GuidingLight.class, Sunray.class, Smite.class, Radiance.class, HolyLance.class, Judgement.class),
 	BUFFS("Buffs", 0xFFFF44, HolyWeapon.class, HolyWard.class, ShieldOfLight.class, AuraOfProtection.class, MnemonicPrayer.class,
-			BodyForm.class, MindForm.class, SpiritForm.class, LifeLinkSpell.class),
+			LifeLinkSpell.class),
 	HEALING("Healing", 0x66FF66, BlessSpell.class, Cleanse.class, LayOnHands.class, HallowedGround.class, DivineIntervention.class),
 	/** Also where a spell goes that a newer game may bring. */
 	UTILITY("Utility", 0x66CCFF, HolyIntuition.class, RecallInscription.class, DivineSense.class, WallOfLight.class, Flash.class,

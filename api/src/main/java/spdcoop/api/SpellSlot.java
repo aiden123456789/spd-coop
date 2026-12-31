@@ -1,5 +1,6 @@
 package spdcoop.api;
 
+import com.shatteredpixel.shatteredpixeldungeon.items.armor.ClassArmor;
 import com.shatteredpixel.shatteredpixeldungeon.ui.HeroIcon;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
@@ -52,7 +53,8 @@ public final class SpellSlot extends Item implements KitSlot {
 		}
 		tome.execute(h, ACTION + spell.getClass().getSimpleName()); // does nothing, but it is the tome that is being used now
 		tome.targetingSpell = spell;
-		spell.onCast(tome, h);
+		if (Trinities.is(spell)) Trinities.quick(tome, h, spell);
+		else spell.onCast(tome, h);
 	}
 
 	@Override
@@ -75,9 +77,10 @@ public final class SpellSlot extends Item implements KitSlot {
 	/** With none left there is none: a slot greys out by the tome. */
 	@Override public Item virtual() { return null; }
 
-	/** The charges of the tome. */
+	/** The charges of the tome, or that of the armor for a form that has something assigned. */
 	@Override
 	public String status() {
+		if (Trinities.held(Dungeon.hero, spell) != null) return Dungeon.hero.belongings.armor() instanceof ClassArmor a ? a.status() : null;
 		HolyTome tome = tome(Dungeon.hero);
 		return tome == null ? null : tome.status();
 	}

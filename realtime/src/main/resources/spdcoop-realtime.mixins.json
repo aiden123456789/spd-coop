@@ -77,7 +77,13 @@
     "StepAimMixin",
     "DuelWordsMixin",
     "WndComboMixin",
-    "ComboMoveMixin"
+    "ComboMoveMixin",
+    "TrinityFormMixin",
+    "TrinityChargeMixin",
+    "ComboReachMixin",
+    "PreparationReachMixin",
+    "MonkReachMixin",
+    "GearReachMixin"
   ],
   "client": [
     "HeroSelectMixin",

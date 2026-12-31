@@ -3,7 +3,6 @@ package spdcoop.realtime.mixin;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import org.spongepowered.asm.mixin.Shadow;
-import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndBag;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
@@ -22,8 +21,8 @@ abstract class SpellSlotSetMixin {
 	@Shadow private int slotNum;
 
 	/** Whoever has abilities can put those there too. */
-	@WrapOperation(method = "onClick", at = @At(value = "INVOKE", target = "Lcom/shatteredpixel/shatteredpixeldungeon/scenes/GameScene;selectItem(Lcom/shatteredpixel/shatteredpixeldungeon/windows/WndBag$ItemSelector;)Lcom/shatteredpixel/shatteredpixeldungeon/ui/Window;"))
-	private Window spdcoop$item(WndBag.ItemSelector all, Operation<Window> rules) {
+	@WrapOperation(method = "onClick", at = @At(value = "INVOKE", target = "Lcom/shatteredpixel/shatteredpixeldungeon/scenes/GameScene;selectItem(Lcom/shatteredpixel/shatteredpixeldungeon/windows/WndBag$ItemSelector;)Lcom/shatteredpixel/shatteredpixeldungeon/windows/WndBag;"))
+	private WndBag spdcoop$item(WndBag.ItemSelector all, Operation<WndBag> rules) {
 		SpellSlots.pick(slotNum, () -> rules.call(all));
 		return null;
 	}

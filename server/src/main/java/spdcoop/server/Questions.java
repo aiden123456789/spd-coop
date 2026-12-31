@@ -15,6 +15,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
+import spdcoop.api.Range;
 import spdcoop.api.Friends;
 import spdcoop.api.Players;
 import spdcoop.api.StepAim;
@@ -55,7 +56,7 @@ final class Questions implements Stage.Asker {
 	// ---- asked by the rules, about Dungeon.hero ----
 
 	@Override public void cell(CellSelector.Listener l) {
-		ask(Messages.Question.KIND_CELL, l, l.prompt(), List.of(), StepAim.wants(l) ? List.of(StepAim.code()) : !Friends.wants(l) ? List.of() : List.of(Friends.aim().code()));
+		ask(Messages.Question.KIND_CELL, l, l.prompt(), List.of(), StepAim.wants(l) ? List.of(StepAim.code()) : Range.wants(l) ? List.of(Range.code()) : !Friends.wants(l) ? List.of() : List.of(Friends.aim().code()));
 	}
 
 	@Override public void item(WndBag.ItemSelector s) {

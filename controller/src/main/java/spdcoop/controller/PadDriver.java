@@ -39,6 +39,7 @@ import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import spdcoop.api.Range;
 import spdcoop.api.StepAim;
 import spdcoop.api.AbilityChoice;
 import spdcoop.api.AttackMode;
@@ -1036,7 +1037,7 @@ final class PadDriver {
 		}
 		Char c = Foes.best();
 		HeroControl control = HeroControls.get();
-		if (control != null && control.rangedAims() && (c == null || !control.locksOn())) {
+		if (control != null && control.rangedAims() && (c == null && !Range.wants(GameSceneAccess.spdcoop$cellSelector().listener) || !control.locksOn())) {
 			onRow = false;
 			PadCursor.toHero(); // to be aimed by hand
 		} else if (c == null && Foes.places()) {
@@ -1069,7 +1070,10 @@ final class PadDriver {
 		if (c == null) {
 			int place = Foes.friendly() ? Friends.place() : -1;
 			if (place >= 0) GameScene.handleCell(place);
-			else GameScene.cancel();
+			else {
+				if (Range.wants(GameSceneAccess.spdcoop$cellSelector().listener)) GLog.w("Nobody is in reach.");
+				GameScene.cancel();
+			}
 			return;
 		}
 		Item item = slot >= 0 ? Dungeon.quickslot.getItem(slot) : null;

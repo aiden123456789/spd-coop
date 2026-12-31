@@ -82,6 +82,7 @@ public abstract class GameSceneMixin extends PixelScene {
 		HoldKey.RANGED.frame(Game.elapsed);
 		Ranged.frame(Game.elapsed);
 		StepAim.frame();
+		Lock.frame(Game.elapsed);
 		SpellSlots.frame();
 		if (RealTime.replica != null) {
 			RealTime.replicaTime += Game.elapsed;

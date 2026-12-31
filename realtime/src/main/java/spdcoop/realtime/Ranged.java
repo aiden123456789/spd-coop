@@ -236,7 +236,10 @@ public final class Ranged {
 			return;
 		}
 		Char c = again && Lock.inSight(shotAt) ? shotAt : Lock.target();
-		if (c == null) return;
+		if (c == null) {
+			if (locksOn()) GLog.w("Nobody is in reach.");
+			return;
+		}
 		int cell = Lock.cell(c, using);
 		if (cell < 0) Feel.refused.run(); // something will stop it
 		firingAt = c; // the cell may be beside them

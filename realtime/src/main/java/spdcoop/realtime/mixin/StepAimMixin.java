@@ -1,5 +1,7 @@
 package spdcoop.realtime.mixin;
 
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.ArmorAbility;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.duelist.Feint;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.rogue.SmokeBomb;
@@ -12,6 +14,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import spdcoop.api.Range;
 import spdcoop.api.StepAim;
 import spdcoop.realtime.RealTime;
 
@@ -22,7 +25,8 @@ abstract class StepAimMixin {
 
 	@ModifyArg(method = "use", at = @At(value = "INVOKE", target = "Lcom/shatteredpixel/shatteredpixeldungeon/scenes/GameScene;selectCell(Lcom/shatteredpixel/shatteredpixeldungeon/scenes/CellSelector$Listener;)V"))
 	private CellSelector.Listener spdcoop$walk(CellSelector.Listener l) {
-		return (Object) this instanceof SmokeBomb ? StepAim.ask(l, 0, true) : (Object) this instanceof Feint ? StepAim.askBeside(l) : l;
+		return (Object) this instanceof SmokeBomb ? StepAim.ask(l, 0, true) : (Object) this instanceof Feint ? StepAim.askBeside(l)
+				: (Object) this instanceof Challenge ? Range.ask(l, Range.tiles(5 + (Dungeon.hero.hasTalent(Talent.CLOSE_THE_GAP) ? 1 + Dungeon.hero.pointsInTalent(Talent.CLOSE_THE_GAP) : 0))) : l;
 	}
 
 	@Inject(method = "desc", at = @At("RETURN"), cancellable = true)

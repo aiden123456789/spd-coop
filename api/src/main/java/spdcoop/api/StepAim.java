@@ -1,5 +1,7 @@
 package spdcoop.api;
 
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.Flash;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
@@ -18,7 +20,7 @@ import com.watabou.utils.PathFinder;
 import java.util.function.Predicate;
 
 /**
- * Picks the place for a Smoke Bomb or a duelist's Sneak by walking there. Time stands still from the first press of the
+ * Picks the place for a Smoke Bomb, a duelist's Sneak or a cleric's Flash by walking there. Time stands still from the first press of the
  * button to the second. In between only the picture of the hero walks, through all they saw when it began, so that
  * nothing on the way happens to them. A click on a place does both at once.
  *
@@ -27,6 +29,8 @@ import java.util.function.Predicate;
 public final class StepAim {
 	/** A host says this and the number of steps in place of whom something is for. No limit is 0. */
 	private static final int CODE = 100;
+	/** From here on, how far away the place may be instead, whatever the way there is like. */
+	private static final int WITHIN = 1000;
 	/** The lowest of these, for the next tile beside the hero. */
 	public static final int BESIDE = 99;
 	/** Set by a host: which of its heroes are picking a place. */
@@ -39,7 +43,7 @@ public final class StepAim {
 	private static CellSelector.Listener asking;
 	/** Where the picture of the hero is. */
 	private static int at;
-	private static boolean stays, walks, beside;
+	private static boolean stays, walks, beside, within;
 	private static boolean[] open;
 
 	private StepAim() {}
@@ -51,6 +55,9 @@ public final class StepAim {
 
 	/** The same for the next tile that the hero moves to. */
 	public static CellSelector.Listener askBeside(CellSelector.Listener l) { return ask(l, BESIDE); }
+
+	/** For a cleric's Flash: every known place that is no further away than this. */
+	public static CellSelector.Listener askWithin(CellSelector.Listener l, int tiles) { return ask(l, WITHIN + tiles); }
 
 	private static CellSelector.Listener ask(CellSelector.Listener l, int code) {
 		if (host == null) return begin(l, code);
@@ -72,6 +79,8 @@ public final class StepAim {
 	public static boolean from(Item i) {
 		Hero h = Dungeon.hero;
 		if (h == null) return false;
+		if (i instanceof SpellSlot s) return s.spell instanceof Flash;
+		if (i instanceof HolyTome) return within;
 		return i instanceof ClassArmor ? h.armorAbility instanceof SmokeBomb || h.armorAbility instanceof Feint : h.heroClass == HeroClass.DUELIST && steps(i) > 0;
 	}
 
@@ -83,6 +92,8 @@ public final class StepAim {
 	/** The same from what a host has said. */
 	public static CellSelector.Listener begin(CellSelector.Listener l, int code) {
 		beside = code < CODE;
+		within = code >= WITHIN;
+		if (within) return begin(l, code - WITHIN, false);
 		return begin(l, beside ? 1 : (code - CODE) / 2, !beside && (code - CODE) % 2 == 1);
 	}
 
@@ -93,9 +104,10 @@ public final class StepAim {
 		walks = false;
 		boolean[] way = new boolean[Dungeon.level.length()];
 		for (int i = 0; i < way.length; i++) way[i] = Dungeon.level.passable[i] || Dungeon.level.avoid[i];
-		PathFinder.buildDistanceMap(h.pos, way, steps == 0 ? way.length : steps);
+		PathFinder.buildDistanceMap(h.pos, way, steps == 0 || within ? way.length : steps);
 		open = new boolean[way.length];
-		for (int i = 0; i < way.length; i++) open[i] = PathFinder.distance[i] != Integer.MAX_VALUE && Dungeon.level.heroFOV[i];
+		for (int i = 0; i < way.length; i++) open[i] = PathFinder.distance[i] != Integer.MAX_VALUE
+				&& (within ? Dungeon.level.distance(h.pos, i) <= steps && !Dungeon.level.solid[i] && (Dungeon.level.visited[i] || Dungeon.level.mapped[i]) : Dungeon.level.heroFOV[i]);
 		return asking = new CellSelector.Listener() {
 			@Override public void onSelect(Integer cell) {
 				if (asking == this) asking = null; // time goes on

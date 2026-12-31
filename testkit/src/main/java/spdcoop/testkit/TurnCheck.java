@@ -1,5 +1,23 @@
 package spdcoop.testkit;
 
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndOptions;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.enchantments.Blazing;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.BodyForm;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome;
+import com.shatteredpixel.shatteredpixeldungeon.items.armor.ClericArmor;
+import com.shatteredpixel.shatteredpixeldungeon.items.armor.ClassArmor;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.cleric.Trinity;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Mace;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Sai;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Gloves;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Sickle;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Spear;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Rapier;
+import spdcoop.realtime.Readied;
+import spdcoop.api.SpellKind;
+import spdcoop.api.SpellSlot;
+import spdcoop.api.Range;
 import spdcoop.api.SpellSlots;
 import spdcoop.api.KitSlot;
 import spdcoop.api.AbilitySlot;
@@ -91,6 +109,8 @@ final class TurnCheck {
 		c.duelist();
 		c.unfreezes();
 		c.comboSlots();
+		c.readied();
+		c.trinity();
 		c.acts();
 		c.heldKey();
 		c.heldThrough();
@@ -512,6 +532,132 @@ final class TurnCheck {
 		hero.heroClass = HeroClass.WARRIOR;
 		r.check("the ability button of a duelist uses her weapon, unless she puts something else there", usual && guards && asks && spent && blade && walks && bare,
 				usual + " " + guards + " " + asks + " " + spent + " (" + health + " to " + rat.HP + ") " + blade + " " + bare);
+	}
+
+	/** What needs no aiming is held ready until somebody comes into its reach. Everything else locks on to those in reach only. */
+	private void readied() {
+		int row = open();
+		hero.heroClass = HeroClass.DUELIST;
+		hero.STR = 30;
+		int[] asked = {0};
+		var before = Stage.asker;
+		Stage.asker = new Stage.Asker() {
+			@Override public void cell(CellSelector.Listener listener) { asked[0]++; }
+			@Override public void item(WndBag.ItemSelector selector) {}
+			@Override public void window(Window window) {}
+		};
+		StringBuilder what = new StringBuilder();
+		boolean all = true;
+		for (MeleeWeapon w : new MeleeWeapon[] {new Rapier(), new Spear(), new Sickle(), new Mace(), new Gloves()}) {
+			row = open();
+			hero.STR = 30;
+			hero.heroClass = HeroClass.DUELIST;
+			hero.belongings.weapon = w;
+			w.activate(hero);
+			Mob rat = rat(row + 5);
+			run(1.5f);
+			hero.buff(MeleeWeapon.Charger.class).charges = 5;
+			w.execute(hero, "ABILITY");
+			run(2);
+			boolean waits = Readied.is(hero) && rat.HP == rat.HT && hero.buff(MeleeWeapon.Charger.class).charges == 5 && !w.usesTargeting && !ClassItem.aimed(w);
+			rat.pos = w instanceof Rapier || w instanceof Spear ? hero.pos + 2 : hero.pos + 1;
+			if (w instanceof Gloves) {
+				run(1);
+				waits &= Readied.is(hero);
+				Buff.affect(hero, Sai.ComboStrikeTracker.class).addHit(rat);
+			}
+			run(2);
+			boolean hits = !Readied.is(hero) && rat.HP < rat.HT && hero.buff(MeleeWeapon.Charger.class).charges < 5;
+			rat.pos = row + 6;
+			hero.buff(MeleeWeapon.Charger.class).charges = 5;
+			w.execute(hero, "ABILITY");
+			boolean on = Readied.is(hero);
+			w.execute(hero, "ABILITY");
+			boolean off = !Readied.is(hero);
+			all &= waits && hits && on && off;
+			what.append(w.getClass().getSimpleName()).append(' ').append(waits).append(' ').append(hits).append(' ').append(on).append(' ').append(off).append(", ");
+		}
+		row = open();
+		hero.heroClass = HeroClass.DUELIST;
+		Sword sword = new Sword();
+		hero.belongings.weapon = sword;
+		sword.activate(hero);
+		Mob near = rat(row + 1), far = rat(row + 3);
+		int how = Range.of(hero, sword), spear = Range.of(hero, new Spear());
+		boolean reach = Range.fits(how, near) && !Range.fits(how, far) && !Range.fits(spear, near) && Range.fits(Range.tiles(3), far) && !Range.fits(Range.tiles(2), far) && !Range.fits(Range.tiles(0), near);
+		Stage.asker = before;
+		hero.belongings.weapon = null;
+		hero.heroClass = HeroClass.WARRIOR;
+		r.check("a lunge, spike, harvest and combo strike wait for somebody in reach", all && asked[0] == 0 && reach, what + "asked " + asked[0] + ", " + reach);
+	}
+
+	/** The forms of a Trinity: the spell assigns and uses, and from a quickslot it uses at once. */
+	private void trinity() {
+		open();
+		hero.heroClass = HeroClass.CLERIC;
+		Trinity trinity = new Trinity();
+		hero.armorAbility = trinity;
+		hero.talents.get(3).put(Talent.BODY_FORM, 2);
+		ClassArmor armor = new ClericArmor();
+		armor.charge = 100;
+		hero.belongings.armor = armor;
+		HolyTome tome = new HolyTome();
+		tome.identify();
+		hero.belongings.artifact = tome;
+		tome.activate(hero);
+		run(1);
+		List<Window> shown = new ArrayList<>();
+		var before = Stage.asker;
+		Stage.asker = new Stage.Asker() {
+			@Override public void cell(CellSelector.Listener listener) {}
+			@Override public void item(WndBag.ItemSelector selector) {}
+			@Override public void window(Window window) { shown.add(window); }
+		};
+		tome.directCharge(5);
+		SpellSlot.cast(tome, hero, BodyForm.INSTANCE);
+		boolean assigns = shown.size() == 1 && shown.get(0) instanceof Trinity.WndItemtypeSelect;
+		shown.clear();
+		BodyForm.INSTANCE.onCast(tome, hero);
+		boolean asks = shown.size() == 1 && shown.get(0) instanceof WndOptions && buttons(shown.get(0)) == 1;
+		try {
+			var f = Trinity.class.getDeclaredField("bodyForm");
+			f.setAccessible(true);
+			f.set(trinity, new Blazing());
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+		shown.clear();
+		BodyForm.INSTANCE.onCast(tome, hero);
+		asks &= shown.size() == 1 && shown.get(0) instanceof WndOptions && buttons(shown.get(0)) == 2;
+		shown.clear();
+		SpellSlot.cast(tome, hero, BodyForm.INSTANCE);
+		boolean uses = shown.isEmpty() && hero.buff(BodyForm.BodyFormBuff.class) != null && armor.charge < 100;
+		float left = armor.charge;
+		armor.charge = 0;
+		hero.buff(BodyForm.BodyFormBuff.class).detach();
+		run(2);
+		SpellSlot.cast(tome, hero, BodyForm.INSTANCE);
+		boolean refuses = hero.buff(BodyForm.BodyFormBuff.class) == null;
+		Stage.asker = before;
+		hero.heroClass = HeroClass.WARRIOR;
+		hero.armorAbility = null;
+		hero.talents.get(3).remove(Talent.BODY_FORM);
+		hero.belongings.armor = null;
+		hero.belongings.artifact = null;
+		r.check("a form of the Trinity is assigned and used from its spell, and used at once from a quickslot", assigns && asks && uses && refuses && SpellKind.of(BodyForm.INSTANCE) == SpellKind.TRINITY,
+				assigns + " " + asks + " " + uses + " " + left + " " + refuses);
+	}
+
+	private static int buttons(Window w) {
+		int n = 0;
+		try {
+			var f = com.watabou.noosa.Group.class.getDeclaredField("members");
+			f.setAccessible(true);
+			for (Object o : (List<?>) f.get(w)) if (o instanceof com.shatteredpixel.shatteredpixeldungeon.ui.RedButton) n++;
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+		return n;
 	}
 
 	/** The moves of a combo in quickslots: they say what is missing, and work once there is enough of it. */

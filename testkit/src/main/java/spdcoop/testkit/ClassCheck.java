@@ -1,5 +1,6 @@
 package spdcoop.testkit;
 
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.Flash;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MeleeWeapon;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Dirk;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Dagger;
@@ -638,6 +639,18 @@ final class ClassCheck {
 			asked[0] = null;
 			room.withHero(first, () -> new Feint().use(armor(first), first));
 			check.check("a Feint waits for the next step and does not stop time", asked[0] != null && StepAim.wants(asked[0]) && !stops[0] && StepAim.code() == StepAim.BESIDE, asked[0] + " " + stops[0]);
+
+			calm();
+			asked[0] = null;
+			second.talents.get(3).put(Talent.FLASH, 2);
+			Buff.affect(second, AscendedForm.AscendBuff.class).reset();
+			int[] code = {0};
+			room.withHero(second, () -> {
+				Flash.INSTANCE.onCast(second.belongings.getItem(com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome.class), second);
+				code[0] = StepAim.code();
+			});
+			check.check("a Flash stops time and goes 4 tiles with two points", asked[0] != null && stops[0] && code[0] == 1004, stops[0] + " " + code[0]);
+			second.talents.get(3).remove(Talent.FLASH);
 		} finally {
 			first.heroClass = HeroClass.WARRIOR;
 			first.belongings.weapon = null;
