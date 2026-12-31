@@ -3,6 +3,9 @@ package spdcoop.realtime;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import spdcoop.realtime.ui.WalkMark;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroAction;
+import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
+import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 
 /**
  * The player's latest wish counts, and takes the place of the one before it. The original takes no
@@ -44,6 +47,20 @@ public final class NextInput {
 			left = REMEMBER;
 			WalkMark.to(to);
 		}
+	}
+
+	/** Whether going to this cell is a single step onto open floor, and nothing else happens there than picking something up or taking the stairs. */
+	static boolean oneStep(Hero h, int cell) {
+		Level l = Dungeon.level;
+		if (l == null || cell < 0 || cell >= l.length() || !l.adjacent(h.pos, cell) || !l.passable[cell] || l.pit[cell]) return false;
+		Heap heap = l.heaps.get(cell);
+		return heap == null || heap.type == Heap.Type.HEAP;
+	}
+
+	/** Whether the hero is about to take a single step. Being hit, or an enemy coming into sight, does not undo that. */
+	public static boolean stepping(Hero h) {
+		HeroAction a = h.curAction;
+		return h.isAlive() && h.paralysed <= 0 && (a instanceof HeroAction.Move || a instanceof HeroAction.PickUp || a instanceof HeroAction.LvlTransition) && oneStep(h, a.dst);
 	}
 
 	/** What the hero was going to do next is off. A turn already begun still ends. */

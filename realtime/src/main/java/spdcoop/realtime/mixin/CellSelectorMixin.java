@@ -100,10 +100,10 @@ abstract class CellSelectorMixin {
 		spdcoop$way.ordered(lastCellMoved);
 	}
 
-	/** A held key goes on to the next enemy, or into the cell if it is free now. */
+	/** A held key or stick goes on to the next enemy, or into the cell if it is free now, and asks again for a step that was forgotten. */
 	@Inject(method = "processKeyHold", at = @At("HEAD"))
 	private void spdcoop$goOn(CallbackInfo ci) {
-		if (RealTime.active() && lastCellMoved >= 0 && spdcoop$way.changed(lastCellMoved)) lastCellMoved = -1;
+		if (RealTime.active() && lastCellMoved >= 0 && (spdcoop$way.changed(lastCellMoved) || spdcoop$way.lost(lastCellMoved))) lastCellMoved = -1;
 	}
 
 	/** A quickslot key goes before a movement key that is still held. */

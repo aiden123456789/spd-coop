@@ -1,5 +1,7 @@
 package spdcoop.realtime.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
@@ -20,6 +22,7 @@ import spdcoop.realtime.Acts;
 import spdcoop.realtime.Beats;
 import spdcoop.realtime.Combat;
 import spdcoop.realtime.HeroInput;
+import spdcoop.realtime.NextInput;
 import spdcoop.realtime.Pace;
 import spdcoop.realtime.PickUp;
 import spdcoop.realtime.RealTime;
@@ -34,6 +37,7 @@ import spdcoop.realtime.logic.PressBuffer;
 import spdcoop.realtime.logic.RestRegen;
 import spdcoop.realtime.logic.TurnMeter;
 import spdcoop.realtime.ui.WalkMark;
+import com.watabou.utils.PathFinder;
 
 @Mixin(Hero.class)
 public abstract class HeroMixin implements RtHero {
@@ -220,7 +224,17 @@ public abstract class HeroMixin implements RtHero {
 		Hero self = (Hero) (Object) this;
 		// An enemy strikes as soon as it has walked up. Who was told to strike it still does.
 		if (RealTime.active() && self.curAction instanceof HeroAction.Attack a && a.target != null && a.target.isAlive() && self.canAttack(a.target)) ci.cancel();
-		else if (RealTime.active() && self.curAction != null && (self.curAction == spdcoop$asked || Beats.waits(self) || RealTime.world() <= spdcoop$heldUntil + 2 * RealTime.DT)) ci.cancel();
+		else if (RealTime.active() && self.curAction != null && (NextInput.stepping(self) || self.curAction == spdcoop$asked || Beats.waits(self) || RealTime.world() <= spdcoop$heldUntil + 2 * RealTime.DT)) ci.cancel();
+	}
+
+	/** Stairs take whoever steps on them, so the way to somewhere else goes around them if there is one. */
+	@WrapOperation(method = "getCloser", at = @At(value = "INVOKE", target = "Lcom/shatteredpixel/shatteredpixeldungeon/Dungeon;findPath(Lcom/shatteredpixel/shatteredpixeldungeon/actors/Char;I[Z[ZZ)Lcom/watabou/utils/PathFinder$Path;"))
+	private PathFinder.Path spdcoop$aroundStairs(Char self, int to, boolean[] pass, boolean[] sees, boolean chars, Operation<PathFinder.Path> find) {
+		if (RealTime.active()) {
+			PathFinder.Path around = find.call(self, to, Stairs.around((Hero) (Object) this, to, pass), sees, chars);
+			if (around != null) return around;
+		}
+		return find.call(self, to, pass, sees, chars);
 	}
 
 	/** Every step ends the fight, unless it was a step towards the enemy, and picks up what is there. */
@@ -232,7 +246,7 @@ public abstract class HeroMixin implements RtHero {
 		spdcoop$presses.clear();
 		Acts.stepped((Hero) (Object) this);
 		PickUp.sweep((Hero) (Object) this);
-		Stairs.stepped((Hero) (Object) this, spdcoop$stepFrom);
+		Stairs.stepped((Hero) (Object) this, spdcoop$stepFrom, target);
 	}
 
 	/** The hero can walk on at once after a search. It still makes them as hungry as before. */
