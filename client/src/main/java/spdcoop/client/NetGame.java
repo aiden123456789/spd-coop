@@ -570,6 +570,7 @@ public final class NetGame {
 			see(friend);
 		} else if (changed && h.isAlive()) {
 			Dungeon.observe();
+			jumped(h.pos);
 			h.checkVisibleMobs();
 			AttackIndicator.updateState();
 		}
@@ -669,7 +670,17 @@ public final class NetGame {
 		} finally {
 			Dungeon.hero = own;
 		}
+		current.jumped(friend.pos);
 		current.showSeen();
+	}
+
+	/** Where the view was from the last time. */
+	private int saw = -1;
+
+	/** The game only draws what is near anew. After a jump, what was seen from the old place would stay lit. */
+	private void jumped(int to) {
+		if (saw >= 0 && saw != to && (saw >= Dungeon.level.length() || !Dungeon.level.adjacent(saw, to))) GameScene.updateFog();
+		saw = to;
 	}
 
 	private void showSeen() {

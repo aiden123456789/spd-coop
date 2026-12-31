@@ -1844,6 +1844,8 @@ Measured in the same short run (title, standing, walking, ten rats, the bag) wit
   (`GameKeys.busy`, `KeysInTurnMixin`).
 - A Challenge fills the duelist's screen with red, in a circle out of her that shrinks back into her when she returns (`DuelVeil`). Only her window
   has it. Whoever stays on the floor sees smoke where she and her enemy were.
+- After a Smoke Bomb or any other jump, what was seen from the old place stayed lit in a player's window: `Dungeon.observe` only draws what is
+  near anew. All of the fog is drawn again now when the hero did not just take a step (`NetGame.jumped`).
 - Checks: `solo` (slots, trade, the red circle), `duel` (a monk's abilities by name, the smoke), `coop` parts of `ClassCheck` (the lists).
 - Not seen in a real window yet: where the button beside the bag stands on small windows, and the red circle.
 
