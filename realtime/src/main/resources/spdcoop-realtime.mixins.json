@@ -75,7 +75,6 @@
     "SneakAimMixin",
     "StepAimMixin",
     "DuelWordsMixin",
-    "WndComboMixin",
     "ComboMoveMixin",
     "TrinityFormMixin",
     "TrinityChargeMixin",
@@ -112,6 +111,8 @@
     "SpellSlotIconMixin",
     "SpellSlotSetMixin",
     "SlotPressMixin",
+    "BesideBagMixin",
+    "PaneSelectorAccess",
     "NotesListMixin",
     "NoteClickMixin"
   ],

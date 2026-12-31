@@ -12,9 +12,12 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.ui.ActionIndicator;
 import java.util.ArrayList;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MonkEnergy;
+import spdcoop.api.AbilitySlot;
 import spdcoop.api.SpellKind;
 import spdcoop.api.SpellSlot;
 import spdcoop.dropamount.DropAmount;
+import spdcoop.realtime.MonkMoves;
 import spdcoop.net.Messages;
 
 /**
@@ -48,6 +51,11 @@ final class Orders {
 						return;
 					}
 					GLog.w("Your combo is over."); // since they pressed it
+					return;
+				}
+				if (x.name().startsWith(Messages.Order.MONK)) {
+					MonkEnergy.MonkAbility a = AbilitySlot.monk(x.name().substring(Messages.Order.MONK.length()));
+					if (a != null) MonkMoves.use(a);
 					return;
 				}
 				for (Buff b : new ArrayList<>(h.buffs())) {

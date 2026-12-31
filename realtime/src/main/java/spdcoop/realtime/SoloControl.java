@@ -3,6 +3,7 @@ package spdcoop.realtime;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MonkEnergy;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.ui.AttackIndicator;
 import spdcoop.api.AttackMode;
@@ -41,6 +42,7 @@ public final class SoloControl implements HeroControl {
 		if (a instanceof Char c) AttackIndicator.target(c);
 	}
 
+	@Override public void monk(MonkEnergy.MonkAbility what) { MonkMoves.use(what); }
 	@Override public void heal() { Heal.press(); }
 	@Override public void healWheel() { HealWheel.open(); }
 	@Override public void ranged() { Ranged.press(); }

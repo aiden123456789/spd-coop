@@ -4,6 +4,10 @@ import spdcoop.api.StepAim;
 import spdcoop.api.AttackMode;
 import spdcoop.realtime.Lives;
 import spdcoop.realtime.Pace;
+import com.shatteredpixel.shatteredpixeldungeon.Assets;
+import com.shatteredpixel.shatteredpixeldungeon.effects.CellEmitter;
+import com.shatteredpixel.shatteredpixeldungeon.effects.Speck;
+import com.watabou.noosa.audio.Sample;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.duelist.Challenge;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.GamesInProgress;
@@ -831,7 +835,13 @@ public final class GameServer implements AutoCloseable {
 			questions.forget(h);
 			startOver(p);
 			p.since = now;
+			int at = h.pos;
 			show(p.session, lobby.apart(p.session, foe), now);
+			// Whoever stays sees smoke where she was. There is some for her enemy as well, as for any that is taken away.
+			if (from.size() > 0) from.room().withHero(from.heroes().get(0), () -> {
+				CellEmitter.get(at).burst(Speck.factory(Speck.WOOL), 10);
+				Sample.INSTANCE.play(Assets.Sounds.PUFF);
+			});
 			say(p, GLog.HIGHLIGHT + "You take " + name + " to a place where nobody else is. The duel lasts " + (int) Challenge.DuelParticipant.DURATION + " turns.");
 			for (Session s : from.players()) say(players.get(s), GLog.HIGHLIGHT + capital(p.seat.name) + " has vanished with " + name + " for a duel.");
 		});

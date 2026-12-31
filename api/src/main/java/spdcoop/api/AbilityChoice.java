@@ -25,6 +25,7 @@ public final class AbilityChoice {
 	public static final String ABILITY = "";
 	/** The very items that were picked, by button. After a load, and in multiplayer after any news of it, there is another one of its class. */
 	private static final Map<String, Item> picked = new HashMap<>();
+	private static final Map<String, AbilitySlot> parts = new HashMap<>();
 
 	private AbilityChoice() {}
 
@@ -38,6 +39,12 @@ public final class AbilityChoice {
 
 	public static void chooseOwn(Hero h, String button) { put(h, button, OWN); }
 
+	/** Puts one part of that ability on it. */
+	public static void choosePart(Hero h, String button, AbilitySlot part) { put(h, button, part.id()); }
+
+	/** Whether this ability, or this part of it, is on the button. */
+	public static boolean there(Hero h, String button, AbilitySlot what) { return name(h, button).equals(what.whole() ? OWN : what.id()); }
+
 	/** Whether they have put something on it, even if none of that is left. */
 	public static boolean made(Hero h) { return made(h, ABILITY); }
 	public static boolean made(Hero h, String button) { return !name(h, button).isEmpty(); }
@@ -50,6 +57,12 @@ public final class AbilityChoice {
 		if (name.isEmpty() || name.equals(OWN)) return null;
 		if (name.equals(FIRST)) return h.belongings.weapon();
 		if (name.equals(SECOND)) return h.belongings.secondWep();
+		AbilitySlot part = parts.computeIfAbsent(name, AbilitySlot::named);
+		if (part != null) {
+			if (!part.has(h)) return null;
+			part.changed(h);
+			return part;
+		}
 		Item found = null;
 		for (Item i : h.belongings) {
 			if (!i.getClass().getName().equals(name) || i.quantity() <= 0 || h.belongings.lostInventory() && !i.keptThroughLostInventory()) continue;

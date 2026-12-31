@@ -2,7 +2,9 @@ package spdcoop.testkit;
 
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.Smite;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
+import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Combo;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MonkEnergy;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroSubClass;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
@@ -75,6 +77,30 @@ final class DuelCheck {
 		hit &= Readied.is(a);
 		room.withHero(a, () -> a.buff(Combo.class).detach());
 		hit &= f.until(20, () -> !Readied.is(a));
+
+		// What a monk can do is asked for by name as well.
+		room.withHero(a, () -> {
+			a.subClass = HeroSubClass.MONK;
+			Buff.affect(a, MonkEnergy.class).energy = 3;
+		});
+		ann.send(new Messages.Order(Messages.Order.ABILITY, Messages.Order.MONK + "Focus"));
+		boolean focus = f.until(80, () -> a.buff(MonkEnergy.MonkAbility.Focus.FocusBuff.class) != null) && a.buff(MonkEnergy.class).energy < 2.5f;
+		ann.send(new Messages.Order(Messages.Order.ABILITY, Messages.Order.MONK + "DragonKick")); // too dear
+		ann.send(new Messages.Order(Messages.Order.ABILITY, Messages.Order.MONK + "Nonsense"));
+		f.until(20, () -> false);
+		boolean dear = !Readied.is(a);
+		room.withHero(a, () -> {
+			a.buff(MonkEnergy.class).energy = 3;
+			two[0].pos = a.pos + (Dungeon.level.passable[a.pos + 3] ? 3 : -3);
+			two[1].pos = two[0].pos + Dungeon.level.width();
+		});
+		ann.send(new Messages.Order(Messages.Order.ABILITY, Messages.Order.MONK + "Flurry"));
+		boolean flurry = f.until(80, () -> Readied.is(a));
+		int whole = two[0].HP;
+		room.withHero(a, () -> two[0].pos = a.pos + (Dungeon.level.passable[a.pos + 1] ? 1 : -1));
+		flurry &= f.until(80, () -> two[0].HP < whole && !Readied.is(a));
+		f.check("a monk's abilities are asked for by name", focus && dear && flurry, focus + " " + dear + " " + flurry);
+		f.until(40, () -> false);
 
 		// A paladin's blow comes by itself.
 		com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome tome = new com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome();
@@ -194,10 +220,14 @@ final class DuelCheck {
 		Mob[] two = set(500);
 		f.until(20, () -> false);
 		int from = a.pos;
+		ann.sounds.clear();
+		bob.sounds.clear();
 		challenge(two[0]);
 		boolean went = away();
 		Room duel = f.room(a.id());
 		f.until(20, () -> false);
+		boolean puff = bob.sounds.contains(Assets.Sounds.PUFF) && !ann.sounds.contains(Assets.Sounds.PUFF);
+		f.check("those who stay see her vanish in a puff of smoke", puff, bob.sounds + " / " + ann.sounds);
 		boolean alone = duel.heroes().size() == 1 && duel.level().mobs.size() == 1 && duel.level().mobs.contains(two[0]) && duel.level() != room.level() && duel.level().getClass() == room.level().getClass();
 		boolean gone = !here(a) && !here(two[0]) && here(b) && here(two[1]);
 		boolean unseen = !bob.world.containsKey(a.id()) && !bob.world.containsKey(two[0].id()) && bob.world.containsKey(two[1].id());

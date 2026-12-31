@@ -1,6 +1,9 @@
 package spdcoop.testkit;
 
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndMonkAbilities;
+import spdcoop.api.AbilitySlot;
+import spdcoop.api.SlotPick;
+import spdcoop.realtime.ui.WndAbilityPick;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.Flash;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MeleeWeapon;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Dirk;
@@ -682,6 +685,21 @@ final class ClassCheck {
 				code[0] = StepAim.code();
 			});
 			check.check("a Dash stops time as well, for a straight way of 4 tiles", asked[0] != null && stops[0] && code[0] == 2004, asked[0] + " " + code[0]);
+
+			List<String> got = new ArrayList<>();
+			SlotPick pick = new SlotPick() {
+				@Override public String textPrompt() { return "Pick"; }
+				@Override public void onSelect(com.shatteredpixel.shatteredpixeldungeon.items.Item item) {}
+				@Override public void ability(AbilitySlot what) { got.add(what.whole() ? "all" : what.name()); }
+			};
+			room.withHero(first, () -> {
+				first.buff(MonkEnergy.class).energy = 0; // whatever there is energy for
+				press(new WndAbilityPick(pick, AbilitySlot.parts(first)), "Flurry");
+				press(new WndAbilityPick(pick, AbilitySlot.parts(first)), "The Whole List");
+				first.subClass = HeroSubClass.GLADIATOR;
+				press(new WndAbilityPick(pick, AbilitySlot.parts(first)), "Slam");
+			});
+			check.check("the lists of abilities are there to pick one for a slot", got.size() == 3 && got.get(0).startsWith("Flurry") && got.get(1).equals("all") && got.get(2).startsWith("Slam"), got.toString());
 			first.subClass = HeroSubClass.NONE;
 		} finally {
 			first.heroClass = HeroClass.WARRIOR;

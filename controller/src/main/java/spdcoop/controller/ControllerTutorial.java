@@ -260,7 +260,7 @@ public final class ControllerTutorial implements TutorialPart {
 				new GuidePage("Moving And Selecting", ItemSpriteSheet.ARTIFACT_BOOTS, () -> "Walk with the _" + stick(PadAction.MOVE_LEFT) + "_. " + press(PadAction.SELECT) + (real() ? " opens and attacks what is beside you. Things on the floor are picked up as you walk over them. " : " picks up, opens and attacks what is beside you. ")
 						+ press(PadAction.BACK) + " goes back. The _" + stick(PadAction.CURSOR_LEFT) + "_ moves a cursor for everything further away.\n\n"
 						+ toDo(PadAction.JOURNAL, "for the journal") + (real() ? toDo(PadAction.AUTO, "for Auto / Manual") : "") + toDo(PadAction.MODE, "for your class ability. While you have none, that uses the item of your class: the cloak, the holy tome, the staff or the bow")
-						+ toDo(PadAction.CHOOSE_ABILITY, "to put any other item there, for this hero only, and pick the same item again to undo that. The ability of your subclass can go on any of these buttons as well")
+						+ toDo(PadAction.CHOOSE_ABILITY, "to put any other item there, for this hero only, and pick the same item again to undo that. The ability of your subclass can go there as well: its symbol is beside the bag")
 						+ "\n\nFor more buttons like that, give one to _Extra ability (1)_ in the _Control Settings_, under _More_. Each one you set adds another."),
 				new GuidePage("Aiming", ItemSpriteSheet.THROWING_KNIFE, () -> "While something is aimed, the _" + stick(PadAction.MOVE_LEFT) + "_ goes from enemy to enemy and " + press(PadAction.SELECT) + " throws. "
 						+ "To aim at any other place, move the cursor with the _" + stick(PadAction.CURSOR_LEFT) + "_. " + press(PadAction.BACK) + " cancels. " + toDo(PadAction.AIM_RANGED, "to take your ranged item and fire it at the nearest enemy at once")),
@@ -272,13 +272,16 @@ public final class ControllerTutorial implements TutorialPart {
 	@Override
 	public List<Tip> tips() {
 		return List.of(
-				new Tip("controller-ability", () -> playing() && ActionIndicator.action != null && !ComboTag.idle() && has(ability()) && !AbilityChoice.made(Dungeon.hero), () -> "Your ability is ready. " + toDo(ability()) + " to use it."),
+				new Tip("controller-ability", () -> playing() && ActionIndicator.action != null && !ComboTag.idle() && has(ability()) && !AbilityChoice.made(Dungeon.hero), () -> champion() ? "Hold down the quickslot of your second weapon to make it your main one."
+						: duelist() ? toDo(ability()) + " to put your new ability on the ability button. Its symbol is beside the bag." : "Your ability is ready. " + toDo(ability()) + " to use it."),
 				new Tip("controller-wheel", () -> playing() && Dungeon.hero.lvl >= 2 && has(PadAction.QUICK), () -> toDo(PadAction.QUICK) + " for a wheel with your quickslots."),
 				new Tip("controller-journal", () -> playing() && Dungeon.hero.lvl >= 3 && has(PadAction.JOURNAL), () -> toDo(PadAction.JOURNAL) + " for the journal."));
 	}
 
-	/** A duelist has the ability of her weapon on the button, and that of her subclass behind it. */
-	private static PadAction ability() { return Dungeon.hero != null && Dungeon.hero.heroClass == HeroClass.DUELIST ? PadAction.CHOOSE_ABILITY : PadAction.MODE; }
+	/** A duelist has the ability of her weapon on the button, and has to put that of her subclass there. */
+	private static boolean duelist() { return Dungeon.hero != null && Dungeon.hero.heroClass == HeroClass.DUELIST; }
+	private static boolean champion() { return Dungeon.hero != null && Dungeon.hero.subClass == HeroSubClass.CHAMPION; }
+	private static PadAction ability() { return duelist() ? PadAction.CHOOSE_ABILITY : PadAction.MODE; }
 
 	private static boolean playing() { return there() && ControllerHandler.controllerActive; }
 }

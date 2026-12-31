@@ -5,6 +5,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.Flash;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MonkEnergy;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.duelist.Feint;
@@ -92,7 +93,7 @@ public final class StepAim {
 		if (h == null) return false;
 		if (i instanceof SpellSlot s) return s.spell instanceof Flash;
 		if (i instanceof HolyTome) return within;
-		if (i instanceof AbilitySlot a) return steps(a.weapon()) > 0 || line && a.whole();
+		if (i instanceof AbilitySlot a) return steps(a.weapon()) > 0 || line && (a.whole() || a.monk instanceof MonkEnergy.MonkAbility.Dash);
 		return i instanceof ClassArmor ? h.armorAbility instanceof SmokeBomb || h.armorAbility instanceof Feint : h.heroClass == HeroClass.DUELIST && steps(i) > 0;
 	}
 

@@ -54,6 +54,8 @@ import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MonkEnergy;
+import spdcoop.api.AbilitySlot;
 import spdcoop.api.Range;
 import spdcoop.api.ComboTag;
 import spdcoop.api.KitSlot;
@@ -1168,6 +1170,7 @@ public final class NetGame {
 			order(Messages.Order.ABILITY, Messages.Order.COMBO + move.name());
 			return true;
 		}
+		@Override public void monk(MonkEnergy.MonkAbility what) { order(Messages.Order.ABILITY, Messages.Order.MONK + AbilitySlot.name(what)); }
 		@Override public boolean classItem(String button) { return ClassButton.press(button); }
 		@Override public void attackMode(AttackMode mode) { Settings.attackMode(mode); }
 		@Override public AttackMode attackMode() { return Settings.attackMode(); }

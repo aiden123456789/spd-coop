@@ -11,6 +11,9 @@ import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.ui.ActionIndicator;
+import com.shatteredpixel.shatteredpixeldungeon.ui.AttackIndicator;
+import com.shatteredpixel.shatteredpixeldungeon.ui.LootIndicator;
+import com.shatteredpixel.shatteredpixeldungeon.ui.Toolbar;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Button;
 import com.shatteredpixel.shatteredpixeldungeon.ui.InventoryPane;
 import com.shatteredpixel.shatteredpixeldungeon.ui.MenuPane;
@@ -55,6 +58,8 @@ import spdcoop.realtime.ui.HealBox;
 import spdcoop.realtime.ui.LivesNote;
 import spdcoop.realtime.ui.LockMark;
 import spdcoop.realtime.ui.RangedBox;
+import spdcoop.realtime.ui.DuelVeil;
+import spdcoop.realtime.ui.PanePick;
 import spdcoop.realtime.ui.TurnCircle;
 import spdcoop.realtime.ui.TurnList;
 import spdcoop.realtime.ui.QuestLine;
@@ -67,6 +72,10 @@ public abstract class GameSceneMixin extends PixelScene {
 	@Shadow private MenuPane menu;
 	@Shadow private StatusPane status;
 	@Shadow private InventoryPane inventory;
+	@Shadow private Toolbar toolbar;
+	@Shadow private ActionIndicator action;
+	@Shadow private AttackIndicator attack;
+	@Shadow private LootIndicator loot;
 	@Shadow private static Thread actorThread;
 	@Shadow private Group overFogEffects;
 	@Shadow private Group terrain;
@@ -182,6 +191,7 @@ public abstract class GameSceneMixin extends PixelScene {
 		border.camera = uiCamera;
 		border.setRect(0, 0, uiCamera.width, uiCamera.height);
 		add(border);
+		overFogEffects.add(new DuelVeil());
 		overFogEffects.add(new TurnCircle());
 		overFogEffects.add(new LockMark());
 		terrain.add(new WalkMark()); // on the floor, under everything that lies or stands there
@@ -197,6 +207,10 @@ public abstract class GameSceneMixin extends PixelScene {
 		RangedBox ranged = new RangedBox(status, inventory);
 		ranged.camera = uiCamera;
 		add(ranged);
+
+		PanePick beside = new PanePick(inventory, action, SPDSettings.flipTags() ? status : toolbar, attack, loot);
+		beside.camera = uiCamera;
+		add(beside); // last, over the buttons at the side
 
 		AttackModeButton button = spdcoop$modeButton;
 		KeyEvent.addKeyListener(spdcoop$keys = event -> {
