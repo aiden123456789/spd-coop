@@ -859,22 +859,19 @@ final class TurnCheck {
 		r.check("a second death mark goes to the nearest enemy who has none", all && two && other && again, all + " " + two + " " + other + " " + again);
 	}
 
-	/** It grows while a duel lasts, and shrinks afterwards. */
+	/** The filter is there while a duel lasts, and gone afterwards. */
 	private void veil() {
 		open();
-		for (int i = 0; i < 20; i++) DuelVeil.pass(0.1f);
-		boolean none = DuelVeil.size() == 0;
+		DuelVeil.pass(0.1f);
+		boolean none = !DuelVeil.on();
 		Buff duel = Buff.affect(hero, Challenge.DuelParticipant.class);
-		DuelVeil.pass(0.3f);
-		boolean grows = DuelVeil.size() > 0.1f && DuelVeil.size() < 0.9f;
-		DuelVeil.pass(1);
-		grows &= DuelVeil.size() == 1;
+		DuelVeil.pass(0.1f);
+		boolean red = DuelVeil.on();
 		duel.detach();
-		DuelVeil.pass(0.3f);
-		boolean shrinks = DuelVeil.size() > 0.1f && DuelVeil.size() < 0.9f;
-		DuelVeil.pass(1);
-		r.check("all is red as long as a duel lasts", none && grows && shrinks && DuelVeil.size() == 0, none + " " + grows + " " + shrinks);
+		DuelVeil.pass(0.1f);
+		r.check("all is red as long as a duel lasts", none && red && !DuelVeil.on(), none + " " + red);
 	}
+
 
 	/** Alone, the other enemies are frozen for a duel, and not for longer than it lasts. */
 	void unfreezes() {
