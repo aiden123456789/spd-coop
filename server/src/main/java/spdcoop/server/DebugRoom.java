@@ -44,7 +44,9 @@ import com.shatteredpixel.shatteredpixeldungeon.items.Torch;
 import com.shatteredpixel.shatteredpixeldungeon.items.Waterskin;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.Armor;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.ClassArmor;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.AlchemistsToolkit;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.Artifact;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.EtherealChains;
 import com.shatteredpixel.shatteredpixeldungeon.items.bags.MagicalHolster;
 import com.shatteredpixel.shatteredpixeldungeon.items.bags.PotionBandolier;
 import com.shatteredpixel.shatteredpixeldungeon.items.bags.ScrollHolder;
@@ -163,7 +165,7 @@ public final class DebugRoom {
 	private final GameServer server;
 	private Mood mood = Mood.ATTACK;
 	private int count = 1;
-	private boolean back, immortal, endless;
+	private boolean back, immortal, endless, instant = true;
 	/** What was put into the arena, and comes back if the players want that. */
 	private final List<Class<? extends Mob>> wanted = new ArrayList<>();
 	private final Set<Mob> ours = Collections.newSetFromMap(new WeakHashMap<>());
@@ -230,8 +232,8 @@ public final class DebugRoom {
 			if (i instanceof ClassArmor a) a.charge = 100;
 			if (i instanceof Wand w) w.curCharges = w.maxCharges;
 			if (i instanceof MagesStaff s) s.gainCharge(100);
-			if (i instanceof Artifact a && (Integer) read(a, "chargeCap") > (Integer) read(a, "charge")) write(a, "charge", read(a, "chargeCap"));
 		}
+		artifacts(h);
 		MeleeWeapon.Charger blade = h.buff(MeleeWeapon.Charger.class);
 		if (blade != null) blade.charges = blade.chargeCap();
 		MonkEnergy monk = h.buff(MonkEnergy.class);
@@ -241,6 +243,20 @@ public final class DebugRoom {
 		}
 		Hunger food = h.buff(Hunger.class);
 		if (food != null) food.satisfy(Hunger.STARVING);
+	}
+
+	/** Fills up every artifact, but not while its effect goes on: a cloak or an hourglass runs out as always, and is full after that. */
+	private static void artifacts(Hero h) {
+		for (Item i : all(h)) {
+			if (!(i instanceof Artifact a) || read(a, "activeBuff") != null) continue;
+			int full = (Integer) read(a, "chargeCap");
+			// These two have no cap of their own.
+			if (a instanceof EtherealChains) full = 5 + 2 * a.level();
+			else if (a instanceof AlchemistsToolkit) full = 100;
+			if ((Integer) read(a, "charge") >= full) continue;
+			write(a, "charge", full);
+			Item.updateQuickslot();
+		}
 	}
 
 	private static Field field(Object o, String name) {
@@ -292,6 +308,7 @@ public final class DebugRoom {
 			for (Hero h : slot.heroes()) {
 				if (!h.isAlive()) continue;
 				if (immortal && h.HP < h.HT) h.HP = Math.min(h.HT, h.HP + Math.max(1, h.HP < h.HT / 2 ? h.HT : h.HT / 40));
+				if (instant) room.withHero(h, () -> artifacts(h));
 				if (endless && second) room.withHero(h, () -> charge(h));
 			}
 		}
@@ -682,6 +699,9 @@ public final class DebugRoom {
 		new Menu().add("Cannot Fall: " + (immortal ? "On" : "Off"), () -> {
 			immortal = !immortal;
 			cheats();
+		}).add("Instant Artifacts: " + (instant ? "On" : "Off"), () -> {
+			instant = !instant;
+			cheats();
 		}).add("Endless Charges: " + (endless ? "On" : "Off"), () -> {
 			endless = !endless;
 			cheats();
@@ -689,6 +709,6 @@ public final class DebugRoom {
 			Difficulty[] all = Difficulty.values();
 			Settings.difficulty(all[(Settings.difficulty().ordinal() + 1) % all.length]);
 			cheats();
-		}).add("Back", this::menu).show("Cheats", "These count for everybody. Without health nobody falls while Cannot Fall is on, unless one blow takes it all. Endless Charges fills armor, wands, artifacts and energy every second.");
+		}).add("Back", this::menu).show("Cheats", "These count for everybody. Without health nobody falls while Cannot Fall is on, unless one blow takes it all. Instant Artifacts fills an artifact as soon as it was used. Endless Charges fills armor, wands, artifacts and energy every second.");
 	}
 }

@@ -9,6 +9,8 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Goo;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.items.KingsCrown;
 import com.shatteredpixel.shatteredpixeldungeon.items.TengusMask;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.Artifact;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.CloakOfShadows;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.watabou.utils.PathFinder;
 import java.util.ArrayList;
@@ -139,6 +141,33 @@ final class DebugCheck {
 		f.check("items, enchantments and effects come from the menu", no.isEmpty() && ha.belongings.getItem(com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfFrost.class) != null
 				&& ((com.shatteredpixel.shatteredpixeldungeon.items.weapon.Weapon) ha.belongings.weapon).enchantment != null && ha.buff(com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Poison.class) != null, no);
 
+		no = "";
+		for (Class<?> kind : com.shatteredpixel.shatteredpixeldungeon.journal.Catalog.ARTIFACTS.items()) {
+			Artifact it = (Artifact) com.watabou.utils.Reflection.newInstance(kind);
+			it.identify();
+			room.withHero(ha, () -> it.collect(ha.belongings.backpack));
+			f.until(4, () -> false);
+			int full = charge(it, null);
+			if (full == 0) continue; // the chalice has none
+			charge(it, 0);
+			f.until(4, () -> false);
+			if (charge(it, null) != full) no += kind.getSimpleName() + " " + charge(it, null) + " of " + full + "; ";
+			room.withHero(ha, () -> it.detachAll(ha.belongings.backpack));
+		}
+		f.check("every artifact is full again at once", no.isEmpty(), no);
+
+		CloakOfShadows cloak = new CloakOfShadows();
+		cloak.identify();
+		room.withHero(ha, () -> {
+			ha.belongings.artifact = cloak;
+			cloak.activate(ha);
+			cloak.execute(ha, CloakOfShadows.AC_STEALTH);
+		});
+		boolean hid = f.until(200, () -> ha.invisible > 0);
+		boolean ended = f.until(6000, () -> ha.invisible == 0);
+		f.until(4, () -> false);
+		f.check("a cloak still runs out, and is full after that", hid && ended && charge(cloak, null) >= 3, hid + " " + ended + " " + charge(cloak, null));
+
 		NetCheck.Client b = f.join("bob", "MAGE");
 		f.check("a friend can join at any time, as strong", hero(b) != null && room(b) == room && hero(b).lvl == 30 && hero(b).HT == 330, "");
 
@@ -176,6 +205,18 @@ final class DebugCheck {
 		no = press(b, "Go to a Floor", "Bring");
 		f.check("the menu leads to the bosses' floors, and brings everyone together again", no.isEmpty() && f.until(800, () -> room(a) != null && room(a) == room(b)) && room(a).depth() == 1, no);
 		f.check("nothing went wrong on the way", f.failures() == failed && !a.conn.closed() && !b.conn.closed(), f.failures() + " errors");
+	}
+
+	/** What an artifact holds, after setting it if there is something to set. */
+	private static int charge(Artifact a, Integer to) {
+		try {
+			java.lang.reflect.Field field = Artifact.class.getDeclaredField("charge");
+			field.setAccessible(true);
+			if (to != null) field.set(a, to);
+			return (Integer) field.get(a);
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
 	}
 
 	/** Mimics look like chests, and are nobody's enemy yet. */
