@@ -50,6 +50,7 @@ import spdcoop.net.ProtocolException;
 import spdcoop.net.WsFrame;
 import spdcoop.realtime.HeroInput;
 import spdcoop.realtime.NextInput;
+import spdcoop.realtime.QuestLog;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.RtHero;
 import spdcoop.realtime.Settings;
@@ -349,6 +350,7 @@ public final class GameServer implements AutoCloseable {
 			Player p = player(h);
 			if (p != null) say(p, text);
 		});
+		QuestLog.party = Stage.rewards;
 		Stairs.stays = h -> {
 			Player p = player(h);
 			return p != null && p.helps != null || fallenAt(h.pos) != null;
@@ -434,6 +436,7 @@ public final class GameServer implements AutoCloseable {
 			Stage.mourner = null;
 			Stage.allInside = null;
 			Stage.rewards = null;
+			QuestLog.party = null;
 			Stage.playing = null;
 		}
 	}

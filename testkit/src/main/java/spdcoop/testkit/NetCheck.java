@@ -47,6 +47,7 @@ import spdcoop.net.Message;
 import spdcoop.net.Messages;
 import spdcoop.net.Messages.Delta;
 import spdcoop.net.Protocol;
+import spdcoop.realtime.QuestLog;
 import spdcoop.server.Carried;
 import spdcoop.server.FloorNews;
 import spdcoop.server.Fx;
@@ -95,6 +96,8 @@ final class NetCheck {
 		Hero own;
 		final QuickSlot slots = new QuickSlot();
 		Carried.Known known = new Carried.Known();
+		/** What their quest page would show. */
+		List<QuestLog.Quest> quests = List.of();
 		int gold, bags;
 		Messages.Question question;
 		final List<String> lines = new ArrayList<>(), chat = new ArrayList<>();
@@ -154,7 +157,7 @@ final class NetCheck {
 				else if (m instanceof Messages.Question x) question = x;
 				else if (m instanceof Messages.Result x) { if (question != null && question.questionId() == x.questionId()) question = null; }
 				else if (m instanceof Messages.Bag x) mine(() -> { Carried.readBag(own, x.save(), known); gold = Dungeon.gold; bags++; });
-				else if (m instanceof Messages.Self x) mine(() -> Carried.readSelf(own, x.save()));
+				else if (m instanceof Messages.Self x) mine(() -> { Carried.readSelf(own, x.save()); quests = QuestLog.told(); });
 				else if (m instanceof Messages.Floor x) { if (watchFloor) floor(() -> FloorNews.read(x.save(), level)); }
 				else if (m instanceof Messages.Respawn x) respawn = x.timerMs();
 				else if (m instanceof Messages.Ended x) ended = x;

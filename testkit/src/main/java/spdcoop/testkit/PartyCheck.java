@@ -2,6 +2,7 @@ package spdcoop.testkit;
 
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.Statistics;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blob;
@@ -21,6 +22,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.LayOnHands;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.Stasis;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.RotHeart;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Blacksmith;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Ghost;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Imp;
@@ -34,6 +36,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.armor.ClericArmor;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.LeatherArmor;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.PlateArmor;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome;
+import com.shatteredpixel.shatteredpixeldungeon.items.quest.CeremonialCandle;
 import com.shatteredpixel.shatteredpixeldungeon.items.quest.CorpseDust;
 import com.shatteredpixel.shatteredpixeldungeon.items.quest.DarkGold;
 import com.shatteredpixel.shatteredpixeldungeon.items.quest.EscapeCrystal;
@@ -51,6 +54,7 @@ import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.shatteredpixel.shatteredpixeldungeon.levels.features.LevelTransition;
 import com.shatteredpixel.shatteredpixeldungeon.mechanics.Ballistica;
+import com.shatteredpixel.shatteredpixeldungeon.plants.Rotberry;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.CellSelector;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.watabou.utils.PathFinder;
@@ -61,6 +65,7 @@ import spdcoop.api.Friends;
 import spdcoop.api.SpellKind;
 import spdcoop.api.SpellSlot;
 import spdcoop.net.Messages;
+import spdcoop.realtime.QuestLog;
 import spdcoop.server.Carried;
 import spdcoop.server.Fx;
 import spdcoop.server.QuestRewards;
@@ -100,11 +105,13 @@ final class PartyCheck {
 		thrown();
 		crystals();
 		wands();
+		gifts();
 		ghost();
 		smith();
 		mine();
 		stairs();
 		vault();
+		quests();
 		f.check("nothing broke on the way", f.failures() == 0, f.failures() + " failures");
 	}
 
@@ -556,6 +563,130 @@ final class PartyCheck {
 		f.check("one hero brings the wandmaker what he wants, and everyone chooses a wand", !early && first && one && stays && told && second && other && !there(npc),
 				"early " + early + ", first " + first + " " + one + ", stays " + stays + ", told " + told + ", second " + second + " " + other + ", gone " + !there(npc));
 		f.check("nobody gets two, not even when the host starts again in between", !twice && !twiceToo && has(ha, WandOfFrost.class) == 0, twice + " " + twiceToo);
+	}
+
+	/** What this player's quest page says of a quest: a letter for each step, and which quest comes first. */
+	private static String log(NetCheck.Client c, String title) {
+		StringBuilder s = new StringBuilder();
+		for (QuestLog.Quest q : c.quests) if (q.title().contains(title)) for (QuestLog.Step x : q.steps()) s.append("ODX".charAt(x.state()));
+		return s.toString();
+	}
+
+	private int lying(Hero h, Class<? extends Item> kind) {
+		int[] n = {0};
+		room.withHero(h, () -> { for (var heap : room.level().heaps.valueList()) for (Item i : heap.items) if (i.getClass() == kind) n[0] += i.quantity(); });
+		return n[0];
+	}
+
+	private void take(Hero h, Class<? extends Item> kind) {
+		room.withHero(h, () -> {
+			for (var heap : room.level().heaps.valueList()) for (Item i : List.copyOf(heap.items)) if (i.getClass() == kind) {
+				heap.remove(i);
+				i.collect();
+			}
+		});
+	}
+
+	/** The Rotberry seed is good for a potion as well: everyone has one, for a wand or to keep. */
+	private void gifts() throws Exception {
+		QuestRewards.forget();
+		QuestLog.forget();
+		Statistics.questScores[1] = 0;
+		Wandmaker npc = new Wandmaker();
+		place(npc);
+		for (String s : List.of("spawned", "given")) set(Wandmaker.Quest.class, null, s, true);
+		set(Wandmaker.Quest.class, null, "type", 3);
+		Wandmaker.Quest.wand1 = new WandOfFireblast();
+		Wandmaker.Quest.wand2 = new WandOfFrost();
+		int had = has(ha, WandOfFireblast.class), others = has(hb, WandOfFireblast.class);
+		wait(20);
+		String before = log(a, "Wandmaker");
+		RotHeart heart = new RotHeart();
+		room.withHero(ha, () -> {
+			heart.pos = ha.pos - 2 * room.level().width();
+			GameScene.add(heart);
+			heart.die(null);
+		});
+		wait(20);
+		boolean each = lying(ha, Rotberry.Seed.class) == 1 && lying(hb, Rotberry.Seed.class) == 1;
+		String dead = log(a, "Wandmaker");
+		take(ha, Rotberry.Seed.class);
+		take(hb, Rotberry.Seed.class);
+		wait(20);
+		String found = log(b, "Wandmaker");
+		boolean first = choose(a, npc, "fireblast", "confirm") && has(ha, WandOfFireblast.class) == had + 1 && has(ha, Rotberry.Seed.class) == 0;
+		boolean keeps = has(hb, Rotberry.Seed.class) == 1 && there(npc), twice = choose(a, npc, "frost");
+		f.check("a slain rot heart leaves everyone a seed, and handing one in is up to each", each && first && keeps && !twice,
+				"each " + each + ", first " + first + ", keeps " + keeps + ", twice " + twice);
+		again();
+		npc = find(Wandmaker.class);
+		together();
+		Wandmaker him = npc;
+		room.withHero(ha, () -> him.pos = ha.pos + room.level().width());
+		wait(20);
+		String done = log(a, "Wandmaker"), still = log(b, "Wandmaker");
+		Item[] seed = {null};
+		room.withHero(hb, () -> seed[0] = hb.belongings.getItem(Rotberry.Seed.class).detach(hb.belongings.backpack));
+		wait(20);
+		String used = log(b, "Wandmaker");
+		boolean without = choose(b, npc, "fireblast");
+		b.question = null;
+		room.withHero(hb, () -> seed[0].collect());
+		boolean second = choose(b, npc, "fireblast", "confirm") && has(hb, WandOfFireblast.class) == others + 1;
+		f.check("without the seed there is no wand, and with it there still is one when the others have theirs", !without && second && !there(npc) && Wandmaker.Quest.wand1 == null,
+				"without " + without + ", second " + second + ", gone " + !there(npc));
+		f.check("the quest log ticks off the steps for each hero, also when the host starts again", before.equals("OOO") && dead.equals("DOO") && found.equals("DDO") && done.equals("DDD") && still.equals("DDO") && used.equals("DDX"),
+				String.join(" ", before, dead, found, done, still, used));
+
+		// Somebody who was not there when the seeds were left has nothing to bring.
+		QuestRewards.forget();
+		QuestRewards.handed(new Rotberry.Seed(), List.of(ha));
+		Wandmaker.Quest.wand1 = new WandOfFireblast();
+		Wandmaker.Quest.wand2 = new WandOfFrost();
+		Wandmaker again = new Wandmaker();
+		place(again);
+		boolean late = choose(b, again, "frost", "confirm") && has(hb, WandOfFrost.class) > 0;
+		boolean mustBring = !choose(a, again, "frost");
+		f.check("who joined after that gets a wand all the same", late && mustBring, late + " " + mustBring);
+		room.withHero(ha, () -> {
+			for (var x : List.of(ha, hb)) for (Item i : List.copyOf(x.belongings.backpack.items)) if (i instanceof WandOfFrost) i.detachAll(x.belongings.backpack);
+			again.destroy();
+		});
+		a.question = b.question = null;
+	}
+
+	/** What is good for the Wandmaker's quest only lies there once for all: the dust, and the four candles. */
+	static void offerings(FallCheck f) throws Exception {
+		for (int type = 1; type <= 2; type++) {
+			Class<? extends Item> kind = type == 1 ? CorpseDust.class : CeremonialCandle.class;
+			NetCheck.Client a = f.join(type == 1 ? "ann" : "cat", "WARRIOR"), b = f.join(type == 1 ? "bob" : "dan", "CLERIC");
+			Hero ha = f.hero(a), hb = f.hero(b);
+			set(Wandmaker.Quest.class, null, "spawned", false);
+			set(Wandmaker.Quest.class, null, "type", type);
+			int floor = 6 + type;
+			FallCheck.send(f.room(ha.id()), ha, floor);
+			f.until(400, () -> f.room(ha.id()) != null && f.room(ha.id()).depth() == floor);
+			FallCheck.send(f.room(hb.id()), hb, floor);
+			f.until(400, () -> f.room(hb.id()) == f.room(ha.id()));
+			Room room = f.room(ha.id());
+			List<List<Item>> found = new ArrayList<>();
+			for (Hero h : List.of(ha, hb)) room.withHero(h, () -> {
+				List<Item> all = new ArrayList<>();
+				for (var heap : room.level().heaps.valueList()) for (Item i : heap.items) if (i.getClass() == kind) all.add(i);
+				found.add(all);
+			});
+			boolean same = found.get(0).size() == (type == 1 ? 1 : 4) && found.get(1).size() == found.get(0).size();
+			for (Item i : found.get(0)) same &= found.get(1).stream().anyMatch(x -> x == i);
+			f.check("there is one " + kind.getSimpleName() + " find for the whole party", same, found.get(0).size() + " and " + found.get(1).size() + " on floor " + room.depth());
+		}
+	}
+
+	/** After all of them, the latest is on top, and everyone has had what there was. */
+	private void quests() throws Exception {
+		wait(20);
+		List<String> titles = b.quests.stream().map(QuestLog.Quest::title).toList();
+		f.check("the quest log has the latest quest on top", titles.equals(List.of("The Ambitious Imp", "The Troll Blacksmith", "The Sad Ghost", "The Old Wandmaker")) && log(b, "Ghost").equals("DD"),
+				titles + " " + log(b, "Ghost") + " " + log(b, "Smith") + log(b, "Blacksmith") + " " + log(b, "Imp") + " " + b.quests);
 	}
 
 	private void ghost() throws Exception {

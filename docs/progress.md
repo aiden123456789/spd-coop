@@ -1189,6 +1189,19 @@ Not checked: two computers, the firewall prompt.
   So Recall Inscription brings back the last one, for the usual charges and within the usual time. Every other talent about used scrolls goes by it too.
 - Checks: `HolyCheck` +1, which fails without the change. The settings page was not seen in a window.
 
+## Quest items, and a quest log (2026-12-31)
+
+- Embers and the Rotberry seed are each hero's own: hand it in for a wand or keep it. Corpse dust and the candles are there once for the party.
+  `QuestRewards.handed` has who was left one; the rot heart now leaves one for each (`OwnBossLootMixin`).
+- `realtime/QuestLog` makes steps of what the game knows about its quests, for each hero. What the game forgets it keeps itself, in the save. The host
+  sends the steps along with the hero (`Carried.self`), so older windows and hosts still go together.
+- `ui/QuestLine`: in a network game the next step of the latest quest is left of the menu buttons with an empty box. When it is done it gets a green check
+  for 2 s, fades for 2.5 s and makes room for the next (`QuestSteps`). It is under the health bar where the screen is narrow, and away while
+  a boss has a health bar or when the quest's region is behind the hero.
+- `ui/QuestPage`: a fourth page of the hero window, also when playing alone. Latest quest first, its steps from first to last. A step that cannot be
+  done any more, such as gold after the mine is closed, is dim with an empty box.
+- Checks: `party`, `offerings`, `QuestStepsTest`. Nobody has seen the line and the page in a real window yet.
+
 ## What is left
 
 - Phase 5: five people playing a run to its end. Playable monsters become a mod of their own, later.

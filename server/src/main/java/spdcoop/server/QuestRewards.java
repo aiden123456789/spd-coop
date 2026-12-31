@@ -31,23 +31,29 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.BiConsumer;
+import spdcoop.realtime.QuestLog;
 import spdcoop.realtime.RtHero;
 import spdcoop.server.headless.Stage;
 
 /**
- * A quest is done once, by whoever does it, and then every hero of the run chooses a reward of their own.
- * Two may choose the same thing: each gets one. The Wandmaker and the Ghost stay until everyone here has
+ * A quest is done once, by whoever does it, and then every hero of the run chooses a reward of their own. What the
+ * Wandmaker asks for is an exception if it is good for something else as well: embers and the Rotberry seed. Everyone
+ * is left one of those, and hands it in for a wand or keeps it. Corpse dust counts for all.
+ *
+ * <p> * Two may choose the same thing: each gets one. The Wandmaker and the Ghost stay until everyone here has
  * chosen, the blacksmith keeps an account of his favour for each hero, and the Imp's vault stays open to
  * those who have not brought anything out of it.
  *
  * <p>Who has had what belongs to the run, like the quests themselves, and is saved and forgotten with them.
  */
-public class QuestRewards {
-	private static final String NODE = "spdcoop_rewards", PAID = "paid", WANDS = "wands", GHOST = "ghost", VAULT = "vault", STATUE = "statue", BASE = "smith", SMITHS = "smiths";
+public class QuestRewards implements QuestLog.Party {
+	private static final String NODE = "spdcoop_rewards", PAID = "paid", WANDS = "wands", GHOST = "ghost", VAULT = "vault", STATUE = "statue", BASE = "smith", SMITHS = "smiths", HANDED = "handed";
 
 	/** The ids of the heroes who have had their reward. */
 	private static final Set<Integer> wands = new HashSet<>(), ghost = new HashSet<>(), vault = new HashSet<>();
-	/** Somebody has brought the Wandmaker what he wanted; somebody has brought the Imp's statue out. */
+	/** Those who were left embers or a seed of their own to bring to the Wandmaker. */
+	private static final Set<Integer> handed = new HashSet<>();
+	/** Somebody has brought the Wandmaker what he wanted, and it counts for all; somebody has brought the Imp's statue out. */
 	private static boolean paid, statue;
 	/** What the blacksmith owes each hero to begin with, once his quest is done, and what he still owes those who have been to him. */
 	private static Account base;
@@ -65,7 +71,7 @@ public class QuestRewards {
 	}
 
 	/** The heroes of the run, on whichever floor. */
-	public List<Hero> heroes() {
+	@Override public List<Hero> heroes() {
 		List<Hero> all = new ArrayList<>();
 		for (Lobby.Slot slot : lobby.slots()) all.addAll(slot.heroes());
 		return all;
@@ -76,10 +82,19 @@ public class QuestRewards {
 
 	// ---- the Wandmaker and the Ghost
 
-	/** Whether this takes the place of what the Wandmaker would say: his errand is done, and this hero has or has not chosen. */
+	/** Whether what the Wandmaker asks for is good for something else as well, so that everyone may do with theirs as they please. */
+	private static boolean useful(Item i) { return i instanceof Embers || i instanceof Rotberry.Seed; }
+
+	/** These heroes are each left one of these. */
+	public static void handed(Item i, List<Hero> to) { if (useful(i)) for (Hero h : to) handed.add(h.id()); }
+
+	/** Who came to the run after the others were left theirs has nothing to bring, and gets a wand all the same. */
+	@Override public boolean excused(Hero h) { return !handed.isEmpty() && !handed.contains(h.id()); }
+
+	/** Whether this takes the place of what the Wandmaker would say: this hero has chosen, or has nothing to bring any more. */
 	public boolean wandmaker(Hero h) {
-		if (!paid) return false;
 		if (wands.contains(h.id())) had(h);
+		else if (!paid && !excused(h)) return false;
 		else GameScene.show(new RewardChoice("Your party has already brought me what I needed. Choose a wand, as thanks.",
 				List.of(Wandmaker.Quest.wand1, Wandmaker.Quest.wand2), i -> serve(h, i)));
 		return true;
@@ -103,9 +118,12 @@ public class QuestRewards {
 		if (had.contains(h.id())) return;
 		if (wand) {
 			Item quest = questItem(h);
-			if (quest == null && !paid) return;
-			if (quest != null) quest.detach(h.belongings.backpack);
-			paid = true;
+			boolean free = paid || excused(h);
+			if (quest == null && !free) return;
+			if (!free) {
+				quest.detach(h.belongings.backpack);
+				if (!useful(quest) || handed.isEmpty()) paid = true; // older runs had one seed for all
+			}
 		}
 		had.add(h.id());
 		Item own = reward.duplicate();
@@ -130,7 +148,7 @@ public class QuestRewards {
 	}
 
 	private void wandsLeft(Hero last) {
-		if (waiting(wands, "The Wandmaker")) return;
+		if (paid ? waiting(wands, "The Wandmaker") : !heroes().stream().allMatch(h -> wands.contains(h.id()))) return;
 		Wandmaker npc = here(Wandmaker.class);
 		if (npc != null) {
 			npc.yell(Messages.get(WndWandmaker.class, "farewell", Messages.titleCase(last.name())));
@@ -386,12 +404,30 @@ public class QuestRewards {
 		return false;
 	}
 
+	// ---- for the quest log
+
+	@Override public boolean had(QuestLog.Kind quest, Hero h) {
+		return switch (quest) {
+			case GHOST -> ghost.contains(h.id()) || Ghost.Quest.completed();
+			case WANDMAKER -> wands.contains(h.id()) || Wandmaker.Quest.wand1 == null;
+			case SMITH -> {
+				Account a = accounts.get(h.id());
+				yield Blacksmith.Quest.completed() && base != null && a != null && (a.favor < base.favor || !a.open());
+			}
+			case IMP -> vaultDone(h);
+		};
+	}
+
+	@Override public boolean paid() { return paid; }
+	@Override public boolean statue() { return statueFound(); }
+
 	// ---- with the run
 
 	public static void forget() {
 		wands.clear();
 		ghost.clear();
 		vault.clear();
+		handed.clear();
 		accounts.clear();
 		paid = statue = false;
 		base = null;
@@ -404,6 +440,7 @@ public class QuestRewards {
 		b.put(WANDS, ids(wands));
 		b.put(GHOST, ids(ghost));
 		b.put(VAULT, ids(vault));
+		b.put(HANDED, ids(handed));
 		if (base != null) {
 			b.put(BASE, base.write());
 			b.put(SMITHS, ids(accounts.keySet()));
@@ -421,6 +458,7 @@ public class QuestRewards {
 		for (int id : b.getIntArray(WANDS)) wands.add(id);
 		for (int id : b.getIntArray(GHOST)) ghost.add(id);
 		for (int id : b.getIntArray(VAULT)) vault.add(id);
+		if (b.contains(HANDED)) for (int id : b.getIntArray(HANDED)) handed.add(id);
 		if (!b.contains(BASE)) return;
 		base = Account.read(b.getBundle(BASE));
 		for (int id : b.getIntArray(SMITHS)) accounts.put(id, Account.read(b.getBundle(BASE + id)));

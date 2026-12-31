@@ -26,6 +26,8 @@ import com.shatteredpixel.shatteredpixeldungeon.items.bags.ScrollHolder;
 import com.shatteredpixel.shatteredpixeldungeon.items.bags.VelvetPouch;
 import com.shatteredpixel.shatteredpixeldungeon.items.food.SupplyRation;
 import com.shatteredpixel.shatteredpixeldungeon.items.keys.Key;
+import com.shatteredpixel.shatteredpixeldungeon.items.quest.CeremonialCandle;
+import com.shatteredpixel.shatteredpixeldungeon.items.quest.CorpseDust;
 import com.shatteredpixel.shatteredpixeldungeon.items.quest.EscapeCrystal;
 import com.shatteredpixel.shatteredpixeldungeon.items.quest.ImpStatue;
 import com.shatteredpixel.shatteredpixeldungeon.items.quest.VaultBeacon;
@@ -157,9 +159,10 @@ public final class Loot {
 		level.heaps = nobody;
 	}
 
-	/** What there is one of for the whole party, whoever comes by it: keys, since a door is the same for everyone, the Amulet, and what the vault is about. */
+	/** What there is one of for the whole party, whoever comes by it: keys, since a door is the same for everyone, the Amulet, what the vault is about, and what is good for the Wandmaker's quest only. */
 	private static boolean common(Item i) {
-		return i instanceof Key || i instanceof Amulet || i instanceof ImpStatue || i instanceof EscapeCrystal || i instanceof VaultBeacon;
+		return i instanceof Key || i instanceof Amulet || i instanceof ImpStatue || i instanceof EscapeCrystal || i instanceof VaultBeacon
+				|| i instanceof CorpseDust || i instanceof CeremonialCandle;
 	}
 
 	/** Somebody has unlocked a chest. It is not locked any more for anybody, and everyone finds something of their own in it. */
@@ -340,6 +343,7 @@ public final class Loot {
 		Loot l = here();
 		if (l == null || only != null || item == null || common(item) || Challenges.isItemBlocked(item)) return level.drop(item, cell);
 		Hero hero = Dungeon.hero;
+		QuestRewards.handed(item, party());
 		for (Hero h : party()) {
 			if (h == hero) continue;
 			View v = l.view(h);

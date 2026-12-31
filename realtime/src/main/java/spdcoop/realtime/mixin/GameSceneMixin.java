@@ -55,6 +55,7 @@ import spdcoop.realtime.ui.LockMark;
 import spdcoop.realtime.ui.RangedBox;
 import spdcoop.realtime.ui.TurnCircle;
 import spdcoop.realtime.ui.TurnList;
+import spdcoop.realtime.ui.QuestLine;
 import spdcoop.realtime.ui.TurnTrack;
 import spdcoop.realtime.ui.WalkMark;
 import spdcoop.realtime.ui.WndFallen;
@@ -163,6 +164,7 @@ public abstract class GameSceneMixin extends PixelScene {
 		add(spdcoop$modeButton);
 
 		add(new TurnTrack());
+		add(new QuestLine(status, menu));
 
 		TurnList list = new TurnList();
 		list.camera = uiCamera;
