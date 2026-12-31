@@ -1173,6 +1173,8 @@ Not checked: two computers, the firewall prompt.
 - When he has won he is a peaceful shopkeeper again (`AngryShopkeeper.calmDown`): he walks back to his spot, has all his health for the next
   fight, and still has the goods and what he was sold. He has won when no living hero is left in the closed shop. Where there is no door, when
   all the heroes he has seen in the fight are dead or gone.
+- With every hero dead time stands still, so he gets no turn to open the door. `RealTime.tick` tells him then (`WhenAllFall`, api), and he is
+  back in his spot at once. That is what the game over screen shows.
 - The chain flies out first, and the hero is dragged once it has them, as with a guard. Players' windows wait for the chain too now, also for
   a guard's (`FxPlayer.dragged`); before, they showed both at once.
 - A run saved in the middle of such a fight and then loaded without this mod keeps the wall.

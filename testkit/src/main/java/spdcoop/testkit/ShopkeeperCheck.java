@@ -48,6 +48,7 @@ final class ShopkeeperCheck {
 		save(r, floors);
 		door(r, floors, tick);
 		calms(r, floors, tick);
+		gameOver(r, floors, tick);
 	}
 
 	/** A server reads the floors of a saved run first. Has to come before anything else asks for a region. */
@@ -320,6 +321,28 @@ final class ShopkeeperCheck {
 		r.check("alone too: pulled out of the doorway, no door, help first, and the door is back when he is dead",
 				pulled && shut && help && saved && Dungeon.level.map[door] == was && Dungeon.level.passable[door],
 				"pulled " + pulled + ", shut " + shut + ", first " + k.lastSpell() + ", saved " + saved + ", then " + Dungeon.level.map[door] + " for " + was);
+	}
+
+	/** Alone and dead, time stands still. The door is back all the same, and he is in his spot. */
+	private static void gameOver(Report r, Floors floors, Runnable tick) {
+		Hero hero = floors.open(6);
+		Shopkeeper keeper = null;
+		for (Mob m : Dungeon.level.mobs) if (m instanceof Shopkeeper s) keeper = s;
+		clearIntruders(keeper);
+		int post = keeper.pos;
+		hero.pos = post + 2;
+		Dungeon.observe();
+		AngryShopkeeper k = Provoke.start(keeper);
+		play(tick, hero, 10, () -> k.casts() > 0 && k.doorShut());
+		boolean shut = k.doorShut();
+		k.pos = post - 1;
+		hero.HP = 0;
+		for (int i = 0; i < 5; i++) tick.run();
+		Shopkeeper s = null;
+		for (Mob m : Dungeon.level.mobs) if (m instanceof Shopkeeper x) s = x;
+		r.check("when the last hero is dead the door is back at once, and he is in his spot", shut && !k.doorShut() && angry() == null && s != null && s.pos == post && Dungeon.level.mobs.size() == 1,
+				"door shut " + shut + ", then " + k.doorShut() + ", peaceful " + (s != null) + ", home " + (s != null && s.pos == post) + ", " + Dungeon.level.mobs.size() + " creatures");
+		hero.HP = hero.HT;
 	}
 
 	/** Alone, whoever has used an extra life is at the stairs. That is as good as dead to him. */

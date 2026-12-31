@@ -16,6 +16,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import spdcoop.api.WhenAllFall;
 import spdcoop.api.Balance;
 import spdcoop.realtime.logic.Beat;
 import spdcoop.realtime.logic.FixedStep;
@@ -232,7 +233,11 @@ public final class RealTime {
 	public static void tick() {
 		Clock c = clock;
 		List<Hero> all = c.heroes.get();
-		if (all.stream().noneMatch(Hero::isAlive)) return;
+		if (all.stream().noneMatch(Hero::isAlive)) {
+			if (!all.isEmpty() && Dungeon.level != null)
+				for (Mob m : new ArrayList<>(Dungeon.level.mobs)) if (m instanceof WhenAllFall w) w.allFell();
+			return;
+		}
 		// In a room nothing really flies: a server has no screen, and shots land at once.
 		if (!inRoom() && Shots.hold(Dungeon.hero)) return;
 		// The game moves "now" itself when a floor loads; follow it.
