@@ -5,6 +5,7 @@ import com.watabou.glwrap.Texture;
 import com.shatteredpixel.shatteredpixeldungeon.effects.BannerSprites;
 import com.watabou.gltextures.SmartTexture;
 import com.watabou.gltextures.TextureCache;
+import com.watabou.noosa.Camera;
 import com.watabou.noosa.Image;
 import java.io.IOException;
 import java.io.InputStream;
@@ -19,17 +20,26 @@ public final class Title {
 	/** What the game shows there, or null if that is no part of the title. */
 	public static Image get(BannerSprites.Type what) {
 		return switch (what) {
-			case TITLE_LAND -> part(0, 0, 240, 57);
-			case TITLE_PORT -> part(0, 60, 139, 100);
-			case TITLE_GLOW_LAND, TITLE_GLOW_PORT -> part(250, 250, 1, 1); // ours has no glow
+			case TITLE_LAND -> part(0, 25, 240, 57);
+			case TITLE_PORT -> part(265, 22, 178, 87);
+			case TITLE_GLOW_LAND, TITLE_GLOW_PORT -> part(508, 2, 1, 1); // ours has no glow
 			default -> null;
 		};
 	}
 
-	private static Image part(int x, int y, int width, int height) {
-		Image i = new Image(texture());
-		i.frame(x, y, width, height);
-		return i;
+	private static Image part(int x, int y, int across, int down) {
+		return new Image(texture()) {
+			{
+				frame(x, y, across, down);
+				// The picture stays as it is and is only drawn smaller where it does not fit.
+				float room = Camera.main.width;
+				if (width > room) {
+					height *= room / width;
+					width = room;
+					updateVertices();
+				}
+			}
+		};
 	}
 
 	private static SmartTexture texture() {
