@@ -19,7 +19,11 @@ import com.shatteredpixel.shatteredpixeldungeon.scenes.CellSelector;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
+import com.shatteredpixel.shatteredpixeldungeon.sprites.HeroSprite;
+import com.watabou.noosa.Game;
 import com.watabou.noosa.Image;
+import com.watabou.noosa.MovieClip;
+import com.watabou.noosa.TextureFilm;
 import com.watabou.utils.PathFinder;
 import java.util.function.Predicate;
 
@@ -48,12 +52,15 @@ public final class StepAim {
 	private static int asks;
 
 	private static CellSelector.Listener asking;
-	/** Where the picture of the hero is. */
-	private static int at;
+	/** Where the picture of the hero is, and the last place on its way where they can go, or -1. */
+	private static int at, last;
+	/** When the time of the player is over, by the clock of the computer, or 0. */
+	private static long ends;
 	private static boolean stays, walks, beside, within, line;
 	private static boolean[] open;
 	/** What stays behind where the hero stands, or null. */
 	private static Image body;
+	private static MovieClip.Animation floats;
 	/** How long the player has, in words, if friends have to wait for it. */
 	private static String limit = "";
 
@@ -110,7 +117,9 @@ public final class StepAim {
 	/** The same from what a host has said. */
 	public static CellSelector.Listener begin(CellSelector.Listener l, int code, int seconds) {
 		limit = seconds < 30 && code >= CODE ? " (" + seconds + " seconds)" : "";
-		return begin(l, code);
+		CellSelector.Listener out = begin(l, code);
+		if (code >= CODE) ends = System.nanoTime() + seconds * 1_000_000_000L;
+		return out;
 	}
 
 	private static CellSelector.Listener begin(CellSelector.Listener l, int code) {
@@ -124,14 +133,16 @@ public final class StepAim {
 	private static CellSelector.Listener begin(CellSelector.Listener l, int steps, boolean mayStay) {
 		Hero h = Dungeon.hero;
 		at = h.pos;
+		ends = 0;
 		stays = mayStay;
+		last = mayStay ? at : -1;
 		walks = false;
 		boolean[] way = new boolean[Dungeon.level.length()];
 		for (int i = 0; i < way.length; i++) way[i] = Dungeon.level.passable[i] || Dungeon.level.avoid[i];
 		PathFinder.buildDistanceMap(h.pos, way, within || line ? way.length : steps);
 		open = new boolean[way.length];
 		for (int i = 0; i < way.length; i++) open[i] = PathFinder.distance[i] != Integer.MAX_VALUE
-				&& (line ? Dungeon.level.distance(h.pos, i) <= steps && Dungeon.level.heroFOV[i] && Dungeon.level.passable[i] && (i == h.pos || new Ballistica(h.pos, i, Ballistica.PROJECTILE).collisionPos == i)
+				&& (line ? Dungeon.level.distance(h.pos, i) <= steps && Dungeon.level.heroFOV[i] && way[i] && (i == h.pos || new Ballistica(h.pos, i, Ballistica.PROJECTILE).collisionPos == i)
 				: within ? Dungeon.level.distance(h.pos, i) <= steps && !Dungeon.level.solid[i] && (Dungeon.level.visited[i] || Dungeon.level.mapped[i]) : Dungeon.level.heroFOV[i]);
 		return asking = new CellSelector.Listener() {
 			@Override public void onSelect(Integer cell) {
@@ -182,6 +193,7 @@ public final class StepAim {
 		}
 		h.sprite.move(at, to);
 		at = to;
+		if (lands(at)) last = at;
 		walks = true;
 	}
 
@@ -192,7 +204,10 @@ public final class StepAim {
 			if (body == null) return;
 			body.killAndErase();
 			body = null;
-			if (s != null) s.resetColor();
+			if (s == null) return;
+			s.resetColor();
+			if (s instanceof Hovers x) x.spdcoop$hover(0);
+			if (Dungeon.hero.isAlive() && !s.isMoving) s.idle();
 			return;
 		}
 		if (body != null && body.parent != s.parent) body = null; // from a screen that is gone
@@ -206,16 +221,24 @@ public final class StepAim {
 			body.alpha(s.alpha());
 			body.point(s.worldToCamera(Dungeon.hero.pos));
 			s.parent.addToBack(body);
+			floats = new MovieClip.Animation(1, true);
+			floats.frames(new TextureFilm(HeroSprite.tiers(), Dungeon.hero.tier(), 12, 15), 18); // as the game shows one who levitates
 		}
 		s.alpha(0.4f);
+		s.play(floats);
+		if (s instanceof Hovers x) x.spdcoop$hover(3 + (float) Math.sin(Game.timeTotal * 4));
 	}
 
-	/** Called every frame: a hero who has stopped stands. */
+	/** Called every frame. */
 	public static void frame() {
+		if (active() && ends != 0 && System.nanoTime() >= ends) {
+			ends = 0;
+			int to = landing();
+			if (to < 0) GameScene.cancel();
+			else GameScene.handleCell(to);
+		}
 		soul();
-		if (!active() || !walks || Dungeon.hero.sprite == null || Dungeon.hero.sprite.isMoving) return;
-		walks = false;
-		Dungeon.hero.sprite.idle();
+		if (active() && walks && Dungeon.hero.sprite != null && !Dungeon.hero.sprite.isMoving) walks = false;
 	}
 
 	private static boolean free(Hero h, int cell) { return Dungeon.level.adjacent(h.pos, cell) && !Dungeon.level.solid[cell] && Actor.findChar(cell) == null; }
@@ -225,12 +248,23 @@ public final class StepAim {
 	/** Where the hero would go now. */
 	public static int at() { return at; }
 
-	/** Whether the hero can go there. Says why not. */
-	public static boolean fits(int cell) {
-		String no = beside ? free(Dungeon.hero, cell) ? null : "Pick a free tile next to you."
+	/** Where the hero goes when the time is over: where their picture is, or if somebody is there, or a hole or a trap, the last one before. -1 if there is none. */
+	public static int landing() { return lands(at) ? at : last >= 0 && no(last) == null ? last : -1; }
+
+	/** Whoever hovers over a hole can still choose to go down there, but the clock does not do that to them. */
+	private static boolean lands(int cell) { return no(cell) == null && Dungeon.level.passable[cell]; }
+
+	/** Why the hero cannot go there, or null. */
+	private static String no(int cell) {
+		return beside ? free(Dungeon.hero, cell) ? null : "Pick a free tile next to you."
 				: !open(cell) ? "You cannot get there."
 				: cell == Dungeon.hero.pos ? stays ? null : "Walk to another place first."
 				: Actor.findChar(cell) != null ? "Somebody is standing there." : null;
+	}
+
+	/** Whether the hero can go there. Says why not. */
+	public static boolean fits(int cell) {
+		String no = no(cell);
 		if (no == null) return true;
 		GLog.w(no);
 		Feel.refused.run();

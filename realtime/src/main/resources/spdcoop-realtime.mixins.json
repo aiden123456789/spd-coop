@@ -30,6 +30,7 @@
     "BuffMixin",
     "BuffWordsMixin",
     "CountedMixin",
+    "HoverMixin",
     "BubbleMixin",
     "HourglassMixin",
     "PetrifyMixin",

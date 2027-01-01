@@ -5,6 +5,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Combo;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MonkEnergy;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroSubClass;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
@@ -27,6 +28,8 @@ import java.lang.reflect.Method;
 import spdcoop.realtime.Readied;
 import spdcoop.net.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.journal.Notes;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Dagger;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MeleeWeapon;
 import spdcoop.server.CustomNotes;
 import spdcoop.server.Room;
 
@@ -79,6 +82,31 @@ final class DuelCheck {
 		hit &= Readied.is(a);
 		room.withHero(a, () -> a.buff(Combo.class).detach());
 		hit &= f.until(20, () -> !Readied.is(a));
+
+		// With a friend there she has 5 seconds to pick a place in stopped time, and a moment more for the answer to arrive.
+		int[] side = {-1};
+		room.withHero(a, () -> {
+			a.heroClass = HeroClass.DUELIST; // only she can
+			a.STR = 30;
+			Dagger dagger = new Dagger();
+			a.belongings.weapon = dagger;
+			dagger.activate(a);
+			Buff.affect(a, MeleeWeapon.Charger.class).charges = 5;
+			Dungeon.observe();
+			for (int d : com.watabou.utils.PathFinder.NEIGHBOURS8) if (Dungeon.level.passable[a.pos + d] && com.shatteredpixel.shatteredpixeldungeon.actors.Actor.findChar(a.pos + d) == null) side[0] = a.pos + d;
+			ann.question = null;
+			dagger.execute(a, "ABILITY");
+		});
+		f.until(20, () -> ann.question != null);
+		Messages.Question where = ann.question;
+		boolean five = where != null && where.timeoutMs() == 5000;
+		long began = System.nanoTime();
+		f.until(206, () -> false); // just over 5 seconds
+		if (where != null) ann.send(new Messages.Choose(where.questionId(), side[0]));
+		boolean lands = f.until(40, () -> a.pos == side[0]);
+		f.check("whoever has not picked a place after 5 seconds goes where they stand", five && side[0] >= 0 && lands, (where == null ? "nothing asked" : where.timeoutMs() + "") + " " + lands + " " + (System.nanoTime() - began) / 1_000_000 + " ms");
+		a.heroClass = HeroClass.WARRIOR;
+		f.until(80, () -> false);
 
 		// One journal for everybody.
 		ann.send(new Messages.Order(Messages.Order.NOTE, "+77\nDEPTH\n3\n\nShop here\nBuy the armor\nlater"));

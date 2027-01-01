@@ -35,6 +35,8 @@ final class Questions implements Stage.Asker {
 	static final long TIMEOUT_MS = 120_000;
 	/** The same while time stands still for others too. */
 	private static final long STILL_MS = 5_000;
+	/** Their window says where they stand then. This is how long that may take to arrive before it is called off. */
+	private static final long ARRIVES_MS = 1_500;
 
 	/** Which item the rules are using, and who uses it: one of each for the whole game. */
 	private static final Field[] CONTEXT = {field(Item.class, "curUser"), field(Item.class, "curItem"),
@@ -100,7 +102,7 @@ final class Questions implements Stage.Asker {
 		// Friends on the floor wait as long as time stands still.
 		boolean still = listener instanceof CellSelector.Listener l && StepAim.stops(l);
 		long time = still && Players.here.get().size() > 1 ? STILL_MS : TIMEOUT_MS;
-		open.put(h, new Open(id, kind, listener, context(null), now + time, still));
+		open.put(h, new Open(id, kind, listener, context(null), now + time + (still ? ARRIVES_MS : 0), still));
 		send.accept(h, new Messages.Question(id, kind, prompt == null ? "" : prompt, choices, usable, time));
 	}
 
