@@ -1871,6 +1871,8 @@ Measured in the same short run (title, standing, walking, ten rats, the bag) wit
 - With a friend on the floor there are 5 seconds to pick the place for a Smoke Bomb, Sneak, Dash or Flash, and alone two minutes. Then the hero goes
   where their picture stands (`StepAim.landing`), or to the last place before that if somebody is there. It was called off before. The window says
   where that is, so the host waits 1.5 seconds longer for it (`Questions.ARRIVES_MS`) and calls it off only then.
+- What walks there hovers (`Hovers`, and the game's picture of one who levitates), over holes as well, also for a Dash. Nothing is shown among the
+  effects. Whoever picks a hole falls into it, but running out of time over one puts them on the last ground they crossed.
 
 ### To try with a real controller
 

@@ -19,7 +19,11 @@ import com.shatteredpixel.shatteredpixeldungeon.scenes.CellSelector;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
+import com.shatteredpixel.shatteredpixeldungeon.sprites.HeroSprite;
+import com.watabou.noosa.Game;
 import com.watabou.noosa.Image;
+import com.watabou.noosa.MovieClip;
+import com.watabou.noosa.TextureFilm;
 import com.watabou.utils.PathFinder;
 import java.util.function.Predicate;
 
@@ -56,6 +60,7 @@ public final class StepAim {
 	private static boolean[] open;
 	/** What stays behind where the hero stands, or null. */
 	private static Image body;
+	private static MovieClip.Animation floats;
 	/** How long the player has, in words, if friends have to wait for it. */
 	private static String limit = "";
 
@@ -137,7 +142,7 @@ public final class StepAim {
 		PathFinder.buildDistanceMap(h.pos, way, within || line ? way.length : steps);
 		open = new boolean[way.length];
 		for (int i = 0; i < way.length; i++) open[i] = PathFinder.distance[i] != Integer.MAX_VALUE
-				&& (line ? Dungeon.level.distance(h.pos, i) <= steps && Dungeon.level.heroFOV[i] && Dungeon.level.passable[i] && (i == h.pos || new Ballistica(h.pos, i, Ballistica.PROJECTILE).collisionPos == i)
+				&& (line ? Dungeon.level.distance(h.pos, i) <= steps && Dungeon.level.heroFOV[i] && way[i] && (i == h.pos || new Ballistica(h.pos, i, Ballistica.PROJECTILE).collisionPos == i)
 				: within ? Dungeon.level.distance(h.pos, i) <= steps && !Dungeon.level.solid[i] && (Dungeon.level.visited[i] || Dungeon.level.mapped[i]) : Dungeon.level.heroFOV[i]);
 		return asking = new CellSelector.Listener() {
 			@Override public void onSelect(Integer cell) {
@@ -188,7 +193,7 @@ public final class StepAim {
 		}
 		h.sprite.move(at, to);
 		at = to;
-		if (no(at) == null) last = at;
+		if (lands(at)) last = at;
 		walks = true;
 	}
 
@@ -199,7 +204,10 @@ public final class StepAim {
 			if (body == null) return;
 			body.killAndErase();
 			body = null;
-			if (s != null) s.resetColor();
+			if (s == null) return;
+			s.resetColor();
+			if (s instanceof Hovers x) x.spdcoop$hover(0);
+			if (Dungeon.hero.isAlive() && !s.isMoving) s.idle();
 			return;
 		}
 		if (body != null && body.parent != s.parent) body = null; // from a screen that is gone
@@ -213,11 +221,15 @@ public final class StepAim {
 			body.alpha(s.alpha());
 			body.point(s.worldToCamera(Dungeon.hero.pos));
 			s.parent.addToBack(body);
+			floats = new MovieClip.Animation(1, true);
+			floats.frames(new TextureFilm(HeroSprite.tiers(), Dungeon.hero.tier(), 12, 15), 18); // as the game shows one who levitates
 		}
 		s.alpha(0.4f);
+		s.play(floats);
+		if (s instanceof Hovers x) x.spdcoop$hover(3 + (float) Math.sin(Game.timeTotal * 4));
 	}
 
-	/** Called every frame: a hero who has stopped stands. */
+	/** Called every frame. */
 	public static void frame() {
 		if (active() && ends != 0 && System.nanoTime() >= ends) {
 			ends = 0;
@@ -226,9 +238,7 @@ public final class StepAim {
 			else GameScene.handleCell(to);
 		}
 		soul();
-		if (!active() || !walks || Dungeon.hero.sprite == null || Dungeon.hero.sprite.isMoving) return;
-		walks = false;
-		Dungeon.hero.sprite.idle();
+		if (active() && walks && Dungeon.hero.sprite != null && !Dungeon.hero.sprite.isMoving) walks = false;
 	}
 
 	private static boolean free(Hero h, int cell) { return Dungeon.level.adjacent(h.pos, cell) && !Dungeon.level.solid[cell] && Actor.findChar(cell) == null; }
@@ -238,8 +248,11 @@ public final class StepAim {
 	/** Where the hero would go now. */
 	public static int at() { return at; }
 
-	/** Where the hero goes when the time is over: where their picture is, or if that is no place to be, the last one before. -1 if there is none. */
-	public static int landing() { return no(at) == null ? at : last >= 0 && no(last) == null ? last : -1; }
+	/** Where the hero goes when the time is over: where their picture is, or if somebody is there, or a hole or a trap, the last one before. -1 if there is none. */
+	public static int landing() { return lands(at) ? at : last >= 0 && no(last) == null ? last : -1; }
+
+	/** Whoever hovers over a hole can still choose to go down there, but the clock does not do that to them. */
+	private static boolean lands(int cell) { return no(cell) == null && Dungeon.level.passable[cell]; }
 
 	/** Why the hero cannot go there, or null. */
 	private static String no(int cell) {
