@@ -27,6 +27,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion;
 import com.shatteredpixel.shatteredpixeldungeon.items.rings.Ring;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.Scroll;
 import com.shatteredpixel.shatteredpixeldungeon.journal.Notes;
+import com.shatteredpixel.shatteredpixeldungeon.Statistics;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
 import com.shatteredpixel.shatteredpixeldungeon.ui.ActionIndicator;
 import com.watabou.noosa.Gizmo;
@@ -53,7 +54,7 @@ import java.util.WeakHashMap;
  * are told apart by a number the host gives each one, buffs by their class.
  */
 public final class Carried {
-	private static final String ID = "spdcoop_id", SLOTS = "spdcoop_slots", KNOWN = "spdcoop_known", NOTES = "spdcoop_notes";
+	private static final String ID = "spdcoop_id", SLOTS = "spdcoop_slots", KNOWN = "spdcoop_known", NOTES = "spdcoop_notes", DEEPEST = "spdcoop_deepest";
 	private static final String GOLD = "spdcoop_gold", ENERGY = "spdcoop_energy", NOW = "spdcoop_now", PACE = "spdcoop_pace", STATE = "spdcoop_state", QUESTS = "spdcoop_quests";
 	/** The game's own keys. */
 	private static final String ITEMS = "inventory", BUFFS = "buffs", CLASS = "__className";
@@ -96,6 +97,7 @@ public final class Carried {
 		Bundle notes = new Bundle();
 		Notes.storeInBundle(notes);
 		b.put(NOTES, notes);
+		b.put(DEEPEST, Statistics.deepestFloor);
 		return b;
 	}
 
@@ -207,6 +209,7 @@ public final class Carried {
 		Dungeon.gold = b.getInt(GOLD);
 		Dungeon.energy = b.getInt(ENERGY);
 		Notes.restoreFromBundle(b.getBundle(NOTES));
+		QuestLog.deepestOfAll(b.getInt(DEEPEST));
 		settleAction(h);
 	}
 

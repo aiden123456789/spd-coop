@@ -117,6 +117,7 @@
     "BesideBagMixin",
     "PaneSelectorAccess",
     "NotesListMixin",
+    "NoteFloorMixin",
     "NoteClickMixin"
   ],
   "injectors": {

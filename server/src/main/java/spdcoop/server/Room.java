@@ -30,6 +30,7 @@ import java.util.HashSet;
 import java.util.HashMap;
 import java.util.Collection;
 import java.io.IOException;
+import com.shatteredpixel.shatteredpixeldungeon.Statistics;
 import com.shatteredpixel.shatteredpixeldungeon.journal.Notes;
 import java.util.ArrayList;
 import java.util.List;
@@ -344,6 +345,7 @@ public final class Room {
 	/** Writes down what kind of floor this is. The game does that with the screen, which a host has not. */
 	private void feeling() {
 		if (branch != 0) return;
+		Statistics.deepestFloor = Math.max(Statistics.deepestFloor, depth);
 		Notes.Landmark l = switch (level.feeling) {
 			case CHASM -> Notes.Landmark.CHASM_FLOOR;
 			case WATER -> Notes.Landmark.WATER_FLOOR;

@@ -29,6 +29,7 @@ import spdcoop.net.Messages;
 import spdcoop.net.Protocol;
 import spdcoop.server.GameServer;
 import spdcoop.server.Lobby;
+import com.shatteredpixel.shatteredpixeldungeon.journal.Notes;
 import spdcoop.server.Room;
 import spdcoop.server.headless.Stage;
 
@@ -127,6 +128,12 @@ public final class StairsCheck {
 		check.check("a hero takes the stairs alone, and both players see their own floor", gone && came && a.snapshot.depth() == 2 && slot(b).room() == first
 				&& !b.world.containsKey(ha.id()) && !a.world.containsKey(hb.id()) && stood == second.level().getTransition(LevelTransition.Type.REGULAR_ENTRANCE).cell() && da == null && db == null,
 				"gone " + gone + ", came " + came + ", ann: " + da + ", bob: " + db);
+		second.withHero(ha, () -> Notes.add(Notes.Landmark.ALCHEMY));
+		int knew = b.bags;
+		until(200, () -> b.bags > knew);
+		String told = b.bag == null ? "" : spdcoop.server.Saves.read(b.bag).toString();
+		check.check("whoever stays on the first floor gets the notes of the second, and how deep the others are", told.contains("\"spdcoop_deepest\":2") && told.contains("ALCHEMY"),
+				told.replaceAll(".*(\"spdcoop_deepest\":\\d+).*", "$1") + " " + told.contains("ALCHEMY"));
 		check.check("a click meant for the old floor does nothing on the new one", still, "from " + stood + " to " + ha.pos);
 		String has = belongings(second, ha);
 		check.check("a hero keeps everything on the way", had.equals(has) && a.gold == 33 && a.item(ThrowingStone.class) != null, had.equals(has) ? "" : had + " became " + has);
