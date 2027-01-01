@@ -1,7 +1,10 @@
 package spdcoop.client.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.shatteredpixel.shatteredpixeldungeon.Chrome;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
+import com.shatteredpixel.shatteredpixeldungeon.effects.BannerSprites;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.TitleScene;
 import com.shatteredpixel.shatteredpixeldungeon.ui.StyledButton;
@@ -9,6 +12,7 @@ import com.shatteredpixel.shatteredpixeldungeon.windows.WndMessage;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndVictoryCongrats;
 import com.watabou.noosa.Camera;
 import com.watabou.noosa.Gizmo;
+import com.watabou.noosa.Image;
 import com.watabou.utils.GameMath;
 import java.util.ArrayList;
 import org.spongepowered.asm.mixin.Mixin;
@@ -18,6 +22,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import spdcoop.client.NetGame;
+import spdcoop.client.Title;
 import spdcoop.client.TitleButton;
 import spdcoop.client.WndMultiplayer;
 
@@ -37,6 +42,13 @@ abstract class TitleSceneMixin extends PixelScene {
 	@Unique private TitleButton spdcoop$multiplayer;
 	/** Only for now, for trying things out. */
 	@Unique private StyledButton spdcoop$debug;
+
+	/** The name of this game instead of that of the one it is made from. */
+	@WrapOperation(method = "create", at = @At(value = "INVOKE", target = "Lcom/shatteredpixel/shatteredpixeldungeon/effects/BannerSprites;get(Lcom/shatteredpixel/shatteredpixeldungeon/effects/BannerSprites$Type;)Lcom/watabou/noosa/Image;"))
+	private Image spdcoop$title(BannerSprites.Type what, Operation<Image> rules) {
+		Image ours = Title.get(what);
+		return ours != null ? ours : rules.call(what);
+	}
 
 	@Inject(method = "create", at = @At("TAIL"))
 	private void spdcoop$multiplayer(CallbackInfo ci) {
