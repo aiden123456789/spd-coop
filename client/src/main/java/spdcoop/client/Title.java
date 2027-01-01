@@ -20,8 +20,8 @@ public final class Title {
 	/** What the game shows there, or null if that is no part of the title. */
 	public static Image get(BannerSprites.Type what) {
 		return switch (what) {
-			case TITLE_LAND -> part(34, 27, 240, 57);
-			case TITLE_PORT -> part(333, 25, 179, 90);
+			case TITLE_LAND -> part(29, 27, 240, 57);
+			case TITLE_PORT -> part(328, 25, 180, 90);
 			case TITLE_GLOW_LAND, TITLE_GLOW_PORT -> part(508, 2, 1, 1); // ours has no glow
 			default -> null;
 		};
