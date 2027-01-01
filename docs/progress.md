@@ -1866,6 +1866,12 @@ Measured in the same short run (title, standing, walking, ten rats, the bag) wit
 - While somebody picks a place by walking (Smoke Bomb, Sneak, Dash, Flash), their body stays where they stand, and what walks is as pale as somebody
   invisible (`StepAim.soul`). It is over when time goes on. Friends see only the body, as before.
 
+### When the time in stopped time runs out, 2027-01-01
+
+- With a friend on the floor there are 5 seconds to pick the place for a Smoke Bomb, Sneak, Dash or Flash, and alone two minutes. Then the hero goes
+  where their picture stands (`StepAim.landing`), or to the last place before that if somebody is there. It was called off before. The window says
+  where that is, so the host waits 1.5 seconds longer for it (`Questions.ARRIVES_MS`) and calls it off only then.
+
 ### To try with a real controller
 
 1. Inventory: L2 and R2 go between quick items, worn and bag; L1 and R1 change the bag.

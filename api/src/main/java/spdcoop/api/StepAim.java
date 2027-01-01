@@ -48,8 +48,10 @@ public final class StepAim {
 	private static int asks;
 
 	private static CellSelector.Listener asking;
-	/** Where the picture of the hero is. */
-	private static int at;
+	/** Where the picture of the hero is, and the last place on its way where they can go, or -1. */
+	private static int at, last;
+	/** When the time of the player is over, by the clock of the computer, or 0. */
+	private static long ends;
 	private static boolean stays, walks, beside, within, line;
 	private static boolean[] open;
 	/** What stays behind where the hero stands, or null. */
@@ -110,7 +112,9 @@ public final class StepAim {
 	/** The same from what a host has said. */
 	public static CellSelector.Listener begin(CellSelector.Listener l, int code, int seconds) {
 		limit = seconds < 30 && code >= CODE ? " (" + seconds + " seconds)" : "";
-		return begin(l, code);
+		CellSelector.Listener out = begin(l, code);
+		if (code >= CODE) ends = System.nanoTime() + seconds * 1_000_000_000L;
+		return out;
 	}
 
 	private static CellSelector.Listener begin(CellSelector.Listener l, int code) {
@@ -124,7 +128,9 @@ public final class StepAim {
 	private static CellSelector.Listener begin(CellSelector.Listener l, int steps, boolean mayStay) {
 		Hero h = Dungeon.hero;
 		at = h.pos;
+		ends = 0;
 		stays = mayStay;
+		last = mayStay ? at : -1;
 		walks = false;
 		boolean[] way = new boolean[Dungeon.level.length()];
 		for (int i = 0; i < way.length; i++) way[i] = Dungeon.level.passable[i] || Dungeon.level.avoid[i];
@@ -182,6 +188,7 @@ public final class StepAim {
 		}
 		h.sprite.move(at, to);
 		at = to;
+		if (no(at) == null) last = at;
 		walks = true;
 	}
 
@@ -212,6 +219,12 @@ public final class StepAim {
 
 	/** Called every frame: a hero who has stopped stands. */
 	public static void frame() {
+		if (active() && ends != 0 && System.nanoTime() >= ends) {
+			ends = 0;
+			int to = landing();
+			if (to < 0) GameScene.cancel();
+			else GameScene.handleCell(to);
+		}
 		soul();
 		if (!active() || !walks || Dungeon.hero.sprite == null || Dungeon.hero.sprite.isMoving) return;
 		walks = false;
@@ -225,12 +238,20 @@ public final class StepAim {
 	/** Where the hero would go now. */
 	public static int at() { return at; }
 
-	/** Whether the hero can go there. Says why not. */
-	public static boolean fits(int cell) {
-		String no = beside ? free(Dungeon.hero, cell) ? null : "Pick a free tile next to you."
+	/** Where the hero goes when the time is over: where their picture is, or if that is no place to be, the last one before. -1 if there is none. */
+	public static int landing() { return no(at) == null ? at : last >= 0 && no(last) == null ? last : -1; }
+
+	/** Why the hero cannot go there, or null. */
+	private static String no(int cell) {
+		return beside ? free(Dungeon.hero, cell) ? null : "Pick a free tile next to you."
 				: !open(cell) ? "You cannot get there."
 				: cell == Dungeon.hero.pos ? stays ? null : "Walk to another place first."
 				: Actor.findChar(cell) != null ? "Somebody is standing there." : null;
+	}
+
+	/** Whether the hero can go there. Says why not. */
+	public static boolean fits(int cell) {
+		String no = no(cell);
 		if (no == null) return true;
 		GLog.w(no);
 		Feel.refused.run();

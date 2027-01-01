@@ -940,6 +940,7 @@ final class TurnCheck {
 		}
 		int to = StepAim.at();
 		boolean near = to > from && to <= from + 5 && hero.pos == from && StepAim.fits(to) && !StepAim.fits(from + 6);
+		near &= StepAim.landing() == to; // where she goes when the time is over
 		if (asked[0] != null) asked[0].onSelect(to);
 		run(2);
 		boolean there = hero.pos == to && !StepAim.active() && RealTime.world() > world;
