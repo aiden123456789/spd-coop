@@ -21,7 +21,7 @@ public final class Title {
 	public static Image get(BannerSprites.Type what) {
 		return switch (what) {
 			case TITLE_LAND -> part(0, 25, 240, 57);
-			case TITLE_PORT -> part(265, 22, 178, 87);
+			case TITLE_PORT -> part(290, 20, 180, 90);
 			case TITLE_GLOW_LAND, TITLE_GLOW_PORT -> part(508, 2, 1, 1); // ours has no glow
 			default -> null;
 		};
