@@ -1866,6 +1866,11 @@ Measured in the same short run (title, standing, walking, ten rats, the bag) wit
 - While somebody picks a place by walking (Smoke Bomb, Sneak, Dash, Flash), their body stays where they stand, and what walks is as pale as somebody
   invisible (`StepAim.soul`). It is over when time goes on. Friends see only the body, as before.
 
+### The notes of every floor, 2027-01-01
+
+- The page of Adventuring Notes only listed floors down to the deepest one of that player, so whoever stayed on floor 1 had the notes of all others
+  but did not see them. The host says with the bag how deep anybody has been, and the page goes down to there (`QuestLog.deepest`).
+
 ### When the time in stopped time runs out, 2027-01-01
 
 - With a friend on the floor there are 5 seconds to pick the place for a Smoke Bomb, Sneak, Dash or Flash, and alone two minutes. Then the hero goes

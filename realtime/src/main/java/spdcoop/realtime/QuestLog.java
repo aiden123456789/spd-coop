@@ -295,6 +295,14 @@ public final class QuestLog {
 
 	// ---- in the windows
 
+	/** The deepest floor that anybody has been on, as a host has said. */
+	private static int deepest;
+
+	public static void deepestOfAll(int floor) { deepest = floor; }
+
+	/** How far down the notes go, for a player who has been as deep as this. */
+	public static int deepest(int own) { return RealTime.replica != null ? Math.max(own, deepest) : own; }
+
 	/** The quest that this note is about, or null. */
 	public static Quest about(Notes.Record note) {
 		for (Quest q : shown()) if (new Notes.LandmarkRecord(q.kind.landmark(), note.depth()).equals(note)) return q;
