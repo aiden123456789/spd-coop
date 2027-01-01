@@ -1861,6 +1861,11 @@ Measured in the same short run (title, standing, walking, ten rats, the bag) wit
 - Notes that players write go to the host now (`Order.NOTE`, `CustomNotes`) and from there to all, who can change and delete them. Before, the next
   news of the bag wiped them. There is room for 20 instead of 5.
 
+### Leaving the body, 2027-01-01
+
+- While somebody picks a place by walking (Smoke Bomb, Sneak, Dash, Flash), their body stays where they stand, and what walks is as pale as somebody
+  invisible (`StepAim.soul`). It is over when time goes on. Friends see only the body, as before.
+
 ### To try with a real controller
 
 1. Inventory: L2 and R2 go between quick items, worn and bag; L1 and R1 change the bag.
