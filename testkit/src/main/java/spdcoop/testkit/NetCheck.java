@@ -230,6 +230,7 @@ final class NetCheck {
 			Wandmaker.Quest.storeInBundle(quests);
 			Blacksmith.Quest.storeInBundle(quests);
 			Imp.Quest.storeInBundle(quests);
+			int deepest = com.shatteredpixel.shatteredpixeldungeon.Statistics.deepestFloor; // that of the host, which a window of its own would not touch
 			Globals.fresh();
 			Dungeon.quickslot = new QuickSlot();
 			try {
@@ -237,6 +238,7 @@ final class NetCheck {
 			} catch (IOException e) {
 				throw new IllegalStateException(e);
 			}
+			com.shatteredpixel.shatteredpixeldungeon.Statistics.deepestFloor = deepest;
 			Actor.restoreNextID(ids);
 			Ghost.Quest.restoreFromBundle(quests);
 			Wandmaker.Quest.restoreFromBundle(quests);
