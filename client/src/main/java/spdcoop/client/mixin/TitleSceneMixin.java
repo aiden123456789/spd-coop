@@ -5,6 +5,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.shatteredpixel.shatteredpixeldungeon.Chrome;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 import com.shatteredpixel.shatteredpixeldungeon.effects.BannerSprites;
+import com.shatteredpixel.shatteredpixeldungeon.effects.Fireball;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.TitleScene;
 import com.shatteredpixel.shatteredpixeldungeon.ui.StyledButton;
@@ -21,6 +22,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import spdcoop.client.NetGame;
 import spdcoop.client.Title;
 import spdcoop.client.TitleButton;
@@ -48,6 +50,12 @@ abstract class TitleSceneMixin extends PixelScene {
 	private Image spdcoop$title(BannerSprites.Type what, Operation<Image> rules) {
 		Image ours = Title.get(what);
 		return ours != null ? ours : rules.call(what);
+	}
+
+	/** The two green fires stood beside the old title and would be on top of the letters of this one. The scene still fades them, so they stay, unseen. */
+	@Inject(method = "placeTorch", at = @At("RETURN"))
+	private void spdcoop$noFire(float x, float y, CallbackInfoReturnable<Fireball> cir) {
+		cir.getReturnValue().visible = cir.getReturnValue().active = false;
 	}
 
 	@Inject(method = "create", at = @At("TAIL"))

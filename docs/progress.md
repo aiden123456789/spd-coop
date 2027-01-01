@@ -1869,7 +1869,7 @@ Measured in the same short run (title, standing, walking, ten rats, the bag) wit
 ### The title, 2027-01-01
 
 - The title screen says Pixel Dungeon Together (`client/Title`, `spdcoop/title.png`), drawn by Aiden from the letters of the game's own title. The
-  tall one for narrow windows has the same letters in three lines, and is drawn smaller where it is wider than the window. There is no green glow. The app and the window are still called as before.
+  tall one for narrow windows has the same letters in three lines, and is drawn smaller where it is wider than the window. There is no green glow, and no green fires. The app and the window are still called as before.
 - `RepoRules` refuses pictures. It lets this one file through, by name, and still compares it with the game's files.
 
 ### The notes of every floor, 2027-01-01
