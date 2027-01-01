@@ -27,10 +27,10 @@ public final class Title {
 		};
 	}
 
-	private static Image part(int x, int y, int across, int down) {
+	private static Image part(int left, int top, int across, int down) {
 		return new Image(texture()) {
 			{
-				frame(x, y, across, down);
+				frame(left, top, across, down);
 				// The picture stays as it is and is only drawn smaller where it does not fit.
 				float room = Camera.main.width;
 				if (width > room) {
