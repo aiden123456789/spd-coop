@@ -1473,6 +1473,10 @@ public final class GameServer implements AutoCloseable {
 
 	private void input(Player p, Level level, Message m) {
 		Hero h = p.hero;
+		if (m instanceof Messages.Order o && o.what() == Messages.Order.NOTE) {
+			CustomNotes.hear(o.name()); // whatever the hero is doing
+			return;
+		}
 		RtHero r = (RtHero) h;
 		HeroInput in = r.spdcoop$input();
 		int w = level.width();

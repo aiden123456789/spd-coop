@@ -30,6 +30,7 @@ import java.util.HashSet;
 import java.util.HashMap;
 import java.util.Collection;
 import java.io.IOException;
+import com.shatteredpixel.shatteredpixeldungeon.journal.Notes;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -340,6 +341,22 @@ public final class Room {
 		return heroFor(ally);
 	}
 
+	/** Writes down what kind of floor this is. The game does that with the screen, which a host has not. */
+	private void feeling() {
+		if (branch != 0) return;
+		Notes.Landmark l = switch (level.feeling) {
+			case CHASM -> Notes.Landmark.CHASM_FLOOR;
+			case WATER -> Notes.Landmark.WATER_FLOOR;
+			case GRASS -> Notes.Landmark.GRASS_FLOOR;
+			case DARK -> Notes.Landmark.DARK_FLOOR;
+			case LARGE -> Notes.Landmark.LARGE_FLOOR;
+			case TRAPS -> Notes.Landmark.TRAPS_FLOOR;
+			case SECRETS -> Notes.Landmark.SECRETS_FLOOR;
+			default -> null;
+		};
+		if (l != null) Notes.add(l, depth);
+	}
+
 	/** Puts a hero on this floor who left another by {@code trip}, and whoever came along. */
 	void arrive(Hero h, Trip trip) {
 		kept = null;
@@ -347,6 +364,7 @@ public final class Room {
 		h.fieldOfView = new boolean[level.length()];
 		withHero(h, () -> {
 			globals.hero(h);
+			feeling();
 			if (!h.isAlive()) {
 				// They lie where they fell, and take no turns.
 				Globals.take(h);

@@ -121,6 +121,8 @@ public final class Messages {
 		public static final int PAUSE = 11, GO_ON = 12;
 		/** Only in a debug room: what its menu asks for, by {@code name}. */
 		public static final int DEBUG = 13;
+		/** A note the player has written into the journal, changed or thrown away. */
+		public static final int NOTE = 14;
 	}
 
 	/** Put an item in a quickslot; item 0 empties the slot. */

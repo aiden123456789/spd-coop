@@ -18,13 +18,16 @@ import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Dirk;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.CellSelector;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
+import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
+import com.watabou.noosa.Image;
 import com.watabou.utils.PathFinder;
 import java.util.function.Predicate;
 
 /**
  * Picks the place for a Smoke Bomb, a duelist's Sneak, a monk's Dash or a cleric's Flash by walking there. Time stands still from the first press of the
  * button to the second. In between only the picture of the hero walks, through all they saw when it began, so that
- * nothing on the way happens to them. A click on a place does both at once.
+ * nothing on the way happens to them. Their body stays behind where they stand, and what walks is as pale as somebody invisible.
+ * A click on a place does both at once.
  *
  * <p>A Feint is simpler: time goes on, and the next tile beside her that the duelist moves to is the one.
  */
@@ -49,6 +52,8 @@ public final class StepAim {
 	private static int at;
 	private static boolean stays, walks, beside, within, line;
 	private static boolean[] open;
+	/** What stays behind where the hero stands, or null. */
+	private static Image body;
 	/** How long the player has, in words, if friends have to wait for it. */
 	private static String limit = "";
 
@@ -180,8 +185,34 @@ public final class StepAim {
 		walks = true;
 	}
 
+	/** Leaves the body behind, or gets back into it. */
+	private static void soul() {
+		CharSprite s = Dungeon.hero == null ? null : Dungeon.hero.sprite;
+		if (!active() || beside || s == null || s.parent == null) {
+			if (body == null) return;
+			body.killAndErase();
+			body = null;
+			if (s != null) s.resetColor();
+			return;
+		}
+		if (body != null && body.parent != s.parent) body = null; // from a screen that is gone
+		if (body == null) {
+			if (s.isMoving && !walks) return; // the last step from before
+			if (!walks) s.idle();
+			s.resetColor();
+			body = new Image(s);
+			body.flipHorizontal = s.flipHorizontal;
+			body.frame(s.frame());
+			body.alpha(s.alpha());
+			body.point(s.worldToCamera(Dungeon.hero.pos));
+			s.parent.addToBack(body);
+		}
+		s.alpha(0.4f);
+	}
+
 	/** Called every frame: a hero who has stopped stands. */
 	public static void frame() {
+		soul();
 		if (!active() || !walks || Dungeon.hero.sprite == null || Dungeon.hero.sprite.isMoving) return;
 		walks = false;
 		Dungeon.hero.sprite.idle();

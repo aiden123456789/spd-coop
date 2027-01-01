@@ -38,7 +38,7 @@ public final class CodecTest {
         add("rule 8", new byte[] {(byte) 0x84, 0x01, 0x05, 0x05, 0x00});
         add("rule 3", new byte[] {0x0A, 0x00});
         add("rule 7", new byte[] {0x0B, 0x00, 0x00});
-        add("rule 7", new byte[] {0x0B, 0x0E, 0x00});
+        add("rule 7", new byte[] {0x0B, 0x0F, 0x00});
         add("rule 7", new byte[] {(byte) 0x86, 0x02, 0x04, 0x00, 0x00, 0x00, 0x00});
         add("rule 3", new byte[] {(byte) 0x86, 0x02, 0x01, 0x00, 0x00, 0x64, 0x00});
         add("rule 8", new byte[] {(byte) 0x84, 0x01, 0x05, 0x01, 0x01, 0x02});
@@ -95,6 +95,7 @@ public final class CodecTest {
         f.add(new Messages.Order(Messages.Order.PAUSE, ""));
         f.add(new Messages.Order(Messages.Order.GO_ON, ""));
         f.add(new Messages.Order(Messages.Order.DEBUG, "menu"));
+        f.add(new Messages.Order(Messages.Order.NOTE, "-7"));
         f.add(new Messages.Slot(5, 0));
         f.add(new Messages.Bag(new byte[] {1, 2}));
         f.add(new Messages.Self(new byte[0]));
