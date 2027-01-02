@@ -147,6 +147,7 @@ final class TurnCheck {
 		c.weaponSlots();
 		c.monkSlots();
 		c.trades();
+		c.gear();
 		c.deathMarks();
 		c.bubble();
 		c.lethalHaste();
@@ -769,7 +770,11 @@ final class TurnCheck {
 		Stage.asker = before;
 		boolean asks = asked[0] == 0 && !ClassItem.aimed(sword) && rat.HP < health;
 		boolean spent = hero.buff(MeleeWeapon.Charger.class).charges < 2;
-		boolean blade = !ClassItem.atEnemies(new Dagger()) && ClassItem.aimed(new Dagger());
+		Dagger knife = new Dagger();
+		boolean blade = !ClassItem.aimed(knife); // it is only put on
+		hero.belongings.weapon = knife;
+		blade &= !ClassItem.atEnemies(knife) && ClassItem.aimed(knife);
+		hero.belongings.weapon = sword;
 		boolean walks = walks();
 		hero.belongings.weapon = null;
 		boolean bare = !ClassButton.press();
@@ -1046,6 +1051,113 @@ final class TurnCheck {
 		hero.heroClass = HeroClass.WARRIOR;
 		SpellSlots.frame();
 		r.check("each of a monk's abilities can lie in a quickslot or on a button", there && waits && full && on && works, there + " " + waits + " " + full + " " + on + " " + works);
+	}
+
+	/** Weapons, armor and rings lie in quickslots. A press puts them on, and what was worn goes to the slot pressed. */
+	private void gear() {
+		StringBuilder bad = new StringBuilder();
+		// A warrior with armor, first with what he wears in no slot, then in one.
+		open();
+		var slots = Dungeon.quickslot;
+		var bag = hero.belongings.backpack.items;
+		slots.reset();
+		bag.clear();
+		Item worn = new com.shatteredpixel.shatteredpixeldungeon.items.armor.ClothArmor(), other = new com.shatteredpixel.shatteredpixeldungeon.items.armor.LeatherArmor();
+		hero.belongings.armor = (com.shatteredpixel.shatteredpixeldungeon.items.armor.Armor) worn;
+		bag.add(other);
+		slots.setSlot(2, other);
+		put(other);
+		if (hero.belongings.armor != other || slots.getItem(2) != worn || slots.contains(other)) bad.append(" armor");
+		put(worn);
+		if (hero.belongings.armor != worn || slots.getItem(2) != other) bad.append(" back");
+		slots.setSlot(0, worn);
+		put(other);
+		if (hero.belongings.armor != other || slots.getItem(0) != other || slots.getItem(2) != worn) bad.append(" both");
+		other.execute(hero); // it is worn, so nothing happens
+		if (hero.belongings.armor != other || slots.getItem(0) != other) bad.append(" twice");
+		// What is cursed stays on, and the slots stay as they are.
+		other.cursed = true;
+		put(worn);
+		if (hero.belongings.armor != other || slots.getItem(0) != other || slots.getItem(2) != worn || !bag.contains(worn)) bad.append(" cursed: wears ").append(hero.belongings.armor).append(", slots ").append(slots.getItem(0)).append(" and ").append(slots.getItem(2)).append(", bag ").append(bag).append(", ").append(hero.buffs());
+		other.cursed = false;
+		// A ring goes on a free finger and stays in its slot.
+		Item ring = new com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfHaste();
+		bag.add(ring);
+		slots.setSlot(3, ring);
+		put(ring);
+		if (hero.belongings.ring != ring || slots.getItem(3) != ring || ring.defaultAction() == null) bad.append(" ring");
+		((com.shatteredpixel.shatteredpixeldungeon.items.rings.Ring) ring).doUnequip(hero, true);
+		r.check("weapons, armor and rings in quickslots trade places with what is worn", bad.length() == 0, bad.toString());
+
+		// A duelist keeps the ability of whatever she holds in its slot.
+		bad.setLength(0);
+		open();
+		slots = Dungeon.quickslot;
+		bag = hero.belongings.backpack.items;
+		slots.reset();
+		bag.clear();
+		hero.belongings.armor = null;
+		hero.heroClass = HeroClass.DUELIST;
+		hero.STR = 30;
+		Item mace = new Mace(), sword = new Sword(), spear = new Spear();
+		hero.belongings.weapon = (MeleeWeapon) mace;
+		((MeleeWeapon) mace).activate(hero);
+		SpellSlots.put(0, (KitSlot) AbilitySlot.of(hero, mace));
+		bag.add(sword);
+		slots.setSlot(2, sword);
+		put(sword);
+		SpellSlots.frame();
+		if (hero.belongings.weapon != sword || slots.getItem(2) != mace || !(slots.getItem(0) instanceof AbilitySlot a && a.weapon() == sword)) bad.append(" duelist");
+		if (!MeleeWeapon.AC_ABILITY.equals(sword.defaultAction())) bad.append(" ability");
+		// A champion is asked which hand it is for.
+		hero.subClass = HeroSubClass.CHAMPION;
+		hero.belongings.secondWep = (MeleeWeapon) spear;
+		((MeleeWeapon) spear).activate(hero);
+		SpellSlots.put(1, (KitSlot) AbilitySlot.of(hero, spear));
+		List<Window> shown = new ArrayList<>();
+		var before = Stage.asker;
+		Stage.asker = new Stage.Asker() {
+			@Override public void cell(CellSelector.Listener listener) {}
+			@Override public void item(WndBag.ItemSelector selector) {}
+			@Override public void window(Window window) { shown.add(window); }
+		};
+		try {
+			for (int hand = 0; hand < 2; hand++) {
+				Item was = hand == 0 ? hero.belongings.weapon : hero.belongings.secondWep, now = slots.getItem(2);
+				shown.clear();
+				now.execute(hero);
+				if (shown.size() != 1) {
+					bad.append(" asked ").append(shown.size());
+					break;
+				}
+				Method m = shown.get(0).getClass().getDeclaredMethod("onSelect", int.class);
+				m.setAccessible(true);
+				m.invoke(shown.get(0), hand);
+				run(1.5f);
+				SpellSlots.frame();
+				if ((hand == 0 ? hero.belongings.weapon : hero.belongings.secondWep) != now || slots.getItem(2) != was || !(slots.getItem(hand) instanceof AbilitySlot a && a.weapon() == now)) bad.append(" hand ").append(hand);
+			}
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		} finally {
+			Stage.asker = before;
+		}
+		SpellSlots.forget(0);
+		SpellSlots.forget(1);
+		hero.belongings.secondWep = null;
+		hero.belongings.weapon = null;
+		hero.subClass = HeroSubClass.NONE;
+		hero.heroClass = HeroClass.WARRIOR;
+		bag.clear();
+		slots.reset();
+		SpellSlots.frame();
+		r.check("a duelist's weapon from a slot takes over the slot of the ability, and the old one goes where it was", bad.length() == 0, bad.toString());
+	}
+
+	/** Uses what is in a slot, and waits until it is on. */
+	private void put(Item i) {
+		i.execute(hero);
+		run(2.5f);
 	}
 
 	/** Holding down the second weapon makes it the first, and each stays in its slot. */

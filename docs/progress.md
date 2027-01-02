@@ -1378,6 +1378,15 @@ Every ability and talent below was run four ways: friend far away, friend beside
 - With no enemy in sight nothing is different, and no step is used up.
 - Checks: `TurnCheck.lethalHaste`. Not tried in a window, nor with friends.
 
+## Weapons, armor and rings in quickslots (2027-01-02)
+
+- Every hero can put them there, and a press puts on what is not worn (`Gear`). What it takes the place of goes to the slot that was pressed.
+  If that had a slot of its own, what is worn now is found there. The same when it is put on from the inventory.
+- A duelist's slot for the ability of her weapon stands for whatever she holds, so it stays where it is. A champion is asked which hand.
+- A mage's staff that is not in hand is put on by its slot as well, and so is the armor of a class.
+- In a network game the host does all of this, and the window gets the slots with the bag.
+- Check: `TurnCheck.gear`.
+
 ## What is left
 
 - Phase 5: five people playing a run to its end. Playable monsters become a mod of their own, later.
