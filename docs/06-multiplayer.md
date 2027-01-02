@@ -154,9 +154,8 @@ A hero with no health left lies where they fell. They are out of the turn order,
   and the hunger they had. It does not work while an enemy is in the room, even asleep, nor while a boss
   fight has the floor locked. These are the rules of Aiden's revive mod (pull request 4), in `Reviving`.
 - They wait as long as a living friend is on their floor. When none is, a countdown of 10 seconds starts,
-  and then they are back at the stairs with half their health, up to 3 times in a run. On Normal they keep
-  their weapon and armour, and the rest waits in a backpack that only they can pick up. On Easy they keep
-  everything.
+  and then they are back at the stairs with half their health, up to 3 times in a run. They keep
+  their weapon and armour, and the rest waits in a backpack that only they can pick up.
 - On a boss floor, or with no extra lives left, or with them off, only a friend can help.
 - A body moves to the nearest floor when the ground under it falls in or becomes a wall.
 - Who has an ankh is asked "Do you want to use your Ankh?" as long as a friend on the floor could help: Yes or Wait. Who waits

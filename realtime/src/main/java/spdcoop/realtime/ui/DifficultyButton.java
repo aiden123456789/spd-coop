@@ -25,7 +25,7 @@ public final class DifficultyButton extends StyledButton {
 	@Override
 	protected String hoverText() {
 		return switch (Settings.chosenDifficulty()) {
-			case EASY -> "Full speed. You are faster than the enemies, and they attack a third as often";
+			case EASY -> "Goes by turns in a fight, but enemies attack only every third turn";
 			case NORMAL -> "Slows down to turns in a fight, one of yours for one of theirs";
 		};
 	}

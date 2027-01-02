@@ -109,7 +109,7 @@ From `docs/progress.md`, still open:
 - Bosses are checked for errors and stuck turns, not tuned or played by hand.
 - Real-time difficulty (picked beside Start on the hero screen and kept with each saved game; also
   in Settings, Input tab): Normal, the default, slows down to turns of 0.75 s
-  in a fight, one for one. Easy is always quick, has slower enemies and gives the hero three swings
+  in a fight, one for one. Easy does too, but gives the hero three swings
   to each enemy attack. None of this has been watched in a window.
 - Enemy item use: off by default per the plan, and not built. The original's enemies do not use
   items, so "off" is the current behaviour.

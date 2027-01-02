@@ -437,7 +437,7 @@ public final class Room {
 	 * @param out whether an earlier backpack of theirs is still lying somewhere
 	 * @param pack made if this fall leaves one, and returned then
 	 */
-	Backpack raise(Hero h, Rise how, boolean keepAll, boolean out, Backpack pack) {
+	Backpack raise(Hero h, Rise how, boolean out, Backpack pack) {
 		Backpack[] left = {null};
 		withHero(h, () -> {
 			int fell = h.pos;
@@ -451,22 +451,14 @@ public final class Room {
 				Reviving.bless(h);
 				return;
 			}
-			boolean all = keepAll && how == Rise.STAIRS;
 			for (Item i : h.belongings) {
-				if (i != null && (all && !out || how == Rise.STAIRS && (i == h.belongings.weapon || i == h.belongings.armor))) i.keptThoughLostInvent = true;
+				if (i != null && how == Rise.STAIRS && (i == h.belongings.weapon || i == h.belongings.armor)) i.keptThoughLostInvent = true;
 			}
 			for (Buff b : h.buffs()) ((RtActor) b).spdcoop$rtTime(0);
 			((RtActor) h).spdcoop$rtTime(0);
 			((RtActor) h).spdcoop$parked(false);
 			h.resurrect();
-			if (all && !out) {
-				Buff lost = h.buff(LostInventory.class);
-				if (lost != null) lost.detach();
-				for (Item i : h.belongings) if (i != null) i.keptThoughLostInvent = false;
-				h.updateHT(false);
-			} else if (!all && !out) {
-				level.drop(left[0] = pack, fell);
-			}
+			if (!out) level.drop(left[0] = pack, fell);
 			if (how != Rise.ANKH) h.HP = Math.max(1, h.HT / 2);
 			LevelTransition stairs = level.getTransition(null);
 			// Behind a boss's locked door there is no way back in from the stairs.

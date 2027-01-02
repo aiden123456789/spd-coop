@@ -1095,12 +1095,11 @@ public final class GameServer implements AutoCloseable {
 		p.down = p.dying = p.holds = p.uses = false;
 		p.riseAt = p.anewAt = 0;
 		if (how == Room.Rise.STAIRS) p.seat.respawns++;
-		boolean easy = Settings.difficulty() == Difficulty.EASY;
-		boolean leaves = how == Room.Rise.ANKH || how == Room.Rise.STAIRS && !easy;
+		boolean leaves = how == Room.Rise.ANKH || how == Room.Rise.STAIRS;
 		try {
 			boolean out = false;
 			for (Room r : lobby.rooms()) out |= r.holdsPack(p.hero);
-			Backpack pack = slot.room().raise(p.hero, how, easy, out, new Backpack(p.hero, p.seat.name));
+			Backpack pack = slot.room().raise(p.hero, how, out, new Backpack(p.hero, p.seat.name));
 			broadcasters.get(slot.room()).forget(p.hero.id());
 			startOver(p);
 			show(p.session, slot, now);

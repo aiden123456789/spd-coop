@@ -31,6 +31,7 @@ import java.util.Map;
 import java.util.WeakHashMap;
 import spdcoop.api.AttackMode;
 import spdcoop.api.Balance;
+import spdcoop.api.Difficulty;
 import spdcoop.realtime.logic.AttackGate;
 import spdcoop.realtime.logic.Glance;
 import spdcoop.realtime.logic.TargetPicker;
@@ -272,7 +273,10 @@ public final class Combat {
 		gate.engage(world, beat && windup > 0 ? ((RtMob) m).spdcoop$beat().end(world, windup) - world : windup);
 		if (!gate.ready(world)) {
 			if (beat) { // nobody walks off between two beats
-				((RtActor) m).spdcoop$rtTime(gate.readyAt());
+				float until = gate.readyAt();
+				// On Easy it strikes every third turn. It looks again on the turns between, or it would stand there while a hero walks away.
+				if (Settings.difficulty() == Difficulty.EASY) until = Math.min(until, ((RtMob) m).spdcoop$beat().end(world, 1));
+				((RtActor) m).spdcoop$rtTime(until);
 				return true;
 			}
 			// Wait no longer than one step, so the enemy can still follow a hero who walks off.

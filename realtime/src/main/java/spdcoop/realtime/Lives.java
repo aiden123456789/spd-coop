@@ -2,7 +2,6 @@ package spdcoop.realtime;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
-import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.LostInventory;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
@@ -17,13 +16,12 @@ import com.shatteredpixel.shatteredpixeldungeon.windows.WndResurrect;
 import com.watabou.noosa.Game;
 import com.watabou.utils.BArray;
 import com.watabou.utils.PathFinder;
-import spdcoop.api.Difficulty;
 import spdcoop.realtime.ui.LivesNote;
 import spdcoop.realtime.ui.WndFallen;
 
 /**
  * Extra lives for whoever plays alone. They work as in a network game, where the server counts them: back at the stairs with half
- * their health, with everything on Easy, and otherwise with weapon and armour while the rest waits in a backpack where they fell.
+ * their health, with weapon and armour, while the rest waits in a backpack where they fell.
  * An ankh goes first, and on a boss floor there are none.
  */
 public final class Lives {
@@ -101,16 +99,11 @@ public final class Lives {
 		Level level = Dungeon.level;
 		Mob.holdAllies(level);
 		int fell = h.pos;
-		boolean easy = Settings.difficulty() == Difficulty.EASY, out = h.buff(LostInventory.class) != null; // an earlier backpack still waits
+		boolean out = h.buff(LostInventory.class) != null; // an earlier backpack still waits
 		for (Item i : h.belongings)
-			if (i != null && (easy && !out || i == h.belongings.weapon || i == h.belongings.armor)) i.keptThoughLostInvent = true;
+			if (i != null && (i == h.belongings.weapon || i == h.belongings.armor)) i.keptThoughLostInvent = true;
 		h.resurrect();
-		if (easy && !out) {
-			Buff lost = h.buff(LostInventory.class);
-			if (lost != null) lost.detach();
-			for (Item i : h.belongings) if (i != null) i.keptThoughLostInvent = false;
-			h.updateHT(false);
-		} else if (!out) {
+		if (!out) {
 			level.drop(new LostBackpack(), fell);
 			Notes.add(Notes.Landmark.LOST_PACK);
 		}
@@ -119,7 +112,7 @@ public final class Lives {
 		h.pos = -1; // their own body is not in the way
 		h.pos = free(level, stairs == null ? fell : stairs.cell());
 		used++;
-		news = "You are back on your feet." + (out ? " The rest of your things are still in your backpack, where it was." : easy ? "" : " The rest of your things are in your backpack, where you fell.");
+		news = "You are back on your feet." + (out ? " The rest of your things are still in your backpack, where it was." : " The rest of your things are in your backpack, where you fell.");
 		Dungeon.switchLevel(level, h.pos);
 	}
 

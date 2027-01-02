@@ -262,7 +262,7 @@ final class PaceCheck {
 		StringBuilder bad = new StringBuilder();
 		for (Difficulty d : Difficulty.values()) {
 			int turns = d == Difficulty.EASY ? 3 : 1;
-			float second = d == Difficulty.EASY ? 1 : 0.75f; // Easy never slows down, so a turn stays a second
+			float second = 0.75f;
 			Settings.difficulty(d);
 			for (Mob m : new Mob[] {new Rat(), new Monk(), new DM100()}) {
 				int row = open(1);
@@ -287,7 +287,7 @@ final class PaceCheck {
 			}
 		}
 		Settings.difficulty(Difficulty.NORMAL);
-		r.check("swings and bites take turns: 0.75 s on Normal, and on Easy 1 s for the hero and 3 s for enemies", bad.length() == 0, bad.toString());
+		r.check("swings and bites take turns: 0.75 s, and on Easy three of them for enemies", bad.length() == 0, bad.toString());
 
 		// Speeds that are no whole turns, for a hero and for a statue with the same weapon, over 60 turns.
 		StringBuilder odd = new StringBuilder();

@@ -144,7 +144,7 @@ Not done or not checked:
   click between two beats waits for the next, at most 0.75 s. Up to a quarter of a turn late still counts
   as on the beat. Quick creatures act on halves of it, and odd speeds,
   such as a weapon that is too heavy, skip a beat now and then to keep their average. Items work at once, and their turn ends on a beat.
-- Easy has no combat pace: it is quick all the time, and the hero outruns enemies. Normal always has it.
+- Every difficulty has the combat pace. Easy had none until 2027-01-02.
 - Stepping on the stairs down takes the hero down, also with enemies in sight (`Stairs`, `QolCheck`). The original wants a
   second click then. The stairs up do the same.
 - Each quickslot shows its key in the lower left corner. Not seen in a window yet.
@@ -1103,7 +1103,7 @@ Not checked: two computers, the firewall prompt.
   one that is struck at answers in the same turn, both as in the original (`Combat.enemyAttack`, `Combat.provoked`, `AttackGate.provoke`).
   Whoever only walks off in time is still not hit.
 - A wind-up is left for one case, which the original does not have: a hero who walks up to an enemy that stands still, and does not
-  strike, has a turn before it strikes. Easy, which never goes by turns, is as it was.
+  strike, has a turn before it strikes.
 - A hero told to strike somebody in reach still does when hit before that (`HeroMixin.spdcoop$keepStep`). An enemy that strikes as it
   arrives would otherwise call the order off.
 - The tile the player's hero is on the way to is light blue (`WalkMark`), for clicks, keys and sticks. It lies under items and creatures,
@@ -1332,8 +1332,15 @@ Every ability and talent below was run four ways: friend far away, friend beside
 - After a life was used, the large letters show the number before, which fades out, and then the new one fades in.
 - A sentry fires after as many steps in its sight as in the original, and once a turn from then on. It used to look once a
   turn, in which a hero in real time was already past it. It counts for each hero by themselves: it used to watch only one.
-- Inside a sentry's room a step takes a turn, as in a fight. On Easy too, or nobody could be hit there.
+- Inside a sentry's room a step takes a turn, as in a fight. On Easy too.
 - Nothing can hurt a sentry, so it has no health bar any more, over it or in its description.
+
+## Easy goes by turns as well (2027-01-02)
+
+- The combat pace is the same on every difficulty, and there is no way to turn it off. Easy was quick all the time before.
+- Easy is still easier: enemies strike every third turn. Nothing else differs: who gets up at the stairs leaves a
+  backpack on Easy as well, where they kept everything before.
+- Between two strikes such an enemy looks again each turn, so it follows a hero who walks away (`Combat.enemyAttack`).
 
 ## What is left
 

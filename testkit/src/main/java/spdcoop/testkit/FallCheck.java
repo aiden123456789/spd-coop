@@ -747,16 +747,15 @@ final class FallCheck {
 		Settings.difficulty(Difficulty.NORMAL);
 	}
 
-	/** Easy keeps everything; a boss floor gives no returns; and when nobody is left the run is over. */
+	/** Easy leaves a backpack too; a boss floor gives no returns; and when nobody is left the run is over. */
 	private void lost(Room ra, Hero ha, NetCheck.Client ann, NetCheck.Client b, Hero hb) throws Exception {
 		Settings.difficulty(Difficulty.EASY);
 		Room rb = room(hb.id());
-		String had = carries(rb, hb);
 		int f = b.floors;
 		rb.withHero(hb, () -> hb.damage(5000, new Gold()));
 		boolean up = until(500, () -> b.floors > f);
 		until(20, () -> false);
-		check.check("on easy a hero gets up with everything", up && carries(rb, hb).equals(had) && hb.buff(LostInventory.class) == null, "had " + had + ", has " + carries(rb, hb));
+		check.check("on easy a hero leaves a backpack as well", up && hb.buff(LostInventory.class) != null, "has " + carries(rb, hb));
 		Settings.difficulty(Difficulty.NORMAL);
 
 		send(rb, hb, 5);
