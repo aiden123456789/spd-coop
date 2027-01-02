@@ -1342,6 +1342,12 @@ Every ability and talent below was run four ways: friend far away, friend beside
   backpack on Easy as well, where they kept everything before.
 - Between two strikes such an enemy looks again each turn, so it follows a hero who walks away (`Combat.enemyAttack`).
 
+## Gas hits once a turn (2027-01-02)
+
+- In a gas (toxic, corrosive, paralytic, confusion, stench, and the clouds of an Infernal and a Blizzard Brew) a step takes a
+  turn, as in a fight. Before, a hero was five tiles further before it hit once. Who is immune walks on as usual (`Pace.inGas`).
+- Check: `TurnCheck.gas`.
+
 ## What is left
 
 - Phase 5: five people playing a run to its end. Playable monsters become a mod of their own, later.

@@ -23,6 +23,15 @@ import spdcoop.api.SpellSlots;
 import spdcoop.api.KitSlot;
 import spdcoop.api.AbilitySlot;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blizzard;
+import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blob;
+import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.ConfusionGas;
+import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.CorrosiveGas;
+import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Inferno;
+import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.ParalyticGas;
+import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.StenchGas;
+import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.ToxicGas;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.BlobImmunity;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Combo;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroSubClass;
@@ -112,6 +121,7 @@ final class TurnCheck {
 		c.marks();
 		c.steps();
 		c.sentry();
+		c.gas();
 		c.keys();
 		c.inputs();
 		c.damage();
@@ -354,6 +364,41 @@ final class TurnCheck {
 			Settings.chooseDifficulty(Difficulty.NORMAL);
 		}
 		r.check("a sentry fires at whoever runs through its room as soon as in the original", ok, seen.toString());
+	}
+
+	/** Five tiles of gas hit as often as in the original: once for each, whenever the hero walks in. */
+	private void gas() {
+		List<Integer> hits = new ArrayList<>();
+		for (int k = 0; k < 10; k++) {
+			int row = open();
+			for (int x = 0; x <= 5; x++) GameScene.add(Blob.seed(row + x, 1000, ToxicGas.class));
+			hero.pos = row;
+			run((k + 0.5f) / 10); // never just as it hits, when it could count for either tile
+			float there = -1;
+			int n = 0, hp = hero.HP;
+			if (hero.handle(row + 5)) hero.next();
+			for (int i = 0; i < 800 && (there < 0 || RealTime.world() - there < 0.99f); i++) {
+				if (hero.pos < row + 5 && hero.curAction == null && hero.handle(row + 5)) hero.next();
+				int from = hero.pos;
+				RealTime.tick();
+				if (hero.HP < hp && from != row) n++;
+				hp = hero.HP;
+				if (there < 0 && hero.pos == row + 5) there = RealTime.world();
+			}
+			hits.add(n);
+		}
+		r.check("walking through five tiles of gas hurts five times", hits.stream().allMatch(n -> n == 5), "" + hits);
+
+		StringBuilder bad = new StringBuilder();
+		for (Class<? extends Blob> c : List.of(ToxicGas.class, CorrosiveGas.class, ParalyticGas.class, ConfusionGas.class, StenchGas.class, Inferno.class, Blizzard.class)) {
+			open();
+			boolean before = Pace.fighting(hero);
+			GameScene.add(Blob.seed(hero.pos, 1000, c));
+			boolean in = Pace.fighting(hero);
+			Buff.affect(hero, BlobImmunity.class, 20);
+			if (before || !in || Pace.fighting(hero)) bad.append(' ').append(c.getSimpleName()).append(before).append(in);
+		}
+		r.check("every gas starts the pace of a fight, but not for who is immune to it", bad.length() == 0, bad.toString());
 	}
 
 	private static java.lang.reflect.Field field(String name) throws ReflectiveOperationException {
