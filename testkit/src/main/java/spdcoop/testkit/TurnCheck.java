@@ -23,6 +23,26 @@ import spdcoop.api.SpellSlots;
 import spdcoop.api.KitSlot;
 import spdcoop.api.AbilitySlot;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blizzard;
+import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blob;
+import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.ConfusionGas;
+import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.CorrosiveGas;
+import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Inferno;
+import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.ParalyticGas;
+import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.StenchGas;
+import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.ToxicGas;
+import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Electricity;
+import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Fire;
+import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Freezing;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Burning;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Levitation;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Ooze;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.VaultLaser;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.VaultSentry;
+import com.shatteredpixel.shatteredpixeldungeon.levels.RegularLevel;
+import com.shatteredpixel.shatteredpixeldungeon.levels.VaultLevel;
+import com.shatteredpixel.shatteredpixeldungeon.levels.rooms.Room;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.BlobImmunity;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Combo;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroSubClass;
@@ -112,6 +132,7 @@ final class TurnCheck {
 		c.marks();
 		c.steps();
 		c.sentry();
+		c.gas();
 		c.keys();
 		c.inputs();
 		c.damage();
@@ -354,6 +375,68 @@ final class TurnCheck {
 			Settings.chooseDifficulty(Difficulty.NORMAL);
 		}
 		r.check("a sentry fires at whoever runs through its room as soon as in the original", ok, seen.toString());
+	}
+
+	/** Five tiles of gas hit as often as in the original: once for each, whenever the hero walks in. */
+	private void gas() {
+		List<Integer> hits = new ArrayList<>();
+		for (int k = 0; k < 10; k++) {
+			int row = open();
+			for (int x = 0; x <= 5; x++) GameScene.add(Blob.seed(row + x, 1000, ToxicGas.class));
+			hero.pos = row;
+			run((k + 0.5f) / 10); // never just as it hits, when it could count for either tile
+			float there = -1;
+			int n = 0, hp = hero.HP;
+			if (hero.handle(row + 5)) hero.next();
+			for (int i = 0; i < 800 && (there < 0 || RealTime.world() - there < 0.99f); i++) {
+				if (hero.pos < row + 5 && hero.curAction == null && hero.handle(row + 5)) hero.next();
+				int from = hero.pos;
+				RealTime.tick();
+				if (hero.HP < hp && from != row) n++;
+				hp = hero.HP;
+				if (there < 0 && hero.pos == row + 5) there = RealTime.world();
+			}
+			hits.add(n);
+		}
+		r.check("walking through five tiles of gas hurts five times", hits.stream().allMatch(n -> n == 5), "" + hits);
+
+		StringBuilder bad = new StringBuilder();
+		for (Class<? extends Blob> c : List.of(ToxicGas.class, CorrosiveGas.class, ParalyticGas.class, ConfusionGas.class, StenchGas.class, Inferno.class, Blizzard.class, Fire.class, Freezing.class, Electricity.class)) {
+			open();
+			boolean before = Pace.fighting(hero);
+			GameScene.add(Blob.seed(hero.pos, 1000, c));
+			boolean in = Pace.fighting(hero);
+			Buff.affect(hero, BlobImmunity.class, 20);
+			if (before || !in || !Pace.fighting(hero)) bad.append(' ').append(c.getSimpleName()).append(before).append(in);
+		}
+		r.check("every gas starts the pace of a fight, also for who is immune to it, and so do fire, frost and electricity", bad.length() == 0, bad.toString());
+
+		bad.setLength(0);
+		for (Class<? extends Buff> c : List.of(Burning.class, Ooze.class, Levitation.class)) {
+			open();
+			Buff b = Buff.affect(hero, c);
+			boolean with = Pace.fighting(hero);
+			b.detach();
+			if (!with || Pace.fighting(hero)) bad.append(' ').append(c.getSimpleName()).append(with);
+		}
+		r.check("so do burning, ooze and levitation, until they end", bad.length() == 0, bad.toString());
+
+		bad.setLength(0);
+		for (Mob m : new Mob[] {new VaultSentry(), new VaultLaser(), null}) {
+			int row = open();
+			Room here = ((RegularLevel) level).room(row);
+			int far = -1;
+			for (int c = 0; c < level.length() && far < 0; c++) if (plain(c) && !here.inside(level.cellToPoint(c))) far = c;
+			if (m == null) level.setTrap(new VaultLevel.VaultFlameTrap(), row + 1);
+			else {
+				m.pos = row + 1;
+				level.mobs.add(m);
+			}
+			boolean in = Pace.fighting(hero);
+			hero.pos = far;
+			if (!in || Pace.fighting(hero)) bad.append(' ').append(m == null ? "flames" : m.getClass().getSimpleName()).append(in);
+		}
+		r.check("a room with a scanning sentry, a laser or flame traps of the vault goes by turns, and no other", bad.length() == 0, bad.toString());
 	}
 
 	private static java.lang.reflect.Field field(String name) throws ReflectiveOperationException {

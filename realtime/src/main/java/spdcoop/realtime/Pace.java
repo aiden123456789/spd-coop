@@ -70,7 +70,7 @@ public final class Pace {
 
 	/** Whether the hero is in a fight, which everyone slows down for. */
 	public static boolean fighting(Hero h) {
-		return Dungeon.level != null && (threatened(h) || guarded(h));
+		return Dungeon.level != null && (threatened(h) || guarded(h) || Hazards.near(h));
 	}
 
 	/** Whether the hero is in a room that a sentry guards. There a step takes a turn, or they would be across before it can fire. */
