@@ -1506,6 +1506,9 @@ public final class GameServer implements AutoCloseable {
 			Orders.talent(h, x.name());
 		} else if (m instanceof Messages.Slot x) {
 			Orders.slot(h, x.slot(), x.itemId());
+		} else if (m instanceof Messages.Choose && waits(h)) {
+			p.order = m; // it may be whom to throw something at
+			p.wish = null;
 		} else if (m instanceof Messages.Choose x) {
 			questions.answer(h, x.questionId(), x.choice());
 		} else if (m instanceof Messages.Attack x) {
@@ -1551,12 +1554,21 @@ public final class GameServer implements AutoCloseable {
 		return x < 0 || y < 0 || x >= level.width() || y >= level.height() ? -1 : x + y * level.width();
 	}
 
+	/** Whether time stands still for this hero because a friend is picking a place. Then what they ask for waits as well. */
+	private boolean waits(Hero h) { return RealTime.held(h) && !questions.still(h); }
+
 	/** Starts what the player asked for, as soon as the hero can do something new. */
 	private void act(Player p) {
 		Hero h = p.hero;
 		if (p.wish == null && p.order == null) return;
 		if (!h.isAlive()) {
 			p.wish = p.order = null;
+			return;
+		}
+		if (waits(h)) return;
+		if (p.order instanceof Messages.Choose x) {
+			p.order = null;
+			questions.answer(h, x.questionId(), x.choice());
 			return;
 		}
 		if (!h.ready && !(p.order == null && NextInput.open(h))) {

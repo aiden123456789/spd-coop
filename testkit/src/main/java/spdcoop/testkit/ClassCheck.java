@@ -623,9 +623,34 @@ final class ClassCheck {
 			int at = first.pos;
 			boolean stopped = stops[0];
 			int steps = StepAim.code(); // 6 steps, and the place where the hero stands will do
-			float shield = second.shielding();
+			// With no enemy about the friend's time goes on. With one in sight of both it stands still for all three, and not for a friend who sees none.
+			Buff.affect(first, Barrier.class).setShield(50);
+			float shield = second.shielding(), mine = first.shielding();
 			for (int i = 0; i < 200; i++) server.step();
-			boolean still = second.shielding() == shield;
+			boolean free = second.shielding() < shield && first.shielding() == mine;
+			shield = second.shielding();
+			Rat seen = rat(spot - 2);
+			Buff.affect(seen, Barrier.class).setShield(50);
+			for (int i = 0; i < 5; i++) server.step(); // until both have looked
+			shield = second.shielding();
+			int its = seen.shielding();
+			for (int i = 0; i < 200; i++) server.step();
+			boolean still = free && second.shielding() == shield && seen.shielding() == its && first.shielding() == mine;
+			int apart = -1;
+			for (int c = 0; c < room.level().length(); c++) if (clear(c) && !first.fieldOfView[c] && (apart < 0 || room.level().distance(c, seen.pos) > room.level().distance(apart, seen.pos))) apart = c;
+			second.pos = apart;
+			room.withHero(second, Dungeon::observe);
+			server.step();
+			shield = second.shielding();
+			for (int i = 0; i < 200; i++) server.step();
+			boolean other = second.shielding() < shield && seen.shielding() == its;
+			check.check("only enemies in sight, and friends who see them, wait while a place is picked", still && other, free + " " + still + " " + other + ", friend at " + apart + " from " + first.pos);
+			room.withGlobals(() -> {
+				Actor.remove(seen);
+				room.level().mobs.remove(seen);
+			});
+			second.pos = spot + 1;
+			shield = second.shielding();
 			stops[0] = false;
 			for (int i = 0; i < 200; i++) server.step();
 			boolean on = second.shielding() < shield;
