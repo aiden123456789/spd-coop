@@ -1866,6 +1866,12 @@ Measured in the same short run (title, standing, walking, ten rats, the bag) wit
 - While somebody picks a place by walking (Smoke Bomb, Sneak, Dash, Flash), their body stays where they stand, and what walks is as pale as somebody
   invisible (`StepAim.soul`). It is over when time goes on. Friends see only the body, as before.
 
+### The pages of the title screen, 2027-01-01
+
+- Support the Game, News, Changes and About are about Pixel Dungeon Together (`client/Pages`, where all of their words are). Support asks for support
+  of Evan, with a button to his Patreon, as there is none for this project yet. News and Changes are empty. About names Aiden and Brandon above the
+  game's own credits, which are all still there.
+
 ### The title, 2027-01-01
 
 - The title screen says Pixel Dungeon Together (`client/Title`, `spdcoop/title.png`), drawn by Aiden from the letters of the game's own title. The
