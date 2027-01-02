@@ -1338,7 +1338,8 @@ Every ability and talent below was run four ways: friend far away, friend beside
 ## Easy goes by turns as well (2027-01-02)
 
 - The combat pace is the same on every difficulty, and there is no way to turn it off. Easy was quick all the time before.
-- Easy is still easier: enemies strike every third turn, and who gets up at the stairs keeps everything.
+- Easy is still easier: enemies strike every third turn. Nothing else differs: who gets up at the stairs leaves a
+  backpack on Easy as well, where they kept everything before.
 - Between two strikes such an enemy looks again each turn, so it follows a hero who walks away (`Combat.enemyAttack`).
 
 ## What is left

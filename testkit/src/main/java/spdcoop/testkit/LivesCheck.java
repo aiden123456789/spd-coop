@@ -75,7 +75,7 @@ final class LivesCheck {
 			h = open(floors, 2);
 			h.damage(9000, new Gold());
 			rise();
-			check.check("on easy they keep everything, and a new run has all its lives", h.isAlive() && h.buff(LostInventory.class) == null && h.belongings.getItem(PotionOfHealing.class) != null && Lives.used == 1, "" + Lives.used);
+			check.check("on easy they leave a backpack as well, and a new run has all its lives", h.isAlive() && h.buff(LostInventory.class) != null && h.belongings.weapon() != null && h.belongings.getItem(PotionOfHealing.class) == null && Lives.used == 1, "" + Lives.used);
 
 			h = open(floors, 2);
 			Ankh ankh = new Ankh();

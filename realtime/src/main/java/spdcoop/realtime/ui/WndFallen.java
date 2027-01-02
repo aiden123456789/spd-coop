@@ -9,9 +9,7 @@ import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndResurrect;
 import com.watabou.noosa.Game;
-import spdcoop.api.Difficulty;
 import spdcoop.realtime.Lives;
-import spdcoop.realtime.Settings;
 
 /** The hero has fallen while the player is alone, and has an extra life to get up with. */
 public final class WndFallen extends Window {
@@ -25,7 +23,7 @@ public final class WndFallen extends Window {
 		PixelScene.align(title);
 		add(title);
 		int left = Lives.EXTRA - Lives.used;
-		boolean keeps = Settings.difficulty() == Difficulty.EASY || Dungeon.hero.buff(LostInventory.class) != null;
+		boolean keeps = Dungeon.hero.buff(LostInventory.class) != null;
 		RenderedTextBlock text = PixelScene.renderTextBlock("You have _" + (left == 1 ? "1 extra life" : left + " extra lives") + "_ left. One of them takes you back to the stairs with half your health."
 				+ (keeps ? "" : "\n\nYou keep your weapon and armor. The rest of your things wait in a backpack where you fell."), 6);
 		text.maxWidth(WIDTH);

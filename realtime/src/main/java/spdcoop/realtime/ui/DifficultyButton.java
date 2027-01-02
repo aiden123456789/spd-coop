@@ -25,7 +25,7 @@ public final class DifficultyButton extends StyledButton {
 	@Override
 	protected String hoverText() {
 		return switch (Settings.chosenDifficulty()) {
-			case EASY -> "Goes by turns in a fight, but enemies attack only every third turn. You keep all your things when you respawn";
+			case EASY -> "Goes by turns in a fight, but enemies attack only every third turn";
 			case NORMAL -> "Slows down to turns in a fight, one of yours for one of theirs";
 		};
 	}
