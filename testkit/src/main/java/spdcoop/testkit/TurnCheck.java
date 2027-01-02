@@ -133,6 +133,7 @@ final class TurnCheck {
 		c.steps();
 		c.sentry();
 		c.gas();
+		c.copies();
 		c.keys();
 		c.inputs();
 		c.damage();
@@ -437,6 +438,75 @@ final class TurnCheck {
 			if (!in || Pace.fighting(hero)) bad.append(' ').append(m == null ? "flames" : m.getClass().getSimpleName()).append(in);
 		}
 		r.check("a room with a scanning sentry, a laser or flame traps of the vault goes by turns, and no other", bad.length() == 0, bad.toString());
+	}
+
+	/** A Corrupting weapon and the curse of Multiplicity copy an enemy in the middle of a step. No time passes with that, and the copy does not stand still. */
+	private void copies() {
+		Mace mace = new Mace();
+		for (boolean curse : new boolean[] {true, false}) {
+			int at = open();
+			hero.heroClass = HeroClass.DUELIST;
+			hero.STR = 30;
+			hero.belongings.weapon = mace;
+			mace.activate(hero);
+			Rat rat = rat(at + 2);
+			run(300); // the longer it has been running, the more there was to catch up with
+			MeleeWeapon.Charger c = hero.buff(MeleeWeapon.Charger.class);
+			c.charges = 0;
+			c.partialCharge = 0;
+			int trips = RealTime.loopTrips();
+			float world = RealTime.world();
+			Actor.add(new Actor() {
+				@Override
+				protected boolean act() {
+					if (curse) {
+						Mob copy = com.shatteredpixel.shatteredpixeldungeon.items.armor.curses.Multiplicity.duplicate(rat);
+						copy.pos = at + 4;
+						GameScene.add(copy);
+					} else {
+						Buff by = Buff.affect(rat, com.shatteredpixel.shatteredpixeldungeon.items.weapon.enchantments.Corrupting.CorruptingTracker.class);
+						rat.HP = 0;
+						Actor.remove(rat);
+						level.mobs.remove(rat);
+						by.detach();
+					}
+					Actor.remove(this);
+					return true;
+				}
+			});
+			run(2);
+			Mob copy = null;
+			for (Mob m : level.mobs) if (m != rat && m instanceof Rat) copy = m;
+			float passed = RealTime.world() - world, waits = copy == null ? 999 : ((RtActor) copy).spdcoop$rtTime() - RealTime.world();
+			r.check(curse ? "the curse of Multiplicity lets no time pass, and recharges nothing" : "a Corrupting weapon lets no time pass, and its ally lives and acts",
+					copy != null && copy.isAlive() && copy.alignment == (curse ? Char.Alignment.ENEMY : Char.Alignment.ALLY) && Actor.all().contains(copy) && c.charges == 0 && c.partialCharge < 0.1f && passed < 4 && waits < 2 && RealTime.loopTrips() == trips,
+					c.charges + " + " + c.partialCharge + ", " + passed + " turns, the copy " + copy + " waits " + waits + ", " + (RealTime.loopTrips() - trips) + " trips");
+		}
+
+		// A heavy blow costs a charge, and is named once it has landed.
+		int row = open();
+		hero.heroClass = HeroClass.DUELIST;
+		hero.STR = 30;
+		hero.belongings.weapon = mace;
+		mace.activate(hero);
+		Mob foe = rat(row + 1);
+		run(1.5f);
+		hero.buff(MeleeWeapon.Charger.class).charges = 2;
+		List<String> said = new ArrayList<>();
+		var sink = Stage.sink;
+		Stage.sink = new spdcoop.server.Stands.Sink() {
+			@Override public void record(String what) {}
+			@Override public void status(Char who, int color, String text, int icon) { if (who == hero) said.add(text); }
+		};
+		mace.execute(hero, "ABILITY");
+		run(1);
+		boolean quiet = Readied.is(hero) && !said.contains("Heavy Blow") && hero.buff(MeleeWeapon.Charger.class).charges == 2;
+		if (hero.handle(foe.pos)) hero.next();
+		run(2);
+		Stage.sink = sink;
+		r.check("a heavy blow costs a charge and is named, both when it lands", quiet && said.stream().filter("Heavy Blow"::equals).count() == 1 && hero.buff(MeleeWeapon.Charger.class).charges == 1, quiet + " " + said + " " + hero.buff(MeleeWeapon.Charger.class).charges);
+		hero.belongings.weapon = null;
+		hero.heroClass = HeroClass.WARRIOR;
 	}
 
 	private static java.lang.reflect.Field field(String name) throws ReflectiveOperationException {
