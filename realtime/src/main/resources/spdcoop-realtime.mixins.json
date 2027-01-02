@@ -5,6 +5,8 @@
   "compatibilityLevel": "JAVA_17",
   "mixins": [
     "WordsMixin",
+    "FlailMixin",
+    "FlailSpinMixin",
     "NewGameMixin",
     "ActorMixin",
     "ActorStatics",

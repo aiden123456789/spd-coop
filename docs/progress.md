@@ -1866,6 +1866,11 @@ Measured in the same short run (title, standing, walking, ten rats, the bag) wit
 - While somebody picks a place by walking (Smoke Bomb, Sneak, Dash, Flash), their body stays where they stand, and what walks is as pale as somebody
   invisible (`StepAim.soul`). It is over when time goes on. Friends see only the body, as before.
 
+### The flail, 2027-01-01
+
+- One press sets a flail spinning, and it goes from 1 to 3 by itself, a turn each, and stays there until it hits somebody or is put away (`FlailMixin`,
+  `FlailSpinMixin`). In the original each spin was a press and all was lost 3 turns after the last. The number on the effect is the spins now, no longer the turns left.
+
 ### Readied moves, 2027-01-01
 
 - Whatever is readied takes the place of the next attack: a duelist's weapon abilities, a monk's flurry and kick, Smite, and a gladiator's moves as before.
