@@ -106,12 +106,12 @@ public final class WndMultiplayer extends WndTabbed {
 		add(hostPage);
 		float joinBottom = buildJoin(top);
 		float hostBottom = buildHost(top);
-		// A page that is not drawn also must not take presses: hidden means no drawing and no input.
-		hostPage.visible = hostPage.active = false;
 
 		joinTab = add(new LabeledTab("Join"));
 		hostTab = add(new LabeledTab("Host"));
-		select(debug ? hostTab : joinTab);
+		Tab first = debug ? hostTab : joinTab;
+		select(first);
+		turnTo(first);
 
 		resize(wide, (int) Math.ceil(Math.max(joinBottom, hostBottom)) + END);
 		layoutTabs();
@@ -342,9 +342,14 @@ public final class WndMultiplayer extends WndTabbed {
 	protected void onClick(Tab tab) {
 		fields.stop();
 		refreshAll();
+		turnTo(tab);
+		super.onClick(tab);
+	}
+
+	/** A page that is not drawn also must not take presses: hidden means no drawing and no input. */
+	private void turnTo(Tab tab) {
 		joinPage.visible = joinPage.active = tab == joinTab;
 		hostPage.visible = hostPage.active = tab == hostTab;
-		super.onClick(tab);
 	}
 
 	private void refreshAll() {
