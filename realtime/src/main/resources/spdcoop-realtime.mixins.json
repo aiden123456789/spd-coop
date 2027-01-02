@@ -6,6 +6,11 @@
   "mixins": [
     "WordsMixin",
     "SentryMixin",
+    "MultiplicityMixin",
+    "CorruptedMixin",
+    "AbilityNameMixin",
+    "ReadyCostMixin",
+    "ChargeOwedMixin",
     "FlailMixin",
     "FlailSpinMixin",
     "NewGameMixin",

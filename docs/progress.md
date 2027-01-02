@@ -1352,6 +1352,17 @@ Every ability and talent below was run four ways: friend far away, friend beside
 - Invisibility, haste and mind vision stay quick.
 - Check: `TurnCheck.gas`.
 
+## Time jumped with a Corrupting weapon (2027-01-02)
+
+- Aiden's log: alone, with a Corrupting hand axe, "acted 200 times without time passing" after some kills. Each ally that the weapon made let
+  hundreds of turns pass at once for everything but the hero's own actions: his weapon charges were always full again. The curse
+  Multiplicity did the same. New enemies came by the dozen in that time, and the ally died of its corruption at once. With a host, the
+  copies stood still instead. Both are mended (`MultiplicityMixin`, `CorruptedMixin`).
+- A duelist's weapon ability is named above her when it has been done. What is held ready is named with the blow (`AbilityNameMixin`).
+- What is held ready costs its charge when it is readied, and nothing with the blow, so the weapon recharges meanwhile. The charge comes back
+  if the weapon is put away first, the blow cannot be made, or the game is saved and loaded (`Readied.pay`, `ReadyCostMixin`).
+- Checks: `TurnCheck.copies`, `readied`.
+
 ## What is left
 
 - Phase 5: five people playing a run to its end. Playable monsters become a mod of their own, later.
