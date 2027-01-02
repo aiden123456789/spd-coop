@@ -184,7 +184,7 @@ public final class Lobby {
 		for (Room r : rooms) slots.add(new Slot(r));
 	}
 
-	/** Closes a floor whose rules broke, once its players are gone. Going there again makes it anew. */
+	/** Closes a floor whose rules broke too often, once its players are gone. Going there again makes it anew. */
 	void close(Slot slot) {
 		if (slots.remove(slot)) server.close(slot.room);
 	}

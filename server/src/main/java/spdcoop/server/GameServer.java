@@ -489,8 +489,11 @@ public final class GameServer implements AutoCloseable {
 				// A rule broke on this floor. Its players hear about it; other floors play on.
 				Game.reportException(e);
 				e.printStackTrace();
+				failures++;
+				boolean lost = slot.duel() || slot.room().breaks();
 				for (Session s : slot.players()) leave(s, WsFrame.CLOSE_GOING_AWAY, "The game on this floor broke");
-				lobby.close(slot);
+				// Otherwise it is there as it was when they come back.
+				if (lost) lobby.close(slot);
 			}
 		}
 		events.clear();
@@ -1469,7 +1472,8 @@ public final class GameServer implements AutoCloseable {
 	private boolean paused() { return players.size() == 1 && players.values().iterator().next().paused; }
 
 	/** Orders lost to a broken rule so far. */
-	public int failures() { return failures; }
+	public int failures() { return failures + RealTime.broken() - brokenBefore; }
+	private final int brokenBefore = RealTime.broken();
 
 	private void input(Player p, Level level, Message m) {
 		Hero h = p.hero;
