@@ -25,6 +25,7 @@ import spdcoop.realtime.HeroInput;
 import spdcoop.realtime.NextInput;
 import spdcoop.realtime.Pace;
 import spdcoop.realtime.PickUp;
+import spdcoop.realtime.Readied;
 import spdcoop.realtime.RealTime;
 import spdcoop.realtime.RtActor;
 import spdcoop.realtime.RtHero;
@@ -278,7 +279,8 @@ public abstract class HeroMixin implements RtHero {
 		if (!(target.isAlive() && self.canAttack(target) && target.invisible == 0)) return; // walk up to it
 		spdcoop$current = target.id();
 		float now = RealTime.world();
-		if (!spdcoop$weapon.ready(now)) {
+		// What is readied takes its place there, as it does when the hero strikes without a click.
+		if (!spdcoop$weapon.ready(now) || Readied.replaces(self, target)) {
 			spdcoop$presses.press(now, target.id());
 			ready();
 			cir.setReturnValue(false);

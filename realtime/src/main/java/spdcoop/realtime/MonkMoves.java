@@ -16,7 +16,7 @@ import spdcoop.api.StepAim;
 public final class MonkMoves {
 	private MonkMoves() {}
 
-	/** A flurry and a kick are held ready for whoever comes into reach. A dash is aimed like a Smoke Bomb. */
+	/** A flurry and a kick are held ready for the next attack. A dash is aimed like a Smoke Bomb. */
 	public static void aim(MonkEnergy.MonkAbility a, CellSelector.Listener l, Consumer<CellSelector.Listener> asks) {
 		Hero h = Dungeon.hero;
 		if (a instanceof MonkEnergy.MonkAbility.Dash) asks.accept(StepAim.askLine(l, Buff.affect(h, MonkEnergy.class).abilitiesEmpowered(h) ? 8 : 4));

@@ -537,6 +537,7 @@ final class TurnCheck {
 			@Override public void window(Window window) {}
 		};
 		ClassButton.press();
+		if (hero.handle(rat.pos)) hero.next(); // it comes with the attack
 		run(1);
 		Stage.asker = before;
 		boolean asks = asked[0] == 0 && !ClassItem.aimed(sword) && rat.HP < health;
@@ -620,10 +621,8 @@ final class TurnCheck {
 			run(2);
 			boolean waits = Readied.is(hero) && rat.HP == rat.HT && hero.buff(MeleeWeapon.Charger.class).charges == 5 && !w.usesTargeting && !ClassItem.aimed(w);
 			rat.pos = w instanceof Rapier || w instanceof Spear ? hero.pos + 2 : hero.pos + 1;
-			if (w instanceof Gloves) {
-				run(1);
-				waits &= Readied.is(hero);
-				Buff.affect(hero, Sai.ComboStrikeTracker.class).addHit(rat);
+			if (!Range.gap(w)) { // it waits for the attack itself, and not for somebody to be there
+				if (hero.handle(rat.pos)) hero.next();
 			}
 			run(2);
 			boolean hits = !Readied.is(hero) && rat.HP < rat.HT && hero.buff(MeleeWeapon.Charger.class).charges < 5;
@@ -647,7 +646,7 @@ final class TurnCheck {
 		Stage.asker = before;
 		hero.belongings.weapon = null;
 		hero.heroClass = HeroClass.WARRIOR;
-		r.check("a lunge, spike, harvest and combo strike wait for somebody in reach", all && asked[0] == 0 && reach, what + "asked " + asked[0] + ", " + reach);
+		r.check("a lunge and a spike wait for somebody in reach, and a harvest, heavy blow and combo strike for the next attack", all && asked[0] == 0 && reach, what + "asked " + asked[0] + ", " + reach);
 	}
 
 	/** The forms of a Trinity: the spell assigns and uses, and from a quickslot it uses at once. */

@@ -4,6 +4,7 @@
   "package": "spdcoop.realtime.mixin",
   "compatibilityLevel": "JAVA_17",
   "mixins": [
+    "WordsMixin",
     "NewGameMixin",
     "ActorMixin",
     "ActorStatics",

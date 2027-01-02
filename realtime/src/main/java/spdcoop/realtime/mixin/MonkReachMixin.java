@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import spdcoop.realtime.MonkMoves;
 
-/** A monk's kick is held ready for whoever comes into reach. A dash is aimed like a Smoke Bomb. */
+/** A monk's kick is held ready for the next attack. A dash is aimed like a Smoke Bomb. */
 @Mixin(targets = "com.shatteredpixel.shatteredpixeldungeon.windows.WndMonkAbilities$1")
 abstract class MonkReachMixin {
 	@Shadow @Final MonkEnergy.MonkAbility val$abil;

@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import spdcoop.realtime.Readied;
 
-/** A paladin's Smite is held ready for the next enemy who comes into reach. */
+/** A paladin's Smite is held ready for the next attack. */
 @Mixin(TargetedClericSpell.class)
 abstract class SmiteReadyMixin {
 	@WrapOperation(method = "onCast", at = @At(value = "INVOKE", target = "Lcom/shatteredpixel/shatteredpixeldungeon/scenes/GameScene;selectCell(Lcom/shatteredpixel/shatteredpixeldungeon/scenes/CellSelector$Listener;)V"))
