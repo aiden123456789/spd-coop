@@ -10,6 +10,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.cleric.Trinity;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Mace;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Sai;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Flail;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Gloves;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Sickle;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Spear;
@@ -117,6 +118,7 @@ final class TurnCheck {
 		c.unfreezes();
 		c.comboSlots();
 		c.readied();
+		c.flail();
 		c.weaponSlots();
 		c.monkSlots();
 		c.trades();
@@ -647,6 +649,43 @@ final class TurnCheck {
 		hero.belongings.weapon = null;
 		hero.heroClass = HeroClass.WARRIOR;
 		r.check("a lunge and a spike wait for somebody in reach, and a harvest, heavy blow and combo strike for the next attack", all && asked[0] == 0 && reach, what + "asked " + asked[0] + ", " + reach);
+	}
+
+	/** A flail spins up by itself after one press, and stays so until it hits somebody or is put away. */
+	private void flail() {
+		int row = open();
+		hero.heroClass = HeroClass.DUELIST;
+		hero.STR = 30;
+		Flail flail = new Flail();
+		hero.belongings.weapon = flail;
+		flail.activate(hero);
+		run(1.5f);
+		hero.buff(MeleeWeapon.Charger.class).charges = 2;
+		flail.execute(hero, "ABILITY");
+		Flail.SpinAbilityTracker spin = hero.buff(Flail.SpinAbilityTracker.class);
+		StringBuilder went = new StringBuilder();
+		for (int i = 0; i < 200; i++) {
+			if (went.length() == 0 || went.charAt(went.length() - 1) != (char) ('0' + spin.spins)) went.append(spin.spins);
+			run(RealTime.DT);
+		}
+		run(20);
+		flail.execute(hero, "ABILITY");
+		boolean stays = hero.buff(Flail.SpinAbilityTracker.class) == spin && spin.spins == 3 && "3".equals(spin.iconTextDisplay()) && hero.buff(MeleeWeapon.Charger.class).charges == 1;
+		Mob rat = rat(row + 1);
+		int health = rat.HP;
+		if (hero.handle(rat.pos)) hero.next();
+		run(1);
+		int dealt = health - rat.HP;
+		boolean hits = hero.buff(Flail.SpinAbilityTracker.class) == null && dealt >= 3 * 8;
+		hero.buff(MeleeWeapon.Charger.class).charges = 2;
+		rat.pos = row + 6;
+		run(2);
+		flail.execute(hero, "ABILITY");
+		hero.belongings.weapon = null;
+		run(3);
+		boolean away = hero.buff(Flail.SpinAbilityTracker.class) == null;
+		hero.heroClass = HeroClass.WARRIOR;
+		r.check("a flail spins up by itself to 3 and stays there until it hits", went.toString().equals("123") && stays && hits && away, went + " " + stays + " " + hits + " " + dealt + " " + away);
 	}
 
 	/** The forms of a Trinity: the spell assigns and uses, and from a quickslot it uses at once. */
