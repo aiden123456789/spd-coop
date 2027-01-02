@@ -1866,6 +1866,11 @@ Measured in the same short run (title, standing, walking, ten rats, the bag) wit
 - While somebody picks a place by walking (Smoke Bomb, Sneak, Dash, Flash), their body stays where they stand, and what walks is as pale as somebody
   invisible (`StepAim.soul`). It is over when time goes on. Friends see only the body, as before.
 
+### What abilities say about themselves, 2027-01-01
+
+- Every ability, talent and spell that works differently here is described as it is, in `realtime/.../spdcoop/words.properties` (`Words`, `WordsMixin`).
+  A line can say something else with other players in the game. Whoever changes how an ability works changes its line there. English only.
+
 ### The debug room's menu, 2027-01-01
 
 - A controller stays on what was pressed when a window of the menu comes back, also after Back (`WndQuestion.again`). The buttons no longer move with the text.
