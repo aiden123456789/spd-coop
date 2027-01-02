@@ -1345,7 +1345,8 @@ Every ability and talent below was run four ways: friend far away, friend beside
 ## Gas hits once a turn (2027-01-02)
 
 - In a gas (toxic, corrosive, paralytic, confusion, stench, and the clouds of an Infernal and a Blizzard Brew) a step takes a
-  turn, as in a fight. Before, a hero was five tiles further before it hit once. Who is immune walks on as usual (`Pace.inGas`).
+  turn, as in a fight. Before, a hero was five tiles further before it hit once. That goes for who is
+  immune as well, or their immunity would take them much further than in the original (`Pace.inGas`).
 - Check: `TurnCheck.gas`.
 
 ## What is left

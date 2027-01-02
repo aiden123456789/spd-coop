@@ -396,9 +396,9 @@ final class TurnCheck {
 			GameScene.add(Blob.seed(hero.pos, 1000, c));
 			boolean in = Pace.fighting(hero);
 			Buff.affect(hero, BlobImmunity.class, 20);
-			if (before || !in || Pace.fighting(hero)) bad.append(' ').append(c.getSimpleName()).append(before).append(in);
+			if (before || !in || !Pace.fighting(hero)) bad.append(' ').append(c.getSimpleName()).append(before).append(in);
 		}
-		r.check("every gas starts the pace of a fight, but not for who is immune to it", bad.length() == 0, bad.toString());
+		r.check("every gas starts the pace of a fight, also for who is immune to it", bad.length() == 0, bad.toString());
 	}
 
 	private static java.lang.reflect.Field field(String name) throws ReflectiveOperationException {

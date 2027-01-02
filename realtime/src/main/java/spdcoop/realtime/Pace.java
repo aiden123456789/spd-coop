@@ -84,12 +84,15 @@ public final class Pace {
 	/** What hits whoever stands in it once a turn. Fire and webs are not gas: they only catch somebody once. */
 	private static final List<Class<? extends Blob>> GASES = List.of(ToxicGas.class, CorrosiveGas.class, ParalyticGas.class, ConfusionGas.class, StenchGas.class, Inferno.class, Blizzard.class);
 
-	/** Whether the hero stands in a gas that does something to them. There a step takes a turn, so that every tile of it hits them, as in the original. */
+	/**
+	 * Whether the hero stands in a gas. There a step takes a turn, so that every tile of it hits them, as in the original. Who is
+	 * immune is slowed down too, or the turns that it lasts would take them much further through the gas than there.
+	 */
 	private static boolean inGas(Hero h) {
 		if (((RtHero) h).spdcoop$afk() || h.pos < 0) return false;
 		for (Class<? extends Blob> k : GASES) {
 			Blob b = Dungeon.level.blobs.get(k);
-			if (b != null && b.volume > 0 && b.cur != null && b.cur[h.pos] > 0 && !h.isImmune(k)) return true;
+			if (b != null && b.volume > 0 && b.cur != null && b.cur[h.pos] > 0) return true;
 		}
 		return false;
 	}
