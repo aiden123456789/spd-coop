@@ -8,29 +8,35 @@ import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MonkEnergy;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Greataxe;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Katana;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MeleeWeapon;
-import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Sai;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Rapier;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.CellSelector;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
+import com.watabou.utils.PathFinder;
 import java.util.Map;
 import java.util.WeakHashMap;
 import spdcoop.api.Range;
 
 /**
- * Abilities that nobody has to aim. For a duelist: those of her weapons that hit somebody, and a monk's flurry and kick. A Lunge or
- * Spike needs a gap to the enemy, which in real time is there for a moment only. So she holds it ready, does what she likes
- * meanwhile, and it goes to the first enemy who comes into its reach. A Combo Strike begins once she has begun to hit somebody.
- * A paladin's Smite is the same. A move of a gladiator's combo takes the place of his next ordinary attack. What is readied stays
- * so until it is used, or cannot be used any more.
+ * Abilities that nobody has to aim: those of a duelist's weapons that hit somebody, a monk's flurry and kick, a paladin's Smite and the
+ * moves of a gladiator's combo. Each takes the place of the hero's next ordinary attack. Only a Lunge and a Spike need a gap to the
+ * enemy, which in real time is there for a moment, so they go to the first enemy who comes into their reach. What is readied stays so
+ * until it is used, or cannot be used any more.
  */
 public final class Readied {
-	/** @param key the weapon, or the ability of a monk or paladin, or the move of a combo, which comes with the next attack */
-	private record Move(Object key, String name, IntSupplier reach, BooleanSupplier can, boolean strikes, CellSelector.Listener hit) {}
+	/**
+	 * @param key the weapon, or the ability of a monk or paladin, or the move of a combo
+	 * @param first it goes to the first enemy in reach, and not with the next attack
+	 */
+	private record Move(Object key, String name, IntSupplier reach, BooleanSupplier can, boolean first, CellSelector.Listener hit) {}
 	private static final Map<Hero, Move> BY = new WeakHashMap<>();
 
 	private Readied() {}
@@ -41,16 +47,24 @@ public final class Readied {
 	public static boolean ready(Hero h, MeleeWeapon w, CellSelector.Listener hit) {
 		if (!RealTime.active() || !Range.held(w)) return false;
 		w.usesTargeting = false;
+		if (!fit(h, w)) {
+			GLog.w(Messages.get(w, "ability_cant_use"));
+			return true;
+		}
 		return hold(h, new Move(w, Messages.titleCase(Messages.get(w, "ability_name")), () -> Range.of(h, w), () -> {
 			MeleeWeapon.Charger c = Buff.affect(h, MeleeWeapon.Charger.class);
-			return w.isEquipped(h) && c.charges + c.partialCharge >= w.abilityChargeUse(h, null);
-		}, Range.strikes(w), hit));
+			return w.isEquipped(h) && c.charges + c.partialCharge >= w.abilityChargeUse(h, null) && fit(h, w);
+		}, Range.gap(w), hit));
 	}
+
+	/** A greataxe's Retribution needs a hero below half of their health. */
+	private static boolean fit(Hero h, MeleeWeapon w) { return !(w instanceof Greataxe) || h.HP / (float) h.HT < 0.5f; }
 
 	/** The same for an ability of a monk. */
 	public static boolean ready(Hero h, MonkEnergy.MonkAbility a, CellSelector.Listener hit) {
 		if (!RealTime.active()) return false;
-		return hold(h, new Move(a, Messages.titleCase(a.name()), Range::reach, () -> {
+		// With bare hands, whatever the weapon she holds reaches.
+		return hold(h, new Move(a, Messages.titleCase(a.name()), () -> Range.tiles(1), () -> {
 			MonkEnergy e = h.buff(MonkEnergy.class);
 			return e != null && a.usable(e);
 		}, false, hit));
@@ -93,41 +107,51 @@ public final class Readied {
 		}
 		BY.put(h, m);
 		if (step(h)) return true;
-		GLog.p(m.name + (m.key instanceof Combo.ComboMove ? " is readied for your next attack." : m.strikes ? " is readied, and begins once you hit somebody." : " is readied for the next enemy who comes into reach."));
+		GLog.p(m.name + (m.first ? " is readied for the first enemy who comes into reach." : " is readied for your next attack."));
 		return true;
 	}
 
-	/** The hero attacks somebody. True if a move of a combo takes the place of that. */
-	static boolean instead(Hero h, Char target) {
+	/** Whether what is readied would take the place of an attack on this one. */
+	public static boolean replaces(Hero h, Char target) {
 		Move move = BY.get(h);
-		if (move == null || !(move.key instanceof Combo.ComboMove) || target.alignment != Char.Alignment.ENEMY || !move.can.getAsBoolean() || !Range.fits(move.reach.getAsInt(), target)) return false;
-		BY.remove(h);
+		return move != null && !move.first && !(move.key instanceof MeleeWeapon w && !w.isEquipped(h)) && target.alignment == Char.Alignment.ENEMY && move.can.getAsBoolean() && Range.fits(move.reach.getAsInt(), target);
+	}
+
+	/** The hero attacks somebody. True if what is readied takes the place of that. */
+	static boolean instead(Hero h, Char target) {
+		if (!replaces(h, target)) return false;
+		Move move = BY.remove(h);
 		move.hit.onSelect(target.pos);
 		return true;
 	}
 
+	/** Whether there is a free tile to lunge to, from which this one can be hit. */
+	private static boolean lands(Hero h, MeleeWeapon w, Mob m) {
+		for (int by : PathFinder.NEIGHBOURS8) {
+			int c = h.pos + by;
+			if (Dungeon.level.distance(c, m.pos) <= w.reachFactor(h) && Actor.findChar(c) == null && (Dungeon.level.passable[c] || Dungeon.level.avoid[c] && h.flying)) return true;
+		}
+		return false;
+	}
+
 	/** The enemy it can hit now, or null: the one she aimed at last, or else the nearest. Call it with that hero current. */
-	private static Mob inReach(Hero h, int how) {
+	private static Mob inReach(Hero h, MeleeWeapon w, int how) {
 		Mob best = null;
 		for (Mob m : Dungeon.level.mobs) {
-			if (m.alignment != Char.Alignment.ENEMY || !m.isAlive() || m.invisible > 0 || !Dungeon.level.heroFOV[m.pos] || h.isCharmedBy(m) || !Range.fits(how, m)) continue;
+			if (m.alignment != Char.Alignment.ENEMY || !m.isAlive() || m.invisible > 0 || !Dungeon.level.heroFOV[m.pos] || h.isCharmedBy(m) || !Range.fits(how, m) || lunges(w) && !lands(h, w, m)) continue;
 			if (m.id() == ((RtHero) h).spdcoop$tapped()) return m;
 			if (best == null || Dungeon.level.distance(h.pos, m.pos) < Dungeon.level.distance(h.pos, best.pos)) best = m;
 		}
 		return best;
 	}
 
-	/** Whether she has hit somebody just now. */
-	private static boolean hits(Hero h) {
-		Sai.ComboStrikeTracker t = h.buff(Sai.ComboStrikeTracker.class);
-		return t != null;
-	}
+	private static boolean lunges(MeleeWeapon w) { return w instanceof Rapier || w instanceof Katana; }
 
 	/** Called on every beat, with that hero current. True if the move is made now. */
 	static boolean step(Hero h) {
 		Move move = BY.get(h);
 		if (move == null) return false;
-		if (!h.isAlive() || move.key instanceof MeleeWeapon w && !w.isEquipped(h)) {
+		if (!h.isAlive() || move.key instanceof MeleeWeapon held && !held.isEquipped(h)) {
 			BY.remove(h);
 			return false;
 		}
@@ -138,8 +162,9 @@ public final class Readied {
 			}
 			return false;
 		}
-		if (h.paralysed > 0 || h.rooted || !move.can.getAsBoolean() || move.strikes && !hits(h)) return false;
-		Mob foe = inReach(h, move.reach.getAsInt());
+		if (!move.first || !(move.key instanceof MeleeWeapon w)) return false;
+		if (h.paralysed > 0 || h.rooted && lunges(w) || !move.can.getAsBoolean()) return false;
+		Mob foe = inReach(h, w, move.reach.getAsInt());
 		if (foe == null) return false;
 		if (!h.ready) { // after this step, if they are still there then
 			NextInput.drop(h);

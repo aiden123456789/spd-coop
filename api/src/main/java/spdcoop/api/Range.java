@@ -1,8 +1,5 @@
 package spdcoop.api;
 
-import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Gauntlet;
-import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Gloves;
-import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Sai;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
@@ -56,11 +53,11 @@ public final class Range {
 		return code(w instanceof Rapier || w instanceof Katana ? LUNGE : w instanceof Spear || w instanceof Glaive ? SPIKE : REACH, w == h.belongings.secondWep() ? 1 : 0);
 	}
 
-	/** Whether that one is not aimed at all, but held ready for whoever comes into its reach. That is every ability of a weapon that hits somebody, but not a Sneak, which needs a place. */
+	/** Whether that one is not aimed at all, but held ready for the next attack, or for whoever comes into its reach. That is every ability of a weapon that hits somebody, but not a Sneak, which needs a place. */
 	public static boolean held(Item i) { return i instanceof MeleeWeapon w && w.targetingPrompt() != null && StepAim.steps(w) == 0; }
 
-	/** A combo strike, which is the stronger the more she has hit just before. */
-	public static boolean strikes(Item i) { return i instanceof Sai || i instanceof Gloves || i instanceof Gauntlet; }
+	/** A lunge or a spike, which need a tile between her and the enemy. */
+	public static boolean gap(Item i) { return i instanceof Rapier || i instanceof Katana || i instanceof Spear || i instanceof Glaive; }
 
 	/** Whether the moves of this hero's combo leap at somebody further away. */
 	public static boolean leaps(Hero h) { return h.pointsInTalent(Talent.ENHANCED_COMBO) >= 3; }

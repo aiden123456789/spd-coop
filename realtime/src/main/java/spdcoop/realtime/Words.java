@@ -36,7 +36,7 @@ public final class Words {
 		String ours = find(name, together);
 		if (ours == null) return text;
 		if (ours.startsWith("+")) ours = text + ours.substring(1);
-		for (String word : new String[] {"{time}", "{ready}", "{allies}"}) if (ours.contains(word)) ours = ours.replace(word, find(word, together));
+		for (String word : new String[] {"{time}", "{ready}", "{gap}", "{allies}"}) if (ours.contains(word)) ours = ours.replace(word, find(word, together));
 		return ours;
 	}
 

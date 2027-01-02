@@ -1866,6 +1866,13 @@ Measured in the same short run (title, standing, walking, ten rats, the bag) wit
 - While somebody picks a place by walking (Smoke Bomb, Sneak, Dash, Flash), their body stays where they stand, and what walks is as pale as somebody
   invisible (`StepAim.soul`). It is over when time goes on. Friends see only the body, as before.
 
+### Readied moves, 2027-01-01
+
+- Whatever is readied takes the place of the next attack: a duelist's weapon abilities, a monk's flurry and kick, Smite, and a gladiator's moves as before.
+  Only Lunge and Spike still go to the first enemy in reach, as they need a tile in between (`Range.gap`).
+- A first blow by a click was an ordinary one all the same (`HeroMixin`), for the gladiator too. A monk with a spear lost her kick on an enemy two tiles away.
+  A lunge with no free tile to land on was lost. A greataxe's Retribution is not readied above half health, where it does nothing.
+
 ### What abilities say about themselves, 2027-01-01
 
 - Every ability, talent and spell that works differently here is described as it is, in `realtime/.../spdcoop/words.properties` (`Words`, `WordsMixin`).

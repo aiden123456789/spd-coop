@@ -138,12 +138,20 @@ final class DuelCheck {
 		ann.send(new Messages.Order(Messages.Order.ABILITY, Messages.Order.MONK + "Flurry"));
 		boolean flurry = f.until(80, () -> Readied.is(a));
 		int whole = two[0].HP;
-		room.withHero(a, () -> two[0].pos = a.pos + (Dungeon.level.passable[a.pos + 1] ? 1 : -1));
+		room.withHero(a, () -> {
+			// Or she would go on with the fight from before by herself.
+			((spdcoop.realtime.RtHero) a).spdcoop$current(-1);
+			((spdcoop.realtime.RtHero) a).spdcoop$tapped(-1);
+			two[0].pos = a.pos + (Dungeon.level.passable[a.pos + 1] ? 1 : -1);
+		});
+		f.until(20, () -> false);
+		flurry &= two[0].HP == whole && Readied.is(a); // it waits for her attack
+		ann.send(new Messages.Act(two[0].pos % room.level().width(), two[0].pos / room.level().width()));
 		flurry &= f.until(80, () -> two[0].HP < whole && !Readied.is(a));
 		f.check("a monk's abilities are asked for by name", focus && dear && flurry, focus + " " + dear + " " + flurry);
 		f.until(40, () -> false);
 
-		// A paladin's blow comes by itself.
+		// A paladin's blow comes with the next attack.
 		com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome tome = new com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome();
 		room.withHero(a, () -> {
 			a.subClass = HeroSubClass.PALADIN;
@@ -158,9 +166,17 @@ final class DuelCheck {
 		f.until(60, () -> false);
 		boolean waits = Readied.is(a);
 		int left = two[0].HP;
-		room.withHero(a, () -> two[0].pos = a.pos + (Dungeon.level.passable[a.pos + 1] ? 1 : -1));
+		room.withHero(a, () -> {
+			// Or she would go on with the fight from before by herself.
+			((spdcoop.realtime.RtHero) a).spdcoop$current(-1);
+			((spdcoop.realtime.RtHero) a).spdcoop$tapped(-1);
+			two[0].pos = a.pos + (Dungeon.level.passable[a.pos + 1] ? 1 : -1);
+		});
+		f.until(20, () -> false);
+		waits &= two[0].HP == left && Readied.is(a);
+		ann.send(new Messages.Act(two[0].pos % room.level().width(), two[0].pos / room.level().width()));
 		boolean smites = f.until(80, () -> two[0].HP < left && !Readied.is(a));
-		f.check("a Smite is held ready for the next enemy in reach", waits && smites, waits + " " + smites);
+		f.check("a Smite takes the place of the next attack", waits && smites, waits + " " + smites);
 		f.check("a gladiator's move is asked for by name, and made with the next attack if the combo is long enough", told && holds && hit && f.failures() == 0, told + " " + holds + " " + hit + " " + f.failures());
 	}
 
