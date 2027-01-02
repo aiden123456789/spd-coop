@@ -18,7 +18,7 @@ import spdcoop.api.Difficulty;
  * How long a step takes. Normally everyone walks at the quick real-time pace. In a fight a step takes
  * a turn, like an attack, so it goes turn by turn and leaves time to think. The clock itself runs a
  * little quicker then: see {@link RealTime#turnSeconds}. Easy never slows down: there nothing ever
- * counts as a fight here.
+ * counts as a fight here, but for the room of a sentry, which nobody could be hit in otherwise.
  */
 public final class Pace {
 	private Pace() {}
@@ -38,6 +38,7 @@ public final class Pace {
 
 	/** Whether this creature takes part in a hero's fight. */
 	public static boolean byTurns(Mob m) {
+		if (m instanceof Sentinel) return false; // it counts by itself
 		for (Hero h : RealTime.heroes()) if (h.isAlive() && (sees(h, m) || after(m, h)) && fighting(h)) return true;
 		return false;
 	}
@@ -71,7 +72,14 @@ public final class Pace {
 
 	/** Whether the hero is in a fight, which on Normal everyone slows down for. */
 	public static boolean fighting(Hero h) {
-		return Dungeon.level != null && Settings.difficulty() != Difficulty.EASY && threatened(h);
+		return Dungeon.level != null && (Settings.difficulty() != Difficulty.EASY && threatened(h) || guarded(h));
+	}
+
+	/** Whether the hero is in a room that a sentry guards. There a step takes a turn, or they would be across before it can fire. */
+	private static boolean guarded(Hero h) {
+		if (((RtHero) h).spdcoop$afk()) return false;
+		for (Mob m : Dungeon.level.mobs) if (m instanceof Sentinel s && s.spdcoop$guards(h)) return true;
+		return false;
 	}
 
 	/**

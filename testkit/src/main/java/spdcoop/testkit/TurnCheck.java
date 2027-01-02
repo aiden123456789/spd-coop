@@ -49,6 +49,8 @@ import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.RoundShield;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Sword;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
+import com.shatteredpixel.shatteredpixeldungeon.levels.rooms.special.SentryRoom;
+import com.shatteredpixel.shatteredpixeldungeon.levels.rooms.standard.EmptyRoom;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.CellSelector;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
@@ -109,6 +111,7 @@ final class TurnCheck {
 		c.hitAndRun();
 		c.marks();
 		c.steps();
+		c.sentry();
 		c.keys();
 		c.inputs();
 		c.damage();
@@ -305,6 +308,62 @@ final class TurnCheck {
 		Settings.chooseDifficulty(Difficulty.NORMAL);
 		r.check("Normal always goes by turns in a fight, and Easy never does", ok, seen.toString());
 	}
+
+	/** Whoever runs through the room of a sentry is fired at after as many steps as in the original, on Easy too, and once a turn from then on. */
+	private void sentry() {
+		StringBuilder seen = new StringBuilder();
+		boolean ok = true;
+		try {
+			for (Difficulty d : new Difficulty[] {Difficulty.EASY, Difficulty.NORMAL}) {
+				Settings.chooseDifficulty(d);
+				int row = open(), w = level.width();
+				EmptyRoom room = new EmptyRoom();
+				room.set(row % w, row / w - 1, row % w + 6, row / w + 1); // the first cell is its wall
+				SentryRoom.Sentry s = new SentryRoom.Sentry();
+				s.pos = row + 5;
+				set(s, "room", room);
+				set(s, "initialChargeDelay", 8 / 3f + 0.1f);
+				set(s, "curChargeDelay", 8 / 3f + 0.1f);
+				for (int x = 1; x <= 4; x++) level.map[row + x] = Terrain.EMPTY_SP;
+				level.mobs.add(s);
+				Stage.dress(s);
+				Actor.add(s);
+				run(0.5f);
+				boolean outside = !Pace.fighting(hero);
+				if (hero.handle(row + 4)) hero.next();
+				List<Float> shots = new ArrayList<>();
+				float from = -1, before = 99;
+				int at = -1;
+				for (int i = 0; i < 400 && shots.size() < 3; i++) {
+					RealTime.tick();
+					if (from < 0 && hero.pos != row) from = RealTime.world();
+					// The first look takes the walk away, as the original does, so that nobody goes on by mistake.
+					if (from >= 0 && hero.curAction == null && hero.pos < row + 4 && hero.handle(row + 4)) hero.next();
+					float left = (float) field("curChargeDelay").get(s);
+					if (left > before + 0.5f && from >= 0) {
+						if (shots.isEmpty()) at = hero.pos - row;
+						shots.add(RealTime.world() - from);
+					}
+					before = left;
+				}
+				ok &= outside && shots.size() == 3 && shots.get(0) > 1.6f && shots.get(0) < 2 && at <= 3 && Math.abs(shots.get(2) - shots.get(1) - 1) < 0.15f;
+				seen.append(d).append(": quiet outside ").append(outside).append(", shots after ").append(shots).append(" turns, the first at tile ").append(at).append("; ");
+			}
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		} finally {
+			Settings.chooseDifficulty(Difficulty.NORMAL);
+		}
+		r.check("a sentry fires at whoever runs through its room as soon as in the original", ok, seen.toString());
+	}
+
+	private static java.lang.reflect.Field field(String name) throws ReflectiveOperationException {
+		java.lang.reflect.Field f = SentryRoom.Sentry.class.getDeclaredField(name);
+		f.setAccessible(true);
+		return f;
+	}
+
+	private static void set(SentryRoom.Sentry s, String name, Object value) throws ReflectiveOperationException { field(name).set(s, value); }
 
 	/** Seconds between two steps of {@code c}, the first pause left out. */
 	private float stride(Char c, Runnable go) {
