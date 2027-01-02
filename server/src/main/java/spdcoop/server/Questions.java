@@ -18,7 +18,6 @@ import java.util.Map;
 import java.util.function.BiConsumer;
 import spdcoop.api.Range;
 import spdcoop.api.Friends;
-import spdcoop.api.Players;
 import spdcoop.api.StepAim;
 import spdcoop.net.Message;
 import spdcoop.net.Messages;
@@ -33,8 +32,8 @@ import spdcoop.server.headless.Stage;
 final class Questions implements Stage.Asker {
 	/** How long a player has. The floor keeps running, so a slow answer hurts nobody else. */
 	static final long TIMEOUT_MS = 120_000;
-	/** The same while time stands still for others too. */
-	private static final long STILL_MS = 5_000;
+	/** The same while time stands still. Also alone on a floor, since a friend may come and would have to wait. */
+	private static final long STILL_MS = StepAim.SECONDS * 1_000L;
 	/** Their window says where they stand then. This is how long that may take to arrive before it is called off. */
 	private static final long ARRIVES_MS = 1_500;
 
@@ -99,9 +98,8 @@ final class Questions implements Stage.Asker {
 		// A window stays open under what comes up over it. Picking something does not.
 		if (before != null && before.kind != Messages.Question.KIND_BUTTON) give(h, before, -1);
 		int id = nextId++;
-		// Friends on the floor wait as long as time stands still.
 		boolean still = listener instanceof CellSelector.Listener l && StepAim.stops(l);
-		long time = still && Players.here.get().size() > 1 ? STILL_MS : TIMEOUT_MS;
+		long time = still ? STILL_MS : TIMEOUT_MS;
 		open.put(h, new Open(id, kind, listener, context(null), now + time + (still ? ARRIVES_MS : 0), still));
 		send.accept(h, new Messages.Question(id, kind, prompt == null ? "" : prompt, choices, usable, time));
 	}

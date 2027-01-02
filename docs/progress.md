@@ -1871,7 +1871,8 @@ Measured in the same short run (title, standing, walking, ten rats, the bag) wit
 - While a hero picks a place for a Smoke Bomb, Sneak, Dash or Flash with friends on the floor, time stands still only for the hero, the enemies in
   their sight, and every friend who sees one of those (`Held`). Without an enemy in sight nobody waits. An enemy who walks into sight stops there.
   Whoever is held must not be hurt either, so enemies who see them, or whom they see, are held too, and so is a gas they stand in. Sleeping enemies count.
-- What a friend asks for in the meantime waits as well. Before, one item could still be used. The 5 seconds stay. Alone on a floor everything stops as before.
+- What a friend asks for in the meantime waits as well. Before, one item could still be used. Alone on a floor everything stops as before.
+- There are always 5 seconds (`StepAim.SECONDS`), also alone and in a game without others. It was two minutes alone, and a friend who came in then could have waited for that long.
 
 ### The pages of the title screen, 2027-01-01
 

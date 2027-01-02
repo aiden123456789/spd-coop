@@ -38,6 +38,8 @@ import java.util.function.Predicate;
 public final class StepAim {
 	/** A host says this and the number of steps in place of whom something is for. */
 	private static final int CODE = 100;
+	/** How long the player has to pick a place, with friends or without. */
+	public static final int SECONDS = 5;
 	/** From here on, how far away the place may be instead, whatever the way there is like. */
 	private static final int WITHIN = 1000;
 	/** From here on the same, but in a straight line with nothing in the way. */
@@ -61,7 +63,7 @@ public final class StepAim {
 	/** What stays behind where the hero stands, or null. */
 	private static Image body;
 	private static MovieClip.Animation floats;
-	/** How long the player has, in words, if friends have to wait for it. */
+	/** How long the player has, in words. */
 	private static String limit = "";
 
 	private StepAim() {}
@@ -81,10 +83,7 @@ public final class StepAim {
 	public static CellSelector.Listener askLine(CellSelector.Listener l, int tiles) { return ask(l, LINE + tiles); }
 
 	private static CellSelector.Listener ask(CellSelector.Listener l, int code) {
-		if (host == null) {
-			limit = "";
-			return begin(l, code);
-		}
+		if (host == null) return begin(l, code, SECONDS);
 		asked = l;
 		asks = code;
 		return l;
