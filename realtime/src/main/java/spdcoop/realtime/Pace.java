@@ -12,13 +12,11 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.TimekeepersHourglass;
 import java.util.List;
 import spdcoop.api.Balance;
-import spdcoop.api.Difficulty;
 
 /**
  * How long a step takes. Normally everyone walks at the quick real-time pace. In a fight a step takes
  * a turn, like an attack, so it goes turn by turn and leaves time to think. The clock itself runs a
- * little quicker then: see {@link RealTime#turnSeconds}. Easy never slows down: there nothing ever
- * counts as a fight here, but for the room of a sentry, which nobody could be hit in otherwise.
+ * little quicker then: see {@link RealTime#turnSeconds}. This is so on every difficulty.
  */
 public final class Pace {
 	private Pace() {}
@@ -70,9 +68,9 @@ public final class Pace {
 	/** Seconds a turn lasts for this hero's sake. */
 	static float turnSeconds(Hero h) { return fighting(h) ? Balance.get().combatTurn() : 1; }
 
-	/** Whether the hero is in a fight, which on Normal everyone slows down for. */
+	/** Whether the hero is in a fight, which everyone slows down for. */
 	public static boolean fighting(Hero h) {
-		return Dungeon.level != null && (Settings.difficulty() != Difficulty.EASY && threatened(h) || guarded(h));
+		return Dungeon.level != null && (threatened(h) || guarded(h));
 	}
 
 	/** Whether the hero is in a room that a sentry guards. There a step takes a turn, or they would be across before it can fire. */

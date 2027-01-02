@@ -295,18 +295,17 @@ final class TurnCheck {
 		boolean ok = true;
 		for (Difficulty d : Difficulty.values()) {
 			Settings.chooseDifficulty(d);
-			boolean fight = d != Difficulty.EASY;
 			open();
 			GameSettings.put("spdcoop_slow_combat", false);
 			GameSettings.put("spdcoop_slow_combat_" + GamesInProgress.curSlot, false);
 			Rat rat = after(rat(hero.pos + 5));
 			float mob = stride(rat, () -> rat.paralysed = 0);
 			float mine = Pace.heroStep(hero) * RealTime.turnSeconds();
-			ok &= Pace.fighting(hero) == fight && Math.abs(mob - (fight ? 0.75f : 0.3f)) < 0.04f && Math.abs(mine - (fight ? 0.75f : 0.15f)) < 0.01f;
+			ok &= Pace.fighting(hero) && Math.abs(mob - 0.75f) < 0.04f && Math.abs(mine - 0.75f) < 0.01f;
 			seen.append(d).append(String.format(": hero %.2f s, rat %.2f s; ", mine, mob));
 		}
 		Settings.chooseDifficulty(Difficulty.NORMAL);
-		r.check("Normal always goes by turns in a fight, and Easy never does", ok, seen.toString());
+		r.check("every difficulty goes by turns in a fight", ok, seen.toString());
 	}
 
 	/** Whoever runs through the room of a sentry is fired at after as many steps as in the original, on Easy too, and once a turn from then on. */
@@ -454,7 +453,7 @@ final class TurnCheck {
 				least = Math.min(least, hero.pos);
 				if (turned == 0 && hero.pos != first) turned = RealTime.real() - began;
 			}
-			ok &= first == row + 1 && least == first && hero.pos == row + 3 && Math.abs(turned - (k == 1 ? 0.75f : 0.15f)) < 0.08f;
+			ok &= first == row + 1 && least == first && hero.pos == row + 3 && Math.abs(turned - (k > 0 ? 0.75f : 0.15f)) < 0.08f;
 			seen.append(String.format("%s: at %d, no further than %d, ends at %d, turned after %.2f s; ", new String[] {"quiet", "fight", "easy"}[k], first - row, least - row, hero.pos - row, turned));
 		}
 		Settings.chooseDifficulty(Difficulty.NORMAL);
