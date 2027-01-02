@@ -99,6 +99,7 @@ final class ClassCheck {
 	static void run(NetCheck.Check check) {
 		ClassCheck c = new ClassCheck(check);
 		c.words();
+		c.shadows();
 		c.cleanse();
 		c.intervention();
 		c.aura();
@@ -587,6 +588,35 @@ final class ClassCheck {
 			Stage.asker = was;
 		}
 		check.check("Warp Beacon brings the mage back, and pushes a friend aside unhurt", second.pos == at && first.pos != at && first.HP == 1000, second.pos + " for " + at + ", friend " + first.HP + broke);
+	}
+
+	/** Whatever walks unseen in the imp's vault leaves a shadow in the game, which no host can draw. */
+	private void shadows() {
+		calm();
+		String broke = "";
+		int walked = 0;
+		try {
+			for (Class<? extends com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite> look : List.of(com.shatteredpixel.shatteredpixeldungeon.sprites.SkeletonSprite.Vault.class,
+					com.shatteredpixel.shatteredpixeldungeon.sprites.SkeletonSprite.class, com.shatteredpixel.shatteredpixeldungeon.sprites.GhoulSprite.class)) {
+				Rat r = rat(spot - 2);
+				r.spriteClass = look;
+				room.withHero(first, () -> {
+					r.activateSteathGameplayBehaviour();
+					boolean[] sees = Dungeon.level.heroFOV;
+					Dungeon.level.heroFOV = new boolean[sees.length]; // out of sight
+					try {
+						for (int i = 0; i < 4; i++) r.move(r.pos == spot - 2 ? spot - 3 : spot - 2, true);
+					} finally {
+						Dungeon.level.heroFOV = sees;
+					}
+				});
+				if (!r.sprite.visible) walked++;
+			}
+		} catch (RuntimeException e) {
+			broke = e.toString();
+		}
+		calm();
+		check.check("a vault's enemies walk out of sight without a picture of them", broke.isEmpty() && walked == 3, walked + " " + broke);
 	}
 
 	/** The abilities that work differently here are described as they are, and every changed text is one the game has. */
