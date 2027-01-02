@@ -24,7 +24,6 @@ import com.shatteredpixel.shatteredpixeldungeon.ui.AttackIndicator;
 import com.shatteredpixel.shatteredpixeldungeon.ui.BuffIndicator;
 import com.shatteredpixel.shatteredpixeldungeon.ui.QuickSlotButton;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
-import com.watabou.utils.Callback;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -327,12 +326,21 @@ public final class Combat {
 			sprite.attack(cell);
 			return;
 		}
-		sprite.attack(cell, new Callback() {
-			@Override
-			public void call() {
-				sprite.idle();
-			}
-		});
+		showSwing(sprite, cell);
 		attacker.onAttackComplete();
+	}
+
+	private static boolean showing;
+	/** Whether a swing is only being shown, and something else sees to the blow. */
+	public static boolean showing() { return showing; }
+
+	/** Only the picture of a swing. */
+	public static void showSwing(CharSprite sprite, int cell) {
+		showing = true;
+		try {
+			sprite.attack(cell, sprite::idle);
+		} finally {
+			showing = false;
+		}
 	}
 }

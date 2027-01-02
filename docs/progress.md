@@ -1363,6 +1363,13 @@ Every ability and talent below was run four ways: friend far away, friend beside
   if the weapon is put away first, the blow cannot be made, or the game is saved and loaded (`Readied.pay`, `ReadyCostMixin`).
 - Checks: `TurnCheck.copies`, `readied`.
 
+## Blows of abilities that never landed (2027-01-02)
+
+- Alone in a window, a readied Heavy Blow was shown but often did not land, so its name did not show either. It waited for the end of its
+  swing, and the hero's next ordinary swing took its place by then. Such a blow lands at once now, like an ordinary one and as with a
+  host (`CharSpriteMixin.lands`). The same went for every ability that swings: other weapons, a monk, a gladiator, Smite.
+- The checks run without a window, where a swing takes no time, and could not see this. Not tried in a window yet.
+
 ## What is left
 
 - Phase 5: five people playing a run to its end. Playable monsters become a mod of their own, later.
