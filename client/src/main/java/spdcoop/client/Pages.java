@@ -27,8 +27,6 @@ public final class Pages {
 	private static final String ABOUT = "Made by _Aiden_ and _Brandon_\nBuilt on top of Shattered Pixel Dungeon";
 	private static final String AIDEN = "Soundtrack, sound effects, title and game development";
 	private static final String BRANDON = "Multiplayer and servers, controllers, splitscreen, launcher and mod loader";
-	private static final String HOW = "Our mods are added to the original game, which is downloaded from Evan's release page. "
-			+ "It was made by Evan and everybody below, who are not part of this project.";
 	private static final int OURS = 0x8FBF7F, BUTTON = 22, GAP = 2;
 
 	private Pages() {}
@@ -112,13 +110,12 @@ public final class Pages {
 	public static final class About extends Component {
 		private final RenderedTextBlock name = text("Pixel Dungeon Together", 8), made = text(ABOUT, 6);
 		private final RenderedTextBlock aidenName = text("Aiden:", 6), aiden = text(AIDEN, 6), brandonName = text("Brandon:", 6), brandon = text(BRANDON, 6);
-		private final RenderedTextBlock how = text(HOW, 6);
 		private final ColorBlock line = new ColorBlock(Camera.main.width, 1, 0xFF333333);
 
 		public About() {
 			for (RenderedTextBlock t : new RenderedTextBlock[] {name, aidenName, brandonName}) t.hardlight(OURS);
 			made.setHightlighting(true, OURS);
-			for (RenderedTextBlock t : new RenderedTextBlock[] {made, how}) t.align(RenderedTextBlock.CENTER_ALIGN);
+			made.align(RenderedTextBlock.CENTER_ALIGN);
 			add(line);
 		}
 
@@ -134,7 +131,6 @@ public final class Pages {
 			at = middle(made, mid, at, width) + 6;
 			float names = at;
 			at = Math.max(under(aidenName, aiden, x, names, half), under(brandonName, brandon, mid + 3, names, half)) + 6;
-			at = middle(how, mid, at, width) + 6;
 			line.x = 0;
 			line.y = at;
 			height = at + 1 - y;
