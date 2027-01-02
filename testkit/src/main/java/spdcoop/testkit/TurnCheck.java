@@ -149,6 +149,7 @@ final class TurnCheck {
 		c.trades();
 		c.deathMarks();
 		c.bubble();
+		c.lethalHaste();
 		c.veil();
 		c.trinity();
 		c.acts();
@@ -1091,6 +1092,67 @@ final class TurnCheck {
 		run(0.6f);
 		boolean over = hero.buff(Swiftthistle.TimeBubble.class) == null && !RealTime.frozen();
 		r.check("a time bubble lasts 7 turns of three quarters of a second, also for who stands still", lasts && over, lasts + " " + over);
+	}
+
+	/** Three steps at the usual speed for a kill, in which the enemies in sight wait. Nothing else is different. */
+	private void lethalHaste() {
+		// Three steps, and the enemy waits for all of them.
+		int row = open();
+		Rat rat = after(rat(row + 5));
+		rat.paralysed = 1;
+		run(1);
+		com.shatteredpixel.shatteredpixeldungeon.actors.buffs.GreaterHaste haste = Buff.affect(hero, com.shatteredpixel.shatteredpixeldungeon.actors.buffs.GreaterHaste.class);
+		haste.set(4);
+		rat.paralysed = 0;
+		rat.pos = row + 5;
+		float began = RealTime.real();
+		int first = rat.pos;
+		StringBuilder at = new StringBuilder();
+		for (int i = 0, was = hero.pos; i < 200 && hero.buff(haste.getClass()) != null; i++) {
+			if (hero.curAction == null && hero.pos < row + 3 && hero.handle(row + 3)) hero.next();
+			RealTime.tick();
+			if (hero.pos != was) at.append(String.format(" %.2f", RealTime.real() - began));
+			was = hero.pos;
+		}
+		float took = RealTime.real() - began;
+		boolean waited = rat.pos == first && Stage.attacks(rat) == 0 && hero.pos == row + 3;
+		run(2);
+		boolean goes = rat.pos != first;
+		r.check("after a kill with lethal haste the enemies in sight wait for three steps at the usual speed", waited && goes && took > 2.1f && took < 3.2f, waited + " " + goes + ", steps at" + at + ", over after " + took);
+
+		// Standing still it ends after five seconds, and an enemy who comes into sight meanwhile waits as well.
+		row = open();
+		run(1);
+		haste = Buff.affect(hero, haste.getClass());
+		haste.set(4);
+		began = RealTime.real();
+		if (hero.handle(row + 2)) hero.next();
+		run(1);
+		boolean quick = hero.pos == row + 2 && !RealTime.spares(hero) && "3".equals(haste.iconTextDisplay()); // nobody about: as ever, and nothing used up
+		Rat late = rat(row + 5);
+		late.paralysed = 0;
+		late.aggro(hero);
+		late.state = late.HUNTING;
+		Dungeon.observe();
+		run(2.5f);
+		boolean waits = late.pos == row + 5 && RealTime.spares(hero);
+		while (hero.buff(haste.getClass()) != null && RealTime.real() - began < 9) RealTime.tick();
+		float over = RealTime.real() - began;
+		run(2);
+		r.check("with nobody about it changes nothing, whoever walks in waits too, and it ends after five seconds", quick && waits && late.pos != row + 5 && over > 4.8f && over < 5.9f, quick + " " + waits + " " + (late.pos - row) + " over after " + over);
+
+		// Striking somebody ends it.
+		row = open();
+		Rat near = after(rat(row + 1));
+		near.paralysed = 1;
+		run(1);
+		haste = Buff.affect(hero, haste.getClass());
+		haste.set(4);
+		run(0.5f);
+		boolean still = RealTime.spares(hero);
+		if (hero.handle(near.pos)) hero.next();
+		run(1);
+		r.check("a blow ends lethal haste", still && hero.buff(haste.getClass()) == null, still + " " + (hero.buff(haste.getClass()) == null));
 	}
 
 	/** One Death Mark sets two with the talent: on the enemy it is aimed at, and on the nearest other. The next one goes for somebody else. */

@@ -188,7 +188,7 @@ public final class RealTime {
 	 */
 	public static float turnSeconds() { return clock.turnSeconds; }
 	/** How many turns go by in a second right now for the current hero: none while time is stopped for them. */
-	public static float turnsPerSecond() { return frozen() || held(Dungeon.hero) ? 0 : 1 / turnSeconds(); }
+	public static float turnsPerSecond() { return frozen() || held(Dungeon.hero) || spares(Dungeon.hero) ? 0 : 1 / turnSeconds(); }
 	/** The creature whose turn is running, or null. */
 	public static Actor acting() { return acting; }
 	/** How often a creature had to be stopped for acting too often. Tests expect zero. */
@@ -259,6 +259,7 @@ public final class RealTime {
 		c.real += DT;
 		boolean frozen = frozen();
 		List<Hero> living = all.stream().filter(Hero::isAlive).toList();
+		for (Hero h : living) LethalHaste.tick(h);
 		c.held = Held.find(living);
 		List<Hero> waiting = living.stream().filter(Pace::waits).toList();
 		boolean allWait = waiting.size() == living.size();
@@ -388,7 +389,10 @@ public final class RealTime {
 	private static boolean shared() { return inRoom() && heroes().stream().filter(Hero::isAlive).count() > 1; }
 
 	/** Whether time stands still for this hero, and not for the whole floor. */
-	public static boolean held(Hero h) { return h != null && clock.held.contains(h); }
+	public static boolean held(Hero h) { return h != null && Held.waits(clock.held, h); }
+
+	/** Whether others wait while this hero walks, see {@link LethalHaste}. Nothing happens to them meanwhile. */
+	public static boolean spares(Hero h) { return h != null && clock.held.contains(h) && !held(h); }
 
 	public static boolean freezesTime(Hero h) {
 		return h.buff(TimekeepersHourglass.timeFreeze.class) != null || h.buff(Swiftthistle.TimeBubble.class) != null;
