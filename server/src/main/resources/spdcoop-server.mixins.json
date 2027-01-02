@@ -8,6 +8,7 @@
     "BlankedClasses",
     "CurseJokeMixin",
     "DebugPassiveMixin",
+    "MobPictureMixin",
     "DropCellAccess",
     "FxArcAccess",
     "FxBeamMixin",

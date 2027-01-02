@@ -383,14 +383,16 @@ public final class Stage {
 	 * In test runs the loader turns every sprite method into a no-op (see HeadlessSprites), so the
 	 * object only carries the fields game rules read.
 	 */
-	public static CharSprite dress(Char c) {
+	public static CharSprite dress(Char c) { return c.sprite = picture(c); }
+
+	/** The same without giving it to them. */
+	public static CharSprite picture(Char c) {
 		Class<? extends CharSprite> k = c instanceof Mob m && m.spriteClass != null ? m.spriteClass
 				: c instanceof Hero ? HeroSprite.class : RatSprite.class;
 		CharSprite s = (CharSprite) blank(k);
 		s.ch = c;
 		s.parent = new Effects();
 		s.visible = true;
-		c.sprite = s;
 		return s;
 	}
 

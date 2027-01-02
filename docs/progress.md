@@ -1866,6 +1866,11 @@ Measured in the same short run (title, standing, walking, ten rats, the bag) wit
 - While somebody picks a place by walking (Smoke Bomb, Sneak, Dash, Flash), their body stays where they stand, and what walks is as pale as somebody
   invisible (`StepAim.soul`). It is over when time goes on. Friends see only the body, as before.
 
+### A skeleton in the imp's vault ended the game, 2027-01-01
+
+- An enemy of the vault that walks within 6 tiles of a hero and out of their sight leaves a shadow, which is a second picture of it. On a host the skeleton's
+  divided by zero, and everybody was put out, again each time the run was opened. `MobPictureMixin` gives out a stand-in instead. The run itself is unharmed.
+
 ### The flail, 2027-01-01
 
 - One press sets a flail spinning, and it goes from 1 to 3 by itself, a turn each, and stays there until it hits somebody or is put away (`FlailMixin`,
