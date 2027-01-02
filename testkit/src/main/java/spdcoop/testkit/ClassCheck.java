@@ -632,7 +632,7 @@ final class ClassCheck {
 			said[0] = new com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.duelist.Challenge().desc();
 			said[1] = new SmokeBomb().desc() + new Dagger().abilityInfo() + Flash.INSTANCE.desc();
 		});
-		check.check("changed abilities say how they work", wrong.isEmpty() && said[0].contains("one on one") && !said[0].contains("frozen in time") && said[1].split("any player who sees them", -1).length == 4, wrong + " " + said[0] + said[1]);
+		check.check("changed abilities say how they work", wrong.isEmpty() && said[0].contains("one on one") && !said[0].contains("frozen in time") && said[1].split("Use it again to unfreeze time", -1).length == 4, wrong + " " + said[0] + said[1]);
 	}
 
 	/** Smoke Bomb and Sneak stop time until a place is picked, the one anywhere in sight and the other as far as the weapon goes. Feint takes the next tile. */

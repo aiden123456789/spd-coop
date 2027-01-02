@@ -845,7 +845,7 @@ public final class GameServer implements AutoCloseable {
 				CellEmitter.get(at).burst(Speck.factory(Speck.WOOL), 10);
 				Sample.INSTANCE.play(Assets.Sounds.PUFF);
 			});
-			say(p, GLog.HIGHLIGHT + "You take " + name + " to a place where nobody else is. The duel lasts " + (int) Challenge.DuelParticipant.DURATION + " turns.");
+			say(p, GLog.HIGHLIGHT + "You and " + name + " are transported to an alternate dimension. The duel lasts " + (int) Challenge.DuelParticipant.DURATION + " turns.");
 			for (Session s : from.players()) say(players.get(s), GLog.HIGHLIGHT + capital(p.seat.name) + " has vanished with " + name + " for a duel.");
 		});
 		for (Lobby.Slot d : lobby.slots()) {
