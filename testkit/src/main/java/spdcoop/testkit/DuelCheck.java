@@ -194,6 +194,7 @@ final class DuelCheck {
 		falls();
 		boss();
 		f.check("no rule broke over a duel", f.failures() == 0 && !ann.conn.closed() && !bob.conn.closed(), f.failures() + " errors");
+		breaks();
 	}
 
 	/** Alone on the floor but for two enemies that do nothing, one of them right beside her. */
@@ -412,5 +413,52 @@ final class DuelCheck {
 		challenge(goo);
 		f.until(40, () -> false);
 		f.check("a boss is fought on the spot, and nobody is frozen for that either", f.room(a.id()) == room && goo.buff(Challenge.DuelParticipant.class) != null && rat.buff(Challenge.SpectatorFreeze.class) == null, "");
+	}
+
+	/** One whose rules can be made to break. It can be saved, so it is no nameless class. */
+	public static class Faulty extends Rat {
+		static boolean turn, floor;
+
+		@Override protected boolean act() {
+			if (turn) throw new IllegalStateException("for the check: a turn");
+			return super.act();
+		}
+
+		@Override public boolean isAlive() {
+			if (floor) {
+				floor = false;
+				throw new IllegalStateException("for the check: a floor");
+			}
+			return super.isAlive();
+		}
+	}
+
+	/** An error costs the one who made it a turn. One outside of anybody's turn puts the players out, and the floor is still as it was when they are back. */
+	private void breaks() throws Exception {
+		Faulty it = new Faulty();
+		it.HP = it.HT = 77;
+		room = f.room(a.id());
+		room.withHero(a, () -> {
+			it.pos = free(a.pos);
+			GameScene.add(it);
+		});
+		f.until(10, () -> false);
+		int had = f.failures();
+		Faulty.turn = true;
+		f.until(200, () -> false);
+		Faulty.turn = false;
+		boolean on = f.failures() > had && !ann.conn.closed() && f.room(a.id()) == room && here(it);
+		Faulty.floor = true;
+		boolean out = f.until(100, () -> ann.conn.closed() && f.room(a.id()) == null);
+		ann = f.join("ann", "DUELIST");
+		a = f.hero(ann);
+		Room again = f.room(a.id());
+		boolean kept = again == room && here(it);
+		f.until(100, () -> false);
+		f.restart();
+		ann = f.join("ann", "DUELIST");
+		a = f.hero(ann);
+		boolean saved = f.room(a.id()).level().mobs.stream().anyMatch(m -> m instanceof Faulty && m.HT == 77);
+		f.check("an error costs one turn, and a floor that breaks is kept as it was", on && out && kept && saved, on + " " + out + " " + kept + " " + saved);
 	}
 }

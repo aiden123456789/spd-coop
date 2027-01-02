@@ -1866,6 +1866,12 @@ Measured in the same short run (title, standing, walking, ten rats, the bag) wit
 - While somebody picks a place by walking (Smoke Bomb, Sneak, Dash, Flash), their body stays where they stand, and what walks is as pale as somebody
   invisible (`StepAim.soul`). It is over when time goes on. Friends see only the body, as before.
 
+### When a rule breaks on a host, 2027-01-01
+
+- A creature whose turn ends in an error loses that turn, and the game goes on (`RealTime.skip`). Before, it ended for everybody on the floor.
+- Any other error still puts the players of that floor out, but the floor is kept as it was. It was thrown away and made anew, so a crash in the imp's vault
+  brought back all its enemies, beacons and loot. Only after the third time without a good minute in between is it made anew (`Room.breaks`), or nobody could go on there.
+
 ### A skeleton in the imp's vault ended the game, 2027-01-01
 
 - An enemy of the vault that walks within 6 tiles of a hero and out of their sight leaves a shadow, which is a second picture of it. On a host the skeleton's

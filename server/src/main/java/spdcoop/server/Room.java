@@ -530,6 +530,27 @@ public final class Room {
 	// ---- saving ----
 
 	private static final String FLOOR = "floor", LOOT = "loot", RARE = "rare", ARTIFACTS = "artifacts", GOLD = "gold", ENERGY = "energy", SLAIN = "slain";
+	/** Times this floor broke, and steps it has gone well for since. */
+	private int broke, well;
+	/** After so many times it is made anew, or nobody could ever go on there. */
+	private static final int TOO_OFTEN = 3, A_MINUTE = (int) (60 / RealTime.DT);
+	private static final String BROKE = "broke";
+
+	/** A rule broke here. True if the floor cannot be kept as it is. */
+	boolean breaks() {
+		kept = null;
+		well = 0;
+		if (++broke >= TOO_OFTEN) return true;
+		try {
+			save();
+			return false;
+		} catch (RuntimeException e) {
+			return true; // it would keep the whole run from being saved
+		} finally {
+			kept = null;
+		}
+	}
+
 	/** The save of a floor nobody is on. It stays right until somebody comes. */
 	private byte[] kept;
 
@@ -544,6 +565,7 @@ public final class Room {
 			b.put(LOOT, loot.store());
 			wells.store(b);
 			b.put(SLAIN, slain);
+			b.put(BROKE, broke);
 			refill.store(b);
 			out[0] = Saves.bytes(b);
 		});
@@ -606,6 +628,7 @@ public final class Room {
 		level.addRespawner();
 		Room room = new Room(depth, branch, level, loot, null, sink);
 		room.slain = b.getBoolean(SLAIN); // older saves do not say, and older than public dungeons they are
+		room.broke = b.contains(BROKE) ? b.getInt(BROKE) : 0;
 		room.refill.restore(b);
 		room.wells.restore(b);
 		room.withGlobals(() -> Stands.standIns(level));
@@ -722,6 +745,7 @@ public final class Room {
 			}
 			RealTime.tick();
 			if (Rules.now().open() && !apart()) refill.step(level, heroes);
+			if (broke > 0 && ++well >= A_MINUTE) broke = well = 0;
 		});
 	}
 

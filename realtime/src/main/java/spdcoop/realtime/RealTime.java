@@ -292,7 +292,12 @@ public final class RealTime {
 			if (next == null) return;
 			clock.turns++;
 			if (clock.heroFor != null) Dungeon.hero = clock.heroFor.apply(next);
-			run(next);
+			try {
+				run(next);
+			} catch (RuntimeException e) {
+				if (!inRoom()) throw e;
+				skip(next, e);
+			}
 			if (turns.merge(next, 1, Integer::sum) > LOOP_LIMIT) {
 				// A rule that never spends time would hang the game. Make it wait instead.
 				((RtActor) next).spdcoop$rtTime(clock.world + 1);
@@ -301,6 +306,22 @@ public final class RealTime {
 			}
 			if (all.stream().noneMatch(Hero::isAlive)) return;
 		}
+	}
+
+	/** Turns that a host could not finish, since it started. Tests expect none. */
+	public static int broken() { return broken; }
+	private static int broken;
+	/** Something that fails at every turn need not fill the log. */
+	private static final int LOGGED = 20;
+
+	/** A rule broke over this one's turn. It loses the turn, and nobody else does: that is no reason to end everybody's game. */
+	private static void skip(Actor a, RuntimeException e) {
+		((RtActor) a).spdcoop$rtTime(clock.world + 1);
+		((RtActor) a).spdcoop$parked(false);
+		acting = null;
+		if (broken++ >= LOGGED) return;
+		System.err.println(a.getClass().getName() + " lost a turn:");
+		e.printStackTrace();
 	}
 
 	private static Actor earliest(boolean frozen) {
