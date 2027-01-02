@@ -14,7 +14,7 @@ public final class Beats {
 
 	/** Whether this hero goes by the beat now. */
 	public static boolean keeps(Hero h) {
-		return RealTime.active() && Pace.fighting(h) && !RealTime.frozen();
+		return RealTime.active() && Pace.fighting(h) && !RealTime.frozen() && !RealTime.spares(h);
 	}
 
 	/** Whether this creature does. */
@@ -79,6 +79,7 @@ public final class Beats {
 	/** The hero just swung: the next swing or step comes when this one is over. */
 	public static void swung(Hero h, float delay) {
 		RtHero x = (RtHero) h;
+		LethalHaste.acted(h);
 		float world = RealTime.world(), swing = Combat.heroWeaponDelay(h, delay);
 		if (keeps(h)) {
 			float end = x.spdcoop$beat().end(world, swing);

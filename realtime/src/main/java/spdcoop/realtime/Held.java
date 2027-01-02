@@ -17,16 +17,17 @@ import spdcoop.api.StepAim;
  * For whom time stands still while a hero with friends on the floor picks a place to jump to ({@link StepAim}): the hero, the enemies in
  * their sight, and every friend who sees one of those, or they could strike at what cannot strike back. Whoever is held must not be hurt
  * either, so an enemy who sees them, or whom they see, is held as well. The rest of the floor goes on, and without an enemy about that is
- * all of it. Alone on a floor everything stops, as there is nobody to wait.
+ * all of it. Alone on a floor everything stops, as there is nobody to wait. With {@link LethalHaste} the hero walks meanwhile, and there it is the
+ * same alone.
  */
 final class Held {
 	private Held() {}
 
 	/** Looked up again at every step, so that an enemy who walks into sight stops there. The hero's own sight stays that of where they stand. */
 	static Set<Char> find(List<Hero> living) {
-		if (living.stream().noneMatch(StepAim::still)) return Set.of();
+		if (living.stream().noneMatch(h -> StepAim.still(h) || LethalHaste.on(h))) return Set.of();
 		Set<Char> held = Collections.newSetFromMap(new IdentityHashMap<>());
-		for (Hero h : living) if (StepAim.still(h)) held.add(h);
+		for (Hero h : living) if (StepAim.still(h) || LethalHaste.on(h)) held.add(h);
 		for (boolean more = true; more; ) {
 			more = false;
 			for (Mob m : Dungeon.level.mobs) {
@@ -35,8 +36,13 @@ final class Held {
 			}
 			for (Hero h : living) if (!held.contains(h) && seesFoe(h, held)) more |= held.add(h);
 		}
+		// Whoever walks on with nobody about to wait for them has nothing of it.
+		if (living.stream().noneMatch(StepAim::still) && held.stream().noneMatch(c -> c instanceof Mob)) return Set.of();
 		return held;
 	}
+
+	/** Whether this one of them does nothing. Who walks in stopped time does, and only nothing happens to them. */
+	static boolean waits(Set<Char> held, Char c) { return held.contains(c) && !(c instanceof Hero h && LethalHaste.on(h) && !StepAim.still(h)); }
 
 	/** Whether this enemy and one of our side who is held see each other, or one of them the other. */
 	private static boolean meets(Set<Char> held, Mob enemy) {
@@ -57,7 +63,7 @@ final class Held {
 	/** Whether this is one of those, something on them, or a gas they stand in. */
 	static boolean holds(Set<Char> held, Actor a) {
 		if (held.isEmpty()) return false;
-		if (a instanceof Char c) return held.contains(c);
+		if (a instanceof Char c) return waits(held, c);
 		if (a instanceof Buff b) return b.target != null && held.contains(b.target);
 		if (a instanceof Blob b && b.volume > 0 && b.cur != null) for (Char c : held) if (b.cur[c.pos] > 0) return true;
 		return false;

@@ -1370,6 +1370,14 @@ Every ability and talent below was run four ways: friend far away, friend beside
   host (`CharSpriteMixin.lands`). The same went for every ability that swings: other weapons, a monk, a gladiator, Smite.
 - The checks run without a window, where a swing takes no time, and could not see this. Not tried in a window yet.
 
+## Lethal Haste (2027-01-02)
+
+- The steps that a duelist gets for a kill took no time, as in the original, so she was three tiles further in one moment. She walks them
+  at her usual speed now. Meanwhile time stands still for the enemies in sight, for friends who see them, and for who walks in, by the
+  rules of the teleports (`Held`). It ends with the last step, after 5 seconds, or when she does anything else (`LethalHaste`).
+- With no enemy in sight nothing is different, and no step is used up.
+- Checks: `TurnCheck.lethalHaste`. Not tried in a window, nor with friends.
+
 ## What is left
 
 - Phase 5: five people playing a run to its end. Playable monsters become a mod of their own, later.

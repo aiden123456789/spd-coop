@@ -60,7 +60,7 @@ abstract class SentryMixin extends NPC implements Sentinel {
 		throwItems();
 		boolean aimed = !spdcoop$left.isEmpty();
 		for (Hero h : RealTime.heroes()) {
-			if (RealTime.held(h)) continue; // time stands still for them
+			if (RealTime.held(h) || RealTime.spares(h)) continue; // time stands still for them
 			if (!near || !h.isAlive() || ((RtHero) h).spdcoop$afk() || !spdcoop$guards(h) || !fieldOfView[h.pos] || Dungeon.level.map[h.pos] != Terrain.EMPTY_SP || h.belongings.lostInventory()) {
 				spdcoop$left.remove(h);
 				continue;

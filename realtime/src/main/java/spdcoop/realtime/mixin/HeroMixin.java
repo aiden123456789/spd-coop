@@ -4,6 +4,8 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.GreaterHaste;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroAction;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
@@ -22,6 +24,7 @@ import spdcoop.realtime.Acts;
 import spdcoop.realtime.Beats;
 import spdcoop.realtime.Combat;
 import spdcoop.realtime.HeroInput;
+import spdcoop.realtime.LethalHaste;
 import spdcoop.realtime.NextInput;
 import spdcoop.realtime.Pace;
 import spdcoop.realtime.PickUp;
@@ -157,13 +160,14 @@ public abstract class HeroMixin implements RtHero {
 		if (!RealTime.active() || time <= 0) return;
 		Beats.spent((Hero) (Object) this, spdcoop$before, time);
 		if (!spdcoop$stepping) Acts.spent((Hero) (Object) this, spdcoop$waiting);
+		if (!spdcoop$stepping && !spdcoop$waiting) LethalHaste.acted((Hero) (Object) this);
 	}
 
 	/** Hunger is paid for doing things. Standing still, resting and being paralysed are free. */
 	@Unique
 	private void spdcoop$count(float turns) {
 		Hero self = (Hero) (Object) this;
-		if (!RealTime.active() || turns <= 0 || spdcoop$waiting || self.resting || self.paralysed > 0 || RealTime.freezesTime(self)) return;
+		if (!RealTime.active() || turns <= 0 || spdcoop$waiting || self.resting || self.paralysed > 0 || RealTime.freezesTime(self) || RealTime.spares(self)) return;
 		spdcoop$turns += turns;
 	}
 
@@ -238,6 +242,10 @@ public abstract class HeroMixin implements RtHero {
 		return find.call(self, to, pass, sees, chars);
 	}
 
+	/** Steps of a greater haste take as long as others, see {@link LethalHaste}. */
+	@WrapOperation(method = "getCloser", at = @At(value = "INVOKE", target = "Lcom/shatteredpixel/shatteredpixeldungeon/actors/hero/Hero;buff(Ljava/lang/Class;)Lcom/shatteredpixel/shatteredpixeldungeon/actors/buffs/Buff;"))
+	private Buff spdcoop$noJump(Hero self, Class<?> kind, Operation<Buff> rules) { return RealTime.active() && kind == GreaterHaste.class ? null : rules.call(self, kind); }
+
 	/** Every step ends the fight, unless it was a step towards the enemy, and picks up what is there. */
 	@Inject(method = "getCloser", at = @At("RETURN"))
 	private void spdcoop$stepped(int target, CallbackInfoReturnable<Boolean> cir) {
@@ -245,6 +253,7 @@ public abstract class HeroMixin implements RtHero {
 		if (!RealTime.active() || !cir.getReturnValueZ() || ((Hero) (Object) this).pos == spdcoop$stepFrom) return;
 		spdcoop$current = spdcoop$tapped = -1;
 		spdcoop$presses.clear();
+		LethalHaste.stepped((Hero) (Object) this);
 		Acts.stepped((Hero) (Object) this);
 		PickUp.sweep((Hero) (Object) this);
 		Stairs.stepped((Hero) (Object) this, spdcoop$stepFrom, target);
