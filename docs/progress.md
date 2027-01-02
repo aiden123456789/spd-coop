@@ -1325,6 +1325,16 @@ Every ability and talent below was run four ways: friend far away, friend beside
 - Two gladiators who aimed at the same time could get each other's move. A host remembers it for each of them now.
 - Checks: `ClassCheck.places`, `TurnCheck.readied`, `duel`, `crowd`. Not tried in a real window.
 
+## Extra lives and sentry rooms (2027-01-02)
+
+- Only getting up at the stairs takes an extra life, as before. Being helped up by a friend or by an ankh never did, and now
+  says nothing about lives either.
+- After a life was used, the large letters show the number before, which fades out, and then the new one fades in.
+- A sentry fires after as many steps in its sight as in the original, and once a turn from then on. It used to look once a
+  turn, in which a hero in real time was already past it. It counts for each hero by themselves: it used to watch only one.
+- Inside a sentry's room a step takes a turn, as in a fight. On Easy too, or nobody could be hit there.
+- Nothing can hurt a sentry, so it has no health bar any more, over it or in its description.
+
 ## What is left
 
 - Phase 5: five people playing a run to its end. Playable monsters become a mod of their own, later.
