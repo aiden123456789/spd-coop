@@ -57,6 +57,8 @@ public final class RealTime {
 		private float lastNow = Float.NaN;
 		private int turns;
 		private int loopTrips;
+		/** For whom time stands still while the rest of the floor goes on. */
+		private Set<Char> held = Set.of();
 		/** What was dealt since somebody last looked. */
 		private final List<Hits.Hit> hits = new ArrayList<>();
 		/** What was done since then. */
@@ -185,8 +187,8 @@ public final class RealTime {
 	 * pace for everyone on the floor, since they share its clock.
 	 */
 	public static float turnSeconds() { return clock.turnSeconds; }
-	/** How many turns go by in a second right now: none while a hero has stopped time. */
-	public static float turnsPerSecond() { return frozen() ? 0 : 1 / turnSeconds(); }
+	/** How many turns go by in a second right now for the current hero: none while time is stopped for them. */
+	public static float turnsPerSecond() { return frozen() || held(Dungeon.hero) ? 0 : 1 / turnSeconds(); }
 	/** The creature whose turn is running, or null. */
 	public static Actor acting() { return acting; }
 	/** How often a creature had to be stopped for acting too often. Tests expect zero. */
@@ -245,7 +247,8 @@ public final class RealTime {
 			return;
 		}
 		// Not even the clocks that go on in frozen time: the player is only looking for a place.
-		if (all.stream().anyMatch(StepAim::still)) return;
+		c.held = Set.of();
+		if (!shared() && all.stream().anyMatch(StepAim::still)) return;
 		// In a room nothing really flies: a server has no screen, and shots land at once.
 		if (!inRoom() && Shots.hold(Dungeon.hero)) return;
 		// The game moves "now" itself when a floor loads; follow it.
@@ -256,14 +259,18 @@ public final class RealTime {
 		c.real += DT;
 		boolean frozen = frozen();
 		List<Hero> living = all.stream().filter(Hero::isAlive).toList();
+		c.held = Held.find(living);
 		List<Hero> waiting = living.stream().filter(Pace::waits).toList();
 		boolean allWait = waiting.size() == living.size();
 		c.turnSeconds = allWait ? Pace.WAITING : (float) living.stream().mapToDouble(Pace::turnSeconds).min().orElse(1);
 		int part = (int) (c.world / Pace.WAITING);
-		if (!frozen) c.world += DT / c.turnSeconds;
-		if (!allWait && (int) (c.world / Pace.WAITING) > part) waiting.forEach(Pace::hurry);
+		float by = frozen ? 0 : DT / c.turnSeconds;
+		c.world += by;
+		if (!c.held.isEmpty()) for (Actor a : new ArrayList<>(ActorStatics.spdcoop$rtAll())) if (Held.holds(c.held, a)) Held.skip(a, by, DT);
+		if (!allWait && (int) (c.world / Pace.WAITING) > part) for (Hero h : waiting) if (!held(h)) Pace.hurry(h);
 
 		for (Hero h : all) {
+			if (held(h)) continue;
 			c.hero(h);
 			if (h.isAlive()) TimeStop.pass(h, DT, living.size() > 1);
 			Combat.beforeStep(h, c.world, c.real);
@@ -302,6 +309,7 @@ public final class RealTime {
 		float best = Float.MAX_VALUE;
 		for (Actor a : new ArrayList<>(ActorStatics.spdcoop$rtAll())) {
 			RtActor r = (RtActor) a;
+			if (Held.holds(clock.held, a)) continue;
 			if (r.spdcoop$parked()) {
 				boolean idleHero = a instanceof Hero h && h.ready;
 				if (idleHero || real - r.spdcoop$parkedAt() < STUCK_AFTER) continue;
@@ -349,8 +357,17 @@ public final class RealTime {
 		r.spdcoop$turn().begin(now, (waits ? r.spdcoop$gate().readyAt() : ((RtActor) m).spdcoop$rtTime()) - now);
 	}
 
-	/** Whether one of the heroes here has stopped time. */
-	public static boolean frozen() { return heroes().stream().anyMatch(h -> freezesTime(h) || StepAim.still(h)); }
+	/** Whether one of the heroes here has stopped time for the whole floor. */
+	public static boolean frozen() {
+		boolean all = !shared();
+		return heroes().stream().anyMatch(h -> freezesTime(h) || all && StepAim.still(h));
+	}
+
+	/** Whether friends are on this floor, who only wait for a hero that picks a place if {@link Held} says so. */
+	private static boolean shared() { return inRoom() && heroes().stream().filter(Hero::isAlive).count() > 1; }
+
+	/** Whether time stands still for this hero, and not for the whole floor. */
+	public static boolean held(Hero h) { return h != null && clock.held.contains(h); }
 
 	public static boolean freezesTime(Hero h) {
 		return h.buff(TimekeepersHourglass.timeFreeze.class) != null || h.buff(Swiftthistle.TimeBubble.class) != null;

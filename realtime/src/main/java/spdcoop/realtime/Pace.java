@@ -103,7 +103,7 @@ public final class Pace {
 	}
 
 	/** An enemy, asleep or not, but no statue or other thing that only stands there. */
-	private static boolean threat(Mob m) {
+	static boolean threat(Mob m) {
 		return m.isAlive() && m.alignment == Char.Alignment.ENEMY && m.state != m.PASSIVE && !resting(m);
 	}
 
@@ -118,7 +118,7 @@ public final class Pace {
 	}
 
 	/** Really sees: enemies felt through walls, by mind vision for example, are not in the line of sight. */
-	private static boolean sees(Hero h, Mob m) {
+	static boolean sees(Hero h, Mob m) {
 		return h.fieldOfView != null && h.fieldOfView.length == Dungeon.level.length() && h.fieldOfView[m.pos]
 				&& m.invisible <= 0 && !h.mindVisionEnemies.contains(m);
 	}
