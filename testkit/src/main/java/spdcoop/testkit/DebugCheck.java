@@ -94,15 +94,32 @@ final class DebugCheck {
 
 		String no = press(a, "Enemies", "How Many", "How Many", "Add Enemies", "Sewers", "Gnoll");
 		List<Mob> three = foes(room);
-		boolean come = f.until(1200, () -> three.stream().anyMatch(m -> m.state == m.HUNTING));
-		f.check("the menu puts three gnolls into the arena, and they come", no.isEmpty() && three.size() == 3 && come, no + three.size() + " " + three.stream().map(m -> "" + m.state.getClass().getSimpleName()).toList());
-		no = press(a, "Enemies", "They Attack");
+		f.check("the menu puts three gnolls into the arena", no.isEmpty() && three.size() == 3, no + three.size());
+		int home = ha.pos;
+		Mob nearby = three.get(0);
+		for (Mob m : three) m.HP = m.HT = 100_000;
+		no = press(a, "Enemies", "Mode: Normal");
+		room.withHero(ha, () -> {
+			for (int by : PathFinder.NEIGHBOURS8) if (room.level().passable[nearby.pos + by] && Actor.findChar(nearby.pos + by) == null) ha.pos = nearby.pos + by;
+			com.shatteredpixel.shatteredpixeldungeon.Dungeon.observe();
+		});
+		Map<Mob, Integer> before = new LinkedHashMap<>();
+		for (Mob m : three) before.put(m, m.pos);
+		f.until(400, () -> false);
+		f.check("in the mode Attack they stay where they are and fight", no.isEmpty() && nearby.state == nearby.HUNTING && before.entrySet().stream().allMatch(e -> e.getKey().pos == e.getValue()), no + nearby.state.getClass().getSimpleName());
+		no = press(a, "Enemies", "Mode: Attack");
+		f.until(4, () -> false);
+		ha.HP = ha.HT;
+		boolean hunted = f.until(400, () -> three.stream().anyMatch(m -> m.state == m.HUNTING));
+		f.check("in the mode Passive they walk about and go after nobody", no.isEmpty() && !hunted && ha.HP == ha.HT && before.entrySet().stream().anyMatch(e -> e.getKey().pos != e.getValue()), no + hunted + " " + ha.HP);
+		no = press(a, "Enemies", "Mode: Passive");
 		Map<Mob, Integer> stood = new LinkedHashMap<>();
 		f.until(40, () -> false);
 		for (Mob m : three) stood.put(m, m.pos);
 		ha.HP = ha.HT;
 		f.until(400, () -> false);
-		f.check("told to stand still they do", no.isEmpty() && stood.entrySet().stream().allMatch(e -> e.getKey().pos == e.getValue()) && ha.HP == ha.HT, no + ha.HP);
+		room.withHero(ha, () -> ha.pos = home);
+		f.check("in the mode Frozen they do nothing", no.isEmpty() && stood.entrySet().stream().allMatch(e -> e.getKey().pos == e.getValue()) && ha.HP == ha.HT, no + ha.HP);
 		no = press(a, "Enemies", "Remove All");
 		f.check("and they can be removed", no.isEmpty() && foes(room).isEmpty(), no + foes(room).size());
 
@@ -124,11 +141,16 @@ final class DebugCheck {
 		int failed = f.failures();
 		press(a, "Cheats", "Cannot Fall");
 		f.until(200, () -> false);
-		press(a, "Enemies", "They Stand");
-		press(a, "Enemies", "They As");
+		press(a, "Enemies", "Mode: Frozen");
 		List<String> none = new ArrayList<>();
 		for (Mob m : room.level().mobs) if (m.HP <= 0 || m.HT <= 0) none.add(m.name());
 		f.until(1200, () -> false);
+		press(a, "Enemies", "Mode: Normal");
+		f.until(400, () -> false);
+		press(a, "Enemies", "Mode: Attack");
+		f.until(400, () -> false);
+		press(a, "Enemies", "Mode: Passive");
+		press(a, "Enemies", "Mode: Frozen");
 		f.check("every enemy of the menu can be put there", broke.isEmpty() && none.isEmpty() && kinds > 45 && f.failures() == failed && !a.conn.closed(), kinds + ", but " + broke + none + f.failures());
 		no = press(a, "Enemies", "Remove All");
 		press(a, "Cheats", "Cannot Fall");

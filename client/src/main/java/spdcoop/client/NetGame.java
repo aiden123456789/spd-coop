@@ -183,6 +183,9 @@ public final class NetGame {
 	/** Whether this window is showing a debug room. */
 	public static boolean debugging() { return current != null && current.debug; }
 
+	/** The debug menu is opened anew, and begins at its top. */
+	public static void freshMenu() { WndQuestion.forget(); }
+
 	/** Whether this window is showing a network game. */
 	public static boolean active() { return current != null; }
 

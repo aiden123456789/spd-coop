@@ -7,8 +7,11 @@ import com.shatteredpixel.shatteredpixeldungeon.ui.ScrollPane;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
 import com.watabou.noosa.ui.Component;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.IntConsumer;
+import spdcoop.api.MainButton;
 
 /** One of the game's own windows, open at the host: its words and its buttons. */
 final class WndQuestion extends Window {
@@ -17,6 +20,26 @@ final class WndQuestion extends Window {
 	private static final int COLUMN = 5;
 
 	private final IntConsumer answer;
+
+	/** What was pressed in the debug menu's windows, by their titles, so that a controller is there again when one comes back. */
+	private record Pressed(int at, String label) {}
+	private static final Map<String, Pressed> LAST = new HashMap<>();
+
+	static void forget() { LAST.clear(); }
+
+	/** Which of these was pressed the last time, or -1. What a button says may have changed by that. */
+	private static int again(String title, List<String> choices) {
+		Pressed p = NetGame.debugging() ? LAST.get(title) : null;
+		if (p == null) return -1;
+		if (p.at < choices.size() && choices.get(p.at).equals(p.label)) return p.at;
+		int named = choices.indexOf(p.label);
+		return named >= 0 ? named : p.at < choices.size() ? p.at : -1;
+	}
+
+	/** The one to begin on. */
+	private abstract static class Again extends RedButton implements MainButton {
+		Again(String label, int size) { super(label, size); }
+	}
 
 	/** {@code answer} gets the number of the button pressed, or -1 when the window is just closed. */
 	WndQuestion(String prompt, List<String> choices, List<Integer> usable, IntConsumer answer) {
@@ -39,17 +62,23 @@ final class WndQuestion extends Window {
 		}
 		words.setSize(width, bottom);
 
+		String title = prompt.split("\n\n", 2)[0];
+		int again = again(title, choices);
 		List<RedButton> buttons = new ArrayList<>();
 		int cell = (width - (columns - 1) * GAP) / columns;
 		float rows = 0;
 		for (int i = 0; i < choices.size(); i++) {
 			int n = i;
-			RedButton b = new RedButton(choices.get(i), choices.get(i).length() > 24 ? 6 : 9) {
-				@Override
-				protected void onClick() {
-					hide();
-					answer.accept(n);
-				}
+			int size = choices.get(i).length() > 24 ? 6 : 9;
+			Runnable press = () -> {
+				if (NetGame.debugging()) LAST.put(title, new Pressed(n, choices.get(n)));
+				hide();
+				answer.accept(n);
+			};
+			RedButton b = i == again ? new Again(choices.get(i), size) {
+				@Override protected void onClick() { press.run(); }
+			} : new RedButton(choices.get(i), size) {
+				@Override protected void onClick() { press.run(); }
 			};
 			b.multiline = true;
 			b.setSize(cell, BUTTON);

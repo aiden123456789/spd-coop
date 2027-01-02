@@ -30,6 +30,7 @@ abstract class DebugMenuMixin extends Window {
 		return new RedButton(label) {
 			@Override protected void onClick() {
 				hide();
+				NetGame.freshMenu();
 				NetGame.order(Messages.Order.DEBUG, what);
 			}
 		};
