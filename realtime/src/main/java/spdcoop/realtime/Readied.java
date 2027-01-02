@@ -13,6 +13,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
+import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Greataxe;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Katana;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MeleeWeapon;
@@ -38,6 +39,15 @@ public final class Readied {
 	 */
 	private record Move(Object key, String name, IntSupplier reach, BooleanSupplier can, boolean first, CellSelector.Listener hit) {}
 	private static final Map<Hero, Move> BY = new WeakHashMap<>();
+	/**
+	 * What a weapon's ability has cost already. It is paid when it is readied, so that the weapon recharges while it waits.
+	 *
+	 * @param at when the blow began, or NaN while it is held ready
+	 */
+	private record Paid(MeleeWeapon weapon, float charge, float at) {}
+	private static final Map<Hero, Paid> PAID = new WeakHashMap<>();
+	/** Seconds in which a blow has to land. After that it could not be made, and the charge is given back. */
+	private static final float LANDS = 3;
 
 	private Readied() {}
 
@@ -51,10 +61,47 @@ public final class Readied {
 			GLog.w(Messages.get(w, "ability_cant_use"));
 			return true;
 		}
-		return hold(h, new Move(w, Messages.titleCase(Messages.get(w, "ability_name")), () -> Range.of(h, w), () -> {
-			MeleeWeapon.Charger c = Buff.affect(h, MeleeWeapon.Charger.class);
-			return w.isEquipped(h) && c.charges + c.partialCharge >= w.abilityChargeUse(h, null) && fit(h, w);
-		}, Range.gap(w), hit));
+		return hold(h, new Move(w, Messages.titleCase(Messages.get(w, "ability_name")), () -> Range.of(h, w), () -> w.isEquipped(h) && fit(h, w), Range.gap(w), hit));
+	}
+
+	/** Whether the ability of this weapon is held ready. */
+	public static boolean holds(Hero h, MeleeWeapon w) {
+		Move m = BY.get(h);
+		return m != null && m.key == w && m.can.getAsBoolean();
+	}
+
+	private static void pay(Hero h, MeleeWeapon w) {
+		float use = w.abilityChargeUse(h, null);
+		MeleeWeapon.Charger c = Buff.affect(h, MeleeWeapon.Charger.class);
+		c.partialCharge -= use; // as MeleeWeapon.beforeAbilityUsed does
+		while (c.partialCharge < 0 && c.charges > 0) {
+			c.charges--;
+			c.partialCharge++;
+		}
+		PAID.put(h, new Paid(w, use, Float.NaN));
+		Item.updateQuickslot();
+	}
+
+	/** The blow is made now. */
+	private static void begins(Hero h) { PAID.computeIfPresent(h, (k, p) -> new Paid(p.weapon, p.charge, RealTime.real())); }
+
+	/** What an ability costs as it is used: nothing if it was held ready. */
+	public static float cost(Hero h, MeleeWeapon w, float use) {
+		Paid p = PAID.get(h);
+		if (p == null || p.weapon != w || Float.isNaN(p.at)) return use;
+		PAID.remove(h);
+		return 0;
+	}
+
+	private static void refund(Hero h) {
+		Paid p = PAID.remove(h);
+		if (p != null) Buff.affect(h, MeleeWeapon.Charger.class).gainCharge(p.charge);
+	}
+
+	/** What to give back to a hero who is saved now. Nothing is held ready after loading. */
+	public static float owed(Hero h) {
+		Paid p = PAID.get(h);
+		return p == null ? 0 : p.charge;
 	}
 
 	/** A greataxe's Retribution needs a hero below half of their health. */
@@ -105,7 +152,9 @@ public final class Readied {
 			GLog.i(now.name + " is readied already.");
 			return true;
 		}
+		refund(h); // what was held ready before cannot be used any more
 		BY.put(h, m);
+		if (m.key instanceof MeleeWeapon w) pay(h, w);
 		if (step(h)) return true;
 		GLog.p(m.name + (m.first ? " is readied for the first enemy who comes into reach." : " is readied for your next attack."));
 		return true;
@@ -121,6 +170,7 @@ public final class Readied {
 	static boolean instead(Hero h, Char target) {
 		if (!replaces(h, target)) return false;
 		Move move = BY.remove(h);
+		begins(h);
 		move.hit.onSelect(target.pos);
 		return true;
 	}
@@ -149,10 +199,13 @@ public final class Readied {
 
 	/** Called on every beat, with that hero current. True if the move is made now. */
 	static boolean step(Hero h) {
+		Paid paid = PAID.get(h);
+		if (paid != null && Math.abs(RealTime.real() - paid.at) > LANDS) refund(h);
 		Move move = BY.get(h);
 		if (move == null) return false;
 		if (!h.isAlive() || move.key instanceof MeleeWeapon held && !held.isEquipped(h)) {
 			BY.remove(h);
+			refund(h);
 			return false;
 		}
 		if (move.key instanceof Combo.ComboMove) {
@@ -172,6 +225,7 @@ public final class Readied {
 			return false;
 		}
 		BY.remove(h);
+		begins(h);
 		move.hit.onSelect(foe.pos);
 		return true;
 	}

@@ -500,11 +500,24 @@ final class TurnCheck {
 		};
 		mace.execute(hero, "ABILITY");
 		run(1);
-		boolean quiet = Readied.is(hero) && !said.contains("Heavy Blow") && hero.buff(MeleeWeapon.Charger.class).charges == 2;
+		boolean quiet = Readied.is(hero) && !said.contains("Heavy Blow") && hero.buff(MeleeWeapon.Charger.class).charges == 1;
+		com.watabou.utils.Bundle saved = new com.watabou.utils.Bundle();
+		hero.buff(MeleeWeapon.Charger.class).storeInBundle(saved);
+		MeleeWeapon.Charger loaded = new MeleeWeapon.Charger();
+		loaded.restoreFromBundle(saved);
+		quiet &= loaded.charges == 2; // it is not readied any more then
+		hero.belongings.weapon = null;
+		run(0.1f);
+		quiet &= !Readied.is(hero) && hero.buff(MeleeWeapon.Charger.class).charges == 2;
+		hero.belongings.weapon = mace;
+		hero.buff(MeleeWeapon.Charger.class).charges = 1;
+		mace.execute(hero, "ABILITY");
+		mace.execute(hero, "ABILITY"); // without another charge
+		quiet &= Readied.is(hero) && hero.buff(MeleeWeapon.Charger.class).charges == 0;
 		if (hero.handle(foe.pos)) hero.next();
 		run(2);
 		Stage.sink = sink;
-		r.check("a heavy blow costs a charge and is named, both when it lands", quiet && said.stream().filter("Heavy Blow"::equals).count() == 1 && hero.buff(MeleeWeapon.Charger.class).charges == 1, quiet + " " + said + " " + hero.buff(MeleeWeapon.Charger.class).charges);
+		r.check("a heavy blow costs a charge when it is readied, which comes back if it cannot be used, and is named when it lands", quiet && said.stream().filter("Heavy Blow"::equals).count() == 1 && hero.buff(MeleeWeapon.Charger.class).charges == 0, quiet + " " + said + " " + hero.buff(MeleeWeapon.Charger.class).charges);
 		hero.belongings.weapon = null;
 		hero.heroClass = HeroClass.WARRIOR;
 	}
@@ -832,13 +845,13 @@ final class TurnCheck {
 			hero.buff(MeleeWeapon.Charger.class).charges = 5;
 			w.execute(hero, "ABILITY");
 			run(2);
-			boolean waits = Readied.is(hero) && rat.HP == rat.HT && hero.buff(MeleeWeapon.Charger.class).charges == 5 && !w.usesTargeting && !ClassItem.aimed(w);
+			boolean waits = Readied.is(hero) && rat.HP == rat.HT && hero.buff(MeleeWeapon.Charger.class).charges == 4 && !w.usesTargeting && !ClassItem.aimed(w);
 			rat.pos = w instanceof Rapier || w instanceof Spear ? hero.pos + 2 : hero.pos + 1;
 			if (!Range.gap(w)) { // it waits for the attack itself, and not for somebody to be there
 				if (hero.handle(rat.pos)) hero.next();
 			}
 			run(2);
-			boolean hits = !Readied.is(hero) && rat.HP < rat.HT && hero.buff(MeleeWeapon.Charger.class).charges < 5;
+			boolean hits = !Readied.is(hero) && rat.HP < rat.HT && hero.buff(MeleeWeapon.Charger.class).charges == 4;
 			rat.pos = row + 6;
 			hero.buff(MeleeWeapon.Charger.class).charges = 5;
 			w.execute(hero, "ABILITY");

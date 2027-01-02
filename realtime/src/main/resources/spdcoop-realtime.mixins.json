@@ -9,6 +9,8 @@
     "MultiplicityMixin",
     "CorruptedMixin",
     "AbilityNameMixin",
+    "ReadyCostMixin",
+    "ChargeOwedMixin",
     "FlailMixin",
     "FlailSpinMixin",
     "NewGameMixin",

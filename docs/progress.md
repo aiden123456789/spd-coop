@@ -1359,7 +1359,9 @@ Every ability and talent below was run four ways: friend far away, friend beside
   Multiplicity did the same. New enemies came by the dozen in that time, and the ally died of its corruption at once. With a host, the
   copies stood still instead. Both are mended (`MultiplicityMixin`, `CorruptedMixin`).
 - A duelist's weapon ability is named above her when it has been done. What is held ready is named with the blow (`AbilityNameMixin`).
-- Check: `TurnCheck.copies`.
+- What is held ready costs its charge when it is readied, and nothing with the blow, so the weapon recharges meanwhile. The charge comes back
+  if the weapon is put away first, the blow cannot be made, or the game is saved and loaded (`Readied.pay`, `ReadyCostMixin`).
+- Checks: `TurnCheck.copies`, `readied`.
 
 ## What is left
 
