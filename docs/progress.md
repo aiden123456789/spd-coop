@@ -1866,6 +1866,11 @@ Measured in the same short run (title, standing, walking, ten rats, the bag) wit
 - While somebody picks a place by walking (Smoke Bomb, Sneak, Dash, Flash), their body stays where they stand, and what walks is as pale as somebody
   invisible (`StepAim.soul`). It is over when time goes on. Friends see only the body, as before.
 
+### The debug room's menu, 2027-01-01
+
+- A controller stays on what was pressed when a window of the menu comes back, also after Back (`WndQuestion.again`). The buttons no longer move with the text.
+- Enemies are normal, attack (they stand still and attack), passive (they walk around and go after nobody, `DebugPassiveMixin`) or frozen. They begin as normal.
+
 ### Time stands still for the fight only, 2027-01-01
 
 - While a hero picks a place for a Smoke Bomb, Sneak, Dash or Flash with friends on the floor, time stands still only for the hero, the enemies in

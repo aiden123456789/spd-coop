@@ -106,7 +106,7 @@ public final class DebugRoom {
 	private static final int RESTOCK = 5;
 
 	private enum Mood {
-		ATTACK("Attack"), STILL("Stand Still"), USUAL("As in the Game");
+		NORMAL("Normal"), ATTACK("Attack"), PASSIVE("Passive"), FROZEN("Frozen");
 
 		final String label;
 
@@ -163,7 +163,10 @@ public final class DebugRoom {
 	}
 
 	private final GameServer server;
-	private Mood mood = Mood.ATTACK;
+	/** Whether the enemies here go after nobody. */
+	public static boolean passive;
+
+	private Mood mood = Mood.NORMAL;
 	private int count = 1;
 	private boolean back, immortal, endless, instant = true;
 	/** What was put into the arena, and comes back if the players want that. */
@@ -171,13 +174,18 @@ public final class DebugRoom {
 	private final Set<Mob> ours = Collections.newSetFromMap(new WeakHashMap<>());
 	/** Foes that stand still because they were told to, and not by nature. */
 	private final Set<Mob> stilled = Collections.newSetFromMap(new WeakHashMap<>());
+	/** Those who stay where they are and still attack. */
+	private final Set<Mob> held = Collections.newSetFromMap(new WeakHashMap<>());
 	/** The floor that has its items and plants, and since when a shelf is empty. */
 	private Level stocked;
 	private final Map<Integer, Long> empty = new java.util.HashMap<>();
 	private List<Class<?>> store;
 	private long looked;
 
-	DebugRoom(GameServer server) { this.server = server; }
+	DebugRoom(GameServer server) {
+		this.server = server;
+		passive = false;
+	}
 
 	// ---- the heroes
 
@@ -325,7 +333,8 @@ public final class DebugRoom {
 	}
 
 	private void steer(Mob m, List<Hero> heroes) {
-		if (mood == Mood.STILL) {
+		if (mood != Mood.ATTACK && held.remove(m)) m.rooted = m.buff(Roots.class) != null;
+		if (mood == Mood.FROZEN) {
 			if (m.state != m.PASSIVE) stilled.add(m);
 			m.state = m.PASSIVE;
 			// Some have moves of their own that do not ask what state they are in.
@@ -333,14 +342,20 @@ public final class DebugRoom {
 			return;
 		}
 		if (stilled.remove(m)) m.state = m.WANDERING;
-		if (mood != Mood.ATTACK || !ours.contains(m) || m.state == m.HUNTING || m.state == m.FLEEING) return;
-		if (m.state == m.PASSIVE) {
-			if (Char.hasProp(m, Char.Property.IMMOVABLE)) return;
-			m.state = m.WANDERING; // a statue or an exile, who would wait for somebody to start it
+		if (mood == Mood.NORMAL || m.state == m.FLEEING || m.state == m.PASSIVE && Char.hasProp(m, Char.Property.IMMOVABLE)) return;
+		if (mood == Mood.PASSIVE) {
+			m.state = m.WANDERING;
+			return;
 		}
-		Hero near = null;
-		for (Hero h : heroes) if (h.isAlive() && h.invisible <= 0 && (near == null || Dungeon.level.distance(h.pos, m.pos) < Dungeon.level.distance(near.pos, m.pos))) near = h;
-		if (near != null) m.beckon(near.pos);
+		// As if they stood in roots, which hold their feet and not their arms.
+		held.add(m);
+		m.rooted = true;
+		if (m.state == m.HUNTING) return;
+		m.state = m.WANDERING;
+		for (Hero h : heroes) if (h.isAlive() && h.invisible <= 0 && m.fieldOfView != null && m.fieldOfView.length == Dungeon.level.length() && m.fieldOfView[h.pos]) {
+			m.aggro(h);
+			return;
+		}
 	}
 
 	private static boolean ownMoves(Mob m) {
@@ -520,10 +535,8 @@ public final class DebugRoom {
 	}
 
 	private void enemies() {
-		Map<String, Integer> here = new LinkedHashMap<>();
-		for (Mob m : Dungeon.level.mobs) if (m.alignment == Char.Alignment.ENEMY) here.merge(Messages.titleCase(m.name()), 1, Integer::sum);
-		List<String> words = new ArrayList<>();
-		here.forEach((n, c) -> words.add(c + " " + n));
+		int here = 0;
+		for (Mob m : Dungeon.level.mobs) if (m.alignment == Char.Alignment.ENEMY) here++;
 		Menu m = new Menu().add("Add Enemies", this::regions)
 				.add("How Many: " + count, () -> {
 					int at = 0;
@@ -531,8 +544,9 @@ public final class DebugRoom {
 					count = COUNTS[(at + 1) % COUNTS.length];
 					enemies();
 				})
-				.add("They " + mood.label, () -> {
+				.add("Mode: " + mood.label, () -> {
 					mood = Mood.values()[(mood.ordinal() + 1) % Mood.values().length];
+					passive = mood == Mood.PASSIVE;
 					enemies();
 				})
 				.add("Come Back: " + (back ? "On" : "Off"), () -> {
@@ -546,7 +560,9 @@ public final class DebugRoom {
 					enemies();
 				})
 				.add("Back", this::menu);
-		m.show("Enemies", (words.isEmpty() ? "None on this floor." : "On this floor: " + String.join(", ", words) + ".") + " In the debug room they appear in the arena, through the door on the right.");
+		// Always as many lines, or the buttons would move under the mouse.
+		m.show("Enemies", "On this floor: " + here + ". In the debug room they appear in the arena, through the door on the right.\n"
+				+ "_Normal_: as in the game. _Attack_: they stand still and attack. _Passive_: they walk around and never go after you. _Frozen_: they cannot move or attack.");
 	}
 
 	private void add(Class<? extends Mob> what, int n, Runnable then) {
@@ -654,23 +670,25 @@ public final class DebugRoom {
 		m.add("Back", this::hero).show("Armor Ability", "Your talents start over with it.");
 	}
 
-	private void items() {
+	private void items() { items(0); }
+
+	private void items(int from) {
 		Map<String, List<Class<?>>> goods = goods();
 		List<String> names = new ArrayList<>(List.of("Enchant Weapon", "Glyph on Armor"));
 		names.addAll(goods.keySet());
-		pages("Items", names, 0, n -> n, this::menu, (n, page) -> {
+		pages("Items", names, from, n -> n, this::menu, (n, page) -> {
 			if (n.equals("Enchant Weapon")) enchant(0);
 			else if (n.equals("Glyph on Armor")) glyph(0);
-			else goods(n, goods.get(n), 0);
+			else goods(n, goods.get(n), 0, () -> items(page));
 		});
 	}
 
-	private void goods(String name, List<Class<?>> all, int from) {
-		pages(name, all, from, c -> Messages.titleCase(((Item) Reflection.newInstance(c)).trueName()), this::items, (c, page) -> {
+	private void goods(String name, List<Class<?>> all, int from, Runnable before) {
+		pages(name, all, from, c -> Messages.titleCase(((Item) Reflection.newInstance(c)).trueName()), before, (c, page) -> {
 			Item i = make(c);
 			if (!i.collect(Dungeon.hero.belongings.backpack)) Dungeon.level.drop(i, Dungeon.hero.pos);
 			GLog.i("You have " + i.name() + ".");
-			goods(name, all, page);
+			goods(name, all, page, before);
 		});
 	}
 

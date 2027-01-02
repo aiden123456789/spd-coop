@@ -25,7 +25,7 @@ Level 30, twice the health (330), 20 strength, own gear at +10, bags, 20 scrolls
 
 ## The debug menu
 
-- **Enemies**: which, how many at once (1, 2, 3, 5, 10), and whether they attack, stand still, or do as in the game. They can come back when they die. The training dummy takes 10,000 damage and never hits back.
+- **Enemies**: which, how many at once (1, 2, 3, 5, 10), and their mode: normal as in the game, attack (they stand still and attack), passive (they walk around and go after nobody) or frozen. They can come back when they die. The training dummy takes 10,000 damage and never hits back.
 - **My Hero**: heal, clear effects, refill charges, change subclass or armor ability without starting over, reset talents, or fill every talent.
 - **Items**: any item, enchantment or glyph.
 - **Effects**: puts one on you.
