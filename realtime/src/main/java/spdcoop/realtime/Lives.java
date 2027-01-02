@@ -48,10 +48,21 @@ public final class Lives {
 	/** "Extra lives left: 2 of 3." */
 	public static String words(int left) { return LEFT + left + " of " + EXTRA + "."; }
 
+	private static final String TOOK = "That took one extra life. ";
+
+	/** The same for who has just used one. */
+	public static String spent(int left) { return TOOK + words(left); }
+
 	/** Shows it if a line that the host sends for the log says {@link #words}. */
 	public static void told(String line) {
 		int at = line.indexOf(LEFT);
-		if (at >= 0) LivesNote.show(line.substring(at));
+		if (at < 0) return;
+		try {
+			String rest = line.substring(at + LEFT.length());
+			LivesNote.show(Integer.parseInt(rest.substring(0, rest.indexOf(' '))), line.contains(TOOK));
+		} catch (RuntimeException e) {
+			// another host says it in other words
+		}
 	}
 
 	/** Whether this hero, who has no health left and no ankh, can get up by themselves. */
@@ -129,9 +140,9 @@ public final class Lives {
 		if (news.isEmpty()) return;
 		GLog.p(news);
 		news = "";
-		String line = words(EXTRA - used);
+		String line = spent(EXTRA - used);
 		if (used < EXTRA) GLog.h(line);
 		else GLog.w(line);
-		LivesNote.show(line);
+		LivesNote.show(EXTRA - used, true);
 	}
 }

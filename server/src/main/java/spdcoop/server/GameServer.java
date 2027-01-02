@@ -845,7 +845,7 @@ public final class GameServer implements AutoCloseable {
 				CellEmitter.get(at).burst(Speck.factory(Speck.WOOL), 10);
 				Sample.INSTANCE.play(Assets.Sounds.PUFF);
 			});
-			say(p, GLog.HIGHLIGHT + "You take " + name + " to a place where nobody else is. The duel lasts " + (int) Challenge.DuelParticipant.DURATION + " turns.");
+			say(p, GLog.HIGHLIGHT + "You and " + name + " are transported to an alternate dimension. The duel lasts " + (int) Challenge.DuelParticipant.DURATION + " turns.");
 			for (Session s : from.players()) say(players.get(s), GLog.HIGHLIGHT + capital(p.seat.name) + " has vanished with " + name + " for a duel.");
 		});
 		for (Lobby.Slot d : lobby.slots()) {
@@ -1107,7 +1107,8 @@ public final class GameServer implements AutoCloseable {
 			send(p.session, new Messages.Respawn(0));
 			say(p, GLog.POSITIVE + "You are back on your feet." + (pack != null ? " The rest of your things are in your backpack, where you fell."
 					: leaves ? " The rest of your things are still in your backpack, where it was." : ""));
-			if (debug == null) say(p, lives(p));
+			// Only the stairs take a life. Whom a friend or an ankh has helped up has as many as before, and needs no word about it.
+			if (debug == null && how == Room.Rise.STAIRS) say(p, noLives() ? lives(p) : (p.seat.respawns < Seat.RESPAWNS ? GLog.HIGHLIGHT : GLog.WARNING) + Lives.spent(Seat.RESPAWNS - p.seat.respawns));
 		} catch (RuntimeException e) {
 			failures++;
 			Game.reportException(e);

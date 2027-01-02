@@ -15,6 +15,6 @@ abstract class DuelWordsMixin {
 
 	@Inject(method = "desc", at = @At("RETURN"), cancellable = true)
 	private void spdcoop$words(CallbackInfoReturnable<String> cir) {
-		if (RealTime.replica != null) cir.setReturnValue("This character is fighting a duel, away from everybody else.\n\nIt lasts until its time is over or one of the two falls. Then each comes back to the nearest free tile.\n\nTurns remaining: " + left + ".");
+		if (RealTime.replica != null) cir.setReturnValue("This character is fighting a duel, one on one in an alternate dimension.\n\nIt lasts until its time is over or one of the two falls. Then each comes back to the nearest free tile.\n\nTurns remaining: " + left + ".");
 	}
 }

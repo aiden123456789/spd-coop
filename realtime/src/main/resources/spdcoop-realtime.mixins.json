@@ -5,6 +5,7 @@
   "compatibilityLevel": "JAVA_17",
   "mixins": [
     "WordsMixin",
+    "SentryMixin",
     "FlailMixin",
     "FlailSpinMixin",
     "NewGameMixin",
@@ -106,6 +107,8 @@
     "QuickSlotButtonAccess",
     "QuickSlotButtonMixin",
     "SteadyBarMixin",
+    "NoBarMixin",
+    "NoBarInWindowMixin",
     "ButtonPress",
     "ItemSlotMixin",
     "HealWheelAccess",
