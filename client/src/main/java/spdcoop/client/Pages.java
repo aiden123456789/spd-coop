@@ -25,8 +25,8 @@ public final class Pages {
 			+ "_- Aiden and Brandon_\n\n"
 			+ "Evan is not part of this project, so please tell us and not him about its bugs.";
 	private static final String ABOUT = "Made by _Aiden_ and _Brandon_\nBuilt on top of Shattered Pixel Dungeon";
-	private static final String AIDEN = "Soundtrack, sound effects, title and game development";
-	private static final String BRANDON = "Multiplayer and servers, controllers, splitscreen, launcher and mod loader";
+	private static final String AIDEN = "Soundtrack, sound effects, title, development and testing";
+	private static final String BRANDON = "Multiplayer support, controller support, launcher and mod loader, development and testing";
 	private static final int OURS = 0x8FBF7F, BUTTON = 22, GAP = 2;
 
 	private Pages() {}
